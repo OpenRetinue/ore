@@ -58,7 +58,7 @@ internal sealed class AbilityOrders(Abilities abilities) : OrderKind<AbilityOrde
 
     private Refusal? CheckAtOnce(WorldView world, EntityId who, in AbilityOrder order) =>
         (CheckNow(world, who, order) is { } why ? why.Kind == AbilityReasons.CoolingDown || (order.WaitsForPrice && UseOrders.IsShort(why)) ? abilities.Orders.UnlessItWaits(world, who, MakeOrder(world, order), why) : why : null)
-        ?? (order.InPlace ? abilities.CheckReachInPlace(world, who, Find(world, order)!, order.Target, order.Set) : null);
+        ?? (order.InPlace ? abilities.CheckReachInPlace(world, who, Find(world, order)!, order.Target, order.Set, order.Item) : null);
 
     private Refusal? CheckNow(WorldView world, EntityId who, in AbilityOrder order) =>
         order.Item != default ? abilities.CheckItem(world, who, order.Item, order.Target)

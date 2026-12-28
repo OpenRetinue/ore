@@ -34,11 +34,7 @@ internal sealed class BarOrders(ActionBars bars, Abilities abilities) : OrderKin
 
     protected internal override Refusal? Check(WorldView world, EntityId who, in BarOrder order) =>
         !world.Exists(who) ? Refusal.Gone
-            : order.IsAdded ? bars.CheckThatItIsThere(world, who, order.Action) ?? abilities.UseOrder.Check(world, who, MakeOrder(world, who, order))
-            : bars.Check(world, who, order.Action, order.Target) ?? CheckReach(world, who, order);
-
-    private Refusal? CheckReach(WorldView world, EntityId who, in BarOrder order) =>
-        order.InPlace && bars.FindUse(world, who, order.Action) is { Ability: { } ability } use ? abilities.CheckReachInPlace(world, who, ability, order.Target, use.Set, use.Item) : null;
+            : bars.CheckThatItIsThere(world, who, order.Action) ?? abilities.UseOrder.Check(world, who, MakeOrder(world, who, order));
 
     protected internal override Refusal? Give(World world, EntityId who, in BarOrder order, out EntityId started)
     {

@@ -11,6 +11,7 @@ using Ore.Navigation;
 using Ore.Simulation.Abilities;
 using Ore.Simulation.Abilities.Bars;
 using Ore.Simulation.Actors;
+using Ore.Simulation.Amounts;
 using Ore.Simulation.Combat;
 using Ore.Simulation.Definitions;
 using Ore.Simulation.Items;
@@ -55,15 +56,17 @@ public sealed class ActionBarTests
             ["abilities/all.json"] = """
                 [{ "id": "leap", "targets": "self", "isCosmetic": true, "cooldown": { "seconds": 0.4 } }, { "id": "mend", "targets": "self", "isCosmetic": true }, { "id": "secret", "targets": "self", "isCosmetic": true },
                  { "id": "smash", "targets": "self", "isCosmetic": true, "needs": [{ "if": "1 > 2", "reason": "weak" }] },
-                 { "id": "slash", "marks": ["attack"], "targets": "self", "isCosmetic": true }, { "id": "shot", "marks": ["attack"], "targets": "self", "isCosmetic": true }, { "id": "drink", "targets": "self", "isCosmetic": true }]
+                 { "id": "slash", "marks": ["attack"], "targets": "self", "isCosmetic": true }, { "id": "shot", "marks": ["attack"], "targets": "self", "isCosmetic": true }, { "id": "drink", "targets": "self", "isCosmetic": true },
+                 { "id": "jab", "targets": "anybody", "range": { "most": 3 }, "windUp": 0.1, "isCosmetic": true, "repeats": true, "cooldown": { "seconds": 20 } }, { "id": "hex", "targets": "anybody", "range": { "most": 3 }, "windUp": 0.1, "isCosmetic": true, "repeats": true, "costs": { "mana": 60 } }]
                 """,
+            ["amounts/all.json"] = """[{ "id": "mana", "most": 100 }]""",
             ["equipment/all.json"] = """
                 [{ "id": "human", "slots": { "main_hand": "hand", "reserve_hand": "hand", "page": "book" }, "sets": [["main_hand"], ["reserve_hand"]] },
                  { "id": "spell_book", "slots": { "first": "ability", "second": "ability" } }]
                 """,
             ["entities/all.json"] = """
-                [{ "id": "hero", "body": { "radius": 0.4, "height": 1.8 }, "equipment": "human", "rules": { "bar": { "rule": "abilities:bar", "rows": [3, 1] } } },
-                 { "id": "sword", "isItem": true, "takes": { "hand": 1 }, "rules": { "known": { "rule": "abilities:known", "abilities": ["slash", "leap", "smash"] } } },
+                [{ "id": "hero", "body": { "radius": 0.4, "height": 1.8 }, "equipment": "human", "amounts": ["mana"], "rules": { "bar": { "rule": "abilities:bar", "rows": [3, 1] } } },
+                 { "id": "sword", "isItem": true, "takes": { "hand": 1 }, "rules": { "known": { "rule": "abilities:known", "abilities": ["slash", "leap", "smash", "jab", "hex"] } } },
                  { "id": "bow", "isItem": true, "takes": { "hand": 1 }, "rules": { "known": { "rule": "abilities:known", "abilities": ["shot"] } } },
                  { "id": "book", "isItem": true, "equipment": "spell_book", "takes": { "book": 1 } },
                  { "id": "bag", "isItem": true },
@@ -92,6 +95,7 @@ public sealed class ActionBarTests
         });
         Life life = rules.AddLife(new Hundred());
         _entities = setup.AddEntities(new EntityOptions { GetStates = made => made.Body is null ? [] : [life.WithFull()] });
+        setup.AddAmounts();
         _equipment = setup.AddEquipment(_entities);
         _abilities = setup.AddAbilities(new AbilityOptions
         {
@@ -247,6 +251,36 @@ public sealed class ActionBarTests
         Assert.AreEqual(2, orders.Count, "with the line of the world");
         Assert.IsTrue(uses.Zip(uses.Skip(1)).All(static pair => pair.Second.Step - pair.First.Step <= 10), string.Join(" ", uses));
         Assert.IsGreaterThan(3, uses.Count);
+    }
+
+    [TestMethod]
+    [DataRow("jab", "abilities:cooling_down", false)]
+    [DataRow("jab", "abilities:cooling_down", true)]
+    [DataRow("hex", "abilities:too_expensive", false)]
+    public void WhoeverWaitsToRepeatAnAbilityTurnsToAnotherTargetByThePlaceOfTheBar(string ability, string refusal, bool isCall)
+    {
+        Give("sword", _hero, "main_hand");
+        (EntityId first, EntityId second) = (Make(1), Make(-1));
+        Step();
+        PlayerOrders orders = new();
+        orders.Begin(_world);
+        BarAction action = BarAction.OfAbility(new(ability));
+        Assert.IsNull(Use(first));
+        for (int step = 0; step < 20; step++)
+        {
+            _world.Step();
+        }
+        Assert.AreEqual(refusal, Use(first)?.Kind.Value);
+        Assert.IsNull(Use(second)?.Reason);
+        _world.Step();
+        List<EntityId> uses = [];
+        View.FindRules<UseAbility>(uses);
+        Assert.AreEqual(second, ((UseAbility)View.GetParameters(uses.Single())).Target.Who);
+
+        EntityId Make(float x) => _world.Create(_entities.Make(new DefinitionId("hero"), new NavigationPlace(new(x, 0, 0))));
+
+        Refusal? Use(EntityId target) => isCall ? _bars.Use(_world, _hero, action, new(target))
+            : orders.Give(_bars.UseOrder, _hero, new BarOrder(action, new(target)) { WaitsForPrice = true }).Refusal;
     }
 
     [TestMethod]

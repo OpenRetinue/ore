@@ -166,7 +166,7 @@ public sealed class ActionBars
     public Refusal? Use(World world, EntityId user, BarAction action, AbilityTarget target, bool isOnce = false)
     {
         ArgumentNullException.ThrowIfNull(world);
-        if (Check(world.View, user, action, target) is { } refusal)
+        if (CheckThatItIsThere(world.View, user, action) is { } refusal)
         {
             return refusal;
         }

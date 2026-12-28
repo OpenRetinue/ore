@@ -16,6 +16,11 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `WaitsForPrice` of `AbilityOrder`, `BarOrder` and `UseAbility` lets an ability that repeats wait until its user can pay again, and `AbilityOptions.PriceWaitSeconds` says how often it looks.
 - The causes `left` and `foundInside` of a trigger tell of each one who leaves a volume, and of each who is inside already when the trigger begins or is turned on. `reasons` says which ways out count.
 
+### Fixed
+
+- `BarOrder` and `ActionBars.Use` turn an ability that repeats to another target during its cooldown, as `AbilityOrder` and `Abilities.Use` do.
+- `AbilityOrder` with `InPlace` and an item asks for sight from where the shot of that item leaves.
+
 ## 0.2.1 - 2026-12-28
 
 ### Added
