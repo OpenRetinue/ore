@@ -864,7 +864,8 @@ public sealed partial class BodyModelTests : IDisposable
         };
         HashSet<Vector3> shown = [];
 
-        for (int frame = 0; frame < 60; frame++)
+        // How many frames show a pose again depends on how long the first ones take, so it goes on until enough were different.
+        for (int frame = 0; frame < 60 || (frame < 600 && shown.Count <= 40); frame++)
         {
             await _tree.ToSignal(_tree, SceneTree.SignalName.ProcessFrame);
             Vector3[] hips = [.. bodies.Select(static body => body.Model!.GetNode<Skeleton3D>("Rig/Skeleton3D")).Select(static skeleton => skeleton.GetBonePosePosition(skeleton.FindBone("hips")))];

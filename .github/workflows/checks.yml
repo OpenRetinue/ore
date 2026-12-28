@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -48,18 +52,21 @@ jobs:
       - run: dotnet format --verify-no-changes
 
   tests:
-    name: tests (${{ matrix.project }})
-    runs-on: ubuntu-latest
+    name: tests (${{ matrix.project }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu, windows]
         project:
           - Ore.Architecture.Tests
           - Ore.Scenes.Tests
           - Ore.Simulation.Tests
           - the others
     steps:
+      # The add-on is reached through symbolic links, which Git for Windows writes only when it is told to.
+      - run: git config --global core.symlinks true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -84,11 +91,28 @@ jobs:
       - run: dotnet test --solution tests.slnf --no-build --filter "FullyQualifiedName!~NoPartOfAStepAllocatesOnceWarm"
 
   godot:
-    runs-on: ubuntu-latest
+    name: godot (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu
+            godot: Godot_v4.8-stable_mono_linux_x86_64
+            program: Godot_v4.8-stable_mono_linux.x86_64
+            sha512: 1f1c74707951bb597000bdeaabf5b2ce3df30db558abb5c6a8acd626893bd2cce17b53bca544e1f5ef7431e24670195220e77c236cf4c6eb84e07b0dd337ca6c
+          - os: windows
+            godot: Godot_v4.8-stable_mono_win64
+            program: Godot_v4.8-stable_mono_win64_console.exe
+            sha512: 949d5e8cb5c6e59d6c62ba925e41eb944500a11f5bf3f1959bfc6adf7b416b61229814de9a9ab6f834f40db6324c7a7dd76c16bdd631a7829d1e128c234fca79
     env:
-      GODOT: Godot_v4.8-stable_mono_linux_x86_64
+      GODOT: ${{ matrix.godot }}
+      PROGRAM: ${{ matrix.program }}
+      SHA512: ${{ matrix.sha512 }}
     steps:
+      # The add-on is reached through symbolic links, which Git for Windows writes only when it is told to.
+      - run: git config --global core.symlinks true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -97,12 +121,14 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           curl -fsSLO "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/$GODOT.zip"
-          echo "1f1c74707951bb597000bdeaabf5b2ce3df30db558abb5c6a8acd626893bd2cce17b53bca544e1f5ef7431e24670195220e77c236cf4c6eb84e07b0dd337ca6c  $GODOT.zip" | sha512sum --check
-          unzip -q "$GODOT.zip"
-          echo "GODOT_BIN=$PWD/$GODOT/Godot_v4.8-stable_mono_linux.x86_64" >> "$GITHUB_ENV"
+          echo "$SHA512  $GODOT.zip" | sha512sum --check
+          7z x "$GODOT.zip" > /dev/null
+          echo "GODOT_BIN=$PWD/$GODOT/$PROGRAM" >> "$GITHUB_ENV"
       - run: dotnet build tests/Ore.Godot.Tests -p:RunAnalyzers=false
       - run: '"$GODOT_BIN" --headless --import --path tests/Ore.Godot.Tests'
       - run: timeout 400 "$GODOT_BIN" --headless --path tests/Ore.Godot.Tests
+      - run: dotnet build examples/DemoGame -p:RunAnalyzers=false
+      - run: '"$GODOT_BIN" --headless --path examples/DemoGame --quit-after 300'
 
   # The one name that the protection of main asks for.
   checks:
