@@ -68,7 +68,7 @@ internal readonly record struct RuleRequest(RuleRequestKind Kind, EntityId Entit
 
     public OperationRequests? Operation { get; init; }
 
-    /// <summary>Where <see cref="Operation"/> keeps the request.</summary>
+    /// <summary>Where <see cref="Operation"/> or the runner of the platforms keeps what is asked for.</summary>
     public int Slot { get; init; }
 
     /// <summary>How many requests in turn led to this one.</summary>

@@ -6,6 +6,6 @@ namespace Ore.Navigation;
 
 /// <summary>
 /// Names a piece of ground, such as a lift. Only the navigator knows what the value means. It can be saved, and names
-/// the same ground after loading.
+/// the same ground after loading. A navigator gives no number from 2^63 on: these are the platforms of the simulation.
 /// </summary>
 public readonly record struct NavigationRegion(ulong Value);

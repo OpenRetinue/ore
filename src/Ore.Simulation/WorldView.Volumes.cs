@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
+using Ore.Navigation;
 using Ore.Simulation.Movement;
 using Ore.Simulation.State;
 using Ore.Simulation.Volumes;
@@ -69,6 +70,30 @@ public sealed partial class WorldView
     /// <summary>Finds the platform that something rides on, which it does only while the platform is on the way (<see cref="Movement.MovePlatform"/>).
     /// </summary>
     public bool TryGetPlatform(EntityId rider, out EntityId platform) => _runner.Platforms.TryGetPlatform(rider, out platform);
+
+    /// <summary>Lets a place where it is now go along with a platform, for a rule that remembers it. For one from before a ride there is <see cref="RideBegan.TryKeep"/>.</summary>
+    /// <param name="place">The place, in the world.</param>
+    /// <param name="platform">The platform, on the way or at rest.</param>
+    /// <inheritdoc cref="GetVolume" path="/exception"/>
+    [NoAllocation]
+    public KeptPlace Keep(in NavigationPlace place, EntityId platform) => new(platform, PlatformFrame.Of(GetVolume(platform)).ToDeck(place.Position));
+
+    /// <summary>Where a place that a rule remembers is now.</summary>
+    /// <returns>Whether there is one, which is false if it was on a platform that is gone.</returns>
+    /// <inheritdoc cref="GetVolume" path="/exception"/>
+    [NoAllocation]
+    public bool TryGetKeptPlace(in KeptPlace kept, out NavigationPlace place)
+    {
+        place = kept.Place;
+        EntityId platform = kept.Platform;
+        if (platform == default)
+        {
+            return true;
+        }
+        bool isThere = IsVolume(platform);
+        place = isThere ? new(PlatformFrame.Of(GetVolume(platform)).ToWorld(kept.Place.Position)) : default;
+        return isThere;
+    }
 
     /// <summary>Whether a platform is on the way (<see cref="Movement.MovePlatform"/>).</summary>
     public bool IsOnTheWay(EntityId platform) => _runner.Platforms.IsOnTheWay(platform);

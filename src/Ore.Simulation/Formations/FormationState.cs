@@ -3,7 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using Ore.Navigation;
+using Ore.Simulation.Movement;
 using Ore.Simulation.State;
 
 namespace Ore.Simulation.Formations;
@@ -15,12 +15,16 @@ namespace Ore.Simulation.Formations;
 /// <param name="Followers">Who has which place, or null before the first leader.</param>
 /// <param name="Trail">Where the leader has walked, the oldest point first.</param>
 internal readonly record struct FormationState(
-    WeakId Leader, Vector3 Middle, float Facing, bool IsWalking, IReadOnlyList<Follower>? Followers, IReadOnlyList<Vector3>? Trail);
+    WeakId Leader, Vector3 Middle, float Facing, bool IsWalking, IReadOnlyList<Follower>? Followers, IReadOnlyList<Vector3>? Trail)
+{
+    /// <summary>The platform on which the leader rides. The middle, the facing and the trail are then as on its deck, and the places are where the followers stand.</summary>
+    public WeakId Deck { get; init; }
+}
 
 /// <param name="Who">The follower.</param>
 /// <param name="Number">The number of the place in the formation, or one past these for a follower without one.</param>
 /// <param name="Place">Where to stand.</param>
-internal readonly record struct Follower(WeakId Who, int Number, NavigationPlace Place);
+internal readonly record struct Follower(WeakId Who, int Number, KeptPlace Place);
 
 internal enum FormationTimer
 {

@@ -50,4 +50,7 @@ internal enum RuleRequestKind
 
     /// <summary>Tell a body that it faces what it should.</summary>
     TellFaced,
+
+    /// <summary>Tell a body that its ride on a platform has begun or is over.</summary>
+    TellRide,
 }

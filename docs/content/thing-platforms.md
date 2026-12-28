@@ -33,6 +33,7 @@ It carries whoever and whatever is on it, in a straight line from one position t
 - Ground below a stop is free only if it is at least 2.1 metres lower. While the platform is elsewhere, ground up to 2 metres above the stop is closed too.
 - A stop at which the whole deck lies on or under floor of its own region, at most 10 cm above it, closes nothing: the floor stays as it is, and people walk on it at its own height, also while the platform lies there. This does not hold if the deck has stairs or a ramp that lead up from the floor.
 - It does not leave while somebody alive stands where it would arrive, unless they ride or are in nobody's way, such as by [`things:hidden`](things.md#thingshidden) with `"inTheWay": false`. On the way it looks for nobody, and whoever it meets stands on the deck once it has arrived.
+- As it leaves, followers stop where they stand, on the deck and on the landing, if it carries them or their leader. They form up again when their leader walks on after the arrival. Other walks of those on the deck wait for the arrival.
 - It also rides while nobody is near, with those who sleep on it.
 - If it is removed or breaks, whoever is on it comes to the nearest ground.
 - Sent elsewhere on the way, it arrives first.

@@ -14,6 +14,7 @@ using Ore.Simulation.Movement;
 using Ore.Simulation.Orders;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
+using Ore.Simulation.Volumes;
 
 namespace Ore.AI.Tests.Decisions;
 
@@ -149,5 +150,46 @@ public sealed partial class BrainTests
         _world.SetLeader(new SetLeader(group, next));
         Run(0.5f, member);
         Assert.AreEqual(wakes ? before + 1 : before, _asks);
+    }
+
+    [TestMethod]
+    public void FollowersStandStillWhileAPlatformCarriesTheirLeaderAndAfterIt()
+    {
+        EntityId group = CreateGroup();
+        Brain follows = new([new KeepNear(1, 4)]);
+        EntityId leader = CreateAt(0, 0, new Member(group));
+        EntityId[] followers = [.. Enumerable.Range(1, 4).Select(index => CreateAt(-index, 0, follows, new Member(group)))];
+        EntityId platform = _world.Create(new NewEntity { Volume = new Volume(VolumeShape.Box(new(7, 2.2f, 7)), new Vector3(0, 1, 0)) });
+        Run(3, leader);
+        // Two are on the way to their places as it leaves, one of them on the deck.
+        EntityId late = followers[^1];
+        _world.PutBodies([new(followers[0], At(3, 3)), new(late, At(-8, 0))]);
+        Run(0.3f, leader);
+        Assert.AreEqual(2, followers.Count(who => _world.View.TryGetWalk(who, out _)));
+
+        EntityId[] aboard = [leader, .. followers[..^1]];
+        Vector3[] stood = [];
+        for (int step = 1; step <= 60; step++)
+        {
+            float share = Math.Min(step / 40f, 1);
+            if (step <= 40)
+            {
+                _world.MovePlatform(new(platform, new(12 * share, 1 + (3 * MathF.Sin(MathF.PI * share)), 0), MathF.PI / 2 * share) { HasArrived = step == 40 });
+            }
+            Run(1f / TicksPerSecond, leader);
+            stood = step == 1 ? PlacesOnDeck() : stood;
+            Assert.IsTrue(step <= 10 || followers.All(who => !_world.View.TryGetWalk(who, out _)), $"Somebody walks in step {step}.");
+        }
+        Assert.IsTrue(stood.Zip(PlacesOnDeck()).All(static pair => Vector3.Distance(pair.First, pair.Second) < 1e-3f));
+
+        _world.Attach(leader, new MoveTo(new Walk(At(12, 8), 4)));
+        Run(1, leader);
+        Assert.IsTrue(_world.View.TryGetWalk(late, out _));
+
+        Vector3[] PlacesOnDeck()
+        {
+            Volume deck = _world.View.GetVolume(platform);
+            return [.. aboard.Select(who => new PlatformFrame(deck.Position, deck.Shape.Facing).ToDeck(PositionOf(who)))];
+        }
     }
 }

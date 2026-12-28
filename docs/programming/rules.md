@@ -141,6 +141,10 @@ By default a rule ends with the death of its owner, and an action (`IAction`) wh
 
 The same holds for functions that a game hands over in options, such as `GetSpeed`: they read the state alone, and give the same answer for the same state.
 
+## A place on a platform
+
+A rule that remembers a place for longer than a step can keep it as a `KeptPlace`, which goes along with a platform. `RideBegan` and `RideEnded` tell a body, and whoever watches it, that its ride begins and is over. On the first ask `happened.TryKeep(rule.World, place, out KeptPlace kept)`, which is false for a place that was not on the deck. `rule.World.TryGetKeptPlace(kept, out NavigationPlace place)` tells where it is now, and is false once the platform is gone.
+
 ## A rule that lasts
 
 A rule outlasts a visit to a region and is in a [save](world.md#saving) if `IsLasting` says so. Its parameters may then hold no entity, only names: a `WeakId` means nobody in another world, and the setup refuses it. Its state may hold one if the rule overrides `GetLasting` and leaves it out there. One that content gives is there again after a load, and gets its state back if it lasts. If it has ended, it stays away if it lasts or if `StaysEnded` says so.

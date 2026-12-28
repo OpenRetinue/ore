@@ -4,6 +4,16 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+### Changed
+
+- `ore:keep-place` ends when a platform carries its owner or their leader.
+- Followers stay where they stand while a platform carries their leader, and until the leader walks on.
+- A navigator of a game may not give a `NavigationRegion` a number from 2^63 on.
+
+### Added
+
+- `RideBegan` and `RideEnded` tell that a platform carries a body, and `KeptPlace` keeps a place on its deck.
+
 ### Fixed
 
 - A volume with `things:blocks` that rides on a platform closes no ground on the way.

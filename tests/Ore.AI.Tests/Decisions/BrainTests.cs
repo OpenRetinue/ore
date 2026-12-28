@@ -26,6 +26,7 @@ using Ore.Simulation.Rules;
 using Ore.Simulation.Setup;
 using Ore.Simulation.State;
 using Ore.Simulation.Things;
+using Ore.Simulation.Volumes;
 
 namespace Ore.AI.Tests.Decisions;
 
@@ -99,6 +100,7 @@ public sealed partial class BrainTests
         });
         ActorOrders orders = rules.AddOrders(new OrderOptions { Line = Line, AttackLimit = (_, _) => Call("attack limit", _attackLimit) });
         rules.AddGroups(new GroupOptions());
+        rules.AddVolumes(new VolumeOptions());
         Operation<FaceFormation, FormationFaced> face = rules.AddFormations(new FormationOptions());
         setup.AddHiding();
         _awareness = rules.AddAwareness(new AwarenessOptions

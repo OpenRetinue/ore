@@ -11,7 +11,8 @@ namespace Ore.Simulation.Movement;
 /// <param name="Walk">The use of the rule <see cref="Movement.Walk"/>. <see cref="WorldView.IsAwake"/> tells whether it goes on
 /// now, and <see cref="WorldView.GetPathAhead"/> which way.</param>
 /// <param name="Goal">The goal that it goes to, or null while it has yet to choose one of several.</param>
-/// <param name="Speed">In metres per second where they are now, with what rules contribute and the terrain.</param>
+/// <param name="Speed">In metres per second where they are now, with what rules contribute and the terrain. While they are held up it is the
+/// speed that they will have, and <see cref="WorldView.GetVelocity"/> is zero.</param>
 public readonly record struct CurrentWalk(EntityId Walk, NavigationPlace? Goal, float Speed)
 {
     /// <summary>What it waits for now, such as the end of a ride.</summary>

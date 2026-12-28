@@ -22,6 +22,10 @@ internal sealed class KeepNearChoice : Choice<KeepNear>
         {
             return DecisionContext.No("they belong nowhere");
         }
+        if (context.World.TryGetPlatform(context.Actor, out _) || (who != default && context.World.TryGetPlatform(who, out _)))
+        {
+            return DecisionContext.No("they or whom they follow ride on a platform");
+        }
         NavigationPlace own = default;
         bool isInFormation = who != default
             && context.World.TryGetGroup(context.Actor, out EntityId group)

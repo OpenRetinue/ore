@@ -20,6 +20,10 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     private readonly RuleRunner _runner = runner;
     private readonly RuleSchema _schema = schema;
 
+    // Those that are asked to be told, by the slot of the request.
+    private readonly List<RideNews> _news = [];
+    private int _untold;
+
     public bool Rides(EntityId entity) => TryGetPlatform(entity, out _);
 
     public bool TryGetPlatform(EntityId rider, out EntityId platform)
@@ -47,8 +51,8 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
             BoardAll(moved.Platform);
         }
         Shift shift = new(moved.Before.Position, moved.After.Position, moved.After.Shape.Facing - moved.Before.Shape.Facing);
-        Shift before = FromDeck(moved.Before);
-        Shift after = FromDeck(moved.After);
+        var before = PlatformFrame.Of(moved.Before);
+        var after = PlatformFrame.Of(moved.After);
         List<EntityId> riders = _runner.ListSources(moved.Platform, _schema.RidesOn);
         _runner.Volumes.MoveVolume(moved.Platform, moved.After.Position, shift.Turn);
         _runner.OnGround.MoveSolidGroundOf(moved.Platform);
@@ -62,7 +66,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
             _runner.Volumes.NoteAtRest(moved.Platform);
             foreach (EntityId rider in riders)
             {
-                LetGo(rider);
+                LetGo(rider, hasArrived: true);
                 if (_runner.Store.Has(rider, _schema.Volume))
                 {
                     _runner.Volumes.NoteAtRest(rider);
@@ -83,7 +87,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         _runner.ReturnList(riders);
     }
 
-    private void Carry(EntityId rider, in Shift before, in Shift after, in Shift shift)
+    private void Carry(EntityId rider, in PlatformFrame before, in PlatformFrame after, in Shift shift)
     {
         if (_runner.Store.TryGet(rider, _schema.Volume, out VolumeState volume))
         {
@@ -110,21 +114,19 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     }
 
     // Whoever has moved since the last step stands at another place on the deck now. Without a turn the shift is exact, and nothing is kept.
-    private Vector3 Follow(EntityId rider, Vector3 at, in Shift before, in Shift after, in Shift shift)
+    private Vector3 Follow(EntityId rider, Vector3 at, in PlatformFrame before, in PlatformFrame after, in Shift shift)
     {
         if (shift.Turn == 0 && !_runner.Store.Has(rider, _schema.PlaceOnDeck))
         {
             return shift.Apply(at);
         }
-        if (!_runner.Store.TryGet(rider, _schema.PlaceOnDeck, out PlaceOnDeck kept) || before.Apply(kept.Offset) != at)
+        if (!_runner.Store.TryGet(rider, _schema.PlaceOnDeck, out PlaceOnDeck kept) || before.ToWorld(kept.Offset) != at)
         {
-            kept = new(Vector3.Transform(at - before.To, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -before.Turn)));
+            kept = new(before.ToDeck(at));
             _runner.Store.Set(rider, _schema.PlaceOnDeck, kept);
         }
-        return after.Apply(kept.Offset);
+        return after.ToWorld(kept.Offset);
     }
-
-    private static Shift FromDeck(in Volume deck) => new(Vector3.Zero, deck.Position, deck.Shape.Facing);
 
     private void BoardAll(EntityId platform)
     {
@@ -160,7 +162,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     {
         if (_runner.Store.Has(volume, _schema.OnTheWay))
         {
-            _runner.Store.Link(who, _schema.RidesOn, volume);
+            Board(who, volume);
         }
     }
 
@@ -189,21 +191,71 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         _runner.Store.Clear(entity, _schema.OnTheWay);
     }
 
-    public void LetGo(EntityId rider)
+    public void LetGo(EntityId rider, bool hasArrived = false)
     {
-        if (_runner.Store.Has(rider, _schema.RidesOn))
+        if (_runner.Store.TryGetTarget(rider, _schema.RidesOn, out EntityId platform))
         {
             _runner.OnGround.ForgetPath(rider);
+            AskToTell(rider, new(platform, PlatformFrame.Of(_runner.Volumes.VolumeOf(platform)), IsOver: true, hasArrived));
         }
         _runner.Store.Clear(rider, _schema.RidesOn);
         _runner.Store.Clear(rider, _schema.PlaceOnDeck);
+    }
+
+    public void LandRide(in RuleRequest request)
+    {
+        RideNews news = _news[request.Slot];
+        if (--_untold == 0)
+        {
+            _news.Clear();
+        }
+        EntityId body = request.Entity;
+        if (!_runner.Exists(body))
+        {
+            return;
+        }
+        _runner.Landing.Begin("ore:ride");
+        _runner.Landing.AddTarget(body);
+        if (news.IsOver)
+        {
+            _runner.TellWhoeverTakesPart(body, new RideEnded(body, news.Platform, news.Frame, news.HasArrived));
+        }
+        else
+        {
+            _runner.TellWhoeverTakesPart(body, new RideBegan(body, news.Platform, news.Frame));
+        }
+    }
+
+    private void Board(EntityId entity, EntityId platform)
+    {
+        if (_runner.Store.TryGetTarget(entity, _schema.RidesOn, out EntityId present))
+        {
+            if (present == platform)
+            {
+                return;
+            }
+            LetGo(entity);
+        }
+        _runner.Store.Link(entity, _schema.RidesOn, platform);
+        AskToTell(entity, new(platform, PlatformFrame.Of(_runner.Volumes.VolumeOf(platform)), IsOver: false, HasArrived: false));
+    }
+
+    // Items and volumes ride without a word.
+    private void AskToTell(EntityId rider, in RideNews news)
+    {
+        if (_runner.Store.Has(rider, _schema.Place))
+        {
+            _news.Add(news);
+            _untold++;
+            _runner.Ask(new RuleRequest(RuleRequestKind.TellRide, rider, default) { Slot = _news.Count - 1 });
+        }
     }
 
     private void BoardIfOn(EntityId entity, EntityId platform)
     {
         if (entity != platform && IsOn(entity, platform))
         {
-            _runner.Store.Link(entity, _schema.RidesOn, platform);
+            Board(entity, platform);
         }
     }
 
@@ -226,9 +278,9 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     {
         Volume deck = _runner.Volumes.VolumeOf(platform);
         float radius = _runner.Store.Get(rider, _schema.Body).Radius;
-        Shift toDeck = new(deck.Position, Vector3.Zero, -deck.Shape.Facing);
-        Vector3 before = toDeck.Apply(place.Position);
-        Vector3 after = toDeck.Apply(place.Position + way);
+        var frame = PlatformFrame.Of(deck);
+        Vector3 before = frame.ToDeck(place.Position);
+        Vector3 after = frame.ToDeck(place.Position + way);
         Vector2 most = Vector2.Max(new Vector2(deck.Shape.Size.X / 2, deck.Shape.Size.Z / 2) - new Vector2(radius), Vector2.Zero);
         // Whoever stands nearer to the edge already is not drawn back from it.
         if (deck.Shape.Kind == VolumeShapeKind.Box)
@@ -245,11 +297,13 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
                 (after.X, after.Z) = (after.X * farthest / distance, after.Z * farthest / distance);
             }
         }
-        return new(FromDeck(deck).Apply(after));
+        return new(frame.ToWorld(after));
     }
 
     internal static VolumeShape Turned(in VolumeShape shape, float facing) =>
         shape.Kind == VolumeShapeKind.Box ? VolumeShape.Box(shape.Size, Turning.Normalize(facing)) : shape;
+
+    private readonly record struct RideNews(EntityId Platform, PlatformFrame Frame, bool IsOver, bool HasArrived);
 
     /// <param name="From">A point before.</param>
     /// <param name="To">Where that point is after.</param>

@@ -137,7 +137,7 @@ public static class FormationPlaces
                 && IsFree(own.Position, middle.Position, apart, laid)
                 && world.TryStandNear(followers[index], middle, ref found))
             {
-                laid[index] = laid[index] with { Who = new WeakId(followers[index]), Place = own };
+                laid[index] = laid[index] with { Who = new WeakId(followers[index]), Place = new(own) };
             }
         }
         int next = NextWithoutPlace(laid, 0);
@@ -151,14 +151,14 @@ public static class FormationPlaces
                     && world.TryStandNear(largest, middle, ref place)
                     && IsFree(place.Position, middle.Position, apart, laid))
                 {
-                    laid[next] = laid[next] with { Who = new WeakId(followers[next]), Place = place };
+                    laid[next] = laid[next] with { Who = new WeakId(followers[next]), Place = new(place) };
                     next = NextWithoutPlace(laid, next + 1);
                 }
             }
         }
         for (; next < laid.Length; next = NextWithoutPlace(laid, next + 1))
         {
-            laid[next] = laid[next] with { Who = new WeakId(followers[next]), Place = world.GetPlaceOnGround(followers[next]) };
+            laid[next] = laid[next] with { Who = new WeakId(followers[next]), Place = new(world.GetPlaceOnGround(followers[next])) };
         }
     }
 
@@ -387,7 +387,7 @@ public static class FormationPlaces
         }
         foreach (Follower other in others)
         {
-            if (other.Who != default && GroundRunner.LengthAlongGround(position - other.Place.Position) < apart - Rounding)
+            if (other.Who != default && GroundRunner.LengthAlongGround(position - other.Place.Place.Position) < apart - Rounding)
             {
                 return false;
             }

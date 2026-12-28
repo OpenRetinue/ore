@@ -56,8 +56,7 @@ public sealed partial class WorldView
                 {
                     if (followers[index].Who.Target == who)
                     {
-                        place = followers[index].Place;
-                        return true;
+                        return TryGetKeptPlace(followers[index].Place, out place);
                     }
                 }
             }

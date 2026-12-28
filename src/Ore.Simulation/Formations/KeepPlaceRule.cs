@@ -106,9 +106,18 @@ internal sealed class KeepPlaceRule(StackId line, ConditionKind moves, Formation
         return length;
     }
 
+    private static bool IsCarried(WorldView world, EntityId follower) =>
+        world.TryGetPlatform(follower, out _)
+        || (world.TryGetGroup(follower, out EntityId group) && world.TryGetPlatform(world.GetLeader(group), out _));
+
     private void Go(RuleContext rule, bool isNew)
     {
         WorldView world = rule.World;
+        if (IsCarried(world, rule.Owner))
+        {
+            rule.End();
+            return;
+        }
         if (!world.TryGetFormationPlace(rule.Owner, out NavigationPlace place))
         {
             rule.Fail(NoPlaceInFormation);

@@ -418,7 +418,8 @@ internal sealed partial class RuleRunner
             {
                 OnGround.CompareBlocking();
             }
-            bool haveLeft = Volumes.HasLeft;
+            // Whoever was set down can have left a platform too.
+            bool haveLeft = Volumes.HasLeft || HasWaiting;
             if (haveLeft)
             {
                 SettleAll();
@@ -1117,6 +1118,9 @@ internal sealed partial class RuleRunner
                 break;
             case RuleRequestKind.TellFaced when Exists(request.Entity) && Exists(request.Asker):
                 OnGround.LandFaced(request);
+                break;
+            case RuleRequestKind.TellRide:
+                Platforms.LandRide(request);
                 break;
         }
         SettleAll();
