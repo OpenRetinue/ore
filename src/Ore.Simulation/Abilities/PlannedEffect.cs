@@ -23,15 +23,12 @@ namespace Ore.Simulation.Abilities;
 /// <summary>Something that an ability does, with its names found.</summary>
 internal sealed class PlannedEffect : IActionGiver
 {
-    // So that the ground does not hide anybody from an area.
-    private const float AboveGround = 0.2f;
-
     private const double LeastMissing = 1e-6;
 
     internal const float FullCircle = 360;
 
     // In square metres.
-    private const float LeastWay = 1e-6f;
+    internal const float LeastWay = 1e-6f;
 
     private const float AngleSlack = 1e-5f;
 
@@ -49,7 +46,6 @@ internal sealed class PlannedEffect : IActionGiver
     private readonly int _index;
     private readonly bool _isInArea;
     private readonly bool _keepsGift;
-    private readonly bool _hasDelayed;
 
     // The chain or the delay around it, whose turns its numbers are kept for, or null.
     private readonly PlannedEffect? _around;
@@ -73,6 +69,7 @@ internal sealed class PlannedEffect : IActionGiver
             ? [.. link.Do.Select(one => new PlannedEffect(abilities, ability, one, before, around: this))]
             : effect.Delayed is { } delayed ? [.. delayed.Do.Select(one => new PlannedEffect(abilities, ability, one, before, around: this))]
             : [.. effect.Area?.Do.Select(one => new PlannedEffect(abilities, ability, one, before, isInArea: true, around)) ?? effect.Shoot?.OnHit.Select(one => new PlannedEffect(abilities, ability, one, before)) ?? []];
+        Area = effect.Area is { } area ? new PlannedArea(abilities, ability, area, _index, this) : null;
         Chain = effect.Chain is { } chain ? new PlannedChain(abilities, ability, chain, _index, this) : null;
         Delay = effect.Delayed is { } delay ? new PlannedDelay(abilities, ability, delay, _index, this) : null;
         _action = IsOwn ? null : new PlannedAction(
@@ -83,7 +80,6 @@ internal sealed class PlannedEffect : IActionGiver
         HasNumberOfItem = Reads(ItemInUse.RoleName);
         HasNumberOfHarm = Reads(AnsweredHarm.RoleName);
         _keepsGift = (effect.Gives is not null || effect.Harms is not null) && !HasNumberOfHit && (Reads(AbilityPlan.User) || Reads(AbilityPlan.Maker));
-        _hasDelayed = effect.Area is not null && Inner.Any(static one => one._effect.Delayed is not null || one._hasDelayed);
         InnerReadTurn = Inner.Any(static one => one.Roles.Contains(ChainTurn.RoleName) || (one._effect.Area is not null && one.InnerReadTurn));
     }
 
@@ -91,6 +87,9 @@ internal sealed class PlannedEffect : IActionGiver
 
     /// <summary>Its shots, or null if it shoots nothing.</summary>
     public PlannedShooting? Shooting { get; }
+
+    /// <summary>Its area, or null if it has none.</summary>
+    public PlannedArea? Area { get; }
 
     /// <summary>Its chain, or null if it is none.</summary>
     public PlannedChain? Chain { get; }
@@ -198,7 +197,7 @@ internal sealed class PlannedEffect : IActionGiver
         [
             ("count", _effect.Shoot?.Count), ("within", _effect.Shoot?.Within), ("most", _effect.Shoot?.Most), ("every", _effect.Shoot?.Every), ("limit", _effect.Shoot?.Limit),
             ("sideways", _effect.Shoot?.Strays?.Sideways), ("upward", _effect.Shoot?.Strays?.Upward), ("chance", _effect.Shoot?.Strays?.Chance),
-            ("sphere", _effect.Area?.Sphere), ("length", _effect.Area?.Length), ("width", _effect.Area?.Width), ("height", _effect.Area?.Height),
+            .. Area?.Numbers ?? [],
             .. Chain?.Numbers ?? [],
             .. Delay?.Numbers ?? [],
         ];
@@ -266,15 +265,7 @@ internal sealed class PlannedEffect : IActionGiver
                 ? _around?.Effect.Chain is not null ? "Nothing is shot in a 'chain'."
                     : (_isInArea || _around?._isInArea == true) && _effect.Shoot!.Orbits is not null ? "Shots with 'orbits' circle around the user, so they are not in an 'area'."
                     : shooting.FindFault()
-            : _effect.Area is { } area
-                ? area.Counts.FirstOrDefault(kind => !_abilities.IsKind(kind)) is { } unknown ? _abilities.NameKinds(unknown)
-                    : area.Do.Count == 0 ? "The area does nothing."
-                    : (area.Sphere is null) == (area.Length is null) || (area.Length is null) != (area.Width is null) || (area.Height is not null && area.Length is null)
-                        ? "An 'area' has either 'sphere', or 'length' and 'width', to which 'height' can be added."
-                    : area.Length is not null && area.Angle != FullCircle ? "'angle' goes with 'sphere'."
-                    : area.AtEdge is not (>= 0 and <= 1) ? "'atEdge' is a share from 0 to 1."
-                    : area.Angle is not (> 0 and <= 360) ? "'angle' is above 0 and up to 360 degrees."
-                    : area.Speed is null || (area.Speed > 0 && float.IsFinite(area.Speed.Value)) ? null : "'speed' is above 0."
+            : Area is { } area ? area.FindFault()
             : Chain is { } chain ? chain.FindFault(isNested: _isInArea || _around?.Chain is not null)
             : Delay is { } delay ? delay.FindFault(_around)
             : null;
@@ -399,7 +390,7 @@ internal sealed class PlannedEffect : IActionGiver
         }
         else
         {
-            Spread(rule, _effect.Area!, aim, scope);
+            Area!.Begin(rule, aim, scope);
         }
         return default;
     }
@@ -838,10 +829,10 @@ internal sealed class PlannedEffect : IActionGiver
                 blows ??= new KeptBlow[effects.Count];
                 blows[index] = effect.KeepBlow(strike, scope, isReaction);
             }
-            if (effect._effect.Area is not null)
+            if (effect.Area is { } area)
             {
                 areas ??= new AreaSize[effects.Count];
-                areas[index] = effect.GetSize(scope.World, user, scope);
+                areas[index] = area.GetSize(scope.World, user, scope);
             }
             weapon = weapon == default ? effect.KeepWeapon(scope) : weapon;
         }
@@ -889,121 +880,6 @@ internal sealed class PlannedEffect : IActionGiver
 
     private EntityId KeepWeapon(FactScope scope) =>
         _effect.Strike is { Harm: null } ? _abilities.FindWeapon(scope.World, scope[AbilityPlan.User], 0) ?? default : default;
-
-    /// <summary>How far its area reaches for somebody.</summary>
-    /// <param name="world">The world.</param>
-    /// <param name="user">Whose numbers count.</param>
-    /// <param name="scope">What the formulas read, or null for the user alone.</param>
-    public AreaSize GetSize(WorldView world, EntityId user, FactScope? scope = null)
-    {
-        AbilityArea area = _effect.Area!;
-        float reach = (float)_abilities.GetNumber(world, user, _ability, AbilityNumbers.Area, Evaluate(area.Length ?? area.Sphere!));
-        if (area.Width is not { } across)
-        {
-            return new(reach, null, 0);
-        }
-        float width = NotBelowZero(Evaluate(across));
-        return new(NotBelowZero(reach), width, area.Height is { } up ? NotBelowZero(Evaluate(up)) : width);
-
-        float Evaluate(Formula formula) => scope is null ? _abilities.Evaluate(formula, world, user, _ability) : formula.Evaluate(scope);
-    }
-
-    /// <summary>Finds whom its area would reach from a target.</summary>
-    public void FindReached(WorldView world, EntityId user, AbilityTarget target, in AreaSize size, List<EntityId> found)
-    {
-        AbilityArea area = _effect.Area!;
-        Vector3 middle = target.Point is { } point ? point.Position + new Vector3(0, AboveGround, 0) : AimOf(world, user, target.Who);
-        Vector3 way = default;
-        if (area.Around == AreaMiddle.User || HasWay(area))
-        {
-            Vector3 own = _abilities.FindMiddleAtEffect(world, user, _ability, target, middle);
-            way = FindWay(world, area, user, own, middle);
-            middle = area.Around == AreaMiddle.User ? own : middle;
-        }
-        FindReached(world, user, Abilities.SeenBy(world, user, _ability), size, middle, way, found);
-    }
-
-    private static bool HasWay(AbilityArea area) => area.Length is not null || area.Angle < FullCircle;
-
-    // A cone opens on the level, and a lane tilts.
-    private static Vector3 FindWay(WorldView world, AbilityArea area, EntityId user, Vector3 from, Vector3 to) =>
-        area.Length is not null && (to - from).LengthSquared() > LeastWay ? Vector3.Normalize(to - from) : WayBetween(world, user, from, to);
-
-    private void FindReached(WorldView world, EntityId user, EntityId? maker, in AreaSize size, Vector3 middle, Vector3 way, List<EntityId> found)
-    {
-        AbilityArea area = _effect.Area!;
-        size.FindTargets(world, middle, way, size.Reach, found);
-        int kept = 0;
-        for (int index = 0; index < found.Count; index++)
-        {
-            EntityId who = found[index];
-            if (Counts(world, user, maker, area, middle, way, who))
-            {
-                found[kept++] = who;
-            }
-        }
-        found.RemoveRange(kept, found.Count - kept);
-    }
-
-    private void Spread(RuleContext rule, AbilityArea area, in EffectAim aim, FactScope scope)
-    {
-        WorldView world = rule.World;
-        Vector3 middle = aim.Point + (aim.IsOnGround || (aim.Target == default && aim.Shot is null) ? new Vector3(0, AboveGround, 0) : Vector3.Zero);
-        (Vector3 from, Vector3 to) = (aim.From, middle);
-        if (area.Around == AreaMiddle.User)
-        {
-            if (FindMiddleOfUser(world, aim) is not { } own)
-            {
-                return;
-            }
-            middle = from = own;
-        }
-        if ((aim.IsOnGround || (aim.Target == default && aim.Shot is null)) && _abilities.PlanOf(_ability).IsForDirection)
-        {
-            // As high above the point as the user, since it says only which way. Where the user stood some time ago is not known, so it is level from there.
-            to = !aim.IsOnGround || area.Around == AreaMiddle.User ? aim.Aimed + from - world.GetPlace(aim.User).Position with { X = from.X, Z = from.Z }
-                : aim.Aimed with { Y = from.Y };
-        }
-        Vector3 way = HasWay(area) ? FindWay(world, area, aim.User, from, to) : default;
-        if (area.Speed is not null)
-        {
-            aim.Item?.UseAll();
-            LeaveSpreading(rule, aim, scope, middle, way);
-            return;
-        }
-        AreaSize size = aim.Shot?.Areas[_index] ?? GetSize(world, aim.User);
-        using RentedList<EntityId> reached = new();
-        FindReached(world, aim.User, aim.MadeBy, size, middle, way, reached.List);
-        EffectAim each = aim.Kept is null && reached.List.Count > 0 && _hasDelayed ? aim with { Kept = KeepFor(aim, scope, aim.Shot?.From ?? MiddleOf(world, aim.User), out _) } : aim;
-        foreach (EntityId who in reached.List)
-        {
-            Reach(rule, who, each, middle, size.Reach);
-        }
-    }
-
-    private static Vector3? FindMiddleOfUser(WorldView world, in EffectAim aim) =>
-        aim.IsOfDeath ? aim.Shot!.From
-            : world.Exists(aim.User) && world.TryGetTarget(aim.User, out TargetShape shape) ? shape.Middle : null;
-
-    private void Reach(RuleContext rule, EntityId who, in EffectAim aim, Vector3 middle, float radius)
-    {
-        rule.World.TryGetAim(who, out TargetShape shape);
-        Vector3 body = shape.GetStruckPoint(middle);
-        float share = radius > 0 ? 1 - ((1 - _effect.Area!.AtEdge) * Math.Min(1, Vector3.Distance(middle, body) / radius)) : 1;
-        EffectAim one = aim with { Target = who, Point = body, From = middle, Middle = middle, Share = aim.Share * share, IsOfDead = _abilities.IsDead(rule.World, who) };
-        for (int index = 0; index < Inner.Count; index++)
-        {
-            Inner[index].DoInTurn(rule, one);
-        }
-    }
-
-    // It has left its user, as a shot has. What a shot carries goes on with it.
-    private void LeaveSpreading(RuleContext rule, in EffectAim aim, FactScope scope, Vector3 middle, Vector3 way)
-    {
-        AbilityShot kept = KeepFor(aim, scope, middle, out bool isOfHit);
-        SpreadingArea spreading = new(kept, _index, isOfHit, middle, aim.Aimed, aim.Share, aim.Source, rule.World.Tick, aim.Turn, way, aim.ShootsWith, aim.IsOfDeath);
-        rule.Create(new NewEntity { Rules = [spreading, .. Carry(rule, aim, middle)] }, Lasts.ByItself);
-    }
 
     private bool IsOfHit => _abilities.PlanOf(_ability).Kept is var kept && _index < kept.Count && kept[_index] == this;
 
@@ -1063,40 +939,6 @@ internal sealed class PlannedEffect : IActionGiver
         }
     }
 
-    /// <summary>Does it for those whom the edge of an area with a speed has come to.</summary>
-    public void SpreadTo(RuleContext rule, SpreadingArea spreading, float radius, List<EntityId> passed)
-    {
-        AbilityShot kept = spreading.Kept;
-        EffectAim aim = EffectAim.Of(kept, default, spreading.Middle) with
-        {
-            Aimed = spreading.Aimed,
-            Share = spreading.Share,
-            Source = spreading.Source,
-            Turn = spreading.Turn,
-            ShootsWith = spreading.ShootsWith,
-            IsOfDeath = spreading.IsOfDeath,
-        };
-        foreach (EntityId who in passed)
-        {
-            if (Counts(rule.World, kept.User, kept.MadeBy, _effect.Area!, spreading.Middle, spreading.Way, who))
-            {
-                Reach(rule, who, aim, spreading.Middle, radius);
-            }
-        }
-    }
-
-    private bool Counts(WorldView world, EntityId user, EntityId? maker, AbilityArea area, Vector3 middle, Vector3 way, EntityId who) =>
-        _abilities.Fits(world, user, who, area.Counts, maker) && IsWithinAngle(world, area.Angle, middle, way, who) && (!area.NeedsSight || world.IsClear(middle, who, SolidFor.Shots));
-
-    private static bool IsWithinAngle(WorldView world, float angle, Vector3 middle, Vector3 way, EntityId who)
-    {
-        if (angle >= FullCircle)
-        {
-            return true;
-        }
-        return IsWithin(angle, (world.TryGetAim(who, out TargetShape shape) ? shape.Middle : world.GetPlace(who).Position) - middle, way);
-    }
-
     /// <summary>Whether a direction, made level, is within an angle in degrees around another one of length 1. What goes straight up or down, or nowhere, is in no direction and so within.</summary>
     internal static bool IsWithin(float angle, Vector3 there, Vector3 way)
     {
@@ -1137,10 +979,7 @@ internal sealed class PlannedEffect : IActionGiver
 
     private static Vector3 Away(WorldView world, in EffectAim aim) => TryFindWay(world, aim.User, aim.From, aim.Point) ?? Vector3.Zero;
 
-    // Of a shot that fell straight down, whose user is gone, nothing says which way.
-    private static Vector3 WayBetween(WorldView world, EntityId user, Vector3 from, Vector3 to) => TryFindWay(world, user, from, to) ?? Vector3.UnitZ;
-
-    private static Vector3? TryFindWay(WorldView world, EntityId user, Vector3 from, Vector3 to)
+    internal static Vector3? TryFindWay(WorldView world, EntityId user, Vector3 from, Vector3 to)
     {
         Vector3 way = (to - from) with { Y = 0 };
         return way.LengthSquared() > LeastWay ? Vector3.Normalize(way)

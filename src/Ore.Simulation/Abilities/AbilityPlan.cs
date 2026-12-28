@@ -85,8 +85,8 @@ internal sealed class AbilityPlan
         FromUser = Do.FirstOrDefault(static effect => effect.Shooting is { BeginsAtUser: true })?.Shooting;
         BeginsAtTarget = Do.Any(static effect => effect.Effect.Shoot?.From == ShotOrigin.Target);
         InTurn = Do.FirstOrDefault(static effect => ShootsInTurn(effect.Effect));
-        Area = Do.Concat(OnHit).FirstOrDefault(static effect => effect.Effect.Area is not null);
-        AreaCountsEnemiesOnly = Area is not null && Area.Effect.Area!.Counts.Contains(Enemy) && Area.Effect.Area.Counts.All(static kind => kind is Enemy or Dead);
+        Area = Do.Concat(OnHit).Select(static effect => effect.Area).FirstOrDefault(static area => area is not null);
+        AreaCountsEnemiesOnly = Area is not null && Area.Definition.Counts.Contains(Enemy) && Area.Definition.Counts.All(static kind => kind is Enemy or Dead);
         IsCarriedByShots = TakesNoTime(ability) && ability is { Cooldown: null, Leaves: null, Costs.Count: 0, Takes.Count: 0, Spends.Count: 0, Needs.Count: 0, On: [AbilityEventNames.Strikes] }
             && ability.Hits?.Reach != HitReach.Melee && !ability.Targets.Any(static kind => kind is Self or Point or Dead);
         NamesHeld = _all.Exists(static effect => effect.Roles.Contains(Held));
@@ -148,7 +148,7 @@ internal sealed class AbilityPlan
     public PlannedEffect GetEffect(int index, bool isOfHit) => (isOfHit ? _kept : _all)[index];
 
     /// <summary>The first area that it has, at the effect or where a shot ends.</summary>
-    public PlannedEffect? Area { get; }
+    public PlannedArea? Area { get; }
 
     /// <summary>Whether that area reaches nobody but enemies, so that whoever is not hostile there is a thing to break.</summary>
     public bool AreaCountsEnemiesOnly { get; }

@@ -54,16 +54,16 @@ internal sealed class SpreadingAreaRule(Abilities abilities, PassEdgeOperation p
     {
         WorldView world = rule.World;
         SpreadingArea area = Parameters(rule);
-        PlannedEffect effect = _abilities.PlanOf(area.Kept.Ability.Definition).GetEffect(area.Effect, area.IsOfHit);
+        PlannedArea planned = _abilities.PlanOf(area.Kept.Ability.Definition).GetEffect(area.Effect, area.IsOfHit).Area!;
         AreaSize size = area.Kept.Areas[area.Effect];
-        float edge = effect.Effect.Area!.Speed!.Value * (world.Tick - area.BeganAt) / world.TicksPerSecond;
+        float edge = planned.Definition.Speed!.Value * (world.Tick - area.BeganAt) / world.TicksPerSecond;
         using RentedList<EntityId> reached = new();
         size.FindTargets(world, area.Middle, area.Way, edge, reached.List);
         LeaveOutThosePassed(world, rule.Owner, reached.List);
         if (reached.List.Count > 0)
         {
             rule.Request(_passEdge, new EdgePasses(rule.Owner, [.. reached.List])).MayBeRefused();
-            effect.SpreadTo(rule, area, size.Reach, reached.List);
+            planned.SpreadTo(rule, area, size.Reach, reached.List);
         }
         if (edge >= size.Reach)
         {
