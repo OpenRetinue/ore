@@ -147,7 +147,7 @@ A rule that remembers a place for longer than a step can keep it as a `KeptPlace
 
 ## A rule that lasts
 
-A rule outlasts a visit to a region and is in a [save](world.md#saving) if `IsLasting` says so. Its parameters may then hold no entity, only names: a `WeakId` means nobody in another world, and the setup refuses it. Its state may hold one if the rule overrides `GetLasting` and leaves it out there. One that content gives is there again after a load, and gets its state back if it lasts. If it has ended, it stays away if it lasts or if `StaysEnded` says so.
+A rule outlasts a visit to a region and is in a [save](world.md#saving) if `IsLasting` says so. Its parameters may then hold no entity, only names: a `WeakId` means nobody in another world, and the setup refuses it. Its state may hold one if the rule overrides `GetLasting` and leaves it out there. The same holds for a `KeptPlace`, for which `GetLasting` gives the place where it is. One that content gives is there again after a load, and gets its state back if it lasts. If it has ended, it stays away if it lasts or if `StaysEnded` says so.
 
 Raise the version when the parameters, the state or the names of the timers change.
 

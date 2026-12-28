@@ -152,7 +152,7 @@ public sealed class StateSchemaBuilder
     {
         if (lastsAsItIs && SavedFormCheck.FindWeakId(typeof(T), typeof(T).Name) is { } member)
         {
-            throw new ArgumentException($"'{name}' cannot last: {member} is a {nameof(WeakId)}, which means nobody or somebody else in another world. {remedy}", nameof(name));
+            throw new ArgumentException($"'{name}' cannot last: {member} can name an entity, which is nobody or somebody else in another world. {remedy}", nameof(name));
         }
     }
 

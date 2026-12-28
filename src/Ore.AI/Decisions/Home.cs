@@ -39,7 +39,7 @@ public enum HomeMoves
 
 /// <param name="Place">Where the home is, or null as long as that is what the parameters say.</param>
 /// <param name="FollowsOrder">Whether an order of others was under way, so that the home is where they stand until it moves there.</param>
-internal readonly record struct HomeState(NavigationPlace? Place, bool FollowsOrder = false);
+internal readonly record struct HomeState(KeptPlace? Place, bool FollowsOrder = false);
 
 internal enum HomeTimer
 {
@@ -47,7 +47,7 @@ internal enum HomeTimer
     Look,
 }
 
-internal sealed class HomeRule(BrainOptions options, Brains brains) : Rule<Home, HomeState>, IReactTo<Attached>, IReactTo<BodyPut>, IReactTo<Attacked>, IReactToTimer<HomeTimer>
+internal sealed class HomeRule(BrainOptions options, Brains brains) : Rule<Home, HomeState>, IReactTo<Attached>, IReactTo<BodyPut>, IReactTo<Attacked>, IReactTo<RideBegan>, IReactTo<RideEnded>, IReactToTimer<HomeTimer>
 {
     internal static readonly StackId Stack = new("ai:home");
 
@@ -64,7 +64,14 @@ internal sealed class HomeRule(BrainOptions options, Brains brains) : Rule<Home,
     internal static NavigationPlace? PlaceOf(WorldView world, EntityId actor, EntityId rule, Home home) =>
         !world.TryGetState(rule, out HomeState state) ? home.Place
             : state.FollowsOrder && world.TryGetPlaceOnGround(actor, out NavigationPlace own) ? own
-            : state.Place ?? home.Place;
+            : state.Place is { } kept ? InWorld(world, actor, kept)
+            : home.Place;
+
+    // Another world knows nothing of the platform.
+    protected override HomeState GetLasting(WorldView world, EntityId rule, in HomeState state) =>
+        state.Place is { } kept && kept.Platform != default
+            ? state with { Place = InWorld(world, world.GetOwner(rule), kept) is { } place ? new(place) : null }
+            : state;
 
     public void React(RuleContext rule, in Attached happened)
     {
@@ -92,10 +99,39 @@ internal sealed class HomeRule(BrainOptions options, Brains brains) : Rule<Home,
         }
     }
 
-    // Whoever stood nowhere until now is at home where they are put first.
+    // It goes along only if it is on the deck.
+    public void React(RuleContext rule, in RideBegan happened)
+    {
+        HomeState state = State(rule);
+        if (state.Place?.Platform != happened.Platform
+            && (state.Place is { } present ? InWorld(rule.World, rule.Owner, present) : Parameters(rule).Place) is { } home
+            && happened.TryKeep(rule.World, home, out KeptPlace kept))
+        {
+            SetState(rule, state with { Place = kept });
+        }
+    }
+
+    // Whoever has left the deck on the way still belongs there.
+    public void React(RuleContext rule, in RideEnded happened)
+    {
+        if (State(rule).Place is not { } kept || kept.Platform != happened.Platform)
+        {
+            return;
+        }
+        if (!rule.World.TryGetKeptPlace(kept, out NavigationPlace place))
+        {
+            Settle(rule);
+        }
+        else if (happened.HasArrived)
+        {
+            SetState(rule, State(rule) with { Place = new(place) });
+        }
+    }
+
+    // Whoever stood nowhere until now is at home where they are put first, and so is whoever had their home on a platform that is gone.
     public void React(RuleContext rule, in BodyPut happened)
     {
-        if (Parameters(rule).Moves == HomeMoves.Order || (Parameters(rule).Place is null && State(rule).Place is null))
+        if (Parameters(rule).Moves == HomeMoves.Order || (State(rule).Place is { } kept ? !rule.World.TryGetKeptPlace(kept, out _) : Parameters(rule).Place is null))
         {
             Settle(rule);
         }
@@ -117,7 +153,11 @@ internal sealed class HomeRule(BrainOptions options, Brains brains) : Rule<Home,
     {
         if (rule.World.TryGetPlaceOnGround(rule.Owner, out NavigationPlace place))
         {
-            SetState(rule, new HomeState(place));
+            SetState(rule, new HomeState(new KeptPlace(place)));
         }
     }
+
+    // Where they stand if the platform is gone.
+    private static NavigationPlace? InWorld(WorldView world, EntityId actor, in KeptPlace kept) =>
+        world.TryGetKeptPlace(kept, out NavigationPlace place) || world.TryGetPlaceOnGround(actor, out place) ? place : null;
 }

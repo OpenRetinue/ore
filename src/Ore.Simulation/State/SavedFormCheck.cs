@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Ore.Content;
+using Ore.Simulation.Movement;
 
 namespace Ore.Simulation.State;
 
@@ -28,11 +29,11 @@ internal static class SavedFormCheck
         : type.GetFields(InstanceFields).Where(field => field.FieldType.IsValueType && field.FieldType != type)
             .Select(field => FindEmptyId(field.FieldType, $"{path}.{MemberName(field)}")).FirstOrDefault(static found => found is not null);
 
-    /// <summary>The first <see cref="WeakId"/> in a type that can be saved, or null when there is none.</summary>
+    /// <summary>The first <see cref="WeakId"/> or <see cref="KeptPlace"/> in a type that can be saved, or null when there is none.</summary>
     public static string? FindWeakId(Type type, string path) => FindWeakId(type, path, []);
 
     private static string? FindWeakId(Type type, string path, HashSet<Type> seen) =>
-        type == typeof(WeakId) ? path
+        type == typeof(WeakId) || type == typeof(KeptPlace) ? path
         : Nullable.GetUnderlyingType(type) is { } underlying ? FindWeakId(underlying, path, seen)
         : FindElement(type) is { } element ? FindWeakId(element, $"{path}[]", seen)
         : IsPlain(type) || !seen.Add(type) ? null

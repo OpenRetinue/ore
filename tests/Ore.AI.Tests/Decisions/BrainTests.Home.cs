@@ -13,6 +13,7 @@ using Ore.Simulation.Movement;
 using Ore.Simulation.Orders;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
+using Ore.Simulation.Volumes;
 
 namespace Ore.AI.Tests.Decisions;
 
@@ -148,5 +149,29 @@ public sealed partial class BrainTests
         Run(6, actor);
 
         Assert.IsLessThan(2.6f, PositionOf(actor).Length());
+    }
+
+    [TestMethod]
+    public void AHomeOnADeckRidesAlongAndIsAPlaceInTheWorldForWhoeverLeavesOnTheWay()
+    {
+        RuleParameters[] rules = [new Brain([new KeepNear(1, 4)]), new Home()];
+        EntityId actor = CreateAt(0, 0, rules);
+        EntityId platform = _world.Create(new NewEntity { Volume = new Volume(VolumeShape.Box(new(7, 2.2f, 7)), new Vector3(0, 1, 0)) });
+        _world.Step();
+        NewEntity asNew = new() { States = [_life.WithFull()], Body = new CylinderShape(0.4f, 1.8f), Place = At(6, -8), Rules = rules };
+        EntityRecord? record = null;
+        for (int step = 1; step <= 20; step++)
+        {
+            _world.MovePlatform(new(platform, new(12 * step / 20f, 1, 0)) { HasArrived = step == 20 });
+            Run(1f / TicksPerSecond, actor);
+            record = step == 10 ? _world.View.TakeRecord(actor, asNew) : record;
+        }
+        _world.PutBodies([new(actor, At(12, 8))]);
+        EntityId other = _world.Create(asNew with { Record = record });
+
+        Run(3, actor);
+
+        Assert.AreEqual(0, Vector3.Distance(new(12, 0, 0), PositionOf(actor)), 1.6f);
+        Assert.AreEqual(0, Vector3.Distance(new(6, 0, 0), PositionOf(other)), 1.6f);
     }
 }

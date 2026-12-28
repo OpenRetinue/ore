@@ -36,7 +36,7 @@ internal sealed class RuleDeclaration<TParameters, TState>(
     public override string? FindOnlyInPlay(ContentReader content) => base.FindOnlyInPlay(content)
         ?? (!Overrides(nameof(Rule<,>.GetLasting), typeof(WorldView), typeof(EntityId), typeof(TState).MakeByRefType())
             && SavedFormCheck.FindWeakId(typeof(TState), typeof(TState).Name) is { } member
-                ? $"{member} is a {nameof(WeakId)}, which means nobody or somebody else in another world. Keep their name, or leave them out in {nameof(Rule<,>.GetLasting)}."
+                ? $"{member} can name an entity, which is nobody or somebody else in another world. Keep their name, or leave them out in {nameof(Rule<,>.GetLasting)}."
                 : null);
 
     private TState? FindLasting(WorldView world, EntityStore store, EntityId use) =>
