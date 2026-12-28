@@ -47,6 +47,7 @@ public sealed partial class LastingAnswersTests
         "ore:cell",
         "ore:claim-value:",
         "ore:condition:",
+        "ore:deck-of-platform",
         "ore:duration",
         "ore:ended",
         "ore:entered-asleep",

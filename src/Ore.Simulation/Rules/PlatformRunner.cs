@@ -32,6 +32,13 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         return _runner.Store.With(_schema.OnTheWay).Count > 0 && _runner.Store.TryGetTarget(rider, _schema.RidesOn, out platform);
     }
 
+    /// <summary>A place where a body is or comes to, marked as one on the deck if a platform with ground carries the body, and otherwise as one of the world.</summary>
+    public NavigationPlace OnDeckOf(EntityId body, in NavigationPlace place)
+    {
+        NavigationRegion? deck = TryGetPlatform(body, out EntityId platform) && _runner.Store.Has(platform, _schema.DeckOfPlatform) ? KeptPlace.RegionOf(platform) : null;
+        return deck is null && KeptPlace.PlatformOf(place.Region) == default ? place : place with { Region = deck };
+    }
+
     public bool IsOnTheWay(EntityId platform) => _runner.Store.Has(platform, _schema.OnTheWay);
 
     /// <summary>How fast the deck moves below a rider, in metres per second.</summary>
@@ -166,6 +173,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     /// <summary>Lets something that was not there before ride, if it is on a platform that is on the way, and lets go of what was put elsewhere.</summary>
     public void NotePut(EntityId entity)
     {
+        MarkPlace(entity);
         if (_runner.Store.With(_schema.OnTheWay).Count == 0 || _runner.Volumes.IsLoading)
         {
             return;
@@ -197,6 +205,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     public void NoteRemoved(EntityId entity)
     {
         LetGo(entity);
+        _runner.OnGround.ForgetDeck(entity);
         if (!_runner.Store.Has(entity, _schema.OnTheWay))
         {
             return;
@@ -219,6 +228,20 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         }
         _runner.Store.Clear(rider, _schema.RidesOn);
         _runner.Store.Clear(rider, _schema.PlaceOnDeck);
+        MarkPlace(rider);
+    }
+
+    // Only bodies ask for ground on the way, so an item that somebody has dropped on the deck lies at a place of the world.
+    private void MarkPlace(EntityId entity)
+    {
+        if (_runner.Store.TryGet(entity, _schema.Place, out NavigationPlace place) && OnDeckOf(entity, place) is var stands && stands.Region != place.Region)
+        {
+            _runner.Store.Set(entity, _schema.Place, stands);
+        }
+        else if (_runner.Store.TryGet(entity, _schema.Ground, out NavigationPlace lies) && KeptPlace.PlatformOf(lies.Region) != default)
+        {
+            _runner.Store.Set(entity, _schema.Ground, lies with { Region = null });
+        }
     }
 
     public void LandRide(in RuleRequest request)
@@ -256,6 +279,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
             LetGo(entity);
         }
         _runner.Store.Link(entity, _schema.RidesOn, platform);
+        MarkPlace(entity);
         AskToTell(entity, new(platform, PlatformFrame.Of(_runner.Volumes.VolumeOf(platform)), IsOver: false, HasArrived: false));
     }
 
@@ -292,7 +316,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
             && bounds.Max.Z - bounds.Min.Z <= deck.Shape.Size.Z;
     }
 
-    /// <summary>Where a rider comes to who is moved along the deck. There is no ground during a ride, so the edge ends the way.</summary>
+    /// <summary>Where a rider comes to who is thrown along the deck. The edge of its volume ends the way.</summary>
     public NavigationPlace MoveAlong(EntityId rider, EntityId platform, NavigationPlace place, Vector3 way)
     {
         Volume deck = _runner.Volumes.VolumeOf(platform);
@@ -316,7 +340,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
                 (after.X, after.Z) = (after.X * farthest / distance, after.Z * farthest / distance);
             }
         }
-        return new(frame.ToWorld(after));
+        return new(frame.ToWorld(after), place.Region);
     }
 
     internal static VolumeShape Turned(in VolumeShape shape, float facing) =>

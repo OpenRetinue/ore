@@ -68,7 +68,7 @@ internal sealed partial class GroundRunner
         {
             _runner.MovedFrom.TryAdd(entity, before.Position);
         }
-        _runner.Store.Set(entity, _schema.Place, place);
+        _runner.Store.Set(entity, _schema.Place, _runner.Platforms.OnDeckOf(entity, place));
         _runner.Store.Set(entity, _schema.Facing, facing);
         UpdateIndex(entity);
     }

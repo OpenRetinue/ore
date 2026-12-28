@@ -149,6 +149,7 @@ public sealed class RuleSchema
         RidesOn = states.AddLink("ore:rides-on", TargetRemoval.ClearLink);
         PlaceOnDeck = states.AddState("ore:place-on-deck", 1, RuleForms.Default.PlaceOnDeck);
         PlatformStep = states.AddState("ore:platform-step", 1, RuleForms.Default.PlatformStep);
+        DeckOfPlatform = states.AddState("ore:deck-of-platform", 1, RuleForms.Default.DeckOfPlatform);
         MovePlatform = new MovePlatformOperation(Volume, OnTheWay);
         Projectile = states.AddState("ore:projectile", 2, RuleForms.Default.ProjectileState);
         Struck = states.AddList("ore:struck", 1, RuleForms.Default.StruckBody);
@@ -299,6 +300,9 @@ public sealed class RuleSchema
 
     /// <summary>Of a platform that is on the way.</summary>
     internal StateKind<PlatformStep> PlatformStep { get; }
+
+    /// <summary>Of a platform that has stood at a stop with ground on its deck.</summary>
+    internal StateKind<DeckOfPlatform> DeckOfPlatform { get; }
 
     internal MovePlatformOperation MovePlatform { get; }
 

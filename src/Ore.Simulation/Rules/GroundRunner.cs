@@ -32,7 +32,8 @@ internal sealed partial class GroundRunner
         _closed = new ClosedWays(navigator, ground as SolidObstacles);
         _solidPieces = new SolidPieces(ground);
         Ground = ground;
-        Navigator = navigator is null ? null : new ProfiledNavigator(navigator, profiler);
+        _decks = navigator is null ? null : new GroundWithDecks(navigator, runner, schema);
+        Navigator = _decks is null ? null : new ProfiledNavigator(_decks, profiler);
         _avoidance = avoidance is null ? null : new ProfiledAvoidance(avoidance, profiler);
         _planner = Navigator is null ? null : new LocalPathPlanner(Navigator);
         AgentTypes = navigator is null ? [] : schema.Movement?.AddTo(navigator) ?? [];

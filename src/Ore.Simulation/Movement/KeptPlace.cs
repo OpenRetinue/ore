@@ -24,13 +24,19 @@ public readonly record struct KeptPlace
     /// <summary>A place on the deck of a platform.</summary>
     /// <param name="platform">The platform.</param>
     /// <param name="offset">Where it is on the deck, as <see cref="PlatformFrame.ToDeck"/> gives it.</param>
-    public KeptPlace(EntityId platform, Vector3 offset) => Place = new(offset, new NavigationRegion(Decks | platform.Value));
+    public KeptPlace(EntityId platform, Vector3 offset) => Place = new(offset, RegionOf(platform));
 
     /// <summary>The platform with which it goes, which may be gone, or the default for a place in the world.</summary>
-    public EntityId Platform => Place.Region is { } region && (region.Value & Decks) != 0 ? new(region.Value & ~Decks) : default;
+    public EntityId Platform => PlatformOf(Place.Region);
 
     // On a deck it is the offset, with the platform as its region.
     internal NavigationPlace Place { get; }
+
+    /// <summary>The region of all places on the deck of a platform.</summary>
+    internal static NavigationRegion RegionOf(EntityId platform) => new(Decks | platform.Value);
+
+    /// <summary>The platform on whose deck the places of a region are, or the default for ground of the world.</summary>
+    internal static EntityId PlatformOf(NavigationRegion? region) => region is { Value: >= Decks and ulong deck } ? new(deck & ~Decks) : default;
 }
 
 /// <summary>Writes a kept place as a <see cref="NavigationPlace"/>.</summary>

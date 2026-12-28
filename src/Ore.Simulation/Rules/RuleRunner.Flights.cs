@@ -338,7 +338,7 @@ internal sealed partial class RuleRunner
         {
             StateKind<AloftState> kind = _schema.Movement!.Aloft;
             AloftState state = Store.Get(use, kind);
-            Store.Set(use, kind, state with { Ground = state.Ground is { } ground ? new NavigationPlace(ground.Position + way) : null });
+            Store.Set(use, kind, state with { Ground = state.Ground is { } ground ? ground with { Position = ground.Position + way } : null });
         }
     }
 

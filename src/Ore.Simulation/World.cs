@@ -289,6 +289,7 @@ public sealed class World
         world._runner.MakeRoomFor(takenOff);
         world._runner.JudgeEverybodyLater();
         world._runner.OnGround.CompareBlocking();
+        world._runner.OnGround.MakeDecks();
         world._runner.OnGround.TakeGroundAsSeen();
         world._runner.ListBodyChanges(timePassed: false);
         world._runner.LookAtGround();
@@ -380,6 +381,7 @@ public sealed class World
         ThrowIfRunning();
         change();
         _runner.OnGround.NoteGroundChanges();
+        _runner.OnGround.MakeDecks();
     }
 
     /// <summary>Asks for something to leave the active world in the next step, as <see cref="LeaveWorld"/> says.</summary>

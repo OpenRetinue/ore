@@ -502,7 +502,7 @@ public sealed class LocalPathPlanner(INavigator navigator)
                 Vector2 second = Direction(corner, next);
                 Vector2 beside = Flat(corner) + (Vector2.Normalize(first + second) * CornerProbe);
                 if ((first + second).Length() >= 0.1f
-                    && !_navigator.CanStand(request.AgentType, new(new(beside.X, corner.Y, beside.Y)), 0))
+                    && !_navigator.CanStand(request.AgentType, new(new(beside.X, corner.Y, beside.Y), request.Place.Region), 0))
                 {
                     AddCorner(new(Flat(corner), 0, corner.Y)
                     {

@@ -268,21 +268,24 @@ public sealed class NavigationStopTests
         NavigationPlace left = new(new(-2, 0, 0.5f));
         NavigationPlace right = new(new(2, 0, 0.5f));
 
-        Assert.IsNull(navigator.MakeDeck(4));
-        Assert.IsTrue(navigator.MakeDeck(3)!.Value.Navigator.CanStand(walker, new(Vector3.Zero), 0), "a stop that lies on floor has a deck too");
+        Assert.IsNull(navigator.FindDeck(4));
+        Assert.IsTrue(MakeDeck(3).CanStand(walker, new(Vector3.Zero), 0), "a stop that lies on floor has a deck too");
         List<NavigationPlace>[] ways = [[], []];
         foreach ((ulong key, NavigationStop stop) in stops.Where(static stop => stop.Key < 3))
         {
-            DeckGround deck = navigator.MakeDeck(key)!.Value;
-            Assert.AreEqual((stop.Position, stop.YawRadians), (deck.Position, deck.YawRadians));
-            Assert.IsFalse(deck.Navigator.IsClear(walker, [left, right]), "the hole is in the way");
-            Assert.AreEqual(PathStatus.Found, deck.Navigator.FindPath(new() { AgentType = walker, Start = left, Goals = [right] }, ways[key - 1]).Status);
-            Assert.IsTrue(deck.Navigator.CanReach(walker, right, new(new(-2, 1.2f, -5.6f)), 0.1f), "the stairs lead up");
-            Assert.IsFalse(deck.Navigator.CanStand(walker, new(new(2, 0, 2)), 0), "the notch");
-            Assert.IsFalse(deck.Navigator.CanStand(walker, new(new(-2.8f, 0, 0)), 0), "the edge");
+            DeckGround found = navigator.FindDeck(key)!.Value;
+            Assert.AreEqual((stop.Position, stop.YawRadians), (found.Position, found.YawRadians));
+            INavigator deck = MakeDeck(key);
+            Assert.IsFalse(deck.IsClear(walker, [left, right]), "the hole is in the way");
+            Assert.AreEqual(PathStatus.Found, deck.FindPath(new() { AgentType = walker, Start = left, Goals = [right] }, ways[key - 1]).Status);
+            Assert.IsTrue(deck.CanReach(walker, right, new(new(-2, 1.2f, -5.6f)), 0.1f), "the stairs lead up");
+            Assert.IsFalse(deck.CanStand(walker, new(new(2, 0, 2)), 0), "the notch");
+            Assert.IsFalse(deck.CanStand(walker, new(new(-2.8f, 0, 0)), 0), "the edge");
         }
         Assert.IsGreaterThan(2, ways[0].Count);
         Assert.AreSequenceEqual(ways[0], ways[1]);
+
+        INavigator MakeDeck(ulong key) => navigator.MakeDeck(navigator.FindDeck(key)!.Value.Shape)!;
     }
 
     [TestMethod]
@@ -308,8 +311,9 @@ public sealed class NavigationStopTests
         DotRecastNavigator navigator = new(Build(new() { [1] = Stop("lift", new(20, 0, 0), width) }));
         int walker = navigator.AddAgentType(Walker);
 
-        Assert.AreEqual(hasGround, navigator.MakeDeck(1)?.Navigator.CanStand(walker, new(new(0.3f, 0, 0.3f)), 0) ?? false);
-        Assert.AreEqual(hasGround, navigator.MakeDeck(1) is not null);
+        DeckGround? deck = navigator.FindDeck(1);
+        Assert.AreEqual(hasGround, deck is not null);
+        Assert.AreEqual(hasGround, deck is { Shape: var shape } && navigator.MakeDeck(shape)!.CanStand(walker, new(new(0.3f, 0, 0.3f)), 0));
     }
 
     // 6 m by 6 m with a hole of 2 m in the middle, a corner of 2 m that is missing, and stairs up to a landing of 1.2 m.

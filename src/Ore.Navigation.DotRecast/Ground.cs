@@ -278,14 +278,25 @@ internal sealed class Ground
         return true;
     }
 
-    /// <summary>The deck of a stop, or null if none of its pieces has one.</summary>
-    public (NavigationMesh Mesh, Vector3 Position, float YawRadians)? FindDeck(ulong stop)
+    public DeckGround? FindDeck(ulong stop)
     {
         foreach (NavigationMesh piece in _pieces.Values)
         {
-            if (piece.Decks.Find(stop) is { } deck)
+            if (piece.Decks.TryFind(stop, out DeckGround deck))
             {
                 return deck;
+            }
+        }
+        return null;
+    }
+
+    public NavigationMesh? FindMeshOfDeck(ulong shape)
+    {
+        foreach (NavigationMesh piece in _pieces.Values)
+        {
+            if (piece.Decks.GetMesh(shape) is { } mesh)
+            {
+                return mesh;
             }
         }
         return null;

@@ -46,6 +46,7 @@ namespace Ore.Simulation.Rules;
 [JsonSerializable(typeof(PlaceAround))]
 [JsonSerializable(typeof(SharedSearchSeen))]
 [JsonSerializable(typeof(PlaceOnDeck))]
+[JsonSerializable(typeof(DeckOfPlatform))]
 [JsonSerializable(typeof(PlatformStep))]
 [JsonSerializable(typeof(ProjectileState))]
 [JsonSerializable(typeof(RuleDuration))]

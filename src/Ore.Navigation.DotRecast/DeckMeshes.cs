@@ -13,15 +13,15 @@ internal sealed class DeckMeshes
     public static readonly DeckMeshes None = new([], []);
 
     private readonly Dictionary<ulong, NavigationMesh> _shapes;
-    private readonly Dictionary<ulong, DeckStop> _stops;
+    private readonly Dictionary<ulong, DeckGround> _stops;
 
-    private DeckMeshes(Dictionary<ulong, NavigationMesh> shapes, Dictionary<ulong, DeckStop> stops) => (_shapes, _stops) = (shapes, stops);
+    private DeckMeshes(Dictionary<ulong, NavigationMesh> shapes, Dictionary<ulong, DeckGround> stops) => (_shapes, _stops) = (shapes, stops);
 
     /// <summary>Builds the ground of all stops that can be a deck. One on which nobody can stand has none.</summary>
     public static DeckMeshes Build(IReadOnlyDictionary<ulong, NavigationStop> stops, NavigationMeshSettings settings, CancellationToken cancellationToken)
     {
         Dictionary<ulong, NavigationMesh> shapes = [];
-        Dictionary<ulong, DeckStop> found = [];
+        Dictionary<ulong, DeckGround> found = [];
         HashSet<ulong> withoutGround = [];
         foreach ((ulong key, NavigationStop stop) in stops.Where(static stop => stop.Value.HasRim).OrderBy(static stop => stop.Key))
         {
@@ -47,8 +47,9 @@ internal sealed class DeckMeshes
         return new(shapes, found);
     }
 
-    public (NavigationMesh Mesh, Vector3 Position, float YawRadians)? Find(ulong stop) =>
-        _stops.TryGetValue(stop, out DeckStop found) ? (_shapes[found.Shape], found.Position, found.YawRadians) : null;
+    public bool TryFind(ulong stop, out DeckGround deck) => _stops.TryGetValue(stop, out deck);
+
+    public NavigationMesh? GetMesh(ulong shape) => _shapes.GetValueOrDefault(shape);
 
     public void MakeReady()
     {
@@ -66,7 +67,7 @@ internal sealed class DeckMeshes
             writer.Write(shape);
             mesh.WriteGround(writer);
         }
-        KeyValuePair<ulong, DeckStop>[] stops = [.. _stops.OrderBy(static stop => stop.Key)];
+        KeyValuePair<ulong, DeckGround>[] stops = [.. _stops.OrderBy(static stop => stop.Key)];
         writer.WriteArray([.. stops.Select(static stop => stop.Key)]);
         writer.WriteArray([.. stops.Select(static stop => stop.Value)]);
     }
@@ -80,7 +81,7 @@ internal sealed class DeckMeshes
             shapes[reader.ReadUInt64()] = NavigationMesh.ReadDeck(reader, settings);
         }
         ulong[] keys = reader.ReadArray<ulong>();
-        DeckStop[] stops = reader.ReadArray<DeckStop>();
+        DeckGround[] stops = reader.ReadArray<DeckGround>();
         return keys.Length == stops.Length && Array.TrueForAll(stops, stop => shapes.ContainsKey(stop.Shape))
             ? new(shapes, keys.Zip(stops).ToDictionary(static pair => pair.First, static pair => pair.Second))
             : throw new InvalidDataException("The navigation mesh is damaged: a stop has a deck that does not exist.");
@@ -103,6 +104,4 @@ internal sealed class DeckMeshes
             }
         }
     }
-
-    private readonly record struct DeckStop(ulong Shape, Vector3 Position, float YawRadians);
 }

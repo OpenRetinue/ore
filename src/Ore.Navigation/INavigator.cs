@@ -231,12 +231,18 @@ public interface INavigator
     /// stops, is closed.</param>
     void SetClosed(ulong key, bool closed);
 
-    /// <summary>Makes the ground of the deck of a <see cref="NavigationStop"/> by itself, for whoever walks on it while its platform is on the way. It knows the kinds of walkers of this
-    /// navigator by the same numbers, and changes alone: what is closed on the one stays open on the other.</summary>
-    /// <remarks>Its ground was built ahead, so this takes little. It stays after the ground of the stop is taken away.</remarks>
+    /// <summary>Finds which ground the deck of a <see cref="NavigationStop"/> has by itself.</summary>
     /// <param name="key">The key of the stop, as in <see cref="SetClosed"/>.</param>
     /// <returns>The ground, or null if the stop is not loaded, has no rim, or nobody can stand on it. Null also in a navigator that has no decks.</returns>
-    DeckGround? MakeDeck(ulong key) => null;
+    DeckGround? FindDeck(ulong key) => null;
+
+    /// <summary>Makes the ground of a deck by itself, for whoever walks on it while its platform is on the way. It answers in the frame of the <see cref="NavigationStop"/>, ends a walker's
+    /// radius before the edge and joins nothing. It knows the kinds of walkers of this navigator by the same numbers, and changes alone: what is closed on the one stays open on the
+    /// other.</summary>
+    /// <remarks>Its ground was built ahead, so this takes little. It stays after the ground of the stops is taken away.</remarks>
+    /// <param name="shape">The <see cref="DeckGround.Shape"/>.</param>
+    /// <returns>The ground, or null if no stop with it is loaded.</returns>
+    INavigator? MakeDeck(ulong shape) => null;
 
     /// <summary>Names the ground on which a goal lies, so that those who go to the same ground can share a search. Ask between changes of the ground.</summary>
     /// <param name="agentType">The number of the kind of walker.</param>

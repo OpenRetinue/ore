@@ -21,7 +21,8 @@ internal sealed partial class GroundRunner
     // Whoever stands on the edge itself can be beside the volume by a rounding.
     private const float MetersOfEdge = 0.01f;
 
-    private readonly Dictionary<ulong, BoundingBox> _stopsOpened = [];
+    private readonly GroundWithDecks? _decks;
+    private readonly Dictionary<ulong, (EntityId Owner, BoundingBox Bounds)> _stopsOpened = [];
     private readonly List<BoundingBox> _stopsArrivedAt = [];
     private readonly List<(EntityId Entity, float Within)> _toSetDown = [];
     // After a load the stops are only found again.
@@ -33,19 +34,38 @@ internal sealed partial class GroundRunner
         {
             Volume volume = _runner.Volumes.VolumeOf(owner);
             BoundingBox stop = volume.Shape.GetBounds(volume.Position);
-            if (_knowsStops && !_stopsOpened.ContainsKey(key))
+            if (!_stopsOpened.ContainsKey(key))
             {
-                _stopsArrivedAt.Add(stop);
+                _decks?.NoteStop(key, owner);
+                if (_knowsStops)
+                {
+                    _stopsArrivedAt.Add(stop);
+                }
             }
-            _stopsOpened[key] = stop;
+            _stopsOpened[key] = (owner, stop);
         }
     }
+
+    /// <summary>Makes the ground of the decks that can be made now, between steps, after a load or once ground was added.</summary>
+    internal void MakeDecks()
+    {
+        foreach ((ulong key, (EntityId owner, _)) in _stopsOpened)
+        {
+            if (_runner.Store.Has(owner, _schema.Volume))
+            {
+                _decks?.NoteStop(key, owner);
+            }
+        }
+        _decks?.MakeDecks();
+    }
+
+    internal void ForgetDeck(EntityId platform) => _decks?.Forget(platform);
 
     // Asked while the ground is still open, so that whoever stands beside it without ground for another reason is left alone.
     private void FindOnClosingGround()
     {
         _knowsStops = true;
-        foreach ((ulong key, BoundingBox stop) in _stopsOpened)
+        foreach ((ulong key, (_, BoundingBox stop)) in _stopsOpened)
         {
             if (_toOpen.Contains(key))
             {

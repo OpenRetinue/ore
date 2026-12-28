@@ -37,7 +37,6 @@ public sealed class DotRecastNavigator : INavigator
     // How far a skip of the longest kind may go aside.
     private const float MaxStray = 0.03f;
     private const int MaxEdgesOfPolygon = 12;
-    private const int MaxGrounds = 4096;
 
     // In polygons. What can be reached is looked through as a whole if it is no more, and the ground near the goals otherwise.
     private const int SmallRoom = 128;
@@ -53,6 +52,10 @@ public sealed class DotRecastNavigator : INavigator
     private readonly List<NavigationPlace> _withHeights = [];
     private readonly Dictionary<(Vector3 Position, uint Layers, bool IncludesClosed), (long Polygon, RcVec3f Point)> _grounds = [];
     private long _groundsVersion = -1;
+
+    // Few walk on a deck at once.
+    private int MostGrounds { get; init; } = 4096;
+
     private readonly List<NearGoal> _nearGoals = [];
     private readonly List<long> _reachable = [];
 
@@ -587,15 +590,19 @@ public sealed class DotRecastNavigator : INavigator
     public void SetClosed(ulong key, bool closed) => _ground.SetClosed(key, closed);
 
     /// <inheritdoc />
-    public DeckGround? MakeDeck(ulong key)
+    public DeckGround? FindDeck(ulong key) => _ground.FindDeck(key);
+
+    /// <inheritdoc />
+    public INavigator? MakeDeck(ulong shape)
     {
-        if (_ground.FindDeck(key) is not { } deck)
+        if (_ground.FindMeshOfDeck(shape) is not { } mesh)
         {
             return null;
         }
-        DotRecastNavigator navigator = new(deck.Mesh);
-        navigator._agentTypes.AddRange(_agentTypes);
-        return new(navigator, deck.Position, deck.YawRadians);
+        DotRecastNavigator deck = new(mesh) { MostGrounds = 256 };
+        deck._agentTypes.AddRange(_agentTypes);
+        deck._grounds.EnsureCapacity(deck.MostGrounds);
+        return deck;
     }
 
     private static void CheckFinite(Vector3 position)
@@ -709,7 +716,7 @@ public sealed class DotRecastNavigator : INavigator
     private (long Polygon, RcVec3f Point) FindGround(Vector3 position, GroundFilter filter)
     {
         bool remembers = filter == _anyGround || filter == _standing;
-        if (_groundsVersion != _ground.Version || _grounds.Count >= MaxGrounds)
+        if (_groundsVersion != _ground.Version || _grounds.Count >= MostGrounds)
         {
             _grounds.Clear();
             _groundsVersion = _ground.Version;
@@ -723,7 +730,7 @@ public sealed class DotRecastNavigator : INavigator
         if (remembers)
         {
             // All of it at once, since a dictionary that doubles would do so in some later step.
-            _grounds.EnsureCapacity(MaxGrounds);
+            _grounds.EnsureCapacity(MostGrounds);
             _grounds[key] = (nearest.Polygon, nearest.Point);
         }
         return (nearest.Polygon, nearest.Point);

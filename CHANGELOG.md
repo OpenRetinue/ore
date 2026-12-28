@@ -10,13 +10,14 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `ore:keep-place` ends when a platform carries its owner or their leader.
 - Followers stay where they stand while a platform carries their leader, and until the leader walks on.
 - A navigator of a game may not give a `NavigationRegion` a number from 2^63 on.
+- Questions about the ground, such as `WorldView.CanWalkTo`, answer for the deck when they are about somebody who rides on a platform. The region of their place then stands for the deck.
 
 ### Added
 
 - `RideBegan` and `RideEnded` tell that a platform carries a body, and `KeptPlace` keeps a place on its deck.
 - An `ai:home` on the deck of a platform goes along when that carries its owner.
 - `WorldView.GetPlatformVelocity` tells how fast a platform carries somebody.
-- `INavigator.MakeDeck` gives the ground of the deck of a `NavigationStop` by itself.
+- `INavigator.FindDeck` and `INavigator.MakeDeck` give the ground of the deck of a `NavigationStop` by itself. A navigator that wraps another one passes both on.
 
 ### Fixed
 

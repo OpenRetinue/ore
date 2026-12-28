@@ -6,8 +6,8 @@ using System.Numerics;
 
 namespace Ore.Navigation;
 
-/// <summary>The ground of a deck by itself, for while its platform is on the way.</summary>
-/// <param name="Navigator">Answers questions about it in the frame of its <see cref="NavigationStop"/>. The ground ends a walker's radius before the edge, and joins nothing.</param>
-/// <param name="Position">Where the origin of that frame is while the deck is at the stop, in world coordinates.</param>
+/// <summary>Which ground the deck of a <see cref="NavigationStop"/> has by itself, and where it is.</summary>
+/// <param name="Shape">Names the ground for <see cref="INavigator.MakeDeck"/>. All stops with the same triangles have the same.</param>
+/// <param name="Position">Where the origin of its frame is while the deck is at the stop, in world coordinates.</param>
 /// <param name="YawRadians">How the frame is turned there, as in <see cref="NavigationStop"/>.</param>
-public readonly record struct DeckGround(INavigator Navigator, Vector3 Position, float YawRadians);
+public readonly record struct DeckGround(ulong Shape, Vector3 Position, float YawRadians);
