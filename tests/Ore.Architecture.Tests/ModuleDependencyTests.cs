@@ -5,11 +5,12 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Ore.Architecture.Tests;
 
 [TestClass]
-public sealed class ModuleDependencyTests
+public sealed partial class ModuleDependencyTests
 {
     private const string Host = "Ore.Godot";
 
@@ -63,6 +64,8 @@ public sealed class ModuleDependencyTests
         // A game gives the world an ILogger.
         ["Ore.Simulation"] = ["Microsoft.Extensions.Logging.Abstractions"],
     };
+
+    private static readonly string[] CodeFolders = ["src", "tests", "examples", "benchmarks", "tools"];
 
     private static readonly string SourceDirectory = FindSourceDirectory();
 
@@ -145,6 +148,24 @@ public sealed class ModuleDependencyTests
             .Select(script => Path.GetRelativePath(addon, script));
 
         Assert.IsEmpty(missing, $"Run godot --headless --import --path tests/Ore.Godot.Tests and commit the .uid files of: {string.Join(", ", missing)}");
+    }
+
+    [GeneratedRegex(@"^[A-Za-z0-9._-]+$")]
+    private static partial Regex PlainName();
+
+    [TestMethod]
+    public void EveryFileHasAPlainName()
+    {
+        string root = Path.GetDirectoryName(SourceDirectory)!;
+        HashSet<string> ignored = [.. File.ReadLines(Path.Combine(root, ".gitignore")).Where(static line => line.EndsWith('/')).Select(static line => line.TrimEnd('/'))];
+        string[][] files = [.. CodeFolders
+            .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(root, folder), "*", SearchOption.AllDirectories))
+            .Select(file => Path.GetRelativePath(root, file).Split(Path.DirectorySeparatorChar))
+            .Where(parts => !parts.Any(ignored.Contains))];
+
+        Assert.IsGreaterThan(500, files.Length, "The scan finds the files.");
+        string[] others = [.. files.Where(static parts => !parts.All(PlainName().IsMatch)).Select(static parts => string.Join('/', parts))];
+        Assert.IsEmpty(others, $"Only letters, digits, '.', '-' and '_' may be in a name: {string.Join(", ", others)}");
     }
 
     [TestMethod]

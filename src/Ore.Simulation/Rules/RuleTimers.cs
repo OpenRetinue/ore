@@ -42,3 +42,22 @@ internal abstract class RuleTimers
         };
     }
 }
+
+/// <inheritdoc/>
+internal sealed class RuleTimers<TTimer> : RuleTimers
+    where TTimer : struct, Enum
+{
+    private readonly TTimer[] _timers = Enum.GetValues<TTimer>();
+    private readonly string[] _names = Enum.GetNames<TTimer>();
+
+    public override IReadOnlyList<string> Names => _names;
+
+    public string? NameOf(TTimer timer)
+    {
+        int index = Array.IndexOf(_timers, timer);
+        return index < 0 ? null : _names[index];
+    }
+
+    public override void Tell(Rule rule, RuleContext context, int index, int times) =>
+        ((IReactToTimer<TTimer>)rule).ReactToTimer(context, _timers[index], times);
+}
