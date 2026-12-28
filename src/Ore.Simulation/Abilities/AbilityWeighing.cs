@@ -292,8 +292,8 @@ public sealed class AbilityWeighing : IDisposable
         {
             if (!Has(Known.Price))
             {
-                _price = SaysWhy && !IgnoresCooldown ? _abilities.CheckPrice(_world, _user, _ability)
-                    : _abilities.PriceAllows(_world, _user, _ability, IgnoresCooldown, out DefinitionId kind) ? null
+                _price = SaysWhy && !IgnoresCooldown ? _abilities.Prices.CheckPrice(_world, _user, _ability)
+                    : _abilities.Prices.PriceAllows(_world, _user, _ability, IgnoresCooldown, out DefinitionId kind) ? null
                     : PriceOfKind(kind);
             }
             return _price;
@@ -306,7 +306,7 @@ public sealed class AbilityWeighing : IDisposable
         {
             if (!Has(Known.IsEnoughThere))
             {
-                _isEnoughThere = _abilities.LimitOf(_world, _user, _ability) is { } limit && Abilities.CountLeft(_world, _user, _ability) >= limit;
+                _isEnoughThere = _abilities.Prices.LimitOf(_world, _user, _ability) is { } limit && Abilities.CountLeft(_world, _user, _ability) >= limit;
             }
             return _isEnoughThere;
         }

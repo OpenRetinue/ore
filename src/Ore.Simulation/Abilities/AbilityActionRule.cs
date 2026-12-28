@@ -192,7 +192,7 @@ internal sealed class AbilityActionRule : Rule<AbilityAction, AbilityActionState
 
     private void PaidAtStart(RuleContext rule, EffectTaken taken)
     {
-        _abilities.BeginCooldowns(rule, rule.Owner, Parameters(rule).Ability.Definition);
+        _abilities.Prices.BeginCooldowns(rule, rule.Owner, Parameters(rule).Ability.Definition);
         WindUp(rule);
     }
 

@@ -616,7 +616,7 @@ internal sealed partial class UseAbilityRule : Rule<UseAbility, AbilityOrderStat
         request
             .Then((Order: this, Ability: ability, Run: run), static (rule, _, state) =>
             {
-                state.Order._abilities.BeginCooldowns(rule, rule.Owner, state.Ability);
+                state.Order._abilities.Prices.BeginCooldowns(rule, rule.Owner, state.Ability);
                 SetState(rule, State(rule) with { HasPaid = true });
                 state.Order.Run(rule, state.Run);
             })

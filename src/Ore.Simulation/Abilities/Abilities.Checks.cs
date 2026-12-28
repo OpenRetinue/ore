@@ -32,7 +32,7 @@ public sealed partial class Abilities
             ?? (Leaves(leftOut, AbilityChecks.Item) ? null : CheckItem(world, user, ability, use.Item))
             ?? (Leaves(leftOut, AbilityChecks.Needs) ? null : kept is null ? CheckNeeds(world, user, ability, target, use.Harm) : kept.CheckNeeds(target))
             ?? (Leaves(leftOut, AbilityChecks.Needs) || !PlanOf(ability).NamesHeld || world.TryFindLiftedBy(user, out _) ? null : HoldsNobody)
-            ?? (Leaves(leftOut, AbilityChecks.Price) ? null : kept is null ? CheckPrice(world, user, ability) : kept.Price)
+            ?? (Leaves(leftOut, AbilityChecks.Price) ? null : kept is null ? Prices.CheckPrice(world, user, ability) : kept.Price)
             ?? (Leaves(leftOut, AbilityChecks.Missing) ? null : CheckMissing(world, user, ability, use.Item, target))
             ?? (Leaves(leftOut, AbilityChecks.Least) ? null : kept is null ? CheckLeast(world, user, ability, aim) : kept.CheckLeast(aim))
             ?? (Leaves(leftOut, AbilityChecks.Reach) ? null : CheckReach(world, user, ability, aim, use.HasSpareRange, use.Item))

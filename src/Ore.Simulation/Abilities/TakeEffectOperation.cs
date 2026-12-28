@@ -107,8 +107,8 @@ internal sealed class TakeEffectOperation(Abilities abilities) : Operation<TakeE
     {
         Intercepted? stepsIn = AskWhoStepsIn(request, rolls);
         return new(
-            request.Pays ? _abilities.FindCosts(rolls.World, request.User, request.Ability) : [],
-            request.Pays ? _abilities.FindTaken(rolls.World, request.User, request.Ability) : [],
+            request.Pays ? _abilities.Prices.FindCosts(rolls.World, request.User, request.Ability) : [],
+            request.Pays ? _abilities.Prices.FindTaken(rolls.World, request.User, request.Ability) : [],
             stepsIn is { } by ? new AbilityTarget(by.Guard) : request.Target, request.Pays, request.TurnsOff)
         {
             Struck = request.Struck,
