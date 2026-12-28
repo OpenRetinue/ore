@@ -49,7 +49,7 @@ public sealed partial class Abilities
         {
             for (int index = 0; index < plan.Do.Count; index++)
             {
-                plan.Do[index].FindGifts(scope, user, found);
+                plan.Do[index].Giving?.FindGifts(scope, user, found);
             }
             return offered;
         }

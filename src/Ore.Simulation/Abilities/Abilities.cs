@@ -363,7 +363,7 @@ public sealed partial class Abilities
         {
             for (int index = 0; index < plan.Do.Count; index++)
             {
-                if (plan.Do[index].FindsMissing(scope, target is not null))
+                if (plan.Do[index].Giving?.FindsMissing(scope, target is not null) == true)
                 {
                     return null;
                 }

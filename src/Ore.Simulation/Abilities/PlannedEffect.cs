@@ -5,8 +5,6 @@
 using System.Numerics;
 using Ore.Content;
 using Ore.Content.Formulas;
-using Ore.Navigation;
-using Ore.Physics;
 using Ore.Physics.Shapes;
 using Ore.Simulation.Actors;
 using Ore.Simulation.Combat;
@@ -23,19 +21,12 @@ namespace Ore.Simulation.Abilities;
 /// <summary>Something that an ability does, with its names found.</summary>
 internal sealed class PlannedEffect : IActionGiver
 {
-    private const double LeastMissing = 1e-6;
-
     internal const float FullCircle = 360;
 
     // In square metres.
     internal const float LeastWay = 1e-6f;
 
     private const float AngleSlack = 1e-5f;
-
-    private const string GiftStack = "given ";
-
-    // The shortest time in steps, so that a beat is never shorter than a step.
-    private const float ShortestTicks = 2;
 
     private static readonly IReadOnlyDictionary<string, float?> NoNumbers = new Dictionary<string, float?>();
 
@@ -45,11 +36,9 @@ internal sealed class PlannedEffect : IActionGiver
     private readonly PlannedAction? _action;
     private readonly int _index;
     private readonly bool _isInArea;
-    private readonly bool _keepsGift;
 
     // The chain or the delay around it, whose turns its numbers are kept for, or null.
     private readonly PlannedEffect? _around;
-    private (Amount What, Formula By)[]? _gives;
     private string[]? _whenRoles;
     private string[]? _roles;
 
@@ -72,6 +61,7 @@ internal sealed class PlannedEffect : IActionGiver
         Area = effect.Area is { } area ? new PlannedArea(abilities, ability, area, _index, this) : null;
         Chain = effect.Chain is { } chain ? new PlannedChain(abilities, ability, chain, _index, this) : null;
         Delay = effect.Delayed is { } delay ? new PlannedDelay(abilities, ability, delay, _index, this) : null;
+        Giving = effect.Gives is not null || effect.Harms is not null ? new PlannedGiving(abilities, ability, effect, _index, this) : null;
         _action = IsOwn ? null : new PlannedAction(
             effect, abilities.Names, abilities.Commands, abilities.Options.Levels, everybody: null, isInArea ? CommandPlaces.PointAndMiddle : CommandPlaces.Point, (CombatRules.Source, AbilityPlan.User));
         OnlyCommandsHeld = _action?.Command?.Roles.Contains(AbilityPlan.Held) == true && NameReader(AbilityPlan.Held) is null;
@@ -79,7 +69,6 @@ internal sealed class PlannedEffect : IActionGiver
         HasNumberOfPoint = Reads(AbilityPlan.Point);
         HasNumberOfItem = Reads(ItemInUse.RoleName);
         HasNumberOfHarm = Reads(AnsweredHarm.RoleName);
-        _keepsGift = (effect.Gives is not null || effect.Harms is not null) && !HasNumberOfHit && (Reads(AbilityPlan.User) || Reads(AbilityPlan.Maker));
         InnerReadTurn = Inner.Any(static one => one.Roles.Contains(ChainTurn.RoleName) || (one._effect.Area is not null && one.InnerReadTurn));
     }
 
@@ -87,6 +76,9 @@ internal sealed class PlannedEffect : IActionGiver
 
     /// <summary>Its shots, or null if it shoots nothing.</summary>
     public PlannedShooting? Shooting { get; }
+
+    /// <summary>What it gives, or does as harm over time, or null if it does neither.</summary>
+    public PlannedGiving? Giving { get; }
 
     /// <summary>Its area, or null if it has none.</summary>
     public PlannedArea? Area { get; }
@@ -191,8 +183,7 @@ internal sealed class PlannedEffect : IActionGiver
     private IEnumerable<(string Name, Formula? Formula)> Members => _effect.Strike is { } strike
         ? (strike.Harm ?? []).SelectMany(static part => new (string, Formula?)[] { ("least", part.Least), ("most", part.Most) })
             .Concat([("push", strike.Push), ("hitChance", strike.HitChance), ("criticalChance", strike.CriticalChance)])
-        : _effect.Harms is { } wound ? [("amount", wound.Amount), ("over", _effect.Over)]
-        : _effect.Gives is { } gives ? gives.Select(static one => (one.Key, (Formula?)one.Value)).Append(("over", _effect.Over))
+        : Giving is { } giving ? giving.Numbers
         :
         [
             ("count", _effect.Shoot?.Count), ("within", _effect.Shoot?.Within), ("most", _effect.Shoot?.Most), ("every", _effect.Shoot?.Every), ("limit", _effect.Shoot?.Limit),
@@ -227,17 +218,9 @@ internal sealed class PlannedEffect : IActionGiver
 
     public string? FindFault()
     {
-        if (_effect.Over is { } seconds && ((_effect.Gives is null && _effect.Harms is null) || (seconds.IsConstant && !IsTime(seconds.Evaluate(null)))))
+        if (PlannedGiving.FindFaultOfTime(_abilities, _effect) is { } fault)
         {
-            return "'over' is above 0 seconds, and goes with 'gives' and 'harms'.";
-        }
-        if (_effect.Again is { } again && (_effect.Over is null || (_effect.Harms is null ? again is not (SecondDose.Adds or SecondDose.Extends or SecondDose.Joins) : again is SecondDose.Extends or SecondDose.Joins)))
-        {
-            return "'again' is 'adds', 'extends' or 'joins', or with 'harms' anything but 'extends' and 'joins', and goes with 'over'.";
-        }
-        if (_effect.Over is not null && !_abilities.CanGiveOverTime())
-        {
-            return $"'over' needs {nameof(CombatRules.AddLifeEffects)}, which the game has not called.";
+            return fault;
         }
         if (_action is not null)
         {
@@ -248,12 +231,7 @@ internal sealed class PlannedEffect : IActionGiver
             : kinds > 1 || (_effect.To is not null && _effect.Gives is null && _effect.Harms is null) || _effect.Arguments.Count > 0
                 ? "An effect has one of 'strike', 'shoot', 'area', 'chain', 'delayed', 'harms', 'gives', 'releases', 'command', 'attach' and 'sets'."
             : _effect.Chance is { IsConstant: true } chance && chance.Evaluate(null) is not (>= 0 and <= 1) ? "'chance' is from 0 to 1."
-            : _effect.Gives is { } gives
-                ? gives.Keys.FirstOrDefault(name => !_abilities.Amounts.ContainsKey(name)) is { } amount ? $"The game has no amount '{amount}' for abilities."
-                    : gives.Count == 0 ? "It gives nothing."
-                    : _effect.To is null ? $"'gives' needs 'to', which is '{AbilityPlan.User}' or '{AbilityPlan.Target}'." : null
-            : _effect.Harms is not null
-                ? _effect.To is null || _effect.Over is null ? $"'harms' needs 'over', and 'to', which is '{AbilityPlan.User}' or '{AbilityPlan.Target}'." : null
+            : Giving is { } giving ? giving.FindFault()
             : _effect.Releases is { } circling
                 ? _isInArea || _around?._isInArea == true || _around?.Effect.Chain is not null ? "All that circle fly at one target, so 'releases' is neither in an 'area' nor in a 'chain'."
                     : !PlannedShooting.HasOrbits(_abilities.Find(circling))
@@ -368,13 +346,9 @@ internal sealed class PlannedEffect : IActionGiver
             }
             shooting.Split(rule, aim);
         }
-        else if (_effect.Harms is { } wound)
+        else if (Giving is { } giving)
         {
-            Wound(rule, wound, aim, scope, read);
-        }
-        else if (_effect.Gives is { } gives)
-        {
-            Give(rule, gives, aim, scope, read);
+            giving.Begin(rule, aim, scope, read);
         }
         else if (_effect.Releases is { } circling)
         {
@@ -404,8 +378,8 @@ internal sealed class PlannedEffect : IActionGiver
     {
     }
 
-    // Without somebody that it reads, such as the user who is gone or the target of a shot that hit nobody, it does not hold.
-    private bool WhenHolds(FactScope scope)
+    /// <summary>Whether its condition holds. Without somebody that it reads, such as the user who is gone or the target of a shot that hit nobody, it does not.</summary>
+    internal bool WhenHolds(FactScope scope)
     {
         foreach (string role in WhenRoles)
         {
@@ -442,151 +416,7 @@ internal sealed class PlannedEffect : IActionGiver
 
     private bool Reads(string role) => Formulas.Any(formula => _abilities.RolesIn(formula).Contains(role));
 
-    private void Give(RuleContext rule, IReadOnlyDictionary<string, Formula> gives, in EffectAim aim, FactScope scope, FactScope read)
-    {
-        KeptGift? kept = aim.Shot?.Gifts?[_index];
-        if (!scope.Has(_effect.To!) || (kept is null && !HasRoles(read)))
-        {
-            return;
-        }
-        EntityId to = scope[_effect.To!];
-        EntityId source = aim.MadeBy ?? (scope.Has(AbilityPlan.User) ? aim.User : default);
-        foreach ((string name, Formula by) in gives)
-        {
-            float given = kept?.By.GetValueOrDefault(name) ?? by.Evaluate(read);
-            if (_effect.Over is { } over)
-            {
-                aim.Item?.Await();
-                // What came before it in the list has arrived by then, and is no longer missing.
-                rule.Request(_abilities.NoteAmount, new AmountNoted(to, _abilities.Amounts[name]))
-                    .Then((Effect: this, aim.Item, Source: source, Given: (double)given, Seconds: kept?.Over ?? over.Evaluate(read)), static (rule, noted, gift) =>
-                        gift.Effect.GiveOverTime(rule, noted.Who, noted.Amount, gift.Given, gift.Seconds, gift.Source, gift.Item))
-                    .IfRefused(aim.Item, static (_, _, item) => item?.Hear(0, 0));
-            }
-            else if (_abilities.Amounts[name] is Life life)
-            {
-                Request<HealOutcome> heal = rule.Request(life.Heal, new Heal(to, Math.Max(0, given)) { Source = source, Ability = _ability.Id }).MayBeRefused();
-                if (aim.Item is { } used)
-                {
-                    used.Await();
-                    heal.Then(used, static (_, outcome, used) => used.Hear(outcome.LifeGained, outcome.Amount))
-                        .IfRefused(used, static (_, _, used) => used.Hear(0, 0));
-                }
-            }
-            else
-            {
-                Amount amount = _abilities.Amounts[name];
-                if (aim.Item is { } used)
-                {
-                    used.Await();
-                    rule.Request(_abilities.NoteAmount, new AmountNoted(to, amount))
-                        .Then(used, static (rule, noted, used) => used.Before = rule.World.Get(noted.Who, noted.Amount)).MayBeRefused();
-                    rule.ChangeAmount(new(to, amount, given) { Source = source })
-                        .Then((Item: used, Who: to, Amount: amount), static (rule, change, to) => to.Item.Hear(rule.World.Get(to.Who, to.Amount) - to.Item.Before, change))
-                        .IfRefused(used, static (_, _, used) => used.Hear(0, 0));
-                }
-                else
-                {
-                    rule.ChangeAmount(new(to, amount, given) { Source = source }).MayBeRefused();
-                }
-            }
-        }
-    }
-
-    private void Wound(RuleContext rule, AbilityWound wound, in EffectAim aim, FactScope scope, FactScope read)
-    {
-        KeptGift? kept = aim.Shot?.Gifts?[_index];
-        if (!scope.Has(_effect.To!) || (kept is null && !HasRoles(read)))
-        {
-            return;
-        }
-        float amount = (kept?.By[KeptGift.Harm] ?? wound.Amount.Evaluate(read)) * aim.Share;
-        if (!(amount > 0))
-        {
-            return;
-        }
-        float seconds = kept?.Over ?? _effect.Over!.Evaluate(read);
-        if (!IsTime(seconds))
-        {
-            rule.ReportError($"'{_effect.Over}' of '{_ability.Id}' is {seconds} seconds, so it does no harm.");
-            return;
-        }
-        aim.Item?.UseAll();
-        EntityId source = aim.MadeBy ?? aim.Source ?? (scope.Has(AbilityPlan.User) ? aim.User : default);
-        rule.Attach(new Attach(scope[_effect.To!], DoseOf(wound, amount, MathF.Max(seconds, ShortestTicks / rule.World.TicksPerSecond))) { Source = source, Ability = _ability.Id }, out _)
-            .MayBeRefused();
-    }
-
-    // A parameter object, until rule parameters are structs.
-    [IgnoreAllocation]
-    private HarmOverTime DoseOf(AbilityWound wound, float sum, float seconds)
-    {
-        int beats = BeatsIn(seconds);
-        return new HarmOverTime(Formula.FromNumber(sum / beats))
-        {
-            Kind = wound.Kind,
-            Seconds = seconds,
-            // Never later than the end, or the last beat would be lost.
-            Every = MathF.BitDecrement(seconds / beats),
-            Again = _effect.Again ?? SecondDose.Adds,
-            Stack = wound.Stack,
-        };
-    }
-
     internal static bool IsTime(float seconds) => seconds > 0 && float.IsFinite(seconds);
-
-    private static int BeatsIn(float seconds) => (int)Math.Clamp(MathF.Round(seconds), 1, int.MaxValue);
-
-    // Of an item only the share is taken that is missing now, less what is still coming, so that a second potion gives no more than the rest.
-    private void GiveOverTime(RuleContext rule, EntityId to, Amount amount, double given, float seconds, EntityId source, ItemInUse? item)
-    {
-        WorldView world = rule.World;
-        double share = given > 0 ? 1 : 0;
-        if (share > 0 && !IsTime(seconds))
-        {
-            rule.ReportError($"'{_effect.Over}' of '{_ability.Id}' is {seconds} seconds, so it gives nothing.");
-            share = 0;
-        }
-        if (item is { IsByAmount: true } && share > 0)
-        {
-            int beats = BeatsIn(seconds);
-            double arriving = world.GetArriving(to, amount, given / beats, source) * beats;
-            share = arriving > 0 ? Math.Clamp(FindMissing(world, to, amount) / arriving, 0, 1) : 0;
-        }
-        if (share <= 0)
-        {
-            item?.Hear(0, 0);
-            return;
-        }
-        rule.Attach(new Attach(to, DoseOf(amount, given * share, MathF.Max(seconds * (float)share, ShortestTicks / world.TicksPerSecond))) { Source = source, Ability = _ability.Id }, out _)
-            .Then((Item: item, Share: share), static (_, _, taken) => taken.Item?.Hear(taken.Share, 1))
-            .IfRefused(item, static (_, _, item) => item?.Hear(0, 0));
-    }
-
-    private double FindMissing(WorldView world, EntityId who, Amount amount)
-    {
-        double most = world.GetMaximum(who, amount);
-        double missing = most - world.Get(who, amount) - (_effect.Over is null ? 0 : world.GetComing(who, amount));
-        // Numbers of formulas have single precision, so sums over time end a little beside the maximum.
-        return missing > most * LeastMissing ? missing : 0;
-    }
-
-    // A parameter object, until rule parameters are structs.
-    [IgnoreAllocation]
-    private HealOverTime DoseOf(Amount amount, double sum, float seconds)
-    {
-        int beats = BeatsIn(seconds);
-        return new HealOverTime(Formula.FromNumber((float)(sum / beats)))
-        {
-            What = amount is Life ? null : amount.State.Name,
-            Seconds = seconds,
-            // Never later than the end, or the last beat would be lost.
-            Every = MathF.BitDecrement(seconds / beats),
-            Again = _effect.Again ?? SecondDose.Adds,
-            // Apart from the rules of content, one of which would take its place.
-            Stack = GiftStack + amount.State.Name,
-        };
-    }
 
     /// <summary>Whether everybody is there whom it names or reads.</summary>
     internal bool HasRoles(FactScope scope)
@@ -600,61 +430,6 @@ internal sealed class PlannedEffect : IActionGiver
             }
         }
         return true;
-    }
-
-    private (Amount What, Formula By)[] Gives => _gives ??= [.. _effect.Gives?.Select(one => (_abilities.Amounts[one.Key], one.Value)) ?? []];
-
-    /// <summary>Adds what it would give now, see <see cref="Abilities.FindGifts(WorldView, EntityId, EntityId, List{ItemGift}, EntityId?)"/>.</summary>
-    public void FindGifts(FactScope scope, EntityId source, List<ItemGift> found)
-    {
-        if (_effect.Gives is null || !HasRoles(scope) || !WhenHolds(scope))
-        {
-            return;
-        }
-        WorldView world = scope.World;
-        EntityId to = scope[_effect.To!];
-        float seconds = _effect.Over?.Evaluate(scope) ?? 0;
-        if (_effect.Over is not null && !IsTime(seconds))
-        {
-            return;
-        }
-        foreach ((Amount amount, Formula by) in Gives)
-        {
-            double given = by.Evaluate(scope);
-            if (!world.Has(to, amount) || given == 0 || (given < 0 && (amount is Life || _effect.Over is not null)))
-            {
-                continue;
-            }
-            int beats = _effect.Over is null ? 1 : BeatsIn(seconds);
-            found.Add(new(to, amount, world.GetArriving(to, amount, given / beats, source) * beats, FindMissing(world, to, amount), seconds));
-        }
-    }
-
-    /// <summary>Whether it gives something that is missing, or may do so if there is no target yet.</summary>
-    public bool FindsMissing(FactScope scope, bool hasTarget)
-    {
-        if (_effect.Gives is null)
-        {
-            return false;
-        }
-        if (!HasRoles(scope))
-        {
-            return !hasTarget;
-        }
-        if (!WhenHolds(scope))
-        {
-            return false;
-        }
-        EntityId to = scope[_effect.To!];
-        foreach ((Amount amount, Formula by) in Gives)
-        {
-            if (scope.World.Has(to, amount) && by.Evaluate(scope) is var given
-                && (given > 0 ? FindMissing(scope.World, to, amount) > 0 : given < 0 && _effect.Over is null && scope.World.Get(to, amount) > 0))
-            {
-                return true;
-            }
-        }
-        return false;
     }
 
     private void Strike(RuleContext rule, AbilityStrike strike, in EffectAim aim, FactScope scope)
@@ -814,10 +589,10 @@ internal sealed class PlannedEffect : IActionGiver
                 shots ??= new KeptShots?[effects.Count];
                 shots[index] = later.Keep(plan, scope, user, isReaction, from);
             }
-            if (effect._keepsGift)
+            if (effect.Giving is { KeepsNumbers: true } giving)
             {
                 gifts ??= new KeptGift?[effects.Count];
-                gifts[index] = effect.KeepGift(scope);
+                gifts[index] = giving.Keep(scope);
             }
             if (effect._action?.Command is { HasFormulas: true } command)
             {
@@ -837,14 +612,6 @@ internal sealed class PlannedEffect : IActionGiver
             weapon = weapon == default ? effect.KeepWeapon(scope) : weapon;
         }
         return new(plan.Reference, user, isReaction, blows, areas ?? plan.NoAreasOf(effects), weapon, from) { Maker = scope.Has(AbilityPlan.Maker) ? scope[AbilityPlan.Maker] : null, Numbers = numbers, Chains = chains, Delays = delays, Shots = shots, Gifts = gifts, Counts = counts, Within = within };
-    }
-
-    private KeptGift KeepGift(FactScope scope)
-    {
-        Dictionary<string, float> by = _effect.Harms is { } wound
-            ? new(StringComparer.Ordinal) { [KeptGift.Harm] = wound.Amount.Evaluate(scope) }
-            : _effect.Gives!.ToDictionary(static one => one.Key, one => one.Value.Evaluate(scope), StringComparer.Ordinal);
-        return new(by, _effect.Over?.Evaluate(scope) ?? 0);
     }
 
     // Once for all turns if nothing in them reads which it is.
