@@ -1,8 +1,8 @@
-# ORE
+# Open Retinue Engine (ORE)
 
 [![License: MPL 2.0](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 
-ORE (Open Retinue Engine) is a reusable engine for party-based action RPGs, written in C# on .NET 10, with Godot 4.8 .NET as its first host.
+ORE is a reusable engine for party-based action RPGs, written in C# on .NET 10, with Godot 4.8 .NET as its first host.
 
 ORE is inspired by party-based RPGs such as Dungeon Siege II, Baldur's Gate 3 and Dragon Age: Origins. It contains none of their assets or data and is not affiliated with their owners.
 
