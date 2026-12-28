@@ -51,9 +51,6 @@ internal sealed class PlannedEffect : IActionGiver
     private readonly bool _keepsGift;
     private readonly bool _hasDelayed;
 
-    // In an area it is still the turn of what is around that.
-    private readonly bool _innerReadTurn;
-
     // The chain or the delay around it, whose turns its numbers are kept for, or null.
     private readonly PlannedEffect? _around;
     private (Amount What, Formula By)[]? _gives;
@@ -77,6 +74,7 @@ internal sealed class PlannedEffect : IActionGiver
             : effect.Delayed is { } delayed ? [.. delayed.Do.Select(one => new PlannedEffect(abilities, ability, one, before, around: this))]
             : [.. effect.Area?.Do.Select(one => new PlannedEffect(abilities, ability, one, before, isInArea: true, around)) ?? effect.Shoot?.OnHit.Select(one => new PlannedEffect(abilities, ability, one, before)) ?? []];
         Chain = effect.Chain is { } chain ? new PlannedChain(abilities, ability, chain, _index, this) : null;
+        Delay = effect.Delayed is { } delay ? new PlannedDelay(abilities, ability, delay, _index, this) : null;
         _action = IsOwn ? null : new PlannedAction(
             effect, abilities.Names, abilities.Commands, abilities.Options.Levels, everybody: null, isInArea ? CommandPlaces.PointAndMiddle : CommandPlaces.Point, (CombatRules.Source, AbilityPlan.User));
         OnlyCommandsHeld = _action?.Command?.Roles.Contains(AbilityPlan.Held) == true && NameReader(AbilityPlan.Held) is null;
@@ -85,21 +83,20 @@ internal sealed class PlannedEffect : IActionGiver
         HasNumberOfItem = Reads(ItemInUse.RoleName);
         HasNumberOfHarm = Reads(AnsweredHarm.RoleName);
         _keepsGift = (effect.Gives is not null || effect.Harms is not null) && !HasNumberOfHit && (Reads(AbilityPlan.User) || Reads(AbilityPlan.Maker));
-        NeedsShooter = effect.Delayed is not null && Inner.All(static one => one.Shooting is not null);
         _hasDelayed = effect.Area is not null && Inner.Any(static one => one._effect.Delayed is not null || one._hasDelayed);
-        _innerReadTurn = Inner.Any(static one => one.Roles.Contains(ChainTurn.RoleName) || (one._effect.Area is not null && one._innerReadTurn));
+        InnerReadTurn = Inner.Any(static one => one.Roles.Contains(ChainTurn.RoleName) || (one._effect.Area is not null && one.InnerReadTurn));
     }
 
     public AbilityEffect Effect => _effect;
-
-    /// <summary>Whether a delay does nothing but shoot, so that nothing comes without somebody who shoots.</summary>
-    public bool NeedsShooter { get; }
 
     /// <summary>Its shots, or null if it shoots nothing.</summary>
     public PlannedShooting? Shooting { get; }
 
     /// <summary>Its chain, or null if it is none.</summary>
     public PlannedChain? Chain { get; }
+
+    /// <summary>What it does later, or null if it does all now.</summary>
+    public PlannedDelay? Delay { get; }
 
     /// <summary>Whether it is done in a call of its own, since it reads what an effect before it, or what others did about that, may have changed.</summary>
     public bool WaitsForItsTurn { get; private set; }
@@ -145,6 +142,9 @@ internal sealed class PlannedEffect : IActionGiver
 
     /// <summary>What an area does for each, a chain at each turn, a delay each time, or a shot that leaves where another ended, where it ends.</summary>
     public IReadOnlyList<PlannedEffect> Inner { get; }
+
+    /// <summary>Whether one of <see cref="Inner"/> reads which turn it is. In an area it is still the turn of what is around that.</summary>
+    public bool InnerReadTurn { get; }
 
     /// <summary>The roles that it reads or names, without those of <see cref="Inner"/>.</summary>
     public IEnumerable<string> Roles => _action?.Roles
@@ -200,7 +200,7 @@ internal sealed class PlannedEffect : IActionGiver
             ("sideways", _effect.Shoot?.Strays?.Sideways), ("upward", _effect.Shoot?.Strays?.Upward), ("chance", _effect.Shoot?.Strays?.Chance),
             ("sphere", _effect.Area?.Sphere), ("length", _effect.Area?.Length), ("width", _effect.Area?.Width), ("height", _effect.Area?.Height),
             .. Chain?.Numbers ?? [],
-            ("after", _effect.Delayed?.After), ("every", _effect.Delayed?.Every), ("times", _effect.Delayed?.Times), ("scatter", _effect.Delayed?.Scatter),
+            .. Delay?.Numbers ?? [],
         ];
 
     /// <summary>What of it reads a role, such as <c>'source.level' in 'when'</c>, or null if no formula does.</summary>
@@ -276,28 +276,9 @@ internal sealed class PlannedEffect : IActionGiver
                     : area.Angle is not (> 0 and <= 360) ? "'angle' is above 0 and up to 360 degrees."
                     : area.Speed is null || (area.Speed > 0 && float.IsFinite(area.Speed.Value)) ? null : "'speed' is above 0."
             : Chain is { } chain ? chain.FindFault(isNested: _isInArea || _around?.Chain is not null)
-            : _effect.Delayed is { } delay ? FindFault(delay)
+            : Delay is { } delay ? delay.FindFault(_around)
             : null;
     }
-
-    private string? FindFault(AbilityDelay delay) =>
-        _around is not null ? $"A 'delayed' is not in {(_around.Effect.Chain is not null ? "a 'chain'" : "another 'delayed'")}, also not in an 'area' there."
-            : delay.Do.Count == 0 ? "The 'delayed' does nothing."
-            : delay.After is null && delay.Every is null && delay.Telegraph is null ? "'delayed' needs 'after', or 'every' and 'times', or a 'telegraph'."
-            : delay.Every is null != delay.Times is null ? "'every' and 'times' of a 'delayed' go together."
-            : HasNumberOfItem || HasNumberOfHarm ? $"'after', 'every', 'times' and 'scatter' can read only the '{AbilityPlan.User}' and the '{AbilityPlan.Target}'."
-            : delay.After is { } after && Abilities.TryGetConstant(after, out float first) && !(first >= 0 && float.IsFinite(first)) ? "'after' is not below 0."
-            : delay.Every is { } every && Abilities.TryGetConstant(every, out float between) && !IsTime(between) ? "'every' of a 'delayed' is above 0."
-            : delay.Times is { } times && Abilities.TryGetConstant(times, out float count) && !(count >= 1 && count <= MostTimes)
-                ? $"'times' is from 1 to {MostTimes}{(_innerReadTurn ? $" where something in 'do' reads '{ChainTurn.Name}', since its numbers are kept for each time" : "")}."
-            : delay.Scatter is { } scatter && Abilities.TryGetConstant(scatter, out float far) && !(far > 0 && float.IsFinite(far)) ? "'scatter' is above 0 metres."
-            : delay.Telegraph is { Seconds: var stands } && !IsTime(stands) ? "The 'seconds' of a 'telegraph' are above 0."
-            : delay.Telegraph is { Create: var sign } && sign.Definition is not { Volume: not null, Body: null, Projectile: null, IsItem: false } ? $"'{sign.Id}' is no sign, since that has a 'volume' and neither a body nor a projectile, and is no item."
-            : delay.IsAtPlaces && Inner.Any(static one => one.NeedsTarget) ? "With 'scatter' or a 'telegraph' it happens at a place and has no target, so nothing in 'do' can need one."
-            : delay.IsAtPlaces && Inner.Any(static one => one._effect.Area?.Around == AreaMiddle.User) ? "With 'scatter' or a 'telegraph' it happens at a place, so an 'area' in it goes without 'around' of 'user'."
-            : delay.Until?.FirstOrDefault(static end => end is not (AbilityPlan.User or AbilityPlan.Target or AbilityPlan.Action)) is { } unknown
-                ? $"There is no end '{unknown}'. There are {AbilityPlan.User}, {AbilityPlan.Target} and {AbilityPlan.Action}."
-            : null;
 
     /// <summary>Does it when all before it in its list is done.</summary>
     /// <returns>The shots that are still to come, for <see cref="PlannedShooting.LooseNext"/>, or null if its turn comes later, when <see cref="AbilityActionRule.BeginShots"/> hears of them.</returns>
@@ -412,9 +393,9 @@ internal sealed class PlannedEffect : IActionGiver
         {
             chain.Begin(rule, aim, scope);
         }
-        else if (_effect.Delayed is not null)
+        else if (Delay is { } delay)
         {
-            BeginDelay(rule, aim, scope, read);
+            delay.Begin(rule, aim, scope, read);
         }
         else
         {
@@ -561,7 +542,7 @@ internal sealed class PlannedEffect : IActionGiver
         };
     }
 
-    private static bool IsTime(float seconds) => seconds > 0 && float.IsFinite(seconds);
+    internal static bool IsTime(float seconds) => seconds > 0 && float.IsFinite(seconds);
 
     private static int BeatsIn(float seconds) => (int)Math.Clamp(MathF.Round(seconds), 1, int.MaxValue);
 
@@ -616,8 +597,8 @@ internal sealed class PlannedEffect : IActionGiver
         };
     }
 
-    // Whether everybody is there whom it names or reads.
-    private bool HasRoles(FactScope scope)
+    /// <summary>Whether everybody is there whom it names or reads.</summary>
+    internal bool HasRoles(FactScope scope)
     {
         _roles ??= [.. Roles];
         foreach (string role in _roles)
@@ -822,10 +803,10 @@ internal sealed class PlannedEffect : IActionGiver
                 chains ??= new KeptChain?[effects.Count];
                 chains[index] = chain.Keep(plan, effects, scope, user, isReaction, from);
             }
-            if (effect._effect.Delayed is { } delay)
+            if (effect.Delay is { } delay)
             {
                 delays ??= new KeptDelay?[effects.Count];
-                delays[index] = effect.KeepDelay(delay, plan, effects, scope, user, isReaction, from);
+                delays[index] = delay.Keep(plan, effects, scope, user, isReaction, from);
             }
             if (effect.Shooting is { } split && effects == plan.Kept)
             {
@@ -875,28 +856,10 @@ internal sealed class PlannedEffect : IActionGiver
         return new(by, _effect.Over?.Evaluate(scope) ?? 0);
     }
 
-    private KeptDelay KeepDelay(AbilityDelay delay, AbilityPlan plan, IReadOnlyList<PlannedEffect> effects, FactScope scope, EntityId user, bool isReaction, Vector3 from)
-    {
-        DelayTimes? times = HasNumberOfTarget || HasNumberOfPoint ? null : TimesOf(delay, scope);
-        int most = times?.Count ?? (delay.Times is null ? 1 : MostTimes);
-        return new(times, KeepTurns(most, plan, effects, scope, user, isReaction, from));
-    }
-
-    private DelayTimes TimesOf(AbilityDelay delay, FactScope scope)
-    {
-        float every = delay.Every is { } between ? MathF.Max(NotBelowZero(between.Evaluate(scope)), 1f / scope.World.TicksPerSecond) : 0;
-        float count = delay.Times?.Evaluate(scope) ?? 1;
-        float after = delay.After is { } first ? NotBelowZero(first.Evaluate(scope)) : every;
-        float scatter = delay.Scatter is { } far ? NotBelowZero(far.Evaluate(scope)) : 0;
-        return new(MathF.Max(after, delay.Telegraph?.Seconds ?? 0), every, (int)Math.Clamp(MathF.Round(NotBelowZero(count)), 1, MostTimes), scatter);
-    }
-
-    private int MostTimes => _innerReadTurn ? AbilityDelay.MostTimesByTurn : AbilityDelay.MostTimes;
-
     // Once for all turns if nothing in them reads which it is.
     internal AbilityShot[] KeepTurns(int most, AbilityPlan plan, IReadOnlyList<PlannedEffect> effects, FactScope scope, EntityId user, bool isReaction, Vector3 from)
     {
-        var turns = new AbilityShot[_innerReadTurn ? most : 1];
+        var turns = new AbilityShot[InnerReadTurn ? most : 1];
         ILentRole? lent = scope.Lent;
         for (int index = 0; index < turns.Length; index++)
         {
@@ -1053,90 +1016,6 @@ internal sealed class PlannedEffect : IActionGiver
 
     internal static IReadOnlyList<RuleParameters> Carry(RuleContext rule, in EffectAim aim, Vector3 from) =>
         aim.Shot is null ? CombatRules.CarryBonuses(rule.World, aim.MadeBy ?? aim.User, from) : FindCarried(rule.World, rule.Owner, aim.User);
-
-    private void BeginDelay(RuleContext rule, in EffectAim aim, FactScope scope, FactScope read)
-    {
-        AbilityDelay delay = _effect.Delayed!;
-        if ((HasNumberOfTarget || HasNumberOfPoint) && !HasRoles(read))
-        {
-            return;
-        }
-        aim.Item?.UseAll();
-        Vector3 from = aim.Shot?.From ?? MiddleOf(rule.World, aim.User);
-        AbilityShot kept = KeepFor(aim, scope, from, out bool isOfHit);
-        DelayTimes times = kept.Delays![_index]!.Times ?? TimesOf(delay, read);
-        bool endsWithAction = delay.Until?.Contains(AbilityPlan.Action) == true;
-        if (endsWithAction)
-        {
-            // What came before it in the list can have ended the action.
-            if (!rule.World.Exists(rule.Id) || rule.World.GetParameters(rule.Id) is not AbilityAction action)
-            {
-                return;
-            }
-            times = times.Within(action.Lasts, rule.World.TicksPerSecond);
-            if (times.Count == 0)
-            {
-                return;
-            }
-        }
-        (Vector3 at, Vector3 aimed) = aim.Middle is not null && rule.World.TryGetAim(aim.Target, out TargetShape shape) ? (shape.Middle, shape.OnGround) : (aim.Point, aim.Aimed);
-        DelayedEffects delayed = new(
-            kept, _index, isOfHit, times, aim.Target, at, aimed, aim.From, aim.Source, aim.ShootsWith, aim.IsOfDeath, IsOnGround: aim.Target == default && aim.Shot is null,
-            IsForTheDead: aim.Middle is null ? _abilities.PlanOf(_ability).IsForTheDead : aim.IsOfDead, aim.Share);
-        rule.Create(new NewEntity { Rules = [delayed, .. Carry(rule, aim, from)] }, endsWithAction ? Lasts.WithRule : Lasts.ByItself);
-    }
-
-    /// <summary>Does what a delay does at one time.</summary>
-    /// <param name="rule">The rule of the delay.</param>
-    /// <param name="delayed">The delay.</param>
-    /// <param name="state">Which time it is, and where.</param>
-    /// <param name="target">To whom, or the default if they are gone or there never was one.</param>
-    public void TakeDelayed(RuleContext rule, DelayedEffects delayed, in DelayState state, EntityId target)
-    {
-        EffectAim aim = EffectAim.Of(delayed.Kept, target, state.At) with
-        {
-            From = delayed.From,
-            Aimed = state.Aimed,
-            Shot = delayed.Kept.Delays![_index]![state.Done].For(delayed.Kept.User),
-            Source = delayed.Source,
-            ShootsWith = delayed.ShootsWith,
-            Turn = state.Done,
-            IsOfDeath = delayed.IsOfDeath,
-            IsOnGround = delayed.IsOnGround || _effect.Delayed!.IsAtPlaces,
-            Share = delayed.Share,
-            Struck = target == default && delayed.Target != default && !_effect.Delayed!.IsAtPlaces ? new(delayed.Target, state.At, state.Aimed) : null,
-        };
-        for (int index = 0; index < Inner.Count; index++)
-        {
-            Inner[index].DoInTurn(rule, aim);
-        }
-    }
-
-    /// <summary>Creates the sign for one time of a delay, which has its effect as it ends.</summary>
-    /// <param name="rule">The rule of the delay, with which the sign goes.</param>
-    /// <param name="delayed">The delay.</param>
-    /// <param name="turn">Which time it is.</param>
-    /// <param name="place">Where it is going to happen, on the ground.</param>
-    /// <returns>In how many steps the sign ends.</returns>
-    public long Announce(RuleContext rule, DelayedEffects delayed, int turn, Vector3 place)
-    {
-        WorldView world = rule.World;
-        AbilityTelegraph telegraph = _effect.Delayed!.Telegraph!;
-        EntityId user = delayed.Kept.User;
-        // A shot flies in the step in which it leaves already.
-        int flight = 0;
-        foreach (PlannedEffect one in Inner)
-        {
-            flight = Math.Max(flight, (one.Shooting?.CountStepsFromAbove(world, user, place) ?? 0) - 1);
-        }
-        int steps = Math.Max((int)Math.Max(1, MathF.Round(telegraph.Seconds * world.TicksPerSecond)), flight);
-        Vector3 way = place - delayed.From;
-        NewEntity made = _abilities.Options.Entities.Make(telegraph.Create.Definition, new NavigationPlace(place), way.X == 0 && way.Z == 0 ? 0 : MathF.Atan2(way.X, way.Z));
-        made = world.Exists(user) ? _abilities.Change(world, user, made) : made;
-        Telegraphed sign = new(delayed, turn, place, (float)steps / world.TicksPerSecond, (float)(steps - flight) / world.TicksPerSecond);
-        rule.Create(made with { Rules = [.. made.Rules, sign, .. FindCarried(world, rule.Owner, user)] }, Lasts.WithRule);
-        return steps;
-    }
 
     /// <summary>How good somebody is, who is the target of the scope.</summary>
     internal static double Score(Formula[] prefers, FactScope scope)

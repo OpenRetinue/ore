@@ -39,7 +39,6 @@ Ore.Simulation.Abilities.ChainRule.ReactToTimer: query Contains
 Ore.Simulation.Abilities.ChainSetOffOperation.Apply: query ToArray
 Ore.Simulation.Abilities.DelayedRule.EndWithAction: query Contains
 Ore.Simulation.Abilities.DelayedRule.React: query Contains (2 times)
-Ore.Simulation.Abilities.DelayedRule.ReactToTimer: query All
 Ore.Simulation.Abilities.DelayedRule.ReactToWatched: query Contains
 Ore.Simulation.Abilities.KnownAbilitiesRule.React: query Contains
 Ore.Simulation.Abilities.LeftBehindRule.EndsWith: new <>z__ReadOnlySingleElementList`1

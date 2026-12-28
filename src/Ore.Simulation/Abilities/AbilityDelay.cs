@@ -139,7 +139,7 @@ internal sealed class DelayedRule(Abilities abilities)
     {
         DelayedEffects delayed = Parameters(rule);
         SetState(rule, new(0, delayed.At, delayed.Aimed, 0));
-        AbilityDelay delay = EffectOf(delayed).Effect.Delayed!;
+        AbilityDelay delay = PlannedOf(delayed).Definition;
         IReadOnlyList<string> until = delay.Until ?? [];
         if ((until.Contains(AbilityPlan.User) && !BeginsWith(rule, delayed.Kept.User, isForTheDead: false))
             || (until.Contains(AbilityPlan.Target) && delayed.Target != default && !BeginsWith(rule, delayed.Target, delayed.IsForTheDead)))
@@ -167,25 +167,25 @@ internal sealed class DelayedRule(Abilities abilities)
         DelayState state = FindTarget(rule.World, delayed, State(rule), out EntityId target);
         state = state with { Done = state.Done + 1 };
         SetState(rule, state);
-        PlannedEffect effect = EffectOf(delayed);
-        if (effect.Effect.Delayed!.IsAtPlaces && (!effect.NeedsShooter || _abilities.CanShoot(rule.World, delayed.Kept.User)))
+        PlannedDelay planned = PlannedOf(delayed);
+        if (planned.Definition.IsAtPlaces && (!planned.NeedsShooter || _abilities.CanShoot(rule.World, delayed.Kept.User)))
         {
             Vector3 place = FindPlace(rule, state.Aimed, delayed.Times.Scatter);
-            if (effect.Effect.Delayed.Telegraph is not null)
+            if (planned.Definition.Telegraph is not null)
             {
-                state = state with { SignsUntil = Math.Max(state.SignsUntil, rule.World.Tick + effect.Announce(rule, delayed, state.Done, place)) };
+                state = state with { SignsUntil = Math.Max(state.SignsUntil, rule.World.Tick + planned.Announce(rule, delayed, state.Done, place)) };
                 SetState(rule, state);
             }
             else
             {
-                effect.TakeDelayed(rule, delayed, state with { At = place, Aimed = place }, default);
+                planned.TakeTurn(rule, delayed, state with { At = place, Aimed = place }, default);
             }
         }
-        else if (!effect.Effect.Delayed.IsAtPlaces)
+        else if (!planned.Definition.IsAtPlaces)
         {
-            effect.TakeDelayed(rule, delayed, state, target);
+            planned.TakeTurn(rule, delayed, state, target);
         }
-        if (state.Done >= delayed.Times.Count || (target == default && delayed.Target != default && effect.Inner.All(static one => one.NeedsTarget && one.Shooting is null)))
+        if (state.Done >= delayed.Times.Count || (target == default && delayed.Target != default && planned.IsOnlyForTarget))
         {
             if (state.SignsUntil <= rule.World.Tick)
             {
@@ -209,7 +209,7 @@ internal sealed class DelayedRule(Abilities abilities)
     public void ReactToWatched(RuleContext rule, EntityId watched, in Left happened)
     {
         DelayedEffects delayed = Parameters(rule);
-        if (!happened.KeepsBonds && watched == delayed.Kept.User && EffectOf(delayed).Effect.Delayed!.Until!.Contains(AbilityPlan.User))
+        if (!happened.KeepsBonds && watched == delayed.Kept.User && PlannedOf(delayed).Definition.Until!.Contains(AbilityPlan.User))
         {
             rule.Remove(rule.Owner);
         }
@@ -243,7 +243,7 @@ internal sealed class DelayedRule(Abilities abilities)
         }
         target = _abilities.IsDead(world, who) == delayed.IsForTheDead ? who : default;
         // A sign is on the ground, where somebody on a jump comes down.
-        Vector3 bottom = EffectOf(delayed).Effect.Delayed!.IsAtPlaces && world.TryGetJump(who, out CurrentJump jump) ? jump.Landing.Position : shape.OnGround;
+        Vector3 bottom = PlannedOf(delayed).Definition.IsAtPlaces && world.TryGetJump(who, out CurrentJump jump) ? jump.Landing.Position : shape.OnGround;
         return state with { At = shape.Middle, Aimed = bottom };
     }
 
@@ -259,8 +259,8 @@ internal sealed class DelayedRule(Abilities abilities)
         return rule.World.TryMoveAlong(default, new(middle), middle + (new Vector3(sin, 0, cos) * distance), out NavigationPlace place) ? place.Position : middle;
     }
 
-    private PlannedEffect EffectOf(DelayedEffects delayed) => EffectOf(_abilities, delayed);
+    private PlannedDelay PlannedOf(DelayedEffects delayed) => PlannedOf(_abilities, delayed);
 
-    internal static PlannedEffect EffectOf(Abilities abilities, DelayedEffects delayed) =>
-        abilities.PlanOf(delayed.Kept.Ability.Definition).GetEffect(delayed.Effect, delayed.IsOfHit);
+    internal static PlannedDelay PlannedOf(Abilities abilities, DelayedEffects delayed) =>
+        abilities.PlanOf(delayed.Kept.Ability.Definition).GetEffect(delayed.Effect, delayed.IsOfHit).Delay!;
 }

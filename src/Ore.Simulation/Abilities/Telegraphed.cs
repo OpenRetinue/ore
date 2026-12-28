@@ -62,7 +62,7 @@ internal sealed class TelegraphedRule(Abilities abilities)
         }
         // As the rule that made it does, which never sleeps and takes it away in the end.
         rule.StartTimer(TelegraphTimer.Ends, sign.Seconds, countsWhileAsleep: true);
-        if (DelayedRule.EffectOf(_abilities, sign.Delayed).NeedsShooter)
+        if (DelayedRule.PlannedOf(_abilities, sign.Delayed).NeedsShooter)
         {
             rule.Watch(kept.User);
         }
@@ -122,6 +122,6 @@ internal sealed class TelegraphedRule(Abilities abilities)
     {
         SetState(rule, State(rule) with { HasLeft = true });
         Telegraphed sign = Parameters(rule);
-        DelayedRule.EffectOf(_abilities, sign.Delayed).TakeDelayed(rule, sign.Delayed, new(sign.Turn, sign.Place, sign.Place, 0), default);
+        DelayedRule.PlannedOf(_abilities, sign.Delayed).TakeTurn(rule, sign.Delayed, new(sign.Turn, sign.Place, sign.Place, 0), default);
     }
 }
