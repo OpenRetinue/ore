@@ -334,7 +334,7 @@ internal sealed partial class UseAbilityRule : Rule<UseAbility, AbilityOrderStat
         return _abilities.CheckInOrder(new(world, user, ability, target) { Item = item, HasSpareRange = !ability.IsImmediate }, leftOut);
     }
 
-    /// <summary>Whether it can begin now. If not, it is refused, or waits for its cooldown if it repeats.</summary>
+    /// <summary>Whether it can begin now. If not, it is refused, or waits for its cooldown or its price if it repeats.</summary>
     private bool CanStart(RuleContext rule, bool hasPaid, bool isInTheRun = false)
     {
         UseAbility order = Parameters(rule);
@@ -343,11 +343,38 @@ internal sealed partial class UseAbilityRule : Rule<UseAbility, AbilityOrderStat
         {
             rule.StartTimer(AbilityOrderTimer.Again, (float)why.Number!.Value);
         }
+        else if (why is not null && WaitsFor(rule, why))
+        {
+            WaitForPrice(rule, why);
+        }
         else if (why is not null)
         {
             Refuse(rule, why);
         }
         return why is null;
+    }
+
+    private bool WaitsFor(RuleContext rule, Refusal why) =>
+        Parameters(rule).WaitsForPrice && UseOrders.IsShort(why) && _abilities.Orders.Repeats(rule.World, rule.Id, Parameters(rule));
+
+    private void WaitForPrice(RuleContext rule, Refusal why)
+    {
+        // It may be long until they can pay, so whatever comes after it does not wait for that.
+        if (HasNext(rule))
+        {
+            if (State(rule).Uses > 0)
+            {
+                rule.End();
+            }
+            else
+            {
+                Refuse(rule, why);
+            }
+            return;
+        }
+        EndApproach(rule);
+        SetState(rule, State(rule) with { Step = AbilityOrderStep.GetsThere });
+        rule.StartTimer(AbilityOrderTimer.Again, _abilities.Options.PriceWaitSeconds);
     }
 
     private void GoOn(RuleContext rule, Refusal? why)
@@ -362,7 +389,7 @@ internal sealed partial class UseAbilityRule : Rule<UseAbility, AbilityOrderStat
         AbilityOrderState state = State(rule);
         bool repeats = _abilities.Orders.Repeats(rule.World, rule.Id, order) && !HasNext(rule);
         // What keeps the ability that took its place from its effect is no reason to give up the order.
-        bool triesAgain = why is null || (state.Replacing != default && repeats) || (why.Kind == AbilityReasons.TooFar && !HasNext(rule)) || why.Kind == AbilityReasons.NoSight
+        bool triesAgain = why is null || WaitsFor(rule, why) || (state.Replacing != default && repeats) || (why.Kind == AbilityReasons.TooFar && !HasNext(rule)) || why.Kind == AbilityReasons.NoSight
             || (why.Condition is { } hold && !_abilities.PlanOf(order.Ability.Definition).StoppedBy.Contains(hold));
         if ((state.HadEffect && !repeats) || (state.Uses > 0 && why?.Kind == AbilityReasons.TooFar && HasNext(rule)))
         {
@@ -623,7 +650,15 @@ internal sealed partial class UseAbilityRule : Rule<UseAbility, AbilityOrderStat
             .IfRefused(this, static (rule, why, order) =>
             {
                 // While it sleeps it only waits.
-                if (rule.Exists(rule.Id) && rule.World.IsAwake(rule.Id))
+                if (!rule.Exists(rule.Id) || !rule.World.IsAwake(rule.Id))
+                {
+                    return;
+                }
+                if (order.WaitsFor(rule, why))
+                {
+                    order.WaitForPrice(rule, why);
+                }
+                else
                 {
                     order.Refuse(rule, why);
                 }

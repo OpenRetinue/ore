@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Numerics;
+using Ore.Navigation;
 using Ore.Simulation.Abilities;
 using Ore.Simulation.Movement;
 using Ore.Simulation.Orders;
@@ -32,6 +34,49 @@ public sealed partial class AbilityTests
         Run(60);
         Assert.AreEqual(2, _told.Count(told => told == "used bolt"));
         Assert.AreEqual("refused bolt: abilities:too_expensive", _told[^1]);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void RepeatingThatWaitsForItsPriceGoesOnWithTheSameTargetOnceItCanBePaid(bool isLostInTheWindUp)
+    {
+        Start(enemyAt: 5, Bolt.Replace("\"marks\"", "\"repeats\": true, \"marks\"", StringComparison.Ordinal));
+        Give(new AbilityOrder(Find("bolt"), new(_enemy)) { WaitsForPrice = true });
+        if (isLostInTheWindUp)
+        {
+            RunUntil("used bolt");
+            _told.Clear();
+            RunUntil("started bolt");
+            _world.ChangeAmount(new(_user, _mana, -20));
+        }
+        Run(60);
+        int before = isLostInTheWindUp ? 0 : 2;
+        Assert.AreEqual(before, _told.Count(told => told == "used bolt"));
+        EntityId stun = _world.Attach(_user, new Holds("stunned"));
+        _world.PutBodies([new(_enemy, new NavigationPlace(new Vector3(15, 0, 0)))]);
+        Run(15);
+        _world.End(stun);
+        Run(15);
+        Assert.AreEqual(0, View.GetPlace(_user).Position.X, 0.01f);
+
+        _world.ChangeAmount(new(_user, _mana, 50));
+        Run(40);
+        Assert.IsGreaterThan(before, _told.Count(told => told == "used bolt"));
+        Assert.IsFalse(_told.Exists(told => told.StartsWith("refused", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public void WhateverComesAfterARepeatingOrderDoesNotWaitForItsPrice()
+    {
+        Start(enemyAt: 5, """ "id": "pray", "targets": "self", "costs": { "mana": 50 }, "windUp": 0.3, "repeats": true, "do": [{ "attach": { "rule": "note" }, "to": "user" }] """);
+        Give(new AbilityOrder(Find("pray"), new(_user)) { WaitsForPrice = true });
+        Run(20);
+        Assert.IsTrue(Has(_user, typeof(UseAbility)));
+        GiveWalk(-6, isAdded: true);
+        Run(60);
+        Assert.IsFalse(Has(_user, typeof(UseAbility)));
+        Assert.AreEqual(-6, View.GetPlace(_user).Position.X, 0.3f);
     }
 
     [TestMethod]

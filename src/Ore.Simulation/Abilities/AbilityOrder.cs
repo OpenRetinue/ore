@@ -26,6 +26,9 @@ public readonly record struct AbilityOrder(AbilityDefinition? Ability, AbilityTa
     /// <inheritdoc cref="UseAbility.InPlace"/>
     public bool InPlace { get; init; }
 
+    /// <inheritdoc cref="UseAbility.WaitsForPrice"/>
+    public bool WaitsForPrice { get; init; }
+
     /// <summary>Whether it is a step after the orders that they have from a player or the game, and not in place of them, see <see cref="Placing.AsStep"/>. Range, sight, costs, cooldown and
     /// what state the target is in are asked when its turn comes.</summary>
     public bool IsAdded { get; init; }
@@ -54,7 +57,7 @@ internal sealed class AbilityOrders(Abilities abilities) : OrderKind<AbilityOrde
     private Attach MakeStep(WorldView world, EntityId who, in AbilityOrder order) => new(who, MakeOrder(world, order) with { IsStep = true }) { Placing = Placing.AsStep };
 
     private Refusal? CheckAtOnce(WorldView world, EntityId who, in AbilityOrder order) =>
-        (CheckNow(world, who, order) is { } why ? why.Kind == AbilityReasons.CoolingDown ? abilities.Orders.UnlessItWaits(world, who, MakeOrder(world, order), why) : why : null)
+        (CheckNow(world, who, order) is { } why ? why.Kind == AbilityReasons.CoolingDown || (order.WaitsForPrice && UseOrders.IsShort(why)) ? abilities.Orders.UnlessItWaits(world, who, MakeOrder(world, order), why) : why : null)
         ?? (order.InPlace ? abilities.CheckReachInPlace(world, who, Find(world, order)!, order.Target, order.Set) : null);
 
     private Refusal? CheckNow(WorldView world, EntityId who, in AbilityOrder order) =>
@@ -62,7 +65,7 @@ internal sealed class AbilityOrders(Abilities abilities) : OrderKind<AbilityOrde
             : abilities.Check(world, who, order.Ability ?? throw new ArgumentException("It names neither an ability nor an item.", nameof(order)), order.Target, set: order.Set);
 
     private UseAbility MakeOrder(WorldView world, in AbilityOrder order) =>
-        Abilities.MakeOrder(Find(world, order)!, order.Target, order.IsOnce, order.Item, order.Set) with { InPlace = order.InPlace };
+        Abilities.MakeOrder(Find(world, order)!, order.Target, order.IsOnce, order.Item, order.Set) with { InPlace = order.InPlace, WaitsForPrice = order.WaitsForPrice };
 
     protected internal override Refusal? Give(World world, EntityId who, in AbilityOrder order, out EntityId started)
     {

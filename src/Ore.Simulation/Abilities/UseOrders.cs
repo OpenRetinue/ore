@@ -80,10 +80,10 @@ internal sealed class UseOrders(Abilities abilities)
         return orders.List.Find(order => world.GetParameters(order) is UseAbility use && use.Ability.Id == wanted.Ability.Id && use.Target == wanted.Target && use.Item == wanted.Item && use.InPlace == wanted.InPlace);
     }
 
-    /// <summary>Leaves out that an ability cools down if it repeats and the order only turns it to another target. It waits then as the order before did.</summary>
+    /// <summary>Leaves out that an ability cools down, or costs too much for an order that waits for that, if it repeats and the order only turns it to another target. It waits then as the order before did.</summary>
     public Refusal? UnlessItWaits(WorldView world, EntityId user, UseAbility order, Refusal? why)
     {
-        if (why?.Kind != AbilityReasons.CoolingDown || !order.Ability.Definition.Repeats || order.IsOnce)
+        if (why is null || !(why.Kind == AbilityReasons.CoolingDown || (order.WaitsForPrice && IsShort(why))) || !order.Ability.Definition.Repeats || order.IsOnce)
         {
             return why;
         }
@@ -92,6 +92,9 @@ internal sealed class UseOrders(Abilities abilities)
         return line.List.Count > 0 && world.GetParameters(line.List[0]) is UseAbility present && Repeats(world, line.List[0], present)
             && present.Ability.Id == order.Ability.Id && present.Item == order.Item && present.Target != order.Target ? null : why;
     }
+
+    /// <summary>Whether somebody was refused since they have too little of an amount.</summary>
+    public static bool IsShort(Refusal why) => why.Kind == AbilityReasons.TooExpensive || why.Kind == AbilityReasons.NotFull;
 
     /// <inheritdoc cref="Abilities.HasWaitingUse"/>
     [NoAllocation]

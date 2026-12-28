@@ -19,6 +19,9 @@ public readonly record struct BarOrder(BarAction Action, AbilityTarget Target)
     /// <inheritdoc cref="UseAbility.InPlace"/>
     public bool InPlace { get; init; }
 
+    /// <inheritdoc cref="UseAbility.WaitsForPrice"/>
+    public bool WaitsForPrice { get; init; }
+
     /// <inheritdoc cref="AbilityOrder.IsAdded"/>
     public bool IsAdded { get; init; }
 }
@@ -50,7 +53,7 @@ internal sealed class BarOrders(ActionBars bars, Abilities abilities) : OrderKin
     private AbilityOrder MakeOrder(WorldView world, EntityId who, in BarOrder order)
     {
         BarUse use = bars.FindUse(world, who, order.Action);
-        return new(use.Item == default ? use.Ability : null, order.Target) { Item = use.Item, IsOnce = order.IsOnce, Set = use.Set, InPlace = order.InPlace, IsAdded = order.IsAdded };
+        return new(use.Item == default ? use.Ability : null, order.Target) { Item = use.Item, IsOnce = order.IsOnce, Set = use.Set, InPlace = order.InPlace, WaitsForPrice = order.WaitsForPrice, IsAdded = order.IsAdded };
     }
 
     // Not what it stands for now, since that is asked anew each time.

@@ -52,6 +52,15 @@ Give the order in each frame while the button is held, with its `OrderPress`:
 
 All of one press is one line in the list. `IsRepeated` is false for its first refusal only, so a sound plays once. When a button is let go, name whoever was told when it was pressed, since somebody else may lead by then.
 
+## Abilities that repeat
+
+The order to use an ability with [`repeats`](../content/abilities.md) waits for its cooldown between two uses. If its user cannot pay for the next one, it ends as refused. With `WaitsForPrice` of `AbilityOrder` or `BarOrder` it waits for that too:
+
+- They stay where they stand, look again every `AbilityOptions.PriceWaitSeconds`, and go on with the same target once they can pay.
+- It waits for amounts, in `costs` and `spends`. Items that are used up and all other refusals end it, and so does whatever ends an order.
+- If another order is to come after it, it ends in place of waiting. An attack goes on before a [step](#one-after-the-other) until its target is dead, so there it waits, unless `OrderOptions.RepeatsBeforeAStep` is false.
+- A new order is refused if its user cannot pay, unless it only turns the same ability to another target.
+
 ## One after the other
 
 With `IsAdded` an order becomes a step after those that were given, and not in place of them: "walk to the ledge, freeze the ogre, drink".

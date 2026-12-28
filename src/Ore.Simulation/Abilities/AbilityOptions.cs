@@ -79,6 +79,9 @@ public sealed record AbilityOptions
     /// <summary>The least share of its cost and its cooldown that an ability keeps, whatever makes it cheaper.</summary>
     public double LeastShare { get; init; } = 0.2;
 
+    /// <summary>How long an order with <see cref="UseAbility.WaitsForPrice"/> waits until it looks again whether its user can pay, in seconds and above 0.</summary>
+    public float PriceWaitSeconds { get; init; } = 1;
+
     /// <summary>The folder of the abilities.</summary>
     public string Folder { get; init; } = "abilities";
 }

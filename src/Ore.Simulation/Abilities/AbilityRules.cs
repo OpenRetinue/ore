@@ -69,6 +69,10 @@ public static class AbilityRules
         {
             throw new ArgumentException("The reach settles, and a walk ends a use until, a share of the wind-up from 0 to 1.", nameof(options));
         }
+        if (!(options.PriceWaitSeconds > 0 && float.IsFinite(options.PriceWaitSeconds)))
+        {
+            throw new ArgumentException("An order waits for its price for more than 0 seconds.", nameof(options));
+        }
         Abilities? abilities = null;
         DefinitionCatalog<T> catalog = setup.Content.AddDefinitions<T>(options.Folder, optional: true, check: ability => abilities!.FindFaults(ability));
         abilities = new Abilities(options, setup.Facts, setup.Commands, Find)

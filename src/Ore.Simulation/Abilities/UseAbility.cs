@@ -43,6 +43,11 @@ public sealed record UseAbility(DefinitionReference<AbilityDefinition> Ability, 
     /// that a player orders waits for the present one at most, and ends the others.</summary>
     public bool RepeatsInFront { get; init; }
 
+    /// <summary>Whether it waits when its user has too little of an amount for the next use, if the ability repeats, and is not refused. They stay where they stand, look again every
+    /// <see cref="AbilityOptions.PriceWaitSeconds"/>, and go on with the same target once they can pay. It ends if another order is to come after it, but for those before which it repeats until its target is
+    /// dead. A new order is refused as without this, unless it only turns the ability to another target.</summary>
+    public bool WaitsForPrice { get; init; }
+
     /// <summary>Whether it was given as a step after others, see <see cref="AbilityOrder.IsAdded"/>. An immediate one waits in the line too then.</summary>
     public bool IsStep { get; init; }
 
