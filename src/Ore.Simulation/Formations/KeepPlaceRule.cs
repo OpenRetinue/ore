@@ -12,7 +12,7 @@ using Ore.Simulation.State;
 namespace Ore.Simulation.Formations;
 
 internal sealed class KeepPlaceRule(StackId line, ConditionKind moves, FormationOptions options)
-    : Rule<KeepPlace, OrderedWalk>, IReactTo<Attached>, IReactTo<Awoke>, IReactTo<WalkEnded>, IReactToTimer<FormationTimer>
+    : Rule<KeepPlace, OrderedWalk>, IReactTo<Attached>, IReactTo<Awoke>, IReactTo<WalkEnded>, IReactTo<RideBegan>, IReactToTimer<FormationTimer>
 {
     private static readonly Refusal OnTheirWay = new("they are on their way to their place") { Kind = new("ore:same-as-present") };
     private static readonly Refusal NoPlaceInFormation = new("they have no place in a formation") { Kind = new("ore:no-place") };
@@ -64,6 +64,15 @@ internal sealed class KeepPlaceRule(StackId line, ConditionKind moves, Formation
 
     public void ReactToTimer(RuleContext rule, FormationTimer timer, int times) => Go(rule, isNew: false);
 
+    // Nobody has moved, so nobody forms up, unless the leader walks on on the deck.
+    public void React(RuleContext rule, in RideBegan happened)
+    {
+        if (!rule.World.TryGetGroup(rule.Owner, out EntityId group) || !WalksOn(rule.World, rule.Owner) || !WalksOn(rule.World, rule.World.GetLeader(group)))
+        {
+            rule.End();
+        }
+    }
+
     public void React(RuleContext rule, in WalkEnded happened)
     {
         if (happened.Walk != State(rule).Walk.Target)
@@ -106,14 +115,18 @@ internal sealed class KeepPlaceRule(StackId line, ConditionKind moves, Formation
         return length;
     }
 
-    private static bool IsCarried(WorldView world, EntityId follower) =>
-        world.TryGetPlatform(follower, out _)
-        || (world.TryGetGroup(follower, out EntityId group) && world.TryGetPlatform(world.GetLeader(group), out _));
+    /// <summary>Whether somebody is on a walk that no ride holds up.</summary>
+    internal static bool WalksOn(WorldView world, EntityId who) => world.TryGetWalk(who, out CurrentWalk walk) && walk.WaitsFor == WalkWait.Nothing;
+
+    // A walk on a deck goes along with it.
+    private static Vector3 EndOf(WorldView world, EntityId follower, EntityId walk, Walk parameters) =>
+        (world.TryGetWalk(follower, out CurrentWalk present) && present.Walk == walk && present.Goal is { } goal ? goal : parameters.Goals[0]).Position;
 
     private void Go(RuleContext rule, bool isNew)
     {
         WorldView world = rule.World;
-        if (IsCarried(world, rule.Owner))
+        bool rides = world.TryGetPlatform(rule.Owner, out _);
+        if (world.TryGetGroup(rule.Owner, out EntityId group) ? !world.AreOnSameGround(rule.Owner, world.GetLeader(group)) : rides)
         {
             rule.End();
             return;
@@ -147,9 +160,15 @@ internal sealed class KeepPlaceRule(StackId line, ConditionKind moves, Formation
         }
         float speed = Parameters(rule).Speed * (_options.SpeedFactor?.Invoke(world, rule.Owner, Math.Max(0, behind)) ?? 1);
         if (present is not null
-            && Vector3.Distance(present.Goals[0].Position, place.Position) <= AtPlace
+            && Vector3.Distance(EndOf(world, rule.Owner, State(rule).Walk.Target, present), place.Position) <= AtPlace
             && Math.Abs(speed - present.Speed) <= LeastFaster * present.Speed)
         {
+            return;
+        }
+        // Such as to where they stood before a push, beside the ground of the deck. The walk would wait for the arrival.
+        if (rides && !world.CanWalkTo(rule.Owner, place, 0))
+        {
+            rule.End();
             return;
         }
         rule.Attach(

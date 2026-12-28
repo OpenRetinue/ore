@@ -89,6 +89,11 @@ public sealed partial class WorldView
         return isThere;
     }
 
+    /// <summary>Whether no platform keeps two apart: neither rides, or both ride on the deck of the same one and it has ground. Otherwise nobody walks from one to the other before the ride is
+    /// over.</summary>
+    [NoAllocation]
+    public bool AreOnSameGround(EntityId one, EntityId other) => _runner.Platforms.AreOnSameGround(one, other);
+
     /// <summary>Where a place that a rule remembers is now.</summary>
     /// <returns>Whether there is one, which is false if it was on a platform that is gone.</returns>
     /// <inheritdoc cref="GetVolume" path="/exception"/>
@@ -102,7 +107,7 @@ public sealed partial class WorldView
             return true;
         }
         bool isThere = IsVolume(platform);
-        place = isThere ? new(PlatformFrame.Of(GetVolume(platform)).ToWorld(kept.Place.Position)) : default;
+        place = isThere ? new(PlatformFrame.Of(GetVolume(platform)).ToWorld(kept.Place.Position), _runner.Platforms.RegionOf(platform)) : default;
         return isThere;
     }
 

@@ -50,6 +50,17 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
             ? new(platform, PlatformFrame.Of(deck).ToDeck(goal.Position))
             : new(KeptPlace.OffDecks(goal));
 
+    /// <summary>What marks the places on a platform while it is on the way and has ground, so that questions about them are about the deck.</summary>
+    public NavigationRegion? RegionOf(EntityId platform) => IsOnTheWay(platform) && _runner.Store.Has(platform, _schema.DeckOfPlatform) ? KeptPlace.RegionOf(platform) : null;
+
+    /// <summary>Whether no ride keeps two apart.</summary>
+    public bool AreOnSameGround(EntityId one, EntityId other)
+    {
+        TryGetPlatform(one, out EntityId below);
+        TryGetPlatform(other, out EntityId belowOther);
+        return below == belowOther && (below == default || _runner.OnGround.HasGroundOnDeck(below));
+    }
+
     public bool IsOnTheWay(EntityId platform) => _runner.Store.Has(platform, _schema.OnTheWay);
 
     /// <summary>How fast the deck moves below a rider, in metres per second.</summary>

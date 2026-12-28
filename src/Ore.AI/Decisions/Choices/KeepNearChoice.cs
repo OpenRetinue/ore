@@ -22,9 +22,9 @@ internal sealed class KeepNearChoice : Choice<KeepNear>
         {
             return DecisionContext.No("they belong nowhere");
         }
-        if (context.World.TryGetPlatform(context.Actor, out _) || (who != default && context.World.TryGetPlatform(who, out _)))
+        if (who != default && !context.World.AreOnSameGround(context.Actor, who))
         {
-            return DecisionContext.No("they or whom they follow ride on a platform");
+            return DecisionContext.No("a platform on the way keeps them apart");
         }
         NavigationPlace own = default;
         bool isInFormation = who != default
@@ -40,9 +40,11 @@ internal sealed class KeepNearChoice : Choice<KeepNear>
         // Whoever is on the way back goes all the way.
         return distance <= (context.LetsGo || context.Present is not null ? least : Math.Max(least, settings.Distance))
             ? DecisionContext.No(context.IsExplaining ? FarFrom(distance) : "they are near where they belong")
+            : context.World.TryGetPlatform(context.Actor, out _) && !context.World.CanWalkTo(context.Actor, place, isInFormation ? 0 : settings.Within)
+            ? DecisionContext.No("no way leads there while a platform carries them")
             : context.WaitsToSetOut && settings.SecondsPerRank is not null && context.Present is null && !context.LetsGo ? DecisionContext.No("it is not their turn to set out yet")
             : isInFormation ? DecisionContext.Order(KeepPlaceAt(settings), isRenewed: context.Present is not KeepPlace)
-            : context.Present is MoveTo present && LeadsThere(present, place, settings) ? DecisionContext.Order(present)
+            : context.Present is MoveTo present && LeadsThere(context, present, place, settings) ? DecisionContext.Order(present)
             : DecisionContext.Order(MoveTo(place, settings), isRenewed: true);
     }
 
@@ -53,11 +55,12 @@ internal sealed class KeepNearChoice : Choice<KeepNear>
         return world.TryGetWalk(who, out CurrentWalk walk) && world.IsAwake(walk.Walk) && world.TryGetEndOfPath(walk.Walk, out end);
     }
 
-    private static bool LeadsThere(MoveTo present, NavigationPlace place, KeepNear settings) =>
+    // On the deck of a platform the goal goes along.
+    private static bool LeadsThere(in DecisionContext context, MoveTo present, NavigationPlace place, KeepNear settings) =>
         present.Walk.Speed == settings.Speed
         && present.Walk.Range == settings.Within
         && present.Walk.Precedence == settings.Precedence
-        && Vector3.Distance(present.Walk.Goals[0].Position, place.Position) <= settings.Within;
+        && Vector3.Distance((context.World.TryGetWalk(context.Actor, out CurrentWalk walk) && walk.Goal is { } goal ? goal : present.Walk.Goals[0]).Position, place.Position) <= settings.Within;
 
     // Text only while decision notes are on.
     [IgnoreAllocation]

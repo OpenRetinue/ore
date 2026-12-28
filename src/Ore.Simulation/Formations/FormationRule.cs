@@ -57,7 +57,12 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
 
     public void React(RuleContext rule, in LeaderChanged happened) => Look(rule);
 
-    public void React(RuleContext rule, in FormationFaced happened) => Look(rule);
+    public void React(RuleContext rule, in FormationFaced happened)
+    {
+        FormationState state = State(rule);
+        SetState(rule, state with { TurnOfAsked = -Ground.Of(rule.World, state.Deck.Target).Facing });
+        Look(rule);
+    }
 
     public void ReactToWatched(RuleContext rule, EntityId watched, in WalkBegan happened)
     {
@@ -71,7 +76,7 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
         }
     }
 
-    // All stay where they stand, and those aboard go along.
+    // While the leader walks on on the deck, nothing changes for those aboard. Otherwise nobody has moved, so all stay where they stand.
     public void ReactToWatched(RuleContext rule, EntityId watched, in RideBegan happened)
     {
         if (State(rule).Leader.Target != watched)
@@ -86,21 +91,28 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
         {
             return;
         }
-        Follower[] standing = Allocate.Array<Follower>(followers.Count);
-        for (int index = 0; index < standing.Length; index++)
+        KeptPlace middle = default;
+        bool walksOn = state.IsWalking && KeepPlaceRule.WalksOn(world, watched) && happened.TryKeep(world, new(state.Middle), out middle);
+        if (!walksOn)
+        {
+            middle = world.Keep(world.GetPlaceOnGround(watched), deck);
+        }
+        Follower[] aboard = Allocate.Array<Follower>(followers.Count);
+        for (int index = 0; index < aboard.Length; index++)
         {
             Follower follower = followers[index];
             EntityId who = follower.Who.Target;
-            standing[index] = !world.TryGetPlaceOnGround(who, out NavigationPlace place) ? follower
-                : follower with { Place = world.TryGetPlatform(who, out EntityId on) && on == deck ? world.Keep(place, deck) : new(place) };
+            aboard[index] = (walksOn && world.AreOnSameGround(who, watched) && TryKeepLaid(world, follower, happened, out KeptPlace kept))
+                || world.TryKeepPlaceOf(who, out kept) ? follower with { Place = kept } : follower;
         }
         SetState(rule, state with
         {
             Deck = new(deck),
-            Middle = world.Keep(world.GetPlaceOnGround(watched), deck).Place.Position,
+            Middle = middle.Place.Position,
             Facing = state.Facing - happened.Frame.Facing,
-            IsWalking = false,
-            Followers = standing,
+            TurnOfAsked = state.TurnOfAsked - happened.Frame.Facing,
+            IsWalking = walksOn,
+            Followers = aboard,
             Trail = TrailOnDeck(world, state.Trail, happened),
         });
     }
@@ -118,6 +130,10 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
     }
 
     public void ReactToTimer(RuleContext rule, FormationTimer timer, int times) => Look(rule);
+
+    // The ground of a deck ends farther from its edge than at a stop.
+    private static bool TryKeepLaid(WorldView world, in Follower follower, in RideBegan ride, out KeptPlace kept) =>
+        ride.TryKeep(world, follower.Place.Place, out kept) && world.TryGetKeptPlace(kept, out NavigationPlace place) && world.CanWalkTo(follower.Who.Target, place, 0);
 
     // The formation in the world again after a ride, or none if the platform is gone.
     private static FormationState Ashore(WorldView world, in FormationState state)
@@ -137,15 +153,51 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
         {
             Follower follower = state.Followers[index];
             // Whoever did not ride from the beginning may stand elsewhere by now.
-            followers[index] = (follower.Place.Platform == deck && world.TryGetKeptPlace(follower.Place, out NavigationPlace place))
-                || world.TryGetPlaceOnGround(follower.Who.Target, out place) ? follower with { Place = new(place) } : follower;
+            followers[index] = follower.Place.Platform == deck ? follower with { Place = new(new NavigationPlace(frame.ToWorld(follower.Place.Place.Position))) }
+                : world.TryKeepPlaceOf(follower.Who.Target, out KeptPlace stands) ? follower with { Place = stands }
+                : follower;
         }
         Vector3[] trail = Allocate.Array<Vector3>(state.Trail!.Count);
         for (int index = 0; index < trail.Length; index++)
         {
             trail[index] = frame.ToWorld(state.Trail[index]);
         }
-        return state with { Deck = default, Middle = frame.ToWorld(state.Middle), Facing = state.Facing + frame.Facing, Followers = followers, Trail = trail };
+        return state with
+        {
+            Deck = default,
+            Middle = frame.ToWorld(state.Middle),
+            Facing = state.Facing + frame.Facing,
+            TurnOfAsked = state.TurnOfAsked + frame.Facing,
+            Followers = followers,
+            Trail = trail,
+        };
+    }
+
+    // While the leader rides, whoever is not on the same deck stays where they are, and so does whoever has come aboard or has left a deck until places are laid anew.
+    private static IReadOnlyList<Follower> WithThoseWhoCameOrLeft(WorldView world, IReadOnlyList<Follower> followers, EntityId deck)
+    {
+        Follower[]? changed = null;
+        for (int index = 0; index < followers.Count; index++)
+        {
+            Follower follower = followers[index];
+            EntityId who = follower.Who.Target;
+            EntityId keptOn = follower.Place.Platform;
+            world.TryGetPlatform(who, out EntityId ridesOn);
+            if (ridesOn == keptOn || (keptOn == default && deck == default) || !world.TryKeepPlaceOf(who, out KeptPlace stands))
+            {
+                continue;
+            }
+            if (changed is null)
+            {
+                changed = Allocate.Array<Follower>(followers.Count);
+                for (int other = 0; other < changed.Length; other++)
+                {
+                    changed[other] = followers[other];
+                }
+            }
+            changed[index] = follower with { Place = stands };
+        }
+        return changed ?? followers;
     }
 
     // The way of the leader since they came onto the deck.
@@ -187,52 +239,64 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
             SetState(rule, default);
             return;
         }
-        // Nobody forms up on the way.
-        if (world.TryGetPlatform(leader, out _))
+        bool rides = world.TryGetPlatform(leader, out EntityId deck);
+        state = rides ? state : Ashore(world, state);
+        bool isNew = state.Leader.Target != leader || state.Followers is null;
+        // Nobody forms up on a deck without ground. One that has just left is told of soon.
+        if (rides && (!world.AreOnSameGround(leader, leader) || (!isNew && state.Deck.Target != deck)))
         {
             return;
         }
-        state = Ashore(world, state);
+        var ground = Ground.Of(world, deck);
         NavigationPlace middle = world.GetPlaceOnGround(leader);
         Vector3 leaderAt = middle.Position;
-        bool isNew = state.Leader.Target != leader || state.Followers is null;
         if (isNew)
         {
             rule.Watch(leader);
         }
-        IReadOnlyList<Vector3> trail = Record(isNew ? null : state.Trail, leaderAt);
+        IReadOnlyList<Vector3> trail = Record(isNew ? null : state.Trail, ground.ToOwn(leaderAt));
         using RentedList<NavigationPlace> path = new();
-        if (world.TryGetWalk(leader, out CurrentWalk walk))
+        bool hasWalk = world.TryGetWalk(leader, out CurrentWalk walk);
+        if (hasWalk)
         {
             world.GetPathAhead(walk.Walk, path.List);
         }
         bool isWalking = path.List.Count > 0;
+        // A walk looks for its way anew as a ride begins and ends, and may lead where it did before.
+        if (!isNew && state.IsWalking && !isWalking && hasWalk && walk.WaitsFor == WalkWait.Nothing && world.IsAwake(walk.Walk))
+        {
+            SetState(rule, state with { Trail = trail });
+            return;
+        }
         middle = isWalking ? path.List[^1] : middle;
 
         using RentedList<EntityId> followers = new();
         FindFollowers(world, rule.Owner, leader, followers.List);
         // While the leader walks, the way counts.
-        float? faces = !isWalking && world.TryGet(rule.Owner, _facing, out float asked) ? asked : null;
-        bool isTurned = faces is { } direction && MathF.Abs(MathF.IEEERemainder(direction - state.Facing, MathF.Tau)) > Parameters(rule).StartAngle;
+        float turnOfAsked = state.Followers is not null && state.Deck.Target == deck ? state.TurnOfAsked : -ground.Facing;
+        float? faces = !isWalking && world.TryGet(rule.Owner, _facing, out float asked) ? asked + turnOfAsked + ground.Facing : null;
+        float laidFacing = state.Facing + ground.Facing;
+        Vector3 laidAround = ground.ToWorld(state.Middle);
+        bool isTurned = faces is { } direction && MathF.Abs(MathF.IEEERemainder(direction - laidFacing, MathF.Tau)) > Parameters(rule).StartAngle;
         bool isLaidAnew = isNew
             || isTurned
-            || GroundRunner.LengthAlongGround(middle.Position - state.Middle) > (isWalking ? LeastMoved : Parameters(rule).StartDistance);
+            || GroundRunner.LengthAlongGround(middle.Position - laidAround) > (isWalking ? LeastMoved : Parameters(rule).StartDistance);
         bool isShared = !isLaidAnew && AreFollowers(state.Followers!, followers.List);
         if (isShared && isWalking == state.IsWalking)
         {
-            SetState(rule, state with { Trail = trail });
+            SetState(rule, state with { Trail = trail, Followers = WithThoseWhoCameOrLeft(world, state.Followers!, deck) });
             return;
         }
-        float facing = isNew ? world.GetFacing(leader) : state.Facing;
+        float facing = isNew ? world.GetFacing(leader) : laidFacing;
         if (isLaidAnew)
         {
-            Vector3 from = isWalking ? BeginOfLastStretch(path.List, leaderAt) : isNew ? leaderAt : state.Middle;
+            Vector3 from = isWalking ? BeginOfLastStretch(path.List, leaderAt) : isNew ? leaderAt : laidAround;
             Vector3 stretch = middle.Position - from;
             facing = faces is { } towards ? towards : GroundRunner.LengthAlongGround(stretch) > LeastStretch ? MathF.Atan2(stretch.X, stretch.Z) : facing;
         }
         else
         {
-            middle = middle with { Position = state.Middle };
+            middle = middle with { Position = laidAround };
         }
         IReadOnlyList<FormationPlace> places = Parameters(rule).Places;
         int count = followers.List.Count;
@@ -248,10 +312,13 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
         else
         {
             Span<Vector3> members = count <= StackedMost ? stackalloc Vector3[StackedMost] : Allocate.Array<Vector3>(count);
-            members = members[..count];
-            for (int index = 0; index < count; index++)
+            int sharing = 0;
+            foreach (EntityId who in followers.List)
             {
-                members[index] = world.GetPlace(followers.List[index]).Position;
+                if (IsLaidFor(world, who, leader, rides))
+                {
+                    members[sharing++] = world.GetPlace(who).Position;
+                }
             }
             Span<Vector3> laying = places.Count <= StackedMost ? stackalloc Vector3[StackedMost] : Allocate.Array<Vector3>(places.Count);
             laying = laying[..places.Count];
@@ -259,7 +326,11 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
             {
                 laying[index] = places[index].GetPosition(middle.Position, facing);
             }
-            PlaceSharing.Share(members, laying, numbers);
+            PlaceSharing.Share(members[..sharing], laying, numbers[..sharing]);
+            for (int index = count - 1; sharing < count && index >= 0; index--)
+            {
+                numbers[index] = IsLaidFor(world, followers.List[index], leader, rides) ? numbers[--sharing] : places.Count;
+            }
         }
         int without = places.Count;
         float closest = float.PositiveInfinity;
@@ -278,6 +349,11 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
         {
             EntityId who = followers.List[index];
             int number = numbers[index];
+            if (!IsLaidFor(world, who, leader, rides))
+            {
+                laid[index] = new Follower(new WeakId(who), number, new(world.GetPlaceOnGround(who)));
+                continue;
+            }
             NavigationPlace place = middle;
             bool canStand = false;
             if (number < places.Count)
@@ -293,15 +369,13 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
             // Each farther back than the one before, or all would go to the same point.
             if (!canStand)
             {
-                trailPoints ??= trail as Vector3[] ?? [.. trail];
+                trailPoints ??= rides ? PointsInWorld(trail, ground) : trail as Vector3[] ?? [.. trail];
                 pathPoints ??= PointsOf(path.List);
-                place = new NavigationPlace(LeaderTrail.PointBehind(
-                    trailPoints,
-                    leaderAt,
-                    pathPoints,
-                    spacing * ((number < places.Count ? number : without++) + 1),
-                    out float missing));
-                if (missing > 0)
+                place = new NavigationPlace(
+                    LeaderTrail.PointBehind(trailPoints, leaderAt, pathPoints, spacing * ((number < places.Count ? number : without++) + 1), out float missing),
+                    middle.Region);
+                // The leader may have come aboard over the edge of the deck, where it has no ground on the way.
+                if (missing > 0 || (rides && !world.CanGetTo(who, ref place)))
                 {
                     isTrailTooShort = true;
                     laid[index] = new Follower(default, number, default);
@@ -315,8 +389,22 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
         {
             FormationPlaces.LayBeside(world, middle, facing, Math.Max(spacing, farthest), followers.List, laid);
         }
-        SetState(rule, new FormationState(new WeakId(leader), middle.Position, facing, isWalking, laid, trail));
+        for (int index = 0; rides && index < laid.Length; index++)
+        {
+            EntityId who = followers.List[index];
+            laid[index] = laid[index] with
+            {
+                Place = !IsLaidFor(world, who, leader, rides) && world.TryKeepPlaceOf(who, out KeptPlace stands) ? stands : world.Keep(laid[index].Place.Place, deck),
+            };
+        }
+        SetState(rule, new FormationState(new WeakId(leader), ground.ToOwn(middle.Position), facing - ground.Facing, isWalking, laid, trail)
+        {
+            Deck = new(deck),
+            TurnOfAsked = turnOfAsked,
+        });
     }
+
+    private static bool IsLaidFor(WorldView world, EntityId follower, EntityId leader, bool leaderRides) => !leaderRides || world.AreOnSameGround(follower, leader);
 
     private static void FindFollowers(WorldView world, EntityId group, EntityId leader, List<EntityId> followers)
     {
@@ -347,6 +435,16 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
             }
         }
         return true;
+    }
+
+    private static Vector3[] PointsInWorld(IReadOnlyList<Vector3> trail, in Ground ground)
+    {
+        Vector3[] points = Allocate.Array<Vector3>(trail.Count);
+        for (int index = 0; index < points.Length; index++)
+        {
+            points[index] = ground.ToWorld(trail[index]);
+        }
+        return points;
     }
 
     private static Vector3[] PointsOf(List<NavigationPlace> corners)
@@ -382,5 +480,17 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
             }
         }
         return points[..count].ToArray();
+    }
+
+    // Where the places are remembered: on the deck on which the leader rides, or in the world.
+    private readonly record struct Ground(EntityId Deck, PlatformFrame Frame)
+    {
+        public float Facing => Frame.Facing;
+
+        public static Ground Of(WorldView world, EntityId deck) => deck == default || !world.IsVolume(deck) ? default : new(deck, PlatformFrame.Of(world.GetVolume(deck)));
+
+        public Vector3 ToOwn(Vector3 point) => Deck == default ? point : Frame.ToDeck(point);
+
+        public Vector3 ToWorld(Vector3 point) => Deck == default ? point : Frame.ToWorld(point);
     }
 }

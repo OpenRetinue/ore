@@ -17,8 +17,11 @@ namespace Ore.Simulation.Formations;
 internal readonly record struct FormationState(
     WeakId Leader, Vector3 Middle, float Facing, bool IsWalking, IReadOnlyList<Follower>? Followers, IReadOnlyList<Vector3>? Trail)
 {
-    /// <summary>The platform on which the leader rides. The middle, the facing and the trail are then as on its deck, and the places are where the followers stand.</summary>
+    /// <summary>The platform on which the leader rides. The middle, the facing and the trail are then as on its deck.</summary>
     public WeakId Deck { get; init; }
+
+    /// <summary>What to add to the direction of <see cref="FaceFormation"/> to have it as the facing is, since it turns along with a deck.</summary>
+    public float TurnOfAsked { get; init; }
 }
 
 /// <param name="Who">The follower.</param>

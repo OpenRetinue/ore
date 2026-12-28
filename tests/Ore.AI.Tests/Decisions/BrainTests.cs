@@ -138,6 +138,7 @@ public sealed partial class BrainTests
         _brains.AddChoice("strike-weakest", new StrikeWeakestChoice(_life));
         rules.AddRule("fight", 1, new FightRule(this), FightForms.Default.Boolean);
         rules.AddRule("dance", 1, new DanceRule(this));
+        rules.AddRule("stops", 1, new StopsRule());
         rules.AddRule("threat-change", 1, new ThreatChangeRule(_awareness));
         setup.Facts.AddRole("source");
         setup.Facts.AddRole("target");

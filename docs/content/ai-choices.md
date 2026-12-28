@@ -26,7 +26,7 @@ Goes back to [where the actor belongs](ai-brain.md#where-an-actor-belongs): to i
 | `secondsPerRank` | seconds | none | Lets followers set out with their leader, each so much later than the one before. 0 is at once. |
 
 - The actor goes on until it is within 0.5 m of its place in a formation, or within `within` of its leader, ward or home. Whoever has let go of a target goes back at any `distance`.
-- It does nothing while a [platform](thing-platforms.md) carries the actor or whom they follow.
+- It does nothing while a [platform](thing-platforms.md) keeps the actor from there. On the same deck it works as elsewhere, if that has ground.
 - With `secondsPerRank`, `distance` counts from where the walk of the leader will end.
 - A list can have it twice: near the top with a large `distance` to break off a fight, and at the end with a small one to follow.
 - Without `secondsPerRank` a follower notices up to one `period` later that the leader has set out. Give it only to the last `ai:keep-near`, or the first one breaks off fights as the leader sets out. Each delay has a random part. A leader who is steered with a stick, or gets a new goal on the way, wakes nobody, and followers then notice at their next `period`.

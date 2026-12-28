@@ -9,6 +9,8 @@ using Ore.Navigation;
 using Ore.Navigation.DotRecast;
 using Ore.Physics.Shapes;
 using Ore.Simulation.Actors;
+using Ore.Simulation.Formations;
+using Ore.Simulation.Groups;
 using Ore.Simulation.Movement;
 using Ore.Simulation.Orders;
 using Ore.Simulation.Rules;
@@ -32,7 +34,11 @@ public sealed class DeckGroundTests
     private static readonly IReadOnlyList<NavigationMesh> Regions = NavigationMesh.BuildRegions(
         new Dictionary<string, NavigationGeometry> { ["low"] = Landing(-14, -3, Vector3.Zero, 0), ["high"] = Landing(33, 44, High, MathF.PI / 2) }, Settings);
 
+    // At a corner of the deck the second has their place in the hole, and the third beyond the edge.
+    private static readonly Formation Places = new([new FormationPlace(0, 1.2f), new FormationPlace(2, 1.2f), new FormationPlace(-2, 1.2f)]);
+
     private readonly RuleSchema _schema;
+    private readonly Operation<FaceFormation, FormationFaced> _face;
     private readonly Life _life;
     private World _world;
     private readonly EntityId _first;
@@ -61,6 +67,8 @@ public sealed class DeckGroundTests
             AgentTypes = [new() { Radius = 0.4f, Height = 1.8f, StandingLayers = 1, PathLayers = 1 }],
         });
         rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
+        rules.AddGroups(new GroupOptions());
+        _face = rules.AddFormations(new FormationOptions());
         rules.AddRule("opens", 1, new OpensRule());
         rules.AddRule("counts", 1, new CountsRule(this));
         _schema = rules.Build(new ContentReader());
@@ -359,6 +367,128 @@ public sealed class DeckGroundTests
         }
 
         AssertNear(new(-2, 0, -2), rider, _first);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true, DisplayName = "Loaded after each step")]
+    public void FollowersFormUpOnTheDeckBehindALeaderWhoWalksThere(bool isLoaded)
+    {
+        (_, EntityId leader, EntityId[] followers) = CreateParty(new(-2, 0, -2), new(-2, 0, -0.8f), new(-2, 0, 0.4f), new(-2, 0, 1.6f));
+        EntityId left = CreateBody(new(-8, 0, 0));
+        _world.Attach(left, new Member(GroupOf(leader)));
+        Step(1);
+        Follow(5, [.. followers, left], isLoaded, rides: true);
+        Assert.IsFalse(followers.Any(IsWalking));
+
+        Walk(leader, _first, new(2, 0, 2), speed: 4);
+        while (_step < RideSteps - 1)
+        {
+            Follow(1, [.. followers, left], isLoaded, rides: true);
+            Assert.IsFalse(IsWalking(left));
+            foreach (Vector3 offset in followers.Select(who => OffsetOf(who, _first)))
+            {
+                float farthest = Math.Max(MathF.Abs(offset.X), MathF.Abs(offset.Z));
+                Assert.IsInRange(1.3f, 2.6f, farthest, "between the hole and the edge");
+            }
+        }
+
+        AssertNear(new(2, 0, 2), leader, _first);
+        Vector3[] stand = [.. followers.Select(who => OffsetOf(who, _first))];
+        Assert.IsFalse(followers.Any(IsWalking));
+        foreach (EntityId follower in followers)
+        {
+            Assert.IsTrue(_world.View.TryGetFormationPlace(follower, out NavigationPlace place));
+            Assert.AreEqual(0, Vector3.Distance(place.Position, _world.View.GetPlace(follower).Position), 0.5f);
+            Assert.IsInRange(0.75f, 4, Vector3.Distance(new(2, 0, 2), OffsetOf(follower, _first)));
+        }
+        Follow(1, [.. followers, left], isLoaded, rides: true);
+        for (int step = 0; step < TicksPerSecond; step++)
+        {
+            Follow(1, [.. followers, left], isLoaded);
+            Assert.IsFalse(followers.Append(left).Any(IsWalking));
+        }
+        Assert.IsTrue(followers.Zip(stand).All(pair => Vector3.Distance(OffsetOf(pair.First, _first), pair.Second) < 1e-3f));
+    }
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "The leader stands")]
+    [DataRow(true, DisplayName = "The leader walks all the time")]
+    public void NeitherADepartureNorAnArrivalLaysAFormationAnewOrBeginsAWalk(bool walks)
+    {
+        (EntityId group, EntityId leader, EntityId[] followers) = CreateParty(new(-2, 0, -2), new(-2, 0, 0.4f), new(-2, 0, 1.6f), new(0, 0, 2));
+        foreach (EntityId follower in followers)
+        {
+            _world.Attach(follower, new Counts());
+        }
+        _world.Request(_face, new FaceFormation(group, 0));
+        if (walks)
+        {
+            Walk(leader, _first, new(2, 0, -2), speed: 0.6f);
+        }
+        Follow(10, followers);
+        Assert.IsTrue(followers.Any(IsWalking));
+        int begun = _walksBegun;
+        Vector3[] laid = PlacesOnDeck();
+
+        Follow(1, followers, rides: true);
+        Assert.AreEqual(walks, followers.Any(IsWalking));
+        Assert.AreEqual(begun, _walksBegun);
+        laid = walks ? laid : [.. followers.Select(who => OffsetOf(who, _first))];
+        for (int step = 0; step < RideSteps + 10; step++)
+        {
+            begun = _walksBegun;
+            Follow(1, followers, rides: _step < RideSteps);
+            Assert.IsTrue(_walksBegun == begun || (walks && step is > 5 and < RideSteps - 5), $"{step}");
+            Assert.IsTrue(PlacesOnDeck().Zip(laid).All(static pair => Vector3.Distance(pair.First, pair.Second) < 0.01f), $"{step}");
+        }
+
+        Assert.AreEqual(walks, IsWalking(leader));
+
+        Vector3[] PlacesOnDeck() => [.. followers.Select(who =>
+        {
+            Assert.IsTrue(_world.View.TryGetFormationPlace(who, out NavigationPlace place));
+            return _world.View.Keep(place, _first).Place.Position + Up;
+        })];
+    }
+
+    private (EntityId Group, EntityId Leader, EntityId[] Followers) CreateParty(params Vector3[] offsets)
+    {
+        EntityId group = _world.Create(new NewEntity { IsGroup = true, Rules = [Places] });
+        EntityId[] party = [.. offsets.Select(offset => CreateOn(_first, offset))];
+        foreach (EntityId who in party)
+        {
+            _world.Attach(who, new Member(group));
+        }
+        _world.Land();
+        return (group, party[0], party[1..]);
+    }
+
+    private EntityId GroupOf(EntityId who) => _world.View.TryGetGroup(who, out EntityId group) ? group : default;
+
+    private bool IsWalking(EntityId who) => _world.View.TryGetWalk(who, out _);
+
+    // Whoever is away from their place is sent there.
+    private void Follow(int steps, EntityId[] followers, bool isLoaded = false, bool rides = false)
+    {
+        for (int step = 0; step < steps; step++)
+        {
+            foreach (EntityId follower in followers)
+            {
+                if (_world.View.TryGetFormationPlace(follower, out NavigationPlace place) && Vector3.Distance(place.Position, _world.View.GetPlace(follower).Position) > 0.5f)
+                {
+                    _world.Attach(follower, new KeepPlace(5));
+                }
+            }
+            if (rides)
+            {
+                Ride(isLoaded);
+            }
+            else
+            {
+                Step(1);
+            }
+        }
     }
 
     private EntityId Walk(EntityId rider, EntityId platform, Vector3 offset, float speed = 3)

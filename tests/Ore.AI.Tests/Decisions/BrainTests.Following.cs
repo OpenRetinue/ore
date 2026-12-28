@@ -6,6 +6,7 @@ using System.Numerics;
 using Ore.AI.Decisions;
 using Ore.Content;
 using Ore.Content.Tests;
+using Ore.Navigation;
 using Ore.Navigation.DotRecast;
 using Ore.Physics.Shapes;
 using Ore.Simulation.Formations;
@@ -191,5 +192,66 @@ public sealed partial class BrainTests
             Volume deck = _world.View.GetVolume(platform);
             return [.. aboard.Select(who => new PlatformFrame(deck.Position, deck.Shape.Facing).ToDeck(PositionOf(who)))];
         }
+    }
+
+    [TestMethod]
+    [DataRow(true, DisplayName = "in a formation")]
+    [DataRow(false, DisplayName = "without a formation")]
+    public void WhoeverFollowsWalksAfterTheOtherOnTheDeckOfAPlatformOnTheWay(bool isInFormation)
+    {
+        NavigationStop stop = new()
+        {
+            Name = "stop",
+            Position = Vector3.Zero,
+            Vertices = [new(-5, 0, -5), new(-5, 0, 5), new(5, 0, 5), new(5, 0, -5)],
+            Triangles = [0, 1, 2, 0, 2, 3],
+        };
+        NavigationGeometry geometry = new()
+        {
+            Vertices = [new(-10, 0, -5), new(-10, 0, 5), new(-5, 0, 5), new(-5, 0, -5)],
+            Triangles = [0, 1, 2, 0, 2, 3],
+            TriangleLayers = [1u, 1u],
+            Stops = new Dictionary<ulong, NavigationStop> { [1] = stop },
+        };
+        _ground = NavigationMesh.Build(geometry, new NavigationMeshSettings());
+        Build(delay: null);
+        EntityId platform = _world.Create(new NewEntity { Volume = new Volume(VolumeShape.Box(new(10, 2.2f, 10)), new Vector3(0, 1, 0)), Rules = [new Stops()] });
+        _world.Step();
+        EntityId group = CreateGroup();
+        RuleParameters[] belongs = isInFormation ? [new Member(group)] : [];
+        EntityId leader = CreateAt(-4, 0, belongs);
+        EntityId follower = CreateAt(-4, isInFormation ? -2 : -1, [new Brain([new KeepNear(1, 4)]), .. isInFormation ? belongs : [new Guard(leader)]]);
+        Ride(10);
+        Assert.IsEmpty(_orders);
+
+        _world.Attach(leader, new MoveTo(new Walk(new NavigationPlace(Frame().ToWorld(new(4, -1, 3))), 3)));
+        Ride(80);
+
+        AssertOrders(isInFormation ? "KeepPlace" : "MoveTo", "none");
+        Assert.AreEqual(0, Vector3.Distance(new(4, -1, 3), Frame().ToDeck(PositionOf(leader))), 0.2f);
+        Assert.AreEqual(isInFormation ? 2 : 1, Vector3.Distance(PositionOf(leader), PositionOf(follower)), 0.6f);
+
+        void Ride(int steps)
+        {
+            for (int step = 0; step < steps; step++)
+            {
+                Volume deck = _world.View.GetVolume(platform);
+                _world.MovePlatform(new(platform, deck.Position + new Vector3(0.3f, 0.1f, 0), deck.Shape.Facing + 0.01f));
+                Run(1f / TicksPerSecond, follower);
+            }
+        }
+
+        PlatformFrame Frame()
+        {
+            Volume deck = _world.View.GetVolume(platform);
+            return new(deck.Position, deck.Shape.Facing);
+        }
+    }
+
+    private sealed record Stops : RuleParameters;
+
+    private sealed class StopsRule : Rule<Stops>, IOpenGround
+    {
+        public ulong? GetOpenGround(RuleAnswer rule) => rule.World.IsOnTheWay(rule.Owner) ? null : 1;
     }
 }

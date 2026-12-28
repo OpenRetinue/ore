@@ -115,16 +115,19 @@ internal sealed partial class GroundRunner
 
     private static KeptPlace InWorld(in KeptPlace onDeck, in PlatformFrame deck) => new(new NavigationPlace(deck.ToWorld(onDeck.Place.Position)));
 
+    /// <summary>Whether people can walk on the deck of a platform that is on the way.</summary>
+    public bool HasGroundOnDeck(EntityId platform) => _decks?.HasGround(platform) == true;
+
     /// <summary>Whether a way on the deck leads somebody to a goal, or nobody can say while no stop with its ground is loaded. A deck can have a hole or a notch.</summary>
     public bool MayWalkOnDeck(EntityId rider, EntityId platform, in NavigationPlace goal, float range) =>
-        _decks?.HasGround(platform) != true || CanWalkTo(rider, goal, range);
+        !HasGroundOnDeck(platform) || CanWalkTo(rider, goal, range);
 
     // A walk that leads off the deck waits, and so does everybody while no stop with the ground of the deck is loaded.
     private bool WalksOnDeck(EntityId use, EntityId body) =>
         IsWalk(use)
         && _runner.Store.Get(use, _schema.Movement!.Walk).Redirect is { } goal
         && goal.Place.Platform is var platform && platform != default
-        && _decks?.HasGround(platform) == true
+        && HasGroundOnDeck(platform)
         && _runner.Platforms.IsOnDeck(body);
 
     private bool TryGetDeck(in NavigationPlace place, out EntityId platform, out PlatformFrame deck)

@@ -73,11 +73,11 @@ A rule of a group. It gives the members places around their leader, and [`ai:kee
 - While the leader walks, the places lie where the walk will end. While they are steered, the places lie around them. They do not turn when the leader turns on the spot.
 - The members share the places so that they walk least. A formation does not know who carries a shield.
 - Whoever has no place, or cannot stand there, follows where the leader has walked.
-- While a [platform](thing-platforms.md) carries the leader, and until they walk on, the place of each follower is where they stood as it left.
+- On the deck of a [platform](thing-platforms.md) the places go along. Neither its departure nor its arrival lays them anew: while the leader stands, the place of each follower is where they stood as it left. If the leader walks on the deck, those who ride too get places there, and the others stay where they are. On a deck without ground all stay.
 
 ## `ore:keep-place`
 
-An order to go to the own place in the formation. `ai:keep-near` gives it, and it ends there. It follows the place when that is laid anew, and fails without a place or a way. It also ends when a platform carries its owner or the leader.
+An order to go to the own place in the formation. `ai:keep-near` gives it, and it ends there. It follows the place when that is laid anew, and fails without a place or a way. It also ends when a platform parts its owner from the leader, and when one leaves with both, unless both walk on on its deck.
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|

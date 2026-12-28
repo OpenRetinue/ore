@@ -13,7 +13,7 @@ namespace Ore.Simulation.Movement;
 /// <para>The ride begins with the first of these requests and lasts until one says <see cref="HasArrived"/>. Whoever stands or lies in the volume as it begins
 /// rides, also the dead and those who sleep, and so do items on the ground and volumes whose middle is in it and that are no wider. Whoever comes into it on the way rides from
 /// then on, and whoever leaves it no longer does. Riders keep their place on the deck and their facing to it. Of what they do only
-/// <see cref="Formations.KeepPlace"/> ends. A walk to a place on the deck goes on and any other waits, see <see cref="Walk"/>. A throw takes them no farther than to the edge.</para>
+/// <see cref="Formations.KeepPlace"/> can end. A walk to a place on the deck goes on and any other waits, see <see cref="Walk"/>. A throw takes them no farther than to the edge.</para>
 /// <para>Those who ride hear <see cref="RideBegan"/> and <see cref="RideEnded"/>. A rule that remembers places keeps them on the deck with these, as <see cref="KeptPlace"/>.</para></summary>
 /// <param name="Platform">The volume.</param>
 /// <param name="Position">Where the middle of its shape comes to be, in world coordinates.</param>
