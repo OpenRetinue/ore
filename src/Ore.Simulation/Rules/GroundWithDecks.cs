@@ -12,7 +12,7 @@ namespace Ore.Simulation.Rules;
 
 /// <summary>Asks the ground of a deck, in its own frame, about whoever rides on a platform, and the navigator of the game about everybody else. The region of the place where a question
 /// begins tells which one, so nobody who asks has to know of rides.</summary>
-internal sealed class GroundWithDecks(INavigator navigator, RuleRunner runner, RuleSchema schema) : INavigator
+internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner runner, RuleSchema schema) : INavigator
 {
     // Walkers keep away from the edge of a deck, and its ground ends there. Whoever stood nearer as the ride began finds onto it from this far.
     private const float MostMetersBeside = 1;
@@ -61,6 +61,7 @@ internal sealed class GroundWithDecks(INavigator navigator, RuleRunner runner, R
         if ((!_decks.TryGetValue(platform, out (ulong Shape, INavigator Ground) made) || made.Shape != shape) && _navigator.MakeDeck(shape) is { } ground)
         {
             _decks[platform] = (shape, ground);
+            CloseBoxesOn(platform, ground);
         }
     }
 
@@ -96,9 +97,9 @@ internal sealed class GroundWithDecks(INavigator navigator, RuleRunner runner, R
         return hasGround || isBeside;
     }
 
-    public long Revision => _navigator.Revision;
+    public long Revision => _navigator.Revision + _timesClosed;
 
-    public long Additions => _navigator.Additions;
+    public long Additions => _navigator.Additions + _timesOpened;
 
     public long CostChanges => _navigator.CostChanges;
 

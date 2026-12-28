@@ -55,6 +55,15 @@ public sealed class PlatformStopTests : IDisposable
              "platform": { "rule": "things:platform", "stops": { "up": { "at": [6, 6.05, -18] } } } } }]
         """;
 
+    // It begins at its second stop, with a crate and a barrel on it.
+    private const string Cellar = """
+        [{ "id": "hoist", "volume": { "shape": { "kind": "box", "size": [6, 2.1, 6], "facing": 0 }, "offset": [1, 0.95, 0] }, "at": [-20, 0, 5], "facing": 40, "rules": {
+             "platform": { "rule": "things:platform", "stops": { "up": { "at": [-20, 6, 9] } } }, "mechanism": { "rule": "things:mechanism", "positions": ["down", "up"], "seconds": 2.5, "startsAt": "up" } } },
+         { "id": "crate", "volume": { "shape": { "kind": "box", "size": [1, 1, 1], "facing": 0 }, "offset": [0, 0.5, 0] }, "at": [-20, 6, 9], "facing": 70, "rules": { "blocks": { "rule": "things:blocks", "sight": false } } },
+         { "id": "barrel1", "what": "barrel", "at": [-18, 6, 9] },
+         { "id": "barrel2", "what": "barrel", "at": [-10, 6, 9] }]
+        """;
+
     private static readonly NavigationPlace Below = new(new(-3, 0, 0));
     private static readonly NavigationPlace Above = new(new(7, 6, 4));
     private static readonly NavigationPlace DeckBelow = new(new(1.85f, 0, 0));
@@ -76,9 +85,11 @@ public sealed class PlatformStopTests : IDisposable
         GameSetup setup = new(new MemoryContentFiles
         {
             ["entities/all.json"] = $$"""
-                [{ "id": "deck", "volume": { "shape": { "kind": "box", "size": [3.5, 2.1, 3.5], "facing": 0 }, "offset": [0, 0.95, 0] }, "rules": { {{Rules}} } }]
+                [{ "id": "barrel", "body": { "radius": 0.4, "height": 1 }, "rules": { "blocks": { "rule": "things:blocks" } } },
+                 { "id": "deck", "volume": { "shape": { "kind": "box", "size": [3.5, 2.1, 3.5], "facing": 0 }, "offset": [0, 0.95, 0] }, "rules": { {{Rules}} } }]
                 """,
             ["levels/shaft.json"] = Content,
+            ["levels/cellar.json"] = Cellar,
             ["terrains/all.json"] = """[{ "id": "iron" }]""",
         });
         setup.AddTerrains();
@@ -262,6 +273,22 @@ public sealed class PlatformStopTests : IDisposable
         Assert.IsFalse(CanReachCrate(), "at the stop");
 
         bool CanReachCrate() => _navigator.CanReach(0, Above, new(_world.View.GetVolume(crate).Position with { Y = 6 }), 0.1f);
+    }
+
+    [TestMethod]
+    public void TheGroundOfADeckIsPreparedForWhatStandsOnItInTheLevel()
+    {
+        _navigator = new(MakeGround(_levels.FindStops("cellar")));
+        _world = new World(_schema, TicksPerSecond, seed: 1, navigator: _navigator) { ThrowsOnRuleError = true };
+        _levels.Create(_world, "cellar");
+        _world.Step();
+        Send("hoist", "down");
+        Step(RideSteps / 2);
+
+        INavigator deck = _navigator.MakeDeck(_navigator.FindDeck(Levels.KeyOfStop(new("hoist"), "down"))!.Value.Shape)!;
+        Assert.IsTrue(deck.SetObstacle(1, _world.Store.Get(Find("crate"), _schema.BoxOnDeck)));
+        Assert.IsTrue(deck.SetObstacle(2, _world.Store.Get(Find("barrel1"), _schema.BoxOnDeck)));
+        Assert.IsFalse(_world.Store.Has(Find("barrel2"), _schema.BoxOnDeck));
     }
 
     [TestMethod]

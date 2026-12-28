@@ -37,6 +37,9 @@ public sealed class DeckGroundTests
     // At a corner of the deck the second has their place in the hole, and the third beyond the edge.
     private static readonly Formation Places = new([new FormationPlace(0, 1.2f), new FormationPlace(2, 1.2f), new FormationPlace(-2, 1.2f)]);
 
+    // Nobody gets past it between the hole and the edge.
+    private static readonly Vector3 BoxSize = new(1.6f, 1, 1);
+
     private readonly RuleSchema _schema;
     private readonly Operation<FaceFormation, FormationFaced> _face;
     private readonly Life _life;
@@ -70,6 +73,7 @@ public sealed class DeckGroundTests
         rules.AddGroups(new GroupOptions());
         _face = rules.AddFormations(new FormationOptions());
         rules.AddRule("opens", 1, new OpensRule());
+        rules.AddRule("closes", 1, new ClosesRule());
         rules.AddRule("counts", 1, new CountsRule(this));
         _schema = rules.Build(new ContentReader());
         _world = new World(_schema, TicksPerSecond, seed: 1, navigator: MakeNavigator(Regions), avoidance: new DotRecastAvoidance(1f / TicksPerSecond)) { ThrowsOnRuleError = true };
@@ -262,6 +266,59 @@ public sealed class DeckGroundTests
         Step(2 * TicksPerSecond, rides: true);
 
         AssertNear(new(2, 0, -2), rider, _first);
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, true, DisplayName = "A volume, loaded after each step")]
+    public void AWayLeadsAroundABoxThatRidesAndThroughItsPlaceOnceItIsGone(bool isVolume, bool isLoaded)
+    {
+        EntityId rider = CreateOn(_first, new(-2, 0, -2));
+        EntityId box = CreateBox(new(-2, 0, 0), facing: 0, isVolume);
+        _world.Step();
+        Ride(isLoaded);
+
+        Assert.IsGreaterThan(1.3f, FarthestOnTheWayTo(new(-2, 0, 2)), "on the other side of the hole");
+        _world.Remove(box);
+        Ride(isLoaded);
+        Assert.IsLessThan(-1.3f, FarthestOnTheWayTo(new(-2, 0, -2)), "past the hole");
+        Assert.IsLessThan(RideSteps, _step);
+
+        float FarthestOnTheWayTo(Vector3 offset)
+        {
+            EntityId order = Walk(rider, _first, offset, speed: 5);
+            float farthest = float.NegativeInfinity;
+            while (_world.Exists(order))
+            {
+                Ride(isLoaded);
+                farthest = Math.Max(farthest, OffsetOf(rider, _first).X);
+            }
+            AssertNear(offset, rider, _first);
+            return farthest;
+        }
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true, DisplayName = "Loaded after each step")]
+    public void ABoxAtRestOnADeckBuildsNoGroundOnTheWay(bool isLoaded)
+    {
+        EntityId rider = CreateOn(_first, new(-2, 0, -2));
+        EntityId[] boxes = [CreateBox(new(-2, 0, 0.1f), facing: 0.3f, isVolume: false), CreateBox(new(1.9f, 0, 0), facing: 0.7f, isVolume: true)];
+        _world.Step();
+        Ride(isLoaded);
+        NavigationObstacle[] closed = BoxesOnDeck();
+        (long, long) ground = _world.View.GetRevisionOfGround();
+
+        while (_step < RideSteps - 1)
+        {
+            Ride(isLoaded);
+            Assert.AreSequenceEqual(closed, BoxesOnDeck());
+            Assert.IsTrue(isLoaded || ground == _world.View.GetRevisionOfGround(), $"{_step}");
+            Assert.IsFalse(CanWalkTo(rider, _first, new(-2, 0, 2)));
+        }
+
+        NavigationObstacle[] BoxesOnDeck() => [.. boxes.Select(box => _world.Store.Get(box, _schema.BoxOnDeck))];
     }
 
     [TestMethod]
@@ -574,6 +631,14 @@ public sealed class DeckGroundTests
         return CreateBody(At(platform, offset));
     }
 
+    private EntityId CreateBox(Vector3 offset, float facing, bool isVolume)
+    {
+        Vector3 at = At(_first, offset);
+        return _world.Create(isVolume
+            ? new NewEntity { Volume = new Volume(VolumeShape.Box(BoxSize, facing), at + new Vector3(0, 0.5f, 0)), Rules = [new Closes()] }
+            : new NewEntity { Body = new CylinderShape(0.5f, 1), Place = new NavigationPlace(at), Facing = facing, Rules = [new Closes()] });
+    }
+
     private EntityId CreateBody(Vector3 at) =>
         _world.Create(new NewEntity { States = [_life.WithFull()], Body = new CylinderShape(0.4f, 1.8f), Place = new NavigationPlace(at) });
 
@@ -622,6 +687,15 @@ public sealed class DeckGroundTests
     {
         public ulong? GetOpenGround(RuleAnswer rule) =>
             rule.World.IsOnTheWay(rule.Owner) ? null : rule.World.GetVolume(rule.Owner).Position.Y == Up.Y ? Parameters(rule).Low : Parameters(rule).High;
+    }
+
+    private sealed record Closes : RuleParameters;
+
+    private sealed class ClosesRule : Rule<Closes>, IBlock
+    {
+        public Blocking GetBlocking(RuleAnswer rule) => Blocking.Ground;
+
+        public Vector3? GetSize(RuleAnswer rule) => BoxSize;
     }
 
     private sealed record Counts : RuleParameters;

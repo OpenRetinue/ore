@@ -29,7 +29,15 @@ internal sealed class DeckMeshes
             if (!shapes.ContainsKey(shape) && !withoutGround.Contains(shape))
             {
                 var mesh = NavigationMesh.BuildDeck(
-                    new() { Vertices = stop.Vertices, Triangles = stop.Triangles, TriangleLayers = [.. Enumerable.Repeat(stop.Layers, stop.Triangles.Count / 3)] }, settings, cancellationToken);
+                    new()
+                    {
+                        Vertices = stop.Vertices,
+                        Triangles = stop.Triangles,
+                        TriangleLayers = [.. Enumerable.Repeat(stop.Layers, stop.Triangles.Count / 3)],
+                        PreparedObstacles = Enumerable.Range(0, stop.PreparedObstacles.Count).ToDictionary(static index => (ulong)index, index => stop.PreparedObstacles[index]),
+                    },
+                    settings,
+                    cancellationToken);
                 if (Array.TrueForAll(mesh.Tiles, static tile => tile is null))
                 {
                     withoutGround.Add(shape);
@@ -94,6 +102,7 @@ internal sealed class DeckMeshes
         Add(MemoryMarshal.AsBytes<Vector3>(stop.Vertices.ToArray()));
         Add(MemoryMarshal.AsBytes<int>(stop.Triangles.ToArray()));
         Add(BitConverter.GetBytes(stop.Layers));
+        Add(MemoryMarshal.AsBytes<NavigationObstacle>(stop.PreparedObstacles.ToArray()));
         return hash;
 
         void Add(ReadOnlySpan<byte> bytes)

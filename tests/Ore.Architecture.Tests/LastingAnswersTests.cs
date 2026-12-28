@@ -57,6 +57,7 @@ public sealed partial class LastingAnswersTests
         "ore:fling",
         "ore:formation",
         "ore:formation-facing",
+        "ore:box-on-deck",
         "ore:free-of",
         "ore:gather",
         "ore:given-by",

@@ -11,8 +11,9 @@ namespace Ore.Simulation.Volumes;
 /// <remarks>
 /// It is asked in each step before anybody moves and at the end, and after a load. So it works this out from the state and changes nothing. One that
 /// sleeps closes nothing, and neither does a volume that is off, away or removed. Something round closes the box around it.
-/// <para>A body stops no shots, which strike it itself. It closes the rest only while it stands: not on a walk, in the air, on a platform or while it is in nobody's way.</para>
-/// <para>The ground closes in the navigator of the <see cref="World"/>, and sight in its <see cref="Physics.SolidObstacles"/>.</para>
+/// <para>A body stops no shots, which strike it itself. It closes the rest only while it stands: not on a walk, in the air or while it is in nobody's way.</para>
+/// <para>The ground closes in the navigator of the <see cref="World"/>, and sight in its <see cref="Physics.SolidObstacles"/>. Whatever rides on a platform closes the ground of its deck in place of
+/// that of the world, and a body then hides nobody.</para>
 /// </remarks>
 public interface IBlock
 {

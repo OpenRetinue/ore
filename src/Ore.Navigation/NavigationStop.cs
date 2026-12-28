@@ -21,6 +21,10 @@ public sealed record NavigationStop
     /// <summary>Three indices of vertices for each triangle, counter-clockwise when seen from above.</summary>
     public required IReadOnlyList<int> Triangles { get; init; }
 
+    /// <summary>Boxes that can close the ground of the deck while its platform is on the way, in that frame, such as those of crates that ride along. With them the ground of
+    /// <see cref="INavigator.MakeDeck"/> is prepared for <see cref="INavigator.SetObstacle"/>. They change nothing at the stop itself.</summary>
+    public IReadOnlyList<NavigationObstacle> PreparedObstacles { get; init; } = [];
+
     /// <summary>Where the origin of that frame is, in world coordinates.</summary>
     public required Vector3 Position { get; init; }
 

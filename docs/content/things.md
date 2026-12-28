@@ -72,15 +72,15 @@ It closes the way, hides what is behind it and stops shots.
 - What stops shots also stops hands: nobody uses, takes or talks through glass, but in smoke they do. Areas and chains with `needsSight` ask for `shots` alone, so smoke keeps nobody from an explosion. An ability with `needsSight` needs both sight and shots to be free.
 - Whoever stands in a volume that hides, such as smoke, sees nothing out of it.
 - A click passes what does not stop both sight and shots, and always passes a body that hides.
-- Something that moves all the time should not close the ground, since that is slow. A volume that rides on a [platform](thing-platforms.md#thingsplatform) closes none on the way, and still hides and stops shots.
+- Something that moves all the time should not close the ground, since that is slow. What rides on a [platform](thing-platforms.md#thingsplatform) closes the ground of its deck, which costs nothing while it stays in its place there.
 
 ### A body that closes the ground
 
 Give `things:blocks` to a crate or another body that stays where it is, and paths lead around it from the start.
 
-- The ground is open while the body walks, is dead, in the air or on a platform. It closes where the body comes to rest, and waits for nobody.
+- The ground is open while the body walks, is dead or in the air. It closes where the body comes to rest, and waits for nobody.
 - No path leads to its very place, so give a `walk` to it a `nearEnough`.
-- With `"sight": true` it hides whoever stands behind it. People look over a crate 1 metre high unless somebody is close behind it. Whoever stands in its box sees out and is hidden from outside. An area with `needsSight` reaches behind it.
+- With `"sight": true` it hides whoever stands behind it, but not while a platform carries it. People look over a crate 1 metre high unless somebody is close behind it. Whoever stands in its box sees out and is hidden from outside. An area with `needsSight` reaches behind it.
 
 ## `things:usable`
 

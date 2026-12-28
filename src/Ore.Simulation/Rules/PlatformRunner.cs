@@ -251,6 +251,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         }
         _runner.Store.Clear(rider, _schema.RidesOn);
         _runner.Store.Clear(rider, _schema.PlaceOnDeck);
+        _runner.Store.Clear(rider, _schema.BoxOnDeck);
         MarkPlace(rider);
     }
 

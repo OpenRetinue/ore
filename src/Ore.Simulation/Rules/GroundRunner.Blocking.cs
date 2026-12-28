@@ -52,16 +52,29 @@ internal sealed partial class GroundRunner
         _toClose.Clear();
         foreach ((EntityId volume, EntityId use) in Blocks.Uses)
         {
-            // On a ride it closes no ground, which would be built again in each step.
             if (_runner.IsAwake(use) && _runner.Store.TryGet(volume, _schema.Volume, out VolumeState state) && !_runner.Store.Has(volume, _schema.VolumeOff)
-                && (AskForBlocking(volume, use) & ~(_runner.Platforms.Rides(volume) ? Blocking.Ground : Blocking.None)) is var blocking and not Blocking.None)
+                && AskForBlocking(volume, use) is var blocking and not Blocking.None)
             {
-                CheckGroundFor(volume, blocking);
                 ClosedWay before = _toClose.GetValueOrDefault(volume);
-                _toClose[volume] = new(before.Blocking | blocking, state.Shape.BoxAround, _runner.Volumes.VolumeOf(volume).Position, state.Shape.Facing, IsBody: false);
+                ClosedWay way = new(before.Blocking | blocking, state.Shape.BoxAround, _runner.Volumes.VolumeOf(volume).Position, state.Shape.Facing, IsBody: false);
+                if (_runner.Platforms.TryGetPlatform(volume, out EntityId carrier))
+                {
+                    CloseDeck(volume, carrier, way);
+                    way = way with { Blocking = way.Blocking & ~Blocking.Ground };
+                }
+                if (way.Blocking != Blocking.None)
+                {
+                    CheckGroundFor(volume, way.Blocking);
+                    _toClose[volume] = way;
+                }
             }
             else if (_runner.IsAwake(use) && StandsInTheWay(volume) && (AskForBlocking(volume, use) & (Blocking.Ground | Blocking.Sight)) is var closes and not Blocking.None)
             {
+                if (_runner.Platforms.TryGetPlatform(volume, out EntityId platform))
+                {
+                    CloseDeck(volume, platform, WayAt(volume, closes, AskForSize(volume, use)));
+                    continue;
+                }
                 CheckGroundFor(volume, closes);
                 _toClose[volume] = _toClose.TryGetValue(volume, out ClosedWay other)
                     ? other with { Blocking = other.Blocking | closes }
@@ -86,12 +99,28 @@ internal sealed partial class GroundRunner
         }
         _solidPieces.TakeAwayTheRest();
         EntityId unprepared = _closed.Change(_toClose);
+        _decks?.ChangeBoxes();
         SetDownOnOpenGround();
         if (unprepared != default)
         {
             _runner.Inform(unprepared, $"The ground is not prepared for the box at {_toClose[unprepared].Center}. So closing "
                 + $"and opening it takes some milliseconds each time. See {nameof(Things.Levels)}.{nameof(Things.Levels.FindObstacles)}. This is told once.");
         }
+    }
+
+    // In the world the ground would be built again in each step of a ride.
+    private void CloseDeck(EntityId owner, EntityId platform, in ClosedWay way)
+    {
+        if ((way.Blocking & Blocking.Ground) != Blocking.None)
+        {
+            _decks?.NoteBox(owner, platform, new(way.Center, way.Box.Size, way.Facing));
+        }
+    }
+
+    private void SetOwnGround(EntityId owner, bool closed)
+    {
+        _closed.SetOwnGround(owner, closed);
+        _decks?.SetOwnGround(owner, closed);
     }
 
     private void CheckGroundFor(EntityId owner, Blocking blocking)
@@ -116,13 +145,14 @@ internal sealed partial class GroundRunner
             }
         }
         _closed.Open(owner);
+        _decks?.Open(owner);
     }
 
-    // Not while it moves, or the ground would be built again in each step. What cannot be in the way of others closes nothing either, and sight goes with the ground.
+    // Not while it walks, or the ground would be built again in each step. What cannot be in the way of others closes nothing either, and sight goes with the ground.
     private bool StandsInTheWay(EntityId body)
     {
         if (!_runner.Store.Has(body, _schema.Body) || !_runner.Store.Has(body, _schema.Place)
-            || !AskWhetherInTheWay(body, isOnTheGround: false, ifItFails: false) || _runner.TryFindFlight(body, out _) || _runner.Platforms.Rides(body))
+            || !AskWhetherInTheWay(body, isOnTheGround: false, ifItFails: false) || _runner.TryFindFlight(body, out _))
         {
             return false;
         }
