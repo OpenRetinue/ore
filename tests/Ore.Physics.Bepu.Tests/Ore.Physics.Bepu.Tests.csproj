@@ -1,0 +1,18 @@
+<Project Sdk="MSTest.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Ore.Physics/Ore.Physics.csproj" />
+    <ProjectReference Include="../../src/Ore.Physics.Bepu/Ore.Physics.Bepu.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CsCheck" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Allocations.cs" Link="Allocations.cs" />
+    <Compile Include="../Parallelism.cs" Link="Parallelism.cs" />
+    <Compile Include="../Draws.cs" Link="Draws.cs" />
+  </ItemGroup>
+
+</Project>

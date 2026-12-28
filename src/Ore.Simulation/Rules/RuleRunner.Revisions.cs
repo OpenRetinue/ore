@@ -1,0 +1,195 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+using Ore.Simulation.Facts;
+using Ore.Simulation.State;
+
+namespace Ore.Simulation.Rules;
+
+/// <content>Counts what may change the values of an entity.</content>
+internal sealed partial class RuleRunner
+{
+    // By slot, with the serial of the entity that the numbers are of. The numbers rise over all entities, so that none comes
+    // back. Whoever has none has not changed.
+    private readonly PagedArray<Revisions> _revisions = new();
+    private long _lastRevision;
+
+    public long LastRevision => _lastRevision;
+
+    private static long _generations;
+
+    public long Generation { get; } = Interlocked.Increment(ref _generations);
+
+    // By slot and aspect, for the entity whose serial is in the same slot of the revisions.
+    private readonly PagedArray<uint> _aspectRevisions = new();
+
+    /// <summary>The number of an aspect of an entity, or 0 if it has not changed.</summary>
+    public uint RevisionOf(EntityId entity, ChangeAspect aspect) =>
+        RevisionsOf(entity).Serial == 0 ? 0 : _aspectRevisions.Get((entity.Slot * _aspectCount) + aspect.Index);
+
+    /// <summary>Raises the number of an aspect of an entity.</summary>
+    public void Raise(EntityId entity, ChangeAspect aspect)
+    {
+        Own(entity);
+        _aspectRevisions.At((entity.Slot * _aspectCount) + aspect.Index) = (uint)++_lastRevision;
+    }
+
+    public KeptValues Kept { get; }
+
+    /// <summary>Whether nothing is under way that changes what contributes to values without raising a number: what is only taken as given, rules of
+    /// somebody dead or away that answer for once, or a contributing rule that has asked to end. A call that has asked to set a fact must not read it,
+    /// which would not show in a kept value.</summary>
+    public bool HasSettledValues =>
+        !TakesAsGiven && CountedOwner == default && _hasItsTurn == default && _askedFacts.Count == 0 && !IsContributorEnding();
+
+    /// <summary>Whether a question is under way that takes something as given, so that its answer holds for nothing else.</summary>
+    public bool TakesAsGiven => _asIf is not null || _given is not null || _givenRanks is not null || _givenPlaces is not null || _givenAmounts is not null || _givenMade is not null || _judged is not null;
+
+    public long RevisionOf(EntityId entity) => RevisionsOf(entity).OfAll;
+
+    /// <summary>Notes a change of what contributes to the values of an entity, or of what it holds and wears.</summary>
+    public void NoteChange(EntityId entity) => NoteChange(entity, KeptValues.Anything);
+
+    private void NoteChange(EntityId entity, ulong changed)
+    {
+        RaiseValues(entity, changed);
+        if (HasParts)
+        {
+            _toJudge.Add(entity);
+        }
+    }
+
+    private void RaiseValues(EntityId entity, ulong changed)
+    {
+        NoteOtherChange(entity);
+        Raise(entity, _schema.ChangeAspects.Values);
+        Kept.Forget(entity, changed);
+    }
+
+    /// <summary>Notes that a fact of an entity has changed.</summary>
+    public void NoteChange(EntityId entity, FactDefinition fact)
+    {
+        ulong changed = Kept.BitOf(fact);
+        RaiseValues(entity, changed);
+        JudgeWhoReadLater(entity, changed);
+    }
+
+    /// <summary>Notes a change that no contribution and no fact depends on, such as of a claim.</summary>
+    public void NoteOtherChange(EntityId entity) => Own(entity) = new(entity.Serial, ++_lastRevision);
+
+    /// <summary>Notes that a state of an entity has changed. A place or a facing changes too often to count, and an amount counts only in its aspect.</summary>
+    public void NoteChange(EntityId entity, StateKind kind)
+    {
+        if (kind.Aspect is { } aspect)
+        {
+            Raise(entity, aspect);
+        }
+        if (kind == _schema.Facts)
+        {
+            RaiseValues(entity, KeptValues.Anything);
+            JudgeWhoReadLater(entity, KeptValues.Anything);
+        }
+        else if (kind.ChangesValues)
+        {
+            NoteChange(entity);
+        }
+        else if (kind == OnGround.PlaceKind || kind == OnGround.FacingKind)
+        {
+            return;
+        }
+        else if (Array.IndexOf(_amountStates, kind) >= 0)
+        {
+            Raise(entity, _schema.ChangeAspects.Amounts);
+        }
+        else
+        {
+            NoteOtherChange(entity);
+        }
+    }
+
+    /// <summary>Notes that a rule was attached, ended, fell asleep, woke or changed its state, which counts if it contributes to
+    /// values.</summary>
+    public void NoteChangeOfRule(EntityId use)
+    {
+        RuleDeclaration declaration = Store.Get(use, _schema.Rule).Declaration;
+        Raise(OwnerOf(use), _schema.ChangeAspects.Rules);
+        if (declaration.Aspect is { } aspect)
+        {
+            Raise(OwnerOf(use), aspect);
+        }
+        if (declaration.Contributes)
+        {
+            EntityId owner = OwnerOf(use);
+            ulong changed = declaration.Rule is ISteadyContributor steady ? Kept.BitOf(steady.GetValueOf(ParametersOf(use))) : KeptValues.Anything;
+            NoteChange(owner, changed);
+            if (_wearers.TryGetValue(owner, out EntityId wearer))
+            {
+                NoteChange(wearer, changed);
+            }
+            if (Volumes.TryGetInside(owner, out HashSet<EntityId>? inside))
+            {
+                foreach (EntityId who in inside)
+                {
+                    NoteChange(who, changed);
+                }
+            }
+            if (_memberships.TryGetValue(owner, out List<EntityId>? members))
+            {
+                foreach (EntityId member in members)
+                {
+                    NoteChange(OwnerOf(member), changed);
+                }
+            }
+        }
+    }
+
+    private bool IsContributorEnding()
+    {
+        foreach (EntityId use in _ending)
+        {
+            if (Store.Get(use, _schema.Rule).Declaration.Contributes)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Revisions RevisionsOf(EntityId entity)
+    {
+        Revisions revisions = _revisions.Get(entity.Slot);
+        return revisions.Serial == entity.Serial ? revisions : default;
+    }
+
+    // Gives the slot to the entity, with nothing counted if it had another before.
+    private ref Revisions Own(EntityId entity)
+    {
+        ref Revisions revisions = ref _revisions.At(entity.Slot);
+        if (revisions.Serial != entity.Serial)
+        {
+            revisions = new(entity.Serial, 0);
+            ForgetAspects(entity.Slot);
+        }
+        return ref revisions;
+    }
+
+    private void ForgetRevisions(EntityId entity)
+    {
+        if (RevisionsOf(entity).Serial != 0)
+        {
+            _revisions.At(entity.Slot) = default;
+            ForgetAspects(entity.Slot);
+        }
+    }
+
+    private void ForgetAspects(int slot)
+    {
+        for (int index = slot * _aspectCount; index < (slot + 1) * _aspectCount; index++)
+        {
+            _aspectRevisions.At(index) = 0;
+        }
+    }
+
+    private readonly record struct Revisions(uint Serial, long OfAll);
+}

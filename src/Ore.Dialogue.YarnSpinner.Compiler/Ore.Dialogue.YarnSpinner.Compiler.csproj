@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="YarnSpinner" PrivateAssets="compile" />
+    <PackageReference Include="YarnSpinner.Compiler" PrivateAssets="compile" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Ore.Content/Ore.Content.csproj" />
+    <ProjectReference Include="../Ore.Dialogue/Ore.Dialogue.csproj" />
+    <ProjectReference Include="../Ore.Dialogue.YarnSpinner/Ore.Dialogue.YarnSpinner.csproj" />
+    <ProjectReference Include="../Ore.Simulation/Ore.Simulation.csproj" />
+  </ItemGroup>
+
+</Project>

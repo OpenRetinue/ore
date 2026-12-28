@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ore.Navigation.DotRecast.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DotRecast.Detour" PrivateAssets="compile" />
+    <PackageReference Include="DotRecast.Recast" PrivateAssets="compile" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Ore.Navigation/Ore.Navigation.csproj" />
+  </ItemGroup>
+
+</Project>

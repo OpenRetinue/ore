@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Refuses absolute home paths anywhere in the index. Run it by hand to check the index.
+set -euo pipefail
+cd -- "$(git rev-parse --show-toplevel)"
+if git -c grep.column=false grep --cached --no-color --no-heading --full-name -nIoP '(?i)(?<![\w.])(?:/home/|/Users/|[a-z]:[\\/]+Users[\\/]+)\w[\w.-]*' >&2; then
+    echo "pre-commit: refused: the absolute home paths above" >&2
+    exit 1
+fi

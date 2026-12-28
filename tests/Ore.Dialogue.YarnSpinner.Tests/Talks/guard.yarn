@@ -1,0 +1,9 @@
+// Two guards talk while others walk by. Nobody has to press a key.
+title: Guards
+ends_when_attacked: false
+turns_to_speaker: false
+seconds_per_line: 2
+---
+speaker: Quiet night. #line:guards_quiet
+listener: Do not say that. #line:guards_dont
+===

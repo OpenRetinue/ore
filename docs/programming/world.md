@@ -1,0 +1,158 @@
+# The world and its saves
+
+A `World` holds all that there is and happens. The game steps it, reads it through `World.View`, hears of it through `World.Events` and asks it for changes. A world is for one thread at a time.
+
+## A step
+
+`Step` lets time pass by one step. What was asked for before lands first, then everybody acts, moves and decides. The length of a step never changes for a world, so a game at double speed takes twice as many steps.
+
+- `StepPaused` lands what was asked for while no time passes, such as an item that is moved in a pause.
+- `Land` does so at once, outside a step.
+- After a step that has thrown, `HasFaulted` is true and the world can no longer be used. A rule that throws does not do that: its exception is in `Errors` and in the log, and the others go on.
+
+## Reading
+
+`WorldView` answers questions and changes nothing, so a window can ask it in each frame. It finds somebody by name (`TryFind`), near a place (`FindNear`) or by a state (`FindWith`), and reads their life, place, group, rules and items. Finding methods fill a list that you give, so that you can use it again.
+
+- **An `EntityId` can be of somebody who is gone.** Ask `Exists` before you read one that you kept. After a load all ids are others: keep the name.
+- **`AsIf`** answers a question as if something were otherwise, such as the life with another ring.
+- **`GetRevision(who)`** rises when somebody changes, so a window needs to draw only then. `Generation` differs for each world.
+- **`Explain`** lists what makes up a value, for a tooltip.
+
+## Events
+
+An event says what happened, such as `Died`, `LifeChanged` or `WalkEnded`. Listen once for each world, and call `Deliver` after each step:
+
+```csharp
+world.Events.Listen<Died>(told =>
+{
+    if (told.Event.Source == hero)
+    {
+        world.SetFact(new SetFact(beaten, world.View.GetFact(beaten) + 1));
+    }
+});
+```
+
+A handler may ask for something, which lands in the next step. What belongs to the state of the world is better done by a [rule](rules.md) or a [trigger](../content/triggers.md), since a save knows nothing of handlers.
+
+### What comes to lie on the ground
+
+`LootDropped` tells what somebody has left who died, what the command `drop_loot` draws, and what falls out of a chest or a barrel with [`things:spills`](../content/thing-platforms.md#thingsspills). It has `From`, `For` and the `Items`.
+
+- It is told once for all items, when they lie there, and not if there are none. What stays in a chest, or was taken in the same step, is not in it.
+- **`For`** is whoever killed, opened or broke it, or whom the command names. It is nobody if a trigger opened the chest.
+- An item never joins a pile that lies there already, so each of the `Items` is new or was in the chest.
+- A [rule](rules.md#reacting) of whoever left them hears it by itself, one of whoever they are for as `AsSource`, and one of their groups as `AsMember`.
+
+## Things that a game adds to a level
+
+`RegionOptions.AddedThings` adds things to a region beside what its level places, such as people who are others in each new game:
+
+```csharp
+RegionOptions options = new()
+{
+    Awake = ReachShape.Round(30),
+    Regions = reach,
+    AddedThings = (view, region) => region == "yard" && view.GetFact(seed) % 2 == 1
+        ? [new PlacedThing(new("yard_guest"), new Vector3(6, 0, 4), new(entities.Find(new("person"))!), respawnChance: 0.2f)] : [],
+};
+```
+
+- **They live as the things of a level do:** made when somebody comes near, kept as they were left, and gone for good or back again as their own `respawnChance` says. See [what a game does with a level](../content/levels.md#what-a-game-does-with-a-level).
+- **It is asked once in a world for each region,** when the region has come and the world has made a step. Set a seed right after `new World`, before the first `Step`, and it can be read here. A region is not ready before that, also behind a loading screen.
+- **After a load it is asked again,** as the `WorldRegions` are made, and has to answer the same. So read only what the world keeps, such as a fact, and draw nothing.
+- **Each has a name of its own** and stands in a piece of the region. It is made from an entity that is no volume, and has the rules of that entity. What does not fit is reported and left out.
+- Content cannot name them in commands, conditions or triggers.
+
+## Asking for changes
+
+A part of the engine has its requests as operations, such as `Life.Harm`, and the most common ones are methods of `World`, such as `MoveItems` and `SetFact`.
+
+| Call | What it does |
+|---|---|
+| `Check` | Says why it would be refused now, or null, such as for a button that is grey |
+| `Request` | Asks for it in the next step. The log tells of a refusal |
+| `TryRequest` | Does it at once and gives the outcome or the refusal |
+
+```csharp
+if (!world.TryRequest(life.Harm, new Harm(bandit, 5), out _, out Refusal? refusal))
+{
+    Console.WriteLine(refusal.Reason);
+}
+```
+
+A `Refusal` has a `Kind`, for words of your own in any language, and fields such as `Number` for the seconds that are left. [Refusals](../content/refusals.md) lists the kinds. What a player asks for goes through [`PlayerOrders`](orders.md).
+
+## Facts
+
+A fact is what the game wrote down, such as that somebody was met or how far a quest is. Content can read all facts, and every fact is in a save. What the world knows already, such as a death, needs none. [Facts](../content/facts.md) says how content declares them, and in code it is:
+
+```csharp
+_beaten = setup.Facts.Add(new FactDefinition(new DefinitionId("bandits_beaten"), FactType.Number));
+```
+
+## Saving
+
+A `WaypointSave` keeps what lasts and is no picture of the moment. A fight, a walk or an effect that was on is not in it.
+
+- **The party:** life and other amounts, facts, growth, items, who leads, and the rules that last. The dead stay dead.
+- **The levels:** what is dead or gone, open or taken stays so. The living stand whole where the level places them. A thing, trigger or fact with `resetsOnLoad` is as new.
+- **Scenes and talks:** one with somebody of the party refuses the save, and so does a scene that has their camera or needs one of them without a name of a level. A scene without the party begins again from its first step, but is lost if the `activator` that it needs has no such name.
+
+```csharp
+Party party = Party.Of(world.View, hero);
+byte[] json = WaypointSave.Take(world, entities, party, arrival: new DefinitionId("gate")).ToJson();
+```
+
+- Call `world.TrySettle()` right before, between two steps. It lands and tells all that waits, and `Take` throws if something still does.
+- `WaypointSave.Check(world, party)` says why now is a bad moment, such as a journey. A game adds its own reasons with `AddSaveCheck`.
+- Give each member a name, or nothing in content finds them after the load.
+- `Take` gives an object that no longer changes, so `ToJson` can run on another thread.
+- The game writes the file, with its own name, picture and version. A save loads only in the version of the game that wrote it.
+
+## Loading
+
+A load makes a new world from the content and lays the save over it. The regions of the world begin as for a new game, and the party arrives at the place that the save names:
+
+```csharp
+WaypointSave save = WaypointSave.FromJson(json);
+world = save.World.CreateWorld(schema);
+```
+
+```csharp
+party = save.Party.CreateIn(world, entities);
+journeys.Bring(party.Members, save.Arrival);
+regions.AddSource(party.Members[0]);
+```
+
+- Between these two, make the `WorldRegions` and `Journeys` of the new world, and call `Begin` of the triggers, quests and orders that you have. Listen to its events anew too.
+- Call `CreateIn` before the regions have made anything. Its members come in the order of the save, so find the character of the player by name.
+- Then step and update as always. The party stands there when `IsTravelling` is false.
+- For a fresh world with the same party, such as the next difficulty, make a `new World` in place of `CreateWorld`.
+
+## A journey to any place
+
+`Journeys` leads to an [arrival](../content/arrivals.md), or to a place that was chosen in play, such as where somebody opened a way home:
+
+```csharp
+JourneyPlace opened = new(world.View.GetPlace(hero).Position, "yard");
+journeys.TryBegin(hero, opened, out Refusal? why);
+```
+
+- If nobody can stand there any more, such as on a lift that has moved on, they come to the nearest ground of that region.
+- ORE does not remember such places. Keep one among the parameters of a rule, and it is in the save with that.
+
+## What a save keeps of your own
+
+| What | How |
+|---|---|
+| A fact | Always, unless it has `resetsOnLoad` |
+| A state | `isLasting` in `AddState` |
+| A rule with its state | [`IsLasting`](rules.md#a-rule-that-lasts) |
+| Anything else of a mechanism | `RuleSchemaBuilder.AddToSave` |
+
+None of them may hold an entity, since it means nobody in the new world.
+
+## A full copy
+
+`World.CopyTo` copies everything, in the middle of a fight too, and `World.Load` goes on from there. It loads only in the same build with the same content, so it is for finding faults and not for players. `GameSetup.Head` names that build.

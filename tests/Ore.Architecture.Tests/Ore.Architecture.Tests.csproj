@@ -1,0 +1,8 @@
+<Project Sdk="MSTest.Sdk">
+
+  <ItemGroup>
+    <Compile Include="../KernelFolders.cs" Link="KernelFolders.cs" />
+    <Compile Include="../Parallelism.cs" Link="Parallelism.cs" />
+  </ItemGroup>
+
+</Project>

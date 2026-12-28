@@ -1,0 +1,50 @@
+name: checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet build
+      # A fight goes another way on another processor, so its tight budgets hold only on the machine where they were measured.
+      - run: dotnet test --no-build --filter "FullyQualifiedName!~NoPartOfAStepAllocatesOnceWarm"
+      - run: dotnet format --verify-no-changes
+      - run: .githooks/pre-commit
+
+  godot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GODOT: Godot_v4.8-stable_mono_linux_x86_64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Fetch Godot
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSLO "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/$GODOT.zip"
+          echo "1f1c74707951bb597000bdeaabf5b2ce3df30db558abb5c6a8acd626893bd2cce17b53bca544e1f5ef7431e24670195220e77c236cf4c6eb84e07b0dd337ca6c  $GODOT.zip" | sha512sum --check
+          unzip -q "$GODOT.zip"
+          echo "GODOT_BIN=$PWD/$GODOT/Godot_v4.8-stable_mono_linux.x86_64" >> "$GITHUB_ENV"
+      - run: dotnet build tests/Ore.Godot.Tests
+      - run: '"$GODOT_BIN" --headless --import --path tests/Ore.Godot.Tests'
+      - run: timeout 400 "$GODOT_BIN" --headless --path tests/Ore.Godot.Tests

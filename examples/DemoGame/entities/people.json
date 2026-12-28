@@ -1,0 +1,19 @@
+[
+  { "id": "actor", "body": { "radius": 0.4, "height": 1.8 }, "amounts": ["life"],
+    "rules": { "known": { "rule": "abilities:known", "abilities": ["slash"] } } },
+  { "id": "party", "isGroup": true },
+  { "id": "hero", "inherits": "actor",
+    "rules": { "party": { "rule": "groups:belongs", "to": "party", "what": "party" } } },
+  { "id": "companion", "inherits": "hero",
+    "rules": {
+      "known": { "rule": "abilities:known", "abilities": ["spear"] },
+      "guards": { "rule": "ai:guard-thing", "thing": "hero" },
+      "sight": { "rule": "ai:sight", "range": 8 },
+      "brain": { "rule": "ai:brain", "choices": [
+        { "choice": "ai:abilities", "within": 8 },
+        { "choice": "ai:keep-near", "distance": 3, "speed": 4 }] } } },
+  { "id": "wolf", "inherits": "actor", "attributes": { "max_life": 30 },
+    "rules": {
+      "sight": { "rule": "ai:sight", "range": 6 },
+      "brain": { "rule": "ai:brain", "choices": [{ "choice": "ai:abilities" }] } } }
+]

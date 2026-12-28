@@ -1,0 +1,10 @@
+<Project>
+
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!-- The budgets of the scenes are measured with the collector that a game has, and Godot brings its own settings. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'Ore.Scenes.Tests' and '$(MSBuildProjectName)' != 'Ore.Godot.Tests'">
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../NoAllocation.cs" Link="NoAllocation.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="YarnSpinner" PrivateAssets="compile" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Ore.Content/Ore.Content.csproj" />
+    <ProjectReference Include="../Ore.Dialogue/Ore.Dialogue.csproj" />
+    <ProjectReference Include="../Ore.Simulation/Ore.Simulation.csproj" />
+  </ItemGroup>
+
+</Project>

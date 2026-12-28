@@ -1,0 +1,14 @@
+P:System.DateTime.Now;Determinism: the same save and inputs must give the same steps, so the core reads the world's tick, not a clock
+P:System.DateTime.UtcNow;Determinism: the same save and inputs must give the same steps, so the core reads the world's tick, not a clock
+P:System.DateTime.Today;Determinism: the same save and inputs must give the same steps, so the core reads the world's tick, not a clock
+P:System.DateTimeOffset.Now;Determinism: the same save and inputs must give the same steps, so the core reads the world's tick, not a clock
+P:System.DateTimeOffset.UtcNow;Determinism: the same save and inputs must give the same steps, so the core reads the world's tick, not a clock
+P:System.TimeProvider.System;Determinism: the same save and inputs must give the same steps, so the core reads the world's tick, not a clock
+P:System.Environment.TickCount;Determinism: the same save and inputs must give the same steps, so the core reads the world's tick, not a clock
+P:System.Environment.TickCount64;Determinism: the same save and inputs must give the same steps, so the core reads the world's tick, not a clock
+T:System.Diagnostics.Stopwatch;Determinism: the same save and inputs must give the same steps, so the core reads the world's tick, not a clock
+M:System.Guid.NewGuid;Determinism: the same save and inputs must give the same steps, so ids come from the world
+T:System.Random;Determinism: the same save and inputs must give the same steps, so the core draws through the random state of the world
+M:System.Threading.Tasks.Task.Run;Determinism: the same save and inputs must give the same steps, and the step allocates: a step runs on one thread in a fixed order
+T:System.Threading.Tasks.Parallel;Determinism: the same save and inputs must give the same steps, and the step allocates: a step runs on one thread in a fixed order
+T:System.Threading.Thread;Determinism: the same save and inputs must give the same steps: a step runs on one thread in a fixed order

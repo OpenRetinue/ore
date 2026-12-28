@@ -1,0 +1,7 @@
+[
+  { "id": "slash", "targets": "enemy", "range": { "most": 1.5 }, "windUp": 0.4, "recovery": 0.6, "repeats": true,
+    "do": [
+      { "strike": { "harm": [{ "least": 3, "most": 5 }] } },
+      { "attach": { "rule": "statuses:active", "status": "bleeding" }, "to": "target" }] },
+  { "id": "spear", "inherits": "slash", "range": { "most": 4 } }
+]

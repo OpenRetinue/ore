@@ -1,0 +1,263 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+using System.Numerics;
+using Ore.Navigation;
+using Ore.Physics;
+using Ore.Simulation.Movement;
+using Ore.Simulation.State;
+using Ore.Simulation.Volumes;
+
+namespace Ore.Simulation.Rules;
+
+/// <summary>Moves platforms and all that rides on them. The links are there only during a ride.</summary>
+internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
+{
+    private const uint RiderLayers = (1u << GroundRunner.BodyLayer) | (1u << GroundRunner.SleeperLayer)
+        | (1u << GroundRunner.VolumeLayer) | (1u << GroundRunner.LifelessVolumeLayer) | (1u << GroundRunner.ItemLayer);
+
+    private readonly RuleRunner _runner = runner;
+    private readonly RuleSchema _schema = schema;
+
+    public bool Rides(EntityId entity) => TryGetPlatform(entity, out _);
+
+    public bool TryGetPlatform(EntityId rider, out EntityId platform)
+    {
+        platform = default;
+        return _runner.Store.With(_schema.OnTheWay).Count > 0 && _runner.Store.TryGetTarget(rider, _schema.RidesOn, out platform);
+    }
+
+    public bool IsOnTheWay(EntityId platform) => _runner.Store.Has(platform, _schema.OnTheWay);
+
+    public void FindRiders(EntityId platform, List<EntityId> found)
+    {
+        found.Clear();
+        List<EntityId> riders = _runner.ListSources(platform, _schema.RidesOn);
+        found.AddRange(riders);
+        _runner.ReturnList(riders);
+    }
+
+    [NoAllocation]
+    public void Move(in PlatformMoved moved)
+    {
+        if (moved.HasLeft)
+        {
+            _runner.Store.Set(moved.Platform, _schema.OnTheWay);
+            BoardAll(moved.Platform);
+        }
+        Shift shift = new(moved.Before.Position, moved.After.Position, moved.After.Shape.Facing - moved.Before.Shape.Facing);
+        Shift before = FromDeck(moved.Before);
+        Shift after = FromDeck(moved.After);
+        List<EntityId> riders = _runner.ListSources(moved.Platform, _schema.RidesOn);
+        _runner.Volumes.MoveVolume(moved.Platform, moved.After.Position, shift.Turn);
+        _runner.OnGround.MoveSolidGroundOf(moved.Platform);
+        foreach (EntityId rider in riders)
+        {
+            Carry(rider, before, after, shift);
+        }
+        if (moved.HasArrived)
+        {
+            _runner.Store.Clear(moved.Platform, _schema.OnTheWay);
+            _runner.Volumes.NoteAtRest(moved.Platform);
+            foreach (EntityId rider in riders)
+            {
+                LetGo(rider);
+                if (_runner.Store.Has(rider, _schema.Volume))
+                {
+                    _runner.Volumes.NoteAtRest(rider);
+                    continue;
+                }
+                if (!_runner.Store.Has(rider, _schema.Place))
+                {
+                    continue;
+                }
+                // Nothing compares a sleeper that has moved.
+                if (_runner.IsAway(rider))
+                {
+                    _runner.Volumes.NotePutForVolumes(rider);
+                }
+                _runner.OnGround.NoteArrival(rider);
+            }
+        }
+        _runner.ReturnList(riders);
+    }
+
+    private void Carry(EntityId rider, in Shift before, in Shift after, in Shift shift)
+    {
+        if (_runner.Store.TryGet(rider, _schema.Volume, out VolumeState volume))
+        {
+            _runner.Volumes.MoveVolume(rider, Follow(rider, volume.Position, before, after, shift), shift.Turn);
+            return;
+        }
+        if (_runner.Store.TryGet(rider, _schema.Ground, out NavigationPlace lies))
+        {
+            _runner.Store.Set(rider, _schema.Ground, new(Follow(rider, lies.Position, before, after, shift)));
+            _runner.Store.Set(rider, _schema.Facing, Turning.Normalize(_runner.View.GetFacing(rider) + shift.Turn));
+            _runner.UpdateItemIndex(rider);
+            return;
+        }
+        // The deck goes on below whoever jumps.
+        if (!_runner.Store.TryGet(rider, _schema.Place, out NavigationPlace place) || _runner.IsJumping(rider))
+        {
+            return;
+        }
+        Vector3 at = Follow(rider, place.Position, before, after, shift);
+        _runner.OnGround.SetPlace(rider, new(at), Turning.Normalize(_runner.Store.Get(rider, _schema.Facing) + shift.Turn));
+        _runner.MoveGroundBelow(rider, at - place.Position);
+        _runner.AddCause(rider, BodyChangeCauses.Riding);
+        _runner.Falls.Carry(rider, shift);
+    }
+
+    // Whoever has moved since the last step stands at another place on the deck now. Without a turn the shift is exact, and nothing is kept.
+    private Vector3 Follow(EntityId rider, Vector3 at, in Shift before, in Shift after, in Shift shift)
+    {
+        if (shift.Turn == 0 && !_runner.Store.Has(rider, _schema.PlaceOnDeck))
+        {
+            return shift.Apply(at);
+        }
+        if (!_runner.Store.TryGet(rider, _schema.PlaceOnDeck, out PlaceOnDeck kept) || before.Apply(kept.Offset) != at)
+        {
+            kept = new(Vector3.Transform(at - before.To, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -before.Turn)));
+            _runner.Store.Set(rider, _schema.PlaceOnDeck, kept);
+        }
+        return after.Apply(kept.Offset);
+    }
+
+    private static Shift FromDeck(in Volume deck) => new(Vector3.Zero, deck.Position, deck.Shape.Facing);
+
+    private void BoardAll(EntityId platform)
+    {
+        Volume deck = _runner.Volumes.VolumeOf(platform);
+        List<EntityId> near = _runner.RentList();
+        foreach (BroadPhaseHit hit in _runner.OnGround.Bodies.SweepBox(deck.Shape.GetBounds(deck.Position), Vector3.Zero, RiderLayers, BroadPhaseOrder.None))
+        {
+            near.Add(new(hit.Key));
+        }
+        RuleRunner.SortBySerial(near);
+        foreach (EntityId entity in near)
+        {
+            BoardIfOn(entity, platform);
+        }
+        _runner.ReturnList(near);
+    }
+
+    /// <summary>Lets something that was not there before ride, if it is on a platform that is on the way, and lets go of what was put elsewhere.</summary>
+    public void NotePut(EntityId entity)
+    {
+        if (_runner.Store.With(_schema.OnTheWay).Count == 0 || _runner.Volumes.IsLoading)
+        {
+            return;
+        }
+        LetGoIfOff(entity);
+        foreach (EntityId platform in _runner.Store.With(_schema.OnTheWay))
+        {
+            BoardIfOn(entity, platform);
+        }
+    }
+
+    public void NoteEntered(EntityId who, EntityId volume)
+    {
+        if (_runner.Store.Has(volume, _schema.OnTheWay))
+        {
+            _runner.Store.Link(who, _schema.RidesOn, volume);
+        }
+    }
+
+    public void LetGoIfOff(EntityId rider)
+    {
+        if (TryGetPlatform(rider, out EntityId platform) && !IsOn(rider, platform))
+        {
+            LetGo(rider);
+        }
+    }
+
+    /// <summary>Ends the ride of something that is removed, and of all that ride on it.</summary>
+    public void NoteRemoved(EntityId entity)
+    {
+        LetGo(entity);
+        if (!_runner.Store.Has(entity, _schema.OnTheWay))
+        {
+            return;
+        }
+        List<EntityId> riders = _runner.ListSources(entity, _schema.RidesOn);
+        foreach (EntityId rider in riders)
+        {
+            LetGo(rider);
+        }
+        _runner.ReturnList(riders);
+        _runner.Store.Clear(entity, _schema.OnTheWay);
+    }
+
+    public void LetGo(EntityId rider)
+    {
+        if (_runner.Store.Has(rider, _schema.RidesOn))
+        {
+            _runner.OnGround.ForgetPath(rider);
+        }
+        _runner.Store.Clear(rider, _schema.RidesOn);
+        _runner.Store.Clear(rider, _schema.PlaceOnDeck);
+    }
+
+    private void BoardIfOn(EntityId entity, EntityId platform)
+    {
+        if (entity != platform && IsOn(entity, platform))
+        {
+            _runner.Store.Link(entity, _schema.RidesOn, platform);
+        }
+    }
+
+    private bool IsOn(EntityId entity, EntityId platform)
+    {
+        Volume deck = _runner.Volumes.VolumeOf(platform);
+        if (_runner.Store.TryGet(entity, _schema.Place, out NavigationPlace place) || _runner.Store.TryGet(entity, _schema.Ground, out place))
+        {
+            return deck.Shape.Contains(deck.Position, place.Position);
+        }
+        // Not a room that only has its middle there.
+        return _runner.Volumes.TryGetBounds(entity, out BoundingBox bounds)
+            && deck.Shape.Contains(deck.Position, (bounds.Min + bounds.Max) / 2)
+            && bounds.Max.X - bounds.Min.X <= deck.Shape.Size.X
+            && bounds.Max.Z - bounds.Min.Z <= deck.Shape.Size.Z;
+    }
+
+    /// <summary>Where a rider comes to who is moved along the deck. There is no ground during a ride, so the edge ends the way.</summary>
+    public NavigationPlace MoveAlong(EntityId rider, EntityId platform, NavigationPlace place, Vector3 way)
+    {
+        Volume deck = _runner.Volumes.VolumeOf(platform);
+        float radius = _runner.Store.Get(rider, _schema.Body).Radius;
+        Shift toDeck = new(deck.Position, Vector3.Zero, -deck.Shape.Facing);
+        Vector3 before = toDeck.Apply(place.Position);
+        Vector3 after = toDeck.Apply(place.Position + way);
+        Vector2 most = Vector2.Max(new Vector2(deck.Shape.Size.X / 2, deck.Shape.Size.Z / 2) - new Vector2(radius), Vector2.Zero);
+        // Whoever stands nearer to the edge already is not drawn back from it.
+        if (deck.Shape.Kind == VolumeShapeKind.Box)
+        {
+            most = Vector2.Max(most, new(MathF.Abs(before.X), MathF.Abs(before.Z)));
+            (after.X, after.Z) = (Math.Clamp(after.X, -most.X, most.X), Math.Clamp(after.Z, -most.Y, most.Y));
+        }
+        else
+        {
+            float farthest = Math.Max(most.X, new Vector2(before.X, before.Z).Length());
+            float distance = new Vector2(after.X, after.Z).Length();
+            if (distance > farthest)
+            {
+                (after.X, after.Z) = (after.X * farthest / distance, after.Z * farthest / distance);
+            }
+        }
+        return new(FromDeck(deck).Apply(after));
+    }
+
+    internal static VolumeShape Turned(in VolumeShape shape, float facing) =>
+        shape.Kind == VolumeShapeKind.Box ? VolumeShape.Box(shape.Size, Turning.Normalize(facing)) : shape;
+
+    /// <param name="From">A point before.</param>
+    /// <param name="To">Where that point is after.</param>
+    /// <param name="Turn">By how much all has turned around it, as <see cref="WorldView.GetFacing"/>.</param>
+    internal readonly record struct Shift(Vector3 From, Vector3 To, float Turn)
+    {
+        public Vector3 Apply(Vector3 point) => Turn == 0
+            ? point + (To - From)
+            : To + Vector3.Transform(point - From, Quaternion.CreateFromAxisAngle(Vector3.UnitY, Turn));
+    }
+}

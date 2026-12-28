@@ -1,0 +1,4 @@
+[
+  { "id": "spring_heals", "on": [{ "inside": "spring", "who": "party" }], "cooldown": 1, "repeats": true,
+    "do": [{ "command": "heal", "who": "activator", "amount": 10 }] }
+]

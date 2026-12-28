@@ -1,0 +1,27 @@
+<Project Sdk="Godot.NET.Sdk/4.8.0">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Puts the packages that ORE uses beside the assembly, where Godot looks for them. -->
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <!-- Where ORE is, from this folder. -->
+    <OreFolder>../../</OreFolder>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(OreFolder)src/Ore.AI/Ore.AI.csproj" />
+    <ProjectReference Include="$(OreFolder)src/Ore.Characters/Ore.Characters.csproj" />
+    <ProjectReference Include="$(OreFolder)src/Ore.Content/Ore.Content.csproj" />
+    <ProjectReference Include="$(OreFolder)src/Ore.Narrative/Ore.Narrative.csproj" />
+    <ProjectReference Include="$(OreFolder)src/Ore.Navigation/Ore.Navigation.csproj" />
+    <ProjectReference Include="$(OreFolder)src/Ore.Navigation.DotRecast/Ore.Navigation.DotRecast.csproj" />
+    <ProjectReference Include="$(OreFolder)src/Ore.Physics/Ore.Physics.csproj" />
+    <ProjectReference Include="$(OreFolder)src/Ore.Presentation/Ore.Presentation.csproj" />
+    <ProjectReference Include="$(OreFolder)src/Ore.Simulation/Ore.Simulation.csproj" />
+  </ItemGroup>
+
+  <Import Project="addons/ore/Ore.Godot.targets" />
+
+</Project>

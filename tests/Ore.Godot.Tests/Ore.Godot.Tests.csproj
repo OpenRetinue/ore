@@ -1,0 +1,39 @@
+<Project Sdk="Godot.NET.Sdk/4.8.0" InitialTargets="CheckAddonLink">
+
+  <PropertyGroup>
+    <!-- Godot runs these tests, so dotnet test must pass over the project. -->
+    <IsTestProject>false</IsTestProject>
+    <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
+    <GenerateTestingPlatformEntryPoint>false</GenerateTestingPlatformEntryPoint>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <!-- The Godot editor adds this line to a project file that lacks it. -->
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- MSTest.Sdk sets these versions for the other test projects; keep them equal to its version in global.json. -->
+    <PackageReference Include="MSTest.TestAdapter" VersionOverride="4.5.3" />
+    <PackageReference Include="MSTest.TestFramework" VersionOverride="4.5.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Ore.AI/Ore.AI.csproj" />
+    <ProjectReference Include="../../src/Ore.Characters/Ore.Characters.csproj" />
+    <ProjectReference Include="../../src/Ore.Content/Ore.Content.csproj" />
+    <ProjectReference Include="../../src/Ore.Narrative/Ore.Narrative.csproj" />
+    <ProjectReference Include="../../src/Ore.Navigation/Ore.Navigation.csproj" />
+    <ProjectReference Include="../../src/Ore.Navigation.DotRecast/Ore.Navigation.DotRecast.csproj" />
+    <ProjectReference Include="../../src/Ore.Physics/Ore.Physics.csproj" />
+    <ProjectReference Include="../../src/Ore.Physics.Bepu/Ore.Physics.Bepu.csproj" />
+    <ProjectReference Include="../../src/Ore.Presentation/Ore.Presentation.csproj" />
+    <ProjectReference Include="../../src/Ore.Simulation/Ore.Simulation.csproj" />
+  </ItemGroup>
+
+  <Import Project="addons/ore/Ore.Godot.targets" Condition="Exists('addons/ore/Ore.Godot.targets')" />
+
+  <Target Name="CheckAddonLink">
+    <Error Condition="!Exists('addons/ore/Ore.Godot.targets')"
+           Text="tests/Ore.Godot.Tests/addons/ore is not a symbolic link to the add-on. On Windows, enable Developer Mode and clone again with: git clone -c core.symlinks=true. See README.md." />
+  </Target>
+
+</Project>

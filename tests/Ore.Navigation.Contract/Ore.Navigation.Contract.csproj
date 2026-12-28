@@ -1,0 +1,12 @@
+<Project Sdk="MSTest.Sdk">
+
+  <PropertyGroup>
+    <!-- A library of tests, which run in the test project that derives from them. -->
+    <IsTestApplication>false</IsTestApplication>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Ore.Navigation/Ore.Navigation.csproj" />
+  </ItemGroup>
+
+</Project>

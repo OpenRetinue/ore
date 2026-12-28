@@ -1,0 +1,119 @@
+# Triggers
+
+A trigger does something in a level without an order: when this happens, and if that holds, do these. Write triggers in the folder `triggers`.
+
+```json
+[
+  { "id": "ambush", "on": [{ "inside": ["plate", "far_plate"], "who": "party" }, { "signal": "lever" }],
+    "when": "ready", "times": 1, "delay": 1,
+    "sets": [{ "fact": "coins", "add": 1 }],
+    "do": [{ "command": "start_by", "thing": "hole", "by": "activator" }] }
+]
+```
+
+One second after somebody of the party stands in one of the plates and the lever has been used, it starts the spawner `hole`. It does so once, and only if the fact `ready` is set.
+
+## Fields
+
+| Trigger | Type | Default | Meaning |
+|---|---|---|---|
+| `id` | id | required | Its name, also as a signal for other triggers. No thing of a level has it. |
+| `on` | list of causes, up to 32 | none | What has to happen or be so. All of them are needed, in any order. |
+| `when` | condition | none | What has to hold besides. Without `on`, the trigger fires when it begins to hold. |
+| `times` | whole number, above 0 | no limit | How often it fires. |
+| `delay` | seconds, above 0 | none | The time from firing to acting. |
+| `cooldown` | seconds, above 0 | none | The time after firing in which it cannot fire again. Not shorter than `delay`. |
+| `repeats` | boolean | false | Whether it fires again after each `cooldown` while everything goes on to hold. Only with `cooldown`. |
+| `startsOff` | boolean | false | Whether it waits for the command `turn_on`. |
+| `resetsOnLoad` | boolean | false | Whether the load of a save at a waypoint makes it new. See [below](#a-trigger-that-comes-again-after-a-load). |
+| `sets` | list of [changes of facts](facts.md#a-change-of-a-fact) | none | What it changes first. |
+| `do` | list of [actions](commands.md) | none | What it does then, in this order. |
+
+A trigger needs `on` or `when`, and `sets` or `do`.
+
+## Causes
+
+A cause has exactly one of these members. `inside` and `empty` take one id or a list and hold for a time. The others happen, and count until the trigger fires.
+
+| Cause | Of | When | Activator |
+|---|---|---|---|
+| `inside` | volumes | Somebody is inside one of them. | Who is inside, unless somebody makes another cause happen |
+| `empty` | volumes | Nobody is inside any of them, and at least one is there and on. | Nobody |
+| `entered` | volume | Somebody enters it. | Who entered |
+| `died` | thing | It dies. | Who killed it |
+| `harmed` | thing | It loses life by a blow or other harm, also when it dies of that. Not by `kill` or a change of its full life. | Who did it |
+| `struck` | thing | A blow hits it, also if it takes no life. Not other harm, such as that of a fire. | Who struck |
+| `signal` | thing or trigger | The thing is used or gives a [signal](commands.md#a-signal-that-waits), or the trigger has fired. | Who gave it, or that of the other trigger |
+| `refused` | thing | Somebody comes to use it and cannot, such as since it is locked. | Who tried |
+| `spawned` | [spawner](spawners.md) | It creates somebody. Not for its own who [come back](spawners.md#how-it-runs). | Who was created |
+| `spawnedDied` | spawner | One of its own dies, also while the spawner is stopped, away or dead. Not if they are removed alive, or once the spawner is removed. | Who killed them |
+| `cleared` | spawner | None of its own is left and no more will come. With `respawnsAfter`, each time. | Nobody |
+| `talkEnded` | thing | A [talk](talks.md) that they began or listened to is over. See [below](#the-end-of-a-talk). | The other one |
+| `taken` | item | Somebody takes it from the ground. See [below](#an-item-that-is-taken). | Who took it |
+
+Add `who` to `inside`, `empty` or `entered` to count only people of one kind, such as `"who": "party"`. The game names the kinds.
+
+`died`, `harmed` and `struck` need something with life, so a volume needs a [life of its own](entity-bodies.md#a-volume-with-life).
+
+## Names that it can read
+
+- Facts of the world, and those of the activator: `ready`, `activator.mood`, `activator.strength`, `activator.life_share`. A fact of somebody always needs the role before it.
+- `activator.has_mark(mark)`, `activator.wears(item)` and `activator.holds(item)`.
+- `has_played(scene)`, `alive_from(spawner)`, `made_by(spawner)`, `is_open(thing)`, `goes_to(thing, position)`, `distance(one, other)`, `quest_active(quest)`, `quest_done(quest)` and `quest_failed(quest)`, see [formulas](formulas.md#functions). A condition with `distance` does not hold while one of the two is not there.
+- What needs a source and a target cannot be read: `bearing`, `behind`, `height` and `distance` without brackets.
+- With `talkEnded` there are the roles `speaker` and `listener` too.
+- If nobody can set the trigger off, since it has no `on` or only `empty` and `cleared`, there is no `activator`.
+
+To act only when a door begins to open, use its `signal` with `"when": "goes_to(north_gate, open)"`.
+
+## Commands
+
+| Command | Meaning |
+|---|---|
+| `turn_on trigger` | Turns it on. It looks at once whether everything holds. |
+| `turn_off trigger` | Turns it off. It forgets what has happened. What has fired is still done, and `times` counts on. |
+| `signal thing by` | Gives a signal of the thing, with `by` as the activator. With `whenAwake` it [waits](commands.md#a-signal-that-waits) until the thing is awake. |
+
+## How it fires
+
+- Something that happens counts only if the trigger is on, is not cooling down, and `when` holds at that moment. `when` is asked again as it fires.
+- A change of a fact or a quest is noticed at once, and any other change in `when` within half a second.
+- `delay` and `cooldown` both count from the firing. With a `delay`, it does not fire again before it has acted.
+- Its own signal comes after its last action.
+- Without `repeats`, it fires again only after something in it has stopped to hold or has happened again.
+- Each action sees what the one before has changed. If one is refused, the rest goes on. One that needs an activator who is not there is left out.
+- It does not wait for its actions: `walk` starts and the next action follows. For a sequence, play a [scene](scenes.md).
+- If several triggers wait for the same thing, each reads its `when` before any of them acts. Then they act in the order of their ids, and whatever one sets off comes before the next. So a `turn_off` by the first comes too late for the second this time.
+- One blow gives `struck`, `harmed` and `died` together, in this order.
+- Two triggers that fire each other need a `delay` in one of them, or the engine stops them.
+- Whoever is in a volume as the world begins is inside and has not entered. Whoever is in one that is made or turned on later enters it.
+- An aura takes in nobody who sleeps. They enter it when they wake.
+- Whoever leaves on a journey has left the volume. It is not `empty` while they are on the way to a place inside it.
+- A volume that is off is neither `inside` nor `empty`.
+- A room stays as it was while nobody is near. People who sleep there are still inside, and it does not become empty because it is away. What a trigger remembers stays too. While all that it waits for is away, it does nothing.
+- A room that a spawner fills is `empty` until the first one comes. Use `cleared` for it. It is not `empty` while its spawner still has some of its own to bring back.
+
+## The end of a talk
+
+- A talk that is broken off counts too. Let the talk set a fact if you need to know how far it went. One that ends before its first line does not count.
+- Only the speaker and the listener count, not others who take part.
+- A talk in a scene counts as well, and the trigger acts while the scene goes on.
+- A `when` that reads the speaker or the listener does not hold before a talk has ended, so other causes count only after that.
+- The talk of a scene that is skipped counts too.
+
+## An item that is taken
+
+- It counts also when the item goes into a bag or [becomes an amount](item-use.md#items-that-become-an-amount). From one pack to another or out of a chest does not count.
+- An item that is laid down and taken again counts again. Use `"times": 1` to act once.
+- If only some of a pile are taken, that counts, and the rest counts again.
+- What somebody has as a save is loaded does not count.
+
+## A trigger that comes again after a load
+
+With `resetsOnLoad`, the load of a save at a waypoint makes the trigger forget how often it has fired, what has happened, and whether it is on. One that waited for its `delay` does not act. A full save keeps all of it. If you change the `on` of a trigger, it forgets what has happened in older saves, and keeps how often it has fired.
+
+- The facts that it has set stay, unless they have [`resetsOnLoad`](facts.md#a-fact-that-is-new-after-a-load) too. One with `add` is added to again.
+- The dead of the level stay dead. If the `inAll` of a spawner is used up, the trigger starts it and nobody comes.
+- A spawner goes on where it was, so an ambush that comes again whole needs `resetsOnLoad` on the trigger and on its [spawner](levels.md#a-thing-that-is-new-after-a-load). One that stays won has it on neither.
+- With `startsOff` it is off again, so the trigger that turns it on needs `resetsOnLoad` too.
+- If everything holds as the world begins, it fires at once.

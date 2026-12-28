@@ -1,0 +1,29 @@
+<Project Sdk="MSTest.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Ore.Characters/Ore.Characters.csproj" />
+    <ProjectReference Include="../../src/Ore.Content/Ore.Content.csproj" />
+    <ProjectReference Include="../../src/Ore.Navigation/Ore.Navigation.csproj" />
+    <ProjectReference Include="../../src/Ore.Navigation.DotRecast/Ore.Navigation.DotRecast.csproj" />
+    <ProjectReference Include="../../src/Ore.Physics/Ore.Physics.csproj" />
+    <ProjectReference Include="../../src/Ore.Physics.Bepu/Ore.Physics.Bepu.csproj" />
+    <ProjectReference Include="../../src/Ore.Simulation/Ore.Simulation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CsCheck" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Ore.Content.Tests/MemoryContentFiles.cs" Link="MemoryContentFiles.cs" />
+    <Compile Include="../Ore.Content.Tests/WrongRecords.cs" Link="WrongRecords.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Allocations.cs" Link="Allocations.cs" />
+    <Compile Include="../KernelFolders.cs" Link="KernelFolders.cs" />
+    <Compile Include="../Parallelism.cs" Link="Parallelism.cs" />
+    <Compile Include="../Draws.cs" Link="Draws.cs" />
+  </ItemGroup>
+
+</Project>

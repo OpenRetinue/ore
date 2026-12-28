@@ -1,0 +1,4 @@
+[
+  { "id": "bleeding", "seconds": 4,
+    "gives": { "harm": { "rule": "ore:harm-over-time", "amount": 1 } } }
+]

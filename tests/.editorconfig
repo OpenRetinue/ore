@@ -1,0 +1,3 @@
+[*.cs]
+# MSTest creates the test classes, and fixtures of a test are made by the serializer or the rules.
+dotnet_diagnostic.CA1812.severity = none

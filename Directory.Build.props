@@ -1,0 +1,39 @@
+<Project>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <AnalysisLevelPerformance>latest-all</AnalysisLevelPerformance>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <!-- A module sees only the modules it declares, so the declared graph is the real one. -->
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+    <!-- Godot exports a game in this configuration, which the .NET SDK would build without optimization. -->
+    <Optimize Condition="'$(Configuration)' == 'ExportRelease'">true</Optimize>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <PackageLicenseExpression>MPL-2.0</PackageLicenseExpression>
+    <Authors>ORE team and contributors</Authors>
+    <Copyright>Copyright 2026 ORE team and contributors</Copyright>
+    <RepositoryUrl>https://github.com/OpenRetinue/ore</RepositoryUrl>
+  </PropertyGroup>
+
+  <!-- The core modules, which a simulation step runs on and so may read no clock, thread or randomness of their own. -->
+  <PropertyGroup>
+    <CoreModules>;Ore.Content;Ore.Physics;Ore.Physics.Bepu;Ore.Navigation;Ore.Navigation.DotRecast;Ore.Characters;Ore.Simulation;Ore.AI;Ore.Dialogue;Ore.Dialogue.YarnSpinner;Ore.Narrative;</CoreModules>
+  </PropertyGroup>
+
+  <ItemGroup Condition="$(CoreModules.Contains(';$(MSBuildProjectName);'))">
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)src/BannedSymbols.txt" />
+  </ItemGroup>
+
+  <!-- Tells the reports of a load which code is not the game's. -->
+  <ItemGroup Condition="$(MSBuildProjectDirectory.StartsWith($([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', 'src'))))">
+    <AssemblyMetadata Include="OreModule" Value="true" />
+  </ItemGroup>
+
+</Project>

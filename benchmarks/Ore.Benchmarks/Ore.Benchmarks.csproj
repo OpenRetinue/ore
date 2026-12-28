@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Ore.AI/Ore.AI.csproj" />
+    <ProjectReference Include="../../src/Ore.Characters/Ore.Characters.csproj" />
+    <ProjectReference Include="../../src/Ore.Content/Ore.Content.csproj" />
+    <ProjectReference Include="../../src/Ore.Dialogue/Ore.Dialogue.csproj" />
+    <ProjectReference Include="../../src/Ore.Dialogue.YarnSpinner/Ore.Dialogue.YarnSpinner.csproj" />
+    <ProjectReference Include="../../src/Ore.Dialogue.YarnSpinner.Compiler/Ore.Dialogue.YarnSpinner.Compiler.csproj" />
+    <ProjectReference Include="../../src/Ore.Narrative/Ore.Narrative.csproj" />
+    <ProjectReference Include="../../src/Ore.Navigation/Ore.Navigation.csproj" />
+    <ProjectReference Include="../../src/Ore.Navigation.DotRecast/Ore.Navigation.DotRecast.csproj" />
+    <ProjectReference Include="../../src/Ore.Physics/Ore.Physics.csproj" />
+    <ProjectReference Include="../../src/Ore.Physics.Bepu/Ore.Physics.Bepu.csproj" />
+    <ProjectReference Include="../../src/Ore.Simulation/Ore.Simulation.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../tests/Ore.Content.Tests/MemoryContentFiles.cs" Link="MemoryContentFiles.cs" />
+  </ItemGroup>
+  <!-- As in the README of the add-on. NoBubble compares with ReadyToRun alone. -->
+  <Target Name="CompileOreAhead" BeforeTargets="_CreateR2RImages">
+    <ItemGroup>
+      <_OreUnit Include="@(_ReadyToRunCompileList)" Condition="$([System.String]::Copy('%(Filename)').StartsWith('Ore.')) Or '%(Filename)' == '$(AssemblyName)'" />
+    </ItemGroup>
+    <Delete Files="@(_OreUnit->'%(OutputR2RImage)')" />
+    <PropertyGroup Condition="'$(NoBubble)' != 'true'">
+      <PublishReadyToRunCrossgen2ExtraArgs>--inputbubble;@(_OreUnit->'--inputbubbleref:%(Identity)');--non-local-generics-module:*;--opt-cross-module:*</PublishReadyToRunCrossgen2ExtraArgs>
+    </PropertyGroup>
+  </Target>
+</Project>

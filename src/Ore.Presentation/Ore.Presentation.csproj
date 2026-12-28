@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Ore.AI/Ore.AI.csproj" />
+    <ProjectReference Include="../Ore.Characters/Ore.Characters.csproj" />
+    <ProjectReference Include="../Ore.Content/Ore.Content.csproj" />
+    <ProjectReference Include="../Ore.Dialogue/Ore.Dialogue.csproj" />
+    <ProjectReference Include="../Ore.Narrative/Ore.Narrative.csproj" />
+    <ProjectReference Include="../Ore.Navigation/Ore.Navigation.csproj" />
+    <ProjectReference Include="../Ore.Simulation/Ore.Simulation.csproj" />
+  </ItemGroup>
+
+</Project>

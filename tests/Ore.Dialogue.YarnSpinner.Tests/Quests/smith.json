@@ -1,0 +1,22 @@
+[
+  // Brann needs something to forge. Ore will do, and so will an old sword. After the third day somebody else has the work.
+  {
+    "id": "work_for_brann",
+    "startsWhen": "promised_brann",
+    "tasks": [
+      { "id": "collect_ore", "count": "ore", "to": 3 },
+      { "id": "find_sword", "when": "holds(iron_sword)" }
+    ],
+    "outcomes": [
+      {
+        "id": "forged",
+        "after": ["collect_ore"],
+        "when": "gave_ore",
+        "sets": [{ "fact": "ore", "add": -3 }],
+        "rewards": [{ "kind": "gold", "amount": 20 }]
+      },
+      { "id": "melted", "after": ["find_sword"], "when": "gave_sword", "rewards": [{ "kind": "gold", "amount": 5 }] },
+      { "id": "too_late", "when": "day > 3", "fails": true }
+    ]
+  }
+]

@@ -1,0 +1,5 @@
+# Ore.Godot.targets adds this file to a game's build, so that the game's analyzers skip the add-on's source.
+[*.cs]
+generated_code = true
+# The analyzer of banned symbols reports in generated code too.
+dotnet_diagnostic.RS0030.severity = none

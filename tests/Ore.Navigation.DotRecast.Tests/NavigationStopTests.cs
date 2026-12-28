@@ -1,0 +1,272 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+using System.Numerics;
+
+namespace Ore.Navigation.DotRecast.Tests;
+
+/// <summary>Decks of 3 m by 3 m beside a landing that ends at 4 m on the X axis, with nothing below them.</summary>
+[TestClass]
+public sealed class NavigationStopTests
+{
+    private const float Gap = 0.1f;
+    private const float DeckMiddle = 4 + Gap + 1.5f;
+
+    private static readonly NavigationAgentType Walker = new() { Radius = 0.4f, Height = 1.8f, StandingLayers = 1, PathLayers = 1 };
+
+    [TestMethod]
+    public void OfTwoStopsSideBySideOnlyTheOpenOneIsWalkedOn()
+    {
+        using MemoryStream file = new();
+        Build(new() { [1] = Stop("one", new(DeckMiddle, 0.3f, 0)), [2] = Stop("other", new(DeckMiddle, 0.3f, 3.3f)) }).Save(file);
+        file.Position = 0;
+        DotRecastNavigator navigator = new(NavigationMesh.Load(file));
+        int walker = navigator.AddAgentType(Walker);
+        NavigationPlace landing = new(new(0, 0, 0));
+        NavigationPlace one = new(new(DeckMiddle, 0.3f, 0));
+        NavigationPlace other = new(new(DeckMiddle, 0.3f, 3.3f));
+        Assert.IsFalse(navigator.CanReach(walker, landing, one, 0.1f), "a stop is closed at first");
+        Assert.IsTrue(navigator.CanStand(walker, new(new(3.5f, 0, 0)), 0.1f), "the landing goes on up to a walker's radius from the edge");
+
+        navigator.SetClosed(1, false);
+
+        Assert.IsTrue(navigator.CanReach(walker, landing, one, 0.1f));
+        Assert.IsTrue(navigator.CanReach(walker, one, landing, 0.1f));
+        Assert.IsFalse(navigator.CanReach(walker, landing, other, 0.1f));
+        Assert.IsFalse(navigator.CanReach(walker, one, other, 0.1f));
+        for (float z = 1.6f; z < 5; z += 0.1f)
+        {
+            Assert.IsFalse(navigator.CanStand(walker, new(new(DeckMiddle, 0.3f, z)), 0), $"at {z}");
+        }
+
+        navigator.SetClosed(1, true);
+        Assert.IsFalse(navigator.CanReach(walker, landing, one, 0.1f));
+    }
+
+    [TestMethod]
+    [DataRow(0f)]
+    [DataRow(-0.3f, DisplayName = "A small step lower")]
+    [DataRow(-2.5f, DisplayName = "A storey lower")]
+    public void OfTwoFloorsThatTakeTurnsAtOnePlaceTheOneThatIsThereIsWalkedOn(float height)
+    {
+        // The broken one is a frame of 1.5 m around a hole of 3 m.
+        NavigationStop whole = Stop("whole", new(7, 0, 0), width: 6) with { HasRim = false };
+        NavigationStop broken = whole with
+        {
+            Name = "broken",
+            Position = whole.Position with { Y = height },
+            Joins = height > -1,
+            Vertices = [new(-3, 0, -3), new(-3, 0, 3), new(3, 0, 3), new(3, 0, -3), new(-1.5f, 0, -1.5f), new(-1.5f, 0, 1.5f), new(1.5f, 0, 1.5f), new(1.5f, 0, -1.5f)],
+            Triangles = [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7],
+        };
+        using MemoryStream file = new();
+        NavigationMesh mesh = Build(new() { [1] = whole, [2] = broken });
+        Assert.IsEmpty(mesh.UnjoinedStops);
+        mesh.Save(file);
+        file.Position = 0;
+        DotRecastNavigator navigator = new(NavigationMesh.Load(file));
+        int walker = navigator.AddAgentType(Walker);
+        NavigationPlace landing = new(new(0, 0, 0));
+        Vector3 hole = whole.Position;
+        Vector3 end = whole.Position + new Vector3(2.2f, 0, 0);
+        AssertOpen(isWhole: false, isBroken: false);
+        foreach ((bool isWhole, bool isBroken) in ((bool, bool)[])[(true, false), (false, false), (false, true), (true, true), (true, false), (false, true), (false, false)])
+        {
+            navigator.SetClosed(1, !isWhole);
+            navigator.SetClosed(2, !isBroken);
+            AssertOpen(isWhole, isBroken);
+        }
+
+        void AssertOpen(bool isWhole, bool isBroken)
+        {
+            string now = $"whole {isWhole}, broken {isBroken}";
+            bool isStorey = height < -1;
+            Assert.AreEqual(isWhole, navigator.CanReach(walker, landing, new(hole), 0.1f), now);
+            Assert.AreEqual(isWhole || (isBroken && !isStorey), navigator.CanReach(walker, landing, new(end), 0.1f), now);
+            Assert.AreEqual(isBroken || (isWhole && !isStorey), navigator.CanStand(walker, new(end with { Y = height }), 0), now);
+            Assert.AreEqual(isWhole || (isBroken && !isStorey), navigator.CanStand(walker, new(new(3.8f, 0, 0)), 0), $"the edge of the landing, {now}");
+            Assert.IsTrue(navigator.CanStand(walker, new(new(3.4f, 0, 0)), 0), now);
+        }
+    }
+
+    [TestMethod]
+    public void AFloorThatIsThereLeavesTheEdgeOfAnotherHoleClosed()
+    {
+        NavigationStop near = Stop("near", new(5.5f, 0, 0)) with { HasRim = false };
+        NavigationStop far = near with { Name = "far", Position = new(5.5f, 0, 3) };
+        DotRecastNavigator navigator = new(Build(new() { [1] = near, [2] = near with { Name = "near, broken" }, [3] = far, [4] = far with { Name = "far, broken" } }));
+        int walker = navigator.AddAgentType(Walker);
+        NavigationPlace between = new(new(3.8f, 0, 1.5f));
+
+        navigator.SetClosed(3, false);
+        Assert.IsFalse(navigator.CanStand(walker, between, 0), "no floor is at the near place");
+        navigator.SetClosed(2, false);
+        Assert.IsTrue(navigator.CanStand(walker, between, 0));
+    }
+
+    [TestMethod]
+    public void ThreeFloorsTakeTurnsAtEachOfThreePlacesInOneTile()
+    {
+        // The second covers the near two thirds of the place, and the third the far ones.
+        float[] places = [-3.6f, 0, 3.6f];
+        (float Near, float Far)[] floors = [(-1.5f, 1.5f), (-1.5f, 0.5f), (-0.5f, 1.5f)];
+        Dictionary<ulong, NavigationStop> stops = [];
+        foreach (float z in places)
+        {
+            foreach ((float near, float far) in floors)
+            {
+                stops.Add((ulong)stops.Count, new()
+                {
+                    Name = $"floor {stops.Count}",
+                    HasRim = false,
+                    Position = new(5.5f, 0, z),
+                    Vertices = [new(-1.5f, 0, near), new(-1.5f, 0, far), new(1.5f, 0, far), new(1.5f, 0, near)],
+                    Triangles = [0, 1, 2, 0, 2, 3],
+                });
+            }
+        }
+        DotRecastNavigator navigator = new(Build(stops));
+        int walker = navigator.AddAgentType(Walker);
+        for (int state = 0; state < 64; state++)
+        {
+            int[] there = [state % 4, state / 4 % 4, state / 16];
+            for (int stop = 0; stop < stops.Count; stop++)
+            {
+                navigator.SetClosed((ulong)stop, there[stop / 3] != stop % 3);
+            }
+            for (int place = 0; place < places.Length; place++)
+            {
+                string now = $"floor {there[place]} of place {place} in state {state}";
+                Assert.AreEqual(there[place] is 0 or 1, navigator.CanReach(walker, new(Vector3.Zero), new(new(5.5f, 0, places[place] - 1)), 0.1f), now);
+                Assert.AreEqual(there[place] is 0 or 2, navigator.CanReach(walker, new(Vector3.Zero), new(new(5.5f, 0, places[place] + 1)), 0.1f), now);
+            }
+        }
+    }
+
+    [TestMethod]
+    [DataRow(-3.1f, 3, "whole", DisplayName = "The broken one reaches onto the landing")]
+    [DataRow(-2.9f, 1, "broken", DisplayName = "The broken one ends before the landing")]
+    public void OfTwoFloorsThatEndAtDifferentEdgesTheOneThatNobodyStepsOntoIsNamed(float edge, float side, string unjoined)
+    {
+        NavigationStop whole = Stop("whole", new(7, 0, 0), width: 6) with { HasRim = false };
+        NavigationStop broken = whole with { Name = "broken", Vertices = [new(edge, 0, -3), new(edge, 0, side), new(3, 0, side), new(3, 0, -3)] };
+
+        NavigationMesh mesh = Build(new() { [1] = whole, [2] = broken });
+
+        Assert.AreSequenceEqual([unjoined], mesh.UnjoinedStops);
+        DotRecastNavigator navigator = new(mesh);
+        int walker = navigator.AddAgentType(Walker);
+        foreach ((ulong key, string name) in ((ulong, string)[])[(1, "whole"), (2, "broken")])
+        {
+            navigator.SetClosed(key, false);
+            Assert.AreEqual(name != unjoined, navigator.CanReach(walker, new(new(0, 0, 0)), new(new(7, 0, -1)), 0.1f), name);
+            navigator.SetClosed(key, true);
+        }
+    }
+
+    [TestMethod]
+    public void AStopThatJoinsNothingIsNamedUnlessItIsMeantTo()
+    {
+        Dictionary<ulong, NavigationStop> stops = new()
+        {
+            [1] = Stop("joined", new(DeckMiddle, 0.4f, 0)),
+            [2] = Stop("too high", new(DeckMiddle, 0.6f, -8)),
+            [3] = Stop("too far", new(DeckMiddle + 0.3f, 0, 8)),
+            [4] = Stop("in a pit", new(12, -5, 0)) with { Joins = false },
+        };
+
+        Assert.AreSequenceEqual(["too far", "too high"], Build(stops).UnjoinedStops);
+    }
+
+    [TestMethod]
+    [DataRow(3, 0, 0)]
+    [DataRow(1, -1.3f, -2.7f)]
+    public void AStopAboveALandingThatGoesOnUnderItJoinsIt(float width, float x, float z)
+    {
+        NavigationPlace deck = new(new(x, 0.4f, z));
+        NavigationMesh mesh = Build(new() { [1] = Stop("over the landing", deck.Position, width) });
+        DotRecastNavigator navigator = new(mesh);
+        int walker = navigator.AddAgentType(Walker);
+        navigator.SetClosed(1, false);
+
+        Assert.IsTrue(navigator.CanReach(walker, new(new(3.5f, 0, 0)), deck, 0.1f));
+        Assert.IsEmpty(mesh.UnjoinedStops);
+    }
+
+    [TestMethod]
+    [DataRow(0.05f, 0f, null, true)]
+    [DataRow(-1f, 0f, null, true, DisplayName = "Under the floor")]
+    [DataRow(0f, 2.5f, null, true, DisplayName = "Up to the edge of the floor")]
+    [DataRow(0f, 0f, 0.5f, true, DisplayName = "With a step that nobody climbs")]
+    [DataRow(0f, 0f, 0.3f, false, DisplayName = "With a step that leads up")]
+    [DataRow(0.3f, 0f, null, false, DisplayName = "Above the floor")]
+    [DataRow(0f, 3f, null, false, DisplayName = "Partly beside the floor")]
+    public void AStopThatGivesWayClosesNoFloorOnWhichItsWholeDeckLies(float height, float x, float? step, bool givesWay)
+    {
+        NavigationStop stop = Stop("aside", new(x, height, 0)) with { GivesWayToFloor = true };
+        if (step is { } up)
+        {
+            stop = stop with
+            {
+                Vertices = [.. stop.Vertices, new(0.5f, up, -1.5f), new(0.5f, up, 1.5f), new(1.5f, up, 1.5f), new(1.5f, up, -1.5f)],
+                Triangles = [.. stop.Triangles, 4, 5, 6, 4, 6, 7],
+            };
+        }
+        using MemoryStream file = new();
+        NavigationMesh mesh = Build(new() { [1] = stop });
+        Assert.IsEmpty(mesh.UnjoinedStops);
+        mesh.Save(file);
+        file.Position = 0;
+        DotRecastNavigator navigator = new(NavigationMesh.Load(file));
+        int walker = navigator.AddAgentType(Walker);
+        NavigationPlace start = new(new(-4, 0, 0));
+        NavigationPlace floor = new(new(x, 0, 0));
+
+        Assert.AreEqual(givesWay, navigator.CanReach(walker, start, floor, 0.1f));
+        navigator.SetClosed(1, false);
+        Assert.IsTrue(navigator.CanReach(walker, start, floor, 0.1f));
+        navigator.SetClosed(1, true);
+        Assert.AreEqual(givesWay, navigator.IsClear(walker, [start, floor]));
+    }
+
+    [TestMethod]
+    public void AStopJoinsTheGroundOfAnotherRegionAndIsOpenIfItWasOpenedBeforeItCame()
+    {
+        IReadOnlyList<NavigationMesh> regions = NavigationMesh.BuildRegions(
+            new Dictionary<string, NavigationGeometry>
+            {
+                ["landing"] = Landing(),
+                ["shaft"] = Landing(20) with { Stops = new Dictionary<ulong, NavigationStop> { [1] = Stop("lift", new(DeckMiddle, 0, 0)) } },
+            },
+            new NavigationMeshSettings());
+        Assert.IsEmpty(regions.SelectMany(static region => region.UnjoinedStops));
+        DotRecastNavigator navigator = new(new NavigationMeshSettings());
+        int walker = navigator.AddAgentType(Walker);
+        navigator.SetClosed(1, false);
+        foreach (NavigationMesh region in regions)
+        {
+            navigator.Add(region);
+        }
+
+        Assert.IsTrue(navigator.CanReach(walker, new(new(0, 0, 0)), new(new(DeckMiddle, 0, 0)), 0.1f));
+    }
+
+    private static NavigationMesh Build(Dictionary<ulong, NavigationStop> stops) =>
+        NavigationMesh.Build(Landing() with { Stops = stops }, new NavigationMeshSettings());
+
+    private static NavigationGeometry Landing(float from = -6) => new()
+    {
+        Vertices = [new(from, 0, -12), new(from, 0, 12), new(from + 10, 0, 12), new(from + 10, 0, -12)],
+        Triangles = [0, 1, 2, 0, 2, 3],
+        TriangleLayers = [1, 1],
+    };
+
+    private static NavigationStop Stop(string name, Vector3 at, float width = 3) => new()
+    {
+        Name = name,
+        Vertices = [new(-width / 2, 0, -width / 2), new(-width / 2, 0, width / 2), new(width / 2, 0, width / 2), new(width / 2, 0, -width / 2)],
+        Triangles = [0, 1, 2, 0, 2, 3],
+        Position = at,
+    };
+}

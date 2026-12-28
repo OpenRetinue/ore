@@ -1,0 +1,47 @@
+<Project>
+
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);ORE_GODOT_ADDON</DefineConstants>
+  </PropertyGroup>
+
+  <!-- The editor builds Debug and reloads only when the project's own assembly changes, so a change inside a module must
+       rebuild that assembly. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <CompileUsingReferenceAssemblies>false</CompileUsingReferenceAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EditorConfigFiles Include="$(MSBuildThisFileDirectory)game.editorconfig" />
+  </ItemGroup>
+
+  <Target Name="CheckOreGodotAddon" BeforeTargets="CoreCompile" DependsOnTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <_OreCompiledFile Include="@(Compile->'%(FullPath)')" />
+      <_OreAddonSentinel Include="$(MSBuildThisFileDirectory)TargetsImport.cs" />
+      <_OreUncompiledSentinel Include="@(_OreAddonSentinel)" Exclude="@(_OreCompiledFile)" />
+
+      <_OreRequiredModule Include="Ore.AI;Ore.Characters;Ore.Content;Ore.Navigation;Ore.Physics;Ore.Presentation;Ore.Simulation" />
+      <_OreReferencedAssembly Include="@(ReferencePath->'%(Filename)')" />
+      <_OreMissingModule Include="@(_OreRequiredModule)" Exclude="@(_OreReferencedAssembly)" />
+    </ItemGroup>
+    <Error Code="ORE0001" Condition="'@(_OreUncompiledSentinel)' != ''"
+           Text="The project does not compile the C# files in addons/ore. Remove the rule that excludes them." />
+    <Error Code="ORE0002" Condition="'@(_OreMissingModule)' != ''"
+           Text="The add-on in addons/ore needs more ORE modules. Reference @(_OreMissingModule, ', ') by project or package." />
+  </Target>
+
+  <!-- An export hands on ORE, its packages and the .NET runtime, whose licences have to come along. A module that is a package
+       names no project here, and has its licence in the package. -->
+  <Target Name="AddLicencesToPublish" BeforeTargets="ComputeResolvedFilesToPublishList" DependsOnTargets="ResolveAssemblyReferences;ResolveRuntimePackAssets">
+    <ItemGroup>
+      <_OreModuleProject Include="@(ReferencePath->'%(MSBuildSourceProjectFile)')" Condition="'%(Filename)' == 'Ore.Simulation'" />
+      <_OreLicence Include="@(_OreModuleProject->'%(RootDir)%(Directory)../../LICENSE')" Name="ORE-LICENSE.txt" />
+      <_OreLicence Include="@(_OreModuleProject->'%(RootDir)%(Directory)../../THIRD-PARTY-NOTICES.txt')" Name="ORE-THIRD-PARTY-NOTICES.txt" />
+      <_OreRuntime Include="@(ResolvedRuntimePack)" Condition="'%(FrameworkName)' == 'Microsoft.NETCore.App'" />
+      <_OreLicence Include="@(_OreRuntime->'%(PackageDirectory)/LICENSE.TXT')" Name="DOTNET-LICENSE.txt" />
+      <_OreLicence Include="@(_OreRuntime->'%(PackageDirectory)/THIRD-PARTY-NOTICES.TXT')" Name="DOTNET-THIRD-PARTY-NOTICES.txt" />
+      <ResolvedFileToPublish Include="@(_OreLicence)" RelativePath="%(_OreLicence.Name)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+</Project>

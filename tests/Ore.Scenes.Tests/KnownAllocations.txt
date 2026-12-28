@@ -1,0 +1,114 @@
+Ore.AI.Decisions.BrainRule.Decide: copy of UseAbility
+Ore.AI.Decisions.BrainRule.Decide: new <>z__ReadOnlySingleElementList`1
+Ore.AI.Decisions.Choices.UseAbilitiesChoice.Consider: query Contains
+Ore.AI.Decisions.SetAutocastOperation.Apply: List`1.ToArray
+Ore.AI.Decisions.SetAutocastOperation.Find: new List`1
+Ore.AI.Packs.FindsPackRule.ReadsAnother: query Any
+Ore.AI.Remembering.RememberOperation.Resolve: new List`1
+Ore.AI.Threats.FeelsThreatRule.FindFault: enumerator of IEnumerable`1
+Ore.AI.Threats.FeelsThreatRule.FindFault: query Any
+Ore.AI.Threats.ThreatBonusRule.FindFault: query Any
+Ore.Dialogue.ConversationRule.React: Int32.ToString
+Ore.Dialogue.ConversationRule.WatchAll: enumerator of IEnumerable`1
+Ore.Dialogue.ConversationRule.WatchAll: new List`1
+Ore.Dialogue.TakesPartRule.GetClaims: new <>z__ReadOnlyArray`1
+Ore.Dialogue.TakesPartRule.GetClaims: new <>z__ReadOnlySingleElementList`1
+Ore.Dialogue.TakesPartRule.GetClaims: new Claim[]
+Ore.Narrative.Scenes.Running.PlaySceneRule.Check: new List`1
+Ore.Narrative.Scenes.Running.PlaySceneRule.React: new List`1
+Ore.Narrative.Scenes.Running.PlaySceneRule.Try: new List`1
+Ore.Simulation.Abilities.Bars.MoveOnBarOperation.Apply: List`1.ToArray
+Ore.Simulation.Abilities.Bars.MoveOnBarOperation.Apply: new List`1
+Ore.Simulation.Abilities.Bars.MoveOnBarOperation.Resolve: new List`1 (3 times)
+Ore.Simulation.Abilities.Bars.MoveOnBarOperation.Resolve: query ToList
+Ore.Simulation.Abilities.Bars.PutOnBarOperation.Apply: List`1.ToArray
+Ore.Simulation.Abilities.Bars.PutOnBarOperation.Apply: new List`1
+Ore.Simulation.Abilities.Bars.ReadyOnBarOperation.Apply: List`1.ToArray
+Ore.Simulation.Abilities.Bars.ReadyOnBarOperation.Apply: new List`1
+Ore.Simulation.Abilities.Bars.RecallReadyOperation.Apply: List`1.ToArray
+Ore.Simulation.Abilities.Bars.RecallReadyOperation.Apply: new List`1
+Ore.Simulation.Abilities.Bars.RecallReadyOperation.Resolve: new List`1
+Ore.Simulation.Abilities.Bars.SettleBarOperation.Apply: List`1.ToArray
+Ore.Simulation.Abilities.Bars.SettleBarOperation.Apply: new List`1
+Ore.Simulation.Abilities.Bars.SettleBarOperation.Resolve: new List`1 (2 times)
+Ore.Simulation.Abilities.Bars.StoreReadyOperation.Apply: List`1.ToArray
+Ore.Simulation.Abilities.Bars.StoreReadyOperation.Apply: new List`1
+Ore.Simulation.Abilities.ChainRule.GoOn: List`1.ToArray
+Ore.Simulation.Abilities.ChainRule.GoOn: new <>z__ReadOnlyArray`1
+Ore.Simulation.Abilities.ChainRule.ReactToTimer: query Contains
+Ore.Simulation.Abilities.ChainSetOffOperation.Apply: query ToArray
+Ore.Simulation.Abilities.DelayedRule.EndWithAction: query Contains
+Ore.Simulation.Abilities.DelayedRule.React: query Contains (2 times)
+Ore.Simulation.Abilities.DelayedRule.ReactToTimer: query All
+Ore.Simulation.Abilities.DelayedRule.ReactToWatched: query Contains
+Ore.Simulation.Abilities.KnownAbilitiesRule.React: query Contains
+Ore.Simulation.Abilities.LeftBehindRule.EndsWith: new <>z__ReadOnlySingleElementList`1
+Ore.Simulation.Abilities.LeftBehindRule.EndsWith: query Contains
+Ore.Simulation.Abilities.LeftBehindRule.EndsWithAction: query Contains
+Ore.Simulation.Abilities.LeftBehindRule.EndsWithUser: query Contains
+Ore.Simulation.Abilities.SpreadingAreaRule.Spread: List`1.ToArray
+Ore.Simulation.Abilities.SpreadingAreaRule.Spread: new <>z__ReadOnlyArray`1
+Ore.Simulation.Abilities.TakeEffectOperation.Apply: enumerator of IEnumerable`1
+Ore.Simulation.Abilities.TakeEffectOperation.Describe: enumerator of IEnumerable`1
+Ore.Simulation.Abilities.UseAbilityRule.GoOn: query Contains
+Ore.Simulation.Abilities.UseAbilityRule.Meet: copy of UseAbility
+Ore.Simulation.Abilities.UseAbilityRule.MovesUser: query Any
+Ore.Simulation.Abilities.UseAbilityRule.React: copy of Refusal
+Ore.Simulation.Abilities.UseAbilityRule.Refuse: copy of Refusal
+Ore.Simulation.Combat.HarmBonusRule.ReadsOnlyThoseOfBlow: query Any
+Ore.Simulation.Combat.SharesHarmRule.FindFault: query Any
+Ore.Simulation.Defeats.CanBeDefeatedRule.FindFault: query Any
+Ore.Simulation.Definitions.HoldAtStartRule.LayBeside: copy of NewEntity
+Ore.Simulation.Definitions.NoteFoundOperation.Apply: new List`1
+Ore.Simulation.Definitions.NoteFoundOperation.Apply: query OrderBy
+Ore.Simulation.Definitions.NoteFoundOperation.Apply: query ToArray
+Ore.Simulation.Definitions.NoteFoundOperation.Apply: query Union
+Ore.Simulation.Formations.FormationRule.Look: query ToArray
+Ore.Simulation.Formations.FormationRule.Record: Span`1.ToArray
+Ore.Simulation.Formations.KeepPlaceRule.Go: new Action`2
+Ore.Simulation.Growth.BuyRanksOperation.Apply: List`1.ToArray
+Ore.Simulation.Growth.BuyRanksOperation.Apply: new List`1
+Ore.Simulation.Growth.BuyRanksOperation.Resolve: new <>z__ReadOnlyArray`1
+Ore.Simulation.Growth.BuyRanksOperation.Resolve: query ToArray
+Ore.Simulation.Growth.Earning+CreditHarmOperation.Apply: List`1.ToArray
+Ore.Simulation.Growth.Earning+CreditHarmOperation.Apply: new List`1
+Ore.Simulation.Growth.Earning+CreditKillOperation.Resolve: new List`1
+Ore.Simulation.Growth.GainExperienceOperation.Apply: List`1.ToArray
+Ore.Simulation.Growth.GainExperienceOperation.Apply: new List`1
+Ore.Simulation.Items.ChooseSetOperation.Apply: new List`1
+Ore.Simulation.Items.MoveItemsOperation.Apply: enumerator of IEnumerable`1 (2 times)
+Ore.Simulation.Items.MoveItemsOperation.CheckSlots: new List`1
+Ore.Simulation.Items.MoveItemsOperation.NotToBeWorn: copy of Refusal
+Ore.Simulation.Items.MoveItemsOperation.Tell: enumerator of IEnumerable`1
+Ore.Simulation.Movement.PutBodiesOperation.Check: enumerator of IEnumerable`1
+Ore.Simulation.Movement.PutBodiesOperation.Check: new HashSet`1
+Ore.Simulation.Orders.AnimateRule.GetClaims: new <>z__ReadOnlySingleElementList`1
+Ore.Simulation.Orders.ApproachStyleRule.FindFault: query Any
+Ore.Simulation.Orders.MoveToRule.Walk: copy of Walk
+Ore.Simulation.Parties.EnterReserveOperation.Apply: new List`1 (3 times)
+Ore.Simulation.Parties.EnterReserveOperation.Apply: new SavedNumber[]
+Ore.Simulation.Parties.EnterReserveOperation.Apply: new SavedReserveEntry[]
+Ore.Simulation.Regions.FreeFromLevelsOperation.Apply: new List`1
+Ore.Simulation.Regions.FreeFromLevelsOperation.Apply: query OrderBy
+Ore.Simulation.Regions.FreeFromLevelsOperation.Apply: query ToArray
+Ore.Simulation.Regions.FreeFromLevelsOperation.Apply: query Union
+Ore.Simulation.Regions.SendHomeOperation.Apply: List`1.ToArray
+Ore.Simulation.Regions.SendHomeOperation.Apply: new List`1
+Ore.Simulation.Rules.RuleRunner.SortByStrength: new Comparison`1
+Ore.Simulation.Spawning.SpawnerRule.FindNowhere: query FirstOrDefault
+Ore.Simulation.Spawning.SpawnerRule.FindNowhere: query Select
+Ore.Simulation.Spawning.SpawnerRule.FindShot: new <>z__ReadOnlySingleElementList`1
+Ore.Simulation.Spawning.SpawnerRule.FindShot: query FirstOrDefault
+Ore.Simulation.Spawning.SpawnerRule.FindShot: query Select
+Ore.Simulation.Stances.ChoosesStanceRule.FindFault: query Any (2 times)
+Ore.Simulation.Things.Moving.LevelGroundRule.IsIn: query Contains
+Ore.Simulation.Things.Moving.RideRule.React: new List`1 (3 times)
+Ore.Simulation.Things.ShowRule.React: new List`1
+Ore.Simulation.Things.Using.UseRule.SendAll: enumerator of IEnumerable`1
+Ore.Simulation.Things.Using.UseRule.WalkToPlace: new <>z__ReadOnlySingleElementList`1
+Ore.Simulation.Trade.FillStockOperation.Apply: new DefinitionId[]
+Ore.Simulation.Trade.FillStockOperation.Apply: new List`1
+Ore.Simulation.Trade.ForgetStockOperation.Apply: List`1.ToArray
+Ore.Simulation.Trade.ForgetStockOperation.Apply: new List`1
+Ore.Simulation.Trade.RememberTradeOperation.Resolve: new List`1
+Ore.Simulation.Trade.RememberTradeOperation.Resolve: query ToArray

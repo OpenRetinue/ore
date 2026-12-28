@@ -1,0 +1,153 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+using System.Numerics;
+using Ore.AI.Decisions;
+using Ore.Content;
+using Ore.Content.Tests;
+using Ore.Navigation.DotRecast;
+using Ore.Physics.Shapes;
+using Ore.Simulation.Formations;
+using Ore.Simulation.Groups;
+using Ore.Simulation.Movement;
+using Ore.Simulation.Orders;
+using Ore.Simulation.Rules;
+using Ore.Simulation.State;
+
+namespace Ore.AI.Tests.Decisions;
+
+public sealed partial class BrainTests
+{
+    [TestMethod]
+    [DataRow(true, DisplayName = "in a formation")]
+    [DataRow(false, DisplayName = "without a formation")]
+    public void FollowersSetOutAndStopWithTheirLeaderOneAfterTheOther(bool isInFormation)
+    {
+        const int StepsPerRank = 5;
+        Formation formation = new([new FormationPlace(0, 2), new FormationPlace(-2, 2), new FormationPlace(2, 2)]);
+        EntityId group = _world.Create(new NewEntity { IsGroup = true, Rules = isInFormation ? [formation] : [] });
+        EntityId leader = CreateAt(0, -10, new Member(group));
+        Brain brain = new([new KeepNear(2.5f, 4) { SecondsPerRank = (float)StepsPerRank / TicksPerSecond }]) { Period = 2 };
+        EntityId[] followers = [CreateAt(0, -12, brain, new Member(group)), CreateAt(-1.5f, -12, brain, new Member(group)), CreateAt(1.5f, -12, brain, new Member(group))];
+        Run(2.5f, leader);
+        Vector3[] before = [.. followers.Select(PositionOf)];
+        EntityId order = _world.Attach(leader, new MoveTo(new Walk(At(0, 10), 4)));
+        int[] began = new int[followers.Length];
+        for (int step = 1; step <= 25; step++)
+        {
+            Run(1f / TicksPerSecond, leader);
+            for (int i = 0; i < followers.Length; i++)
+            {
+                began[i] = began[i] == 0 && Vector3.Distance(before[i], PositionOf(followers[i])) > 0.02f ? step : began[i];
+            }
+        }
+        for (int i = 0; i < followers.Length; i++)
+        {
+            // One step for the event, and one for the order.
+            Assert.IsInRange((i * StepsPerRank) + 1, ((i + 1) * StepsPerRank) + 2, began[i]);
+        }
+        Assert.AreEqual(followers.Length, began.Distinct().Count());
+
+        _world.End(order);
+        Run(0.9f, leader);
+        foreach (EntityId follower in followers)
+        {
+            Assert.IsTrue(!_world.View.TryGetWalk(follower, out CurrentWalk walk) || Vector3.Distance(walk.Goal!.Value.Position, PositionOf(leader)) < 3);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(0.6f)]
+    [DataRow(2)]
+    public void AFollowerWhosePlaceIsTakenRestsBesideIt(float distance)
+    {
+        _avoidsNobody = true;
+        EntityId group = CreateGroup();
+        EntityId leader = CreateAt(0, 0, new Member(group));
+        EntityId stays = CreateAt(0, -2);
+        EntityId follower = CreateAt(0, -8, new Brain([new KeepNear(distance, 4)]), new Member(group));
+        Run(4, follower);
+        _orders.Clear();
+        Run(10, follower);
+
+        int triesAgain = _orders.Count(static order => order == nameof(KeepPlace)) - 1;
+        Assert.IsLessThanOrEqualTo(distance < 0.8f ? 2 : 0, triesAgain, string.Join(',', _orders));
+        Assert.AreEqual(new Vector3(0, PositionOf(stays).Y, -2), PositionOf(stays));
+        float apart = Vector3.Distance(PositionOf(follower), PositionOf(stays));
+        Assert.IsTrue(apart is > 0.75f and < 1.1f, $"{apart}");
+    }
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "whoever waits for their turn reacts as soon as without it")]
+    [DataRow(true, DisplayName = "whoever is about to react does so no sooner")]
+    public void SettingOutWithTheLeaderChangesNoReaction(bool isNoticedFirst)
+    {
+        EntityId group = _world.Create(new NewEntity { IsGroup = true });
+        EntityId leader = CreateAt(0, -10, new Member(group));
+        Brain brain = new([new AttackThreat(), new KeepNear(5, 4) { SecondsPerRank = 0.25f }]) { ReactionSeconds = isNoticedFirst ? 1 : 0, ReactionSpreadSeconds = 0.3f };
+        EntityId[] followers = [.. Enumerable.Range(-3, 6).Select(x => CreateAt(x, -12, new Sight(30, Period: 0.05f), brain, new Member(group)))];
+        Run(2, leader);
+        MoveTo order = new(new Walk(At(0, 15), 4));
+        if (!isNoticedFirst)
+        {
+            _world.Attach(leader, order);
+            Run(0.1f, leader);
+        }
+        _ = CreateEnemy(0, -5);
+        Run(0.1f, leader);
+        if (isNoticedFirst)
+        {
+            _world.Attach(leader, order);
+            Run(0.8f, leader);
+            Assert.IsFalse(followers.Any(Has<Fight>));
+        }
+        Run(0.6f, leader);
+        Assert.IsTrue(followers.All(Has<Fight>));
+    }
+
+    [TestMethod]
+    [TestCategory("Slow")]
+    public void FollowersWithoutAFormationKeepUpWithALeaderWhoWalksOn()
+    {
+        EntityId group = _world.Create(new NewEntity { IsGroup = true });
+        EntityId leader = CreateAt(-15, 10, new Member(group));
+        EntityId[] followers = [CreateAt(-17, 11, Companion, new Member(group)), CreateAt(-17, 9, Companion, new Member(group))];
+        _world.Attach(leader, new MoveTo(new Walk(At(15, 10), 3.5f)));
+        Run(1.5f, leader);
+        int idle = 0;
+        for (int step = 0; step < 6 * TicksPerSecond; step++)
+        {
+            Vector3[] before = [.. followers.Select(PositionOf)];
+            Run(1f / TicksPerSecond, leader);
+            for (int i = 0; i < followers.Length; i++)
+            {
+                idle += Vector3.Distance(before[i], PositionOf(followers[i])) < 0.02f ? 1 : 0;
+                Assert.IsLessThan(6, Vector3.Distance(PositionOf(leader), PositionOf(followers[i])));
+            }
+        }
+        Assert.IsLessThan(12, idle);
+        Run(4, leader);
+        Assert.IsTrue(followers.All(follower => Vector3.Distance(PositionOf(leader), PositionOf(follower)) < 3));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ABrainThinksAgainAfterAChangeOfLeaderOnlyIfOneOfItsChoicesWakesOnIt(bool wakes)
+    {
+        _wakesOnLeader = wakes;
+        EntityId group = _world.Create(new NewEntity { IsGroup = true });
+        _ = CreateAt(0, 0, new Member(group));
+        EntityId next = CreateAt(2, 0, new Member(group));
+        EntityId member = CreateAt(4, 0, new Member(group), new Brain([new CountAsks()]) { Period = 2 });
+        for (int step = 0; step < 2 * TicksPerSecond && _asks == 0; step++)
+        {
+            Run(1f / TicksPerSecond, member);
+        }
+        int before = _asks;
+        _world.SetLeader(new SetLeader(group, next));
+        Run(0.5f, member);
+        Assert.AreEqual(wakes ? before + 1 : before, _asks);
+    }
+}

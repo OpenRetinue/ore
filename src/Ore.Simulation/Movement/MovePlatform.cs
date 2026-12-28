@@ -1,0 +1,24 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+using System.Numerics;
+using Ore.Simulation.State;
+
+namespace Ore.Simulation.Movement;
+
+/// <summary>Moves a platform, such as a lift, a ferry or a cart, and turns it, and with it all that rides on it. A platform is a volume that nobody
+/// carries, whose shape is the space on its deck. Ask for it in each step of the ride, before the bodies move, such as in
+/// <see cref="Rules.StepPhase.RunningOrders"/>.
+/// <para>The ride begins with the first of these requests and lasts until one says <see cref="HasArrived"/>. Whoever stands or lies in the volume as it begins
+/// rides, also the dead and those who sleep, and so do items on the ground and volumes whose middle is in it and that are no wider. Whoever comes into it on the way rides from
+/// then on, and whoever leaves it no longer does. Riders keep their place on the deck and their facing to it. Nothing that they do ends, but their walks
+/// wait, and a throw takes them no farther than to the edge.</para></summary>
+/// <param name="Platform">The volume.</param>
+/// <param name="Position">Where the middle of its shape comes to be, in world coordinates.</param>
+/// <param name="Facing">How its shape is turned there, as <see cref="Volumes.VolumeShape.Facing"/>. Something round has none.</param>
+public readonly record struct MovePlatform(EntityId Platform, Vector3 Position, float Facing = 0)
+{
+    /// <summary>Whether the ride ends with this move. Riders then stand on the ground that is there.</summary>
+    public bool HasArrived { get; init; }
+}

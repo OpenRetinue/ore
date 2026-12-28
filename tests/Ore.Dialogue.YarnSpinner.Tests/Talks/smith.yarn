@@ -1,0 +1,69 @@
+// The first meeting. It comes once, and all other visits go to the node below.
+title: Smith
+when: once
+subtitle: first_meeting
+stops_world: true
+---
+listener: Good day. I am Brann, and this is my forge. #line:smith_welcome
+<<set $met_smith = true>>
+<<if is_here("thief")>>
+    thief: Nice locks you have here. #line:smith_thief
+    <<set $listener_mood = .wary>>
+<<endif>>
+<<jump Counter>>
+===
+
+title: Smith
+when: always
+stops_world: true
+---
+listener: You again. #line:smith_again
+<<jump Counter>>
+===
+
+title: Counter
+---
+listener: What can I do for you? #line:counter_what
+-> Show me what you sell. #line:counter_shop
+    <<shop listener>>
+    listener: {$shop_visits} [plural value={$shop_visits} one="visit" other="visits" /], and still no bargain. #line:counter_visits
+    <<jump Counter>>
+-> A sword for {$price} gold. <<if $gold >= $price>> #line:counter_buy #closed:no_gold
+    <<buy speaker iron_sword {$price}>>
+    listener: Take good care of it. #line:counter_bought
+-> Can you copy this key? <<if holds("rusty_key") and $listener_mood != .wary>> #line:counter_key #closed:no_trust
+    <<detour KeyTalk>>
+    <<jump Counter>>
+-> What is new in town? #line:counter_news
+    <<detour Rumours>>
+    <<jump Counter>>
+-> Do you have work for me? #line:counter_work
+    <<jump Work>>
+-> Farewell. #line:counter_bye
+    listener: Safe roads. #line:counter_roads
+===
+
+// The quest is in Quests/smith.json. The talk sets facts, and the quest goes on by itself.
+title: Work
+---
+<<if quest_done("work_for_brann")>>
+    listener: You have done enough. The forge is hot again. #line:work_done
+<<elseif quest_failed("work_for_brann")>>
+    listener: You are too late. Somebody else has done it. #line:work_failed
+<<elseif quest_active("work_for_brann")>>
+    listener: Well, what do you have for me? #line:work_what
+    -> Three pieces of ore. <<if $ore >= 3>> #line:work_ore #closed:no_ore
+        <<set $gave_ore = true>>
+        listener: That will burn well. Here is your share. #line:work_thanks
+    -> An old sword to melt down. <<if holds("iron_sword")>> #line:work_sword #closed:no_sword
+        <<set $gave_sword = true>>
+        listener: It will do, for less. #line:work_less
+    -> Nothing yet. #line:work_nothing
+<<else>>
+    listener: I need iron within three days. Ore, or an old sword. #line:work_offer
+    -> I will find some. #line:work_yes
+        <<set $promised_brann = true>>
+    -> Ask somebody else. #line:work_no
+<<endif>>
+<<jump Counter>>
+===

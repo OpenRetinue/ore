@@ -1,0 +1,19 @@
+<Project Sdk="Godot.NET.Sdk">
+
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);ORE_GODOT_ADDON</DefineConstants>
+    <!-- A game compiles the add-on under its own settings, so each file names what it uses. -->
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Ore.AI/Ore.AI.csproj" />
+    <ProjectReference Include="../Ore.Characters/Ore.Characters.csproj" />
+    <ProjectReference Include="../Ore.Content/Ore.Content.csproj" />
+    <ProjectReference Include="../Ore.Navigation/Ore.Navigation.csproj" />
+    <ProjectReference Include="../Ore.Physics/Ore.Physics.csproj" />
+    <ProjectReference Include="../Ore.Presentation/Ore.Presentation.csproj" />
+    <ProjectReference Include="../Ore.Simulation/Ore.Simulation.csproj" />
+  </ItemGroup>
+
+</Project>

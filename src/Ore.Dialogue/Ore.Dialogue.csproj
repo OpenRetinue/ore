@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../NoAllocation.cs" Link="NoAllocation.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Ore.Content/Ore.Content.csproj" />
+    <ProjectReference Include="../Ore.Navigation/Ore.Navigation.csproj" />
+    <ProjectReference Include="../Ore.Simulation/Ore.Simulation.csproj" />
+  </ItemGroup>
+
+</Project>

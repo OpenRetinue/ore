@@ -1,0 +1,4 @@
+[
+  { "id": "met_smith", "type": "flag" },
+  { "id": "gold", "type": "number" }
+]

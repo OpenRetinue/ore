@@ -1,0 +1,44 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Ore.AI/Ore.AI.csproj" />
+    <Project Path="src/Ore.Characters/Ore.Characters.csproj" />
+    <Project Path="src/Ore.Content/Ore.Content.csproj" />
+    <Project Path="src/Ore.Dialogue.YarnSpinner.Compiler/Ore.Dialogue.YarnSpinner.Compiler.csproj" />
+    <Project Path="src/Ore.Dialogue.YarnSpinner/Ore.Dialogue.YarnSpinner.csproj" />
+    <Project Path="src/Ore.Dialogue/Ore.Dialogue.csproj" />
+    <Project Path="src/Ore.Godot/Ore.Godot.csproj" />
+    <Project Path="src/Ore.Narrative/Ore.Narrative.csproj" />
+    <Project Path="src/Ore.Navigation.DotRecast/Ore.Navigation.DotRecast.csproj" />
+    <Project Path="src/Ore.Navigation/Ore.Navigation.csproj" />
+    <Project Path="src/Ore.Physics.Bepu/Ore.Physics.Bepu.csproj" />
+    <Project Path="src/Ore.Physics/Ore.Physics.csproj" />
+    <Project Path="src/Ore.Presentation/Ore.Presentation.csproj" />
+    <Project Path="src/Ore.Simulation/Ore.Simulation.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Ore.AI.Tests/Ore.AI.Tests.csproj" />
+    <Project Path="tests/Ore.Architecture.Tests/Ore.Architecture.Tests.csproj" />
+    <Project Path="tests/Ore.Characters.Tests/Ore.Characters.Tests.csproj" />
+    <Project Path="tests/Ore.Content.Tests/Ore.Content.Tests.csproj" />
+    <Project Path="tests/Ore.Dialogue.Tests/Ore.Dialogue.Tests.csproj" />
+    <Project Path="tests/Ore.Dialogue.YarnSpinner.Tests/Ore.Dialogue.YarnSpinner.Tests.csproj" />
+    <Project Path="tests/Ore.Godot.Tests/Ore.Godot.Tests.csproj" />
+    <Project Path="tests/Ore.Narrative.Tests/Ore.Narrative.Tests.csproj" />
+    <Project Path="tests/Ore.Navigation.Contract/Ore.Navigation.Contract.csproj" />
+    <Project Path="tests/Ore.Navigation.DotRecast.Tests/Ore.Navigation.DotRecast.Tests.csproj" />
+    <Project Path="tests/Ore.Physics.Bepu.Tests/Ore.Physics.Bepu.Tests.csproj" />
+    <Project Path="tests/Ore.Physics.Tests/Ore.Physics.Tests.csproj" />
+    <Project Path="tests/Ore.Presentation.Tests/Ore.Presentation.Tests.csproj" />
+    <Project Path="tests/Ore.Scenes.Tests/Ore.Scenes.Tests.csproj" />
+    <Project Path="tests/Ore.Simulation.Tests/Ore.Simulation.Tests.csproj" />
+  </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Ore.Benchmarks/Ore.Benchmarks.csproj" />
+  </Folder>
+  <Folder Name="/examples/">
+    <Project Path="examples/DemoGame/DemoGame.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Ore.TraceStacks/Ore.TraceStacks.csproj" />
+  </Folder>
+</Solution>

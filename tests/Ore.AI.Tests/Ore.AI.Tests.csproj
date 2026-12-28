@@ -1,0 +1,30 @@
+<Project Sdk="MSTest.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Ore.AI/Ore.AI.csproj" />
+    <ProjectReference Include="../../src/Ore.Characters/Ore.Characters.csproj" />
+    <ProjectReference Include="../../src/Ore.Content/Ore.Content.csproj" />
+    <ProjectReference Include="../../src/Ore.Dialogue/Ore.Dialogue.csproj" />
+    <ProjectReference Include="../../src/Ore.Dialogue.YarnSpinner/Ore.Dialogue.YarnSpinner.csproj" />
+    <ProjectReference Include="../../src/Ore.Dialogue.YarnSpinner.Compiler/Ore.Dialogue.YarnSpinner.Compiler.csproj" />
+    <ProjectReference Include="../../src/Ore.Narrative/Ore.Narrative.csproj" />
+    <ProjectReference Include="../../src/Ore.Navigation/Ore.Navigation.csproj" />
+    <ProjectReference Include="../../src/Ore.Navigation.DotRecast/Ore.Navigation.DotRecast.csproj" />
+    <ProjectReference Include="../../src/Ore.Physics/Ore.Physics.csproj" />
+    <ProjectReference Include="../../src/Ore.Physics.Bepu/Ore.Physics.Bepu.csproj" />
+    <ProjectReference Include="../../src/Ore.Simulation/Ore.Simulation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Ore.Content.Tests/MemoryContentFiles.cs" Link="MemoryContentFiles.cs" />
+    <Compile Include="../Ore.Content.Tests/WrongRecords.cs" Link="WrongRecords.cs" />
+    <Compile Include="../Allocations.cs" Link="Allocations.cs" />
+    <Compile Include="../RuntimeTrace.cs" Link="RuntimeTrace.cs" />
+    <Compile Include="../../examples/DemoGame/GameRules.cs" Link="GameRules.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Parallelism.cs" Link="Parallelism.cs" />
+  </ItemGroup>
+
+</Project>

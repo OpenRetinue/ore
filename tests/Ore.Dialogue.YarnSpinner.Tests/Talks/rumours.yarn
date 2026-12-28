@@ -1,0 +1,11 @@
+title: Rumours
+---
+=> listener: The bridge is out again. #line:rumour_bridge
+=> listener: They say a wolf walks on two legs. <<once>> #line:rumour_wolf
+===
+
+title: KeyTalk
+---
+speaker: It opens a door that nobody remembers. #line:key_door
+listener: Then nobody will mind. #line:key_mind
+===
