@@ -586,6 +586,18 @@ public sealed class DotRecastNavigator : INavigator
     /// <inheritdoc />
     public void SetClosed(ulong key, bool closed) => _ground.SetClosed(key, closed);
 
+    /// <inheritdoc />
+    public DeckGround? MakeDeck(ulong key)
+    {
+        if (_ground.FindDeck(key) is not { } deck)
+        {
+            return null;
+        }
+        DotRecastNavigator navigator = new(deck.Mesh);
+        navigator._agentTypes.AddRange(_agentTypes);
+        return new(navigator, deck.Position, deck.YawRadians);
+    }
+
     private static void CheckFinite(Vector3 position)
     {
         if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z))

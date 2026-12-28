@@ -16,8 +16,8 @@ namespace Ore.Navigation.DotRecast;
 /// <see cref="BuildRegions(IReadOnlyDictionary{string, NavigationGeometry}, NavigationMeshSettings, CancellationToken)"/>, so that their ground joins, and a navigator adds and removes them while playing.</remarks>
 public sealed class NavigationMesh
 {
-    private const int LevelVersion = 13;
-    private const int RegionsVersion = 14;
+    private const int LevelVersion = 15;
+    private const int RegionsVersion = 16;
 
     private readonly bool[]? _owned;
     private readonly GroundRegions? _regions;
@@ -72,6 +72,9 @@ public sealed class NavigationMesh
 
     internal TileBuilder Builder { get; }
 
+    /// <summary>The decks of its own stops, and not those of its neighbours.</summary>
+    internal DeckMeshes Decks { get; private set; } = DeckMeshes.None;
+
     /// <summary>For each slot of the builder its tile, if there is ground in it.</summary>
     internal MeshTile?[] Tiles { get; }
 
@@ -98,6 +101,7 @@ public sealed class NavigationMesh
                 Volatile.Write(ref _ready[slot], content.ToMeshData(Settings));
             }
         }
+        Decks.MakeReady();
     }
 
     /// <summary>Reads the shape of the ground, without that of other regions in a tile that they share. Nothing of a game in play counts: it is there as if every door were open and
@@ -128,16 +132,25 @@ public sealed class NavigationMesh
         settings.ThrowIfInvalid();
         IReadOnlyDictionary<ulong, NavigationStop> stops = geometry.Stops;
         geometry = TurnFloors.WithTurns(geometry.WithStopsBuiltIn(settings), settings);
-        TileBuilder builder = new(geometry, settings);
+        NavigationMesh mesh = BuildLevel(geometry, settings, new(geometry, settings), cancellationToken);
+        mesh.UnjoinedStops = StopGround.FindUnjoined([mesh], stops);
+        mesh.Decks = DeckMeshes.Build(stops, settings, cancellationToken);
+        return mesh;
+    }
+
+    /// <summary>Builds the ground of a deck, of which also a small piece counts.</summary>
+    internal static NavigationMesh BuildDeck(NavigationGeometry geometry, NavigationMeshSettings settings, CancellationToken cancellationToken) =>
+        BuildLevel(geometry, settings, new(geometry, settings, keepsSmallGround: true), cancellationToken);
+
+    private static NavigationMesh BuildLevel(NavigationGeometry geometry, NavigationMeshSettings settings, TileBuilder builder, CancellationToken cancellationToken)
+    {
         var tiles = new MeshTile?[builder.Columns * builder.Rows];
         for (int i = 0; i < tiles.Length; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             tiles[i] = builder.Build(i, []);
         }
-        NavigationMesh mesh = new("", geometry, settings, regions: null, builder, tiles, owned: null, apart: []);
-        mesh.UnjoinedStops = StopGround.FindUnjoined([mesh], stops);
-        return mesh;
+        return new("", geometry, settings, regions: null, builder, tiles, owned: null, apart: []);
     }
 
     /// <summary>
@@ -204,6 +217,7 @@ public sealed class NavigationMesh
             mesh.UnjoinedStops = [.. near.FindSetsTogether([.. Enumerable.Range(0, near.Names.Length)])
                 .Select(set => StopGround.FindUnjoined(meshes.Where(other => set.Any(region => near.Names[region] == other.Region)), regions[mesh.Region].Stops))
                 .Aggregate(static (one, other) => [.. one.Intersect(other)])];
+            mesh.Decks = DeckMeshes.Build(regions[mesh.Region].Stops, settings, cancellationToken);
         }
         return meshes;
     }
@@ -337,6 +351,13 @@ public sealed class NavigationMesh
         writer.Write(FileMark);
         writer.Write(LevelVersion);
         WriteSettings(writer, Settings);
+        WriteGround(writer);
+        Decks.Save(writer);
+    }
+
+    /// <summary>Writes the ground of a level or a deck, without its settings.</summary>
+    internal void WriteGround(BinaryWriter writer)
+    {
         WriteGeometry(writer, Geometry);
         WritePrepared(writer);
         WriteTiles(writer);
@@ -394,6 +415,7 @@ public sealed class NavigationMesh
             WritePrepared(writer);
             writer.WriteArray([.. Enumerable.Range(0, Builder.TileCount).Where(Owns)]);
             WriteTiles(writer);
+            Decks.Save(writer);
         }
         return block.ToArray();
     }
@@ -574,8 +596,18 @@ public sealed class NavigationMesh
 
     private static NavigationMesh ReadLevel(BinaryReader reader, NavigationMeshSettings settings)
     {
+        NavigationMesh mesh = ReadGround(reader, settings);
+        mesh.Decks = DeckMeshes.Load(reader, settings);
+        return mesh;
+    }
+
+    /// <summary>Reads what <see cref="WriteGround"/> has written of a deck.</summary>
+    internal static NavigationMesh ReadDeck(BinaryReader reader, NavigationMeshSettings settings) => ReadGround(reader, settings, keepsSmallGround: true);
+
+    private static NavigationMesh ReadGround(BinaryReader reader, NavigationMeshSettings settings, bool keepsSmallGround = false)
+    {
         NavigationGeometry geometry = ReadGeometry(reader);
-        TileBuilder builder = ReadBuilder(reader, geometry, settings);
+        TileBuilder builder = ReadBuilder(reader, geometry, settings, keepsSmallGround: keepsSmallGround);
         return new("", geometry, settings, regions: null, builder, ReadTiles(reader, builder), owned: null, apart: []);
     }
 
@@ -618,11 +650,13 @@ public sealed class NavigationMesh
             }
             owned[tile] = true;
         }
-        return new(region, geometry, settings, regions, builder, ReadTiles(reader, builder), owned, apart);
+        NavigationMesh mesh = new(region, geometry, settings, regions, builder, ReadTiles(reader, builder), owned, apart);
+        mesh.Decks = DeckMeshes.Load(reader, settings);
+        return mesh;
     }
 
     private static TileBuilder ReadBuilder(
-        BinaryReader reader, NavigationGeometry geometry, NavigationMeshSettings settings, TileGrid? grid = null, GroundRegions? regions = null)
+        BinaryReader reader, NavigationGeometry geometry, NavigationMeshSettings settings, TileGrid? grid = null, GroundRegions? regions = null, bool keepsSmallGround = false)
     {
         List<ulong[]> prepared = [];
         for (int left = reader.ReadInt32(); left > 0; left--)
@@ -636,7 +670,7 @@ public sealed class NavigationMesh
         TileBuilder builder;
         try
         {
-            builder = new(geometry, settings, grid, regions, [.. prepared]);
+            builder = new(geometry, settings, grid, regions, [.. prepared], keepsSmallGround);
         }
         catch (ArgumentException error)
         {

@@ -231,6 +231,13 @@ public interface INavigator
     /// stops, is closed.</param>
     void SetClosed(ulong key, bool closed);
 
+    /// <summary>Makes the ground of the deck of a <see cref="NavigationStop"/> by itself, for whoever walks on it while its platform is on the way. It knows the kinds of walkers of this
+    /// navigator by the same numbers, and changes alone: what is closed on the one stays open on the other.</summary>
+    /// <remarks>Its ground was built ahead, so this takes little. It stays after the ground of the stop is taken away.</remarks>
+    /// <param name="key">The key of the stop, as in <see cref="SetClosed"/>.</param>
+    /// <returns>The ground, or null if the stop is not loaded, has no rim, or nobody can stand on it. Null also in a navigator that has no decks.</returns>
+    DeckGround? MakeDeck(ulong key) => null;
+
     /// <summary>Names the ground on which a goal lies, so that those who go to the same ground can share a search. Ask between changes of the ground.</summary>
     /// <param name="agentType">The number of the kind of walker.</param>
     /// <param name="goal">Where a walker goes.</param>

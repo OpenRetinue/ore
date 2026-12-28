@@ -6,6 +6,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Changed
 
+- A file of a `NavigationMesh` from before is refused and has to be built again. It now has the ground of each deck.
 - `ore:keep-place` ends when a platform carries its owner or their leader.
 - Followers stay where they stand while a platform carries their leader, and until the leader walks on.
 - A navigator of a game may not give a `NavigationRegion` a number from 2^63 on.
@@ -15,6 +16,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `RideBegan` and `RideEnded` tell that a platform carries a body, and `KeptPlace` keeps a place on its deck.
 - An `ai:home` on the deck of a platform goes along when that carries its owner.
 - `WorldView.GetPlatformVelocity` tells how fast a platform carries somebody.
+- `INavigator.MakeDeck` gives the ground of the deck of a `NavigationStop` by itself.
 
 ### Fixed
 

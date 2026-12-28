@@ -278,6 +278,19 @@ internal sealed class Ground
         return true;
     }
 
+    /// <summary>The deck of a stop, or null if none of its pieces has one.</summary>
+    public (NavigationMesh Mesh, Vector3 Position, float YawRadians)? FindDeck(ulong stop)
+    {
+        foreach (NavigationMesh piece in _pieces.Values)
+        {
+            if (piece.Decks.Find(stop) is { } deck)
+            {
+                return deck;
+            }
+        }
+        return null;
+    }
+
     private bool IsHere(string region) => _pieces.ContainsKey(region) || _coming.ContainsKey(region);
 
     // The version of a tile goes by what is there alone, so that the ground does not depend on what was there before.

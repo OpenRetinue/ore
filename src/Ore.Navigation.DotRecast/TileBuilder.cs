@@ -68,8 +68,10 @@ internal sealed class TileBuilder
     /// <param name="regions">Whose ground the geometry is, or null for that of a whole level.</param>
     /// <exception cref="ArgumentException">There are prepared obstacles for another number of tiles.</exception>
     /// <param name="prepared">The prepared obstacles on each tile as a file has them, since another machine can work out others, or null to work them out.</param>
+    /// <param name="keepsSmallGround">Whether ground of less than a square metre counts too, as on the deck of a small lift. Elsewhere that is the top of a crate.</param>
     public TileBuilder(
-        NavigationGeometry geometry, NavigationMeshSettings settings, TileGrid? grid = null, GroundRegions? regions = null, ulong[][]? prepared = null)
+        NavigationGeometry geometry, NavigationMeshSettings settings, TileGrid? grid = null, GroundRegions? regions = null, ulong[][]? prepared = null,
+        bool keepsSmallGround = false)
     {
         _settings = settings;
         _regions = regions;
@@ -101,7 +103,7 @@ internal sealed class TileBuilder
             settings.AgentHeight,
             settings.AgentRadius,
             settings.MaxClimb,
-            MinRegionSquareMeters,
+            keepsSmallGround ? 0 : MinRegionSquareMeters,
             MergeRegionSquareMeters,
             MaxEdgeMeters,
             MaxEdgeError,

@@ -161,6 +161,8 @@ internal sealed class ProfiledNavigator : INavigator
     public bool RemoveObstacle(ulong key) => _navigator.RemoveObstacle(key);
 
     public void SetClosed(ulong key, bool closed) => _navigator.SetClosed(key, closed);
+
+    public DeckGround? MakeDeck(ulong key) => _navigator.MakeDeck(key);
 }
 
 /// <summary>Passes the question of how walkers pass each other to the avoidance and records it as a part of its own.</summary>

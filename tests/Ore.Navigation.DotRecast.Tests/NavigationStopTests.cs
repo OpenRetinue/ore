@@ -252,6 +252,75 @@ public sealed class NavigationStopTests
         Assert.IsTrue(navigator.CanReach(walker, new(new(0, 0, 0)), new(new(DeckMiddle, 0, 0)), 0.1f));
     }
 
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true, DisplayName = "Of a region")]
+    public void TheGroundOfADeckHasItsHoleItsNotchAndItsStairsAndIsTheSameFromEachStop(bool isRegion)
+    {
+        NavigationStop low = DeckWithAHole("low", new(20, 0, 0));
+        NavigationStop high = low with { Name = "high", Position = new(-20, 7, 3), YawRadians = 1, Terrain = "planks", Joins = false };
+        Dictionary<ulong, NavigationStop> stops = new() { [1] = low, [2] = high, [3] = Stop("aside", Vector3.Zero) with { GivesWayToFloor = true } };
+        using MemoryStream file = new();
+        (isRegion ? NavigationMesh.BuildRegions(new Dictionary<string, NavigationGeometry> { ["shaft"] = Landing() with { Stops = stops } }, new NavigationMeshSettings())[0] : Build(stops)).Save(file);
+        file.Position = 0;
+        DotRecastNavigator navigator = new(NavigationMesh.Load(file));
+        int walker = navigator.AddAgentType(Walker);
+        NavigationPlace left = new(new(-2, 0, 0.5f));
+        NavigationPlace right = new(new(2, 0, 0.5f));
+
+        Assert.IsNull(navigator.MakeDeck(4));
+        Assert.IsTrue(navigator.MakeDeck(3)!.Value.Navigator.CanStand(walker, new(Vector3.Zero), 0), "a stop that lies on floor has a deck too");
+        List<NavigationPlace>[] ways = [[], []];
+        foreach ((ulong key, NavigationStop stop) in stops.Where(static stop => stop.Key < 3))
+        {
+            DeckGround deck = navigator.MakeDeck(key)!.Value;
+            Assert.AreEqual((stop.Position, stop.YawRadians), (deck.Position, deck.YawRadians));
+            Assert.IsFalse(deck.Navigator.IsClear(walker, [left, right]), "the hole is in the way");
+            Assert.AreEqual(PathStatus.Found, deck.Navigator.FindPath(new() { AgentType = walker, Start = left, Goals = [right] }, ways[key - 1]).Status);
+            Assert.IsTrue(deck.Navigator.CanReach(walker, right, new(new(-2, 1.2f, -5.6f)), 0.1f), "the stairs lead up");
+            Assert.IsFalse(deck.Navigator.CanStand(walker, new(new(2, 0, 2)), 0), "the notch");
+            Assert.IsFalse(deck.Navigator.CanStand(walker, new(new(-2.8f, 0, 0)), 0), "the edge");
+        }
+        Assert.IsGreaterThan(2, ways[0].Count);
+        Assert.AreSequenceEqual(ways[0], ways[1]);
+    }
+
+    [TestMethod]
+    [DataRow(2f, true)]
+    [DataRow(1f, false, DisplayName = "Too small for a walker")]
+    public void ASmallDeckHasGroundIfSomebodyCanStandOnIt(float width, bool hasGround)
+    {
+        DotRecastNavigator navigator = new(Build(new() { [1] = Stop("lift", new(20, 0, 0), width) }));
+        int walker = navigator.AddAgentType(Walker);
+
+        Assert.AreEqual(hasGround, navigator.MakeDeck(1)?.Navigator.CanStand(walker, new(new(0.3f, 0, 0.3f)), 0) ?? false);
+        Assert.AreEqual(hasGround, navigator.MakeDeck(1) is not null);
+    }
+
+    // 6 m by 6 m with a hole of 2 m in the middle, a corner of 2 m that is missing, and stairs up to a landing of 1.2 m.
+    private static NavigationStop DeckWithAHole(string name, Vector3 at)
+    {
+        List<Vector3> vertices = [];
+        List<int> triangles = [];
+        Add(-3, -3, 3, -1, 0);
+        Add(-3, -1, -1, 1, 0);
+        Add(1, -1, 3, 1, 0);
+        Add(-3, 1, 1, 3, 0);
+        for (int step = 1; step <= 3; step++)
+        {
+            Add(-3, -3 - (0.4f * step), -1, -3 - (0.4f * (step - 1)), 0.3f * step);
+        }
+        Add(-3, -6.6f, -1, -4.2f, 1.2f);
+        return new() { Name = name, Vertices = vertices, Triangles = triangles, Position = at };
+
+        void Add(float x, float z, float toX, float toZ, float height)
+        {
+            int first = vertices.Count;
+            vertices.AddRange([new(x, height, z), new(x, height, toZ), new(toX, height, toZ), new(toX, height, z)]);
+            triangles.AddRange([first, first + 1, first + 2, first, first + 2, first + 3]);
+        }
+    }
+
     private static NavigationMesh Build(Dictionary<ulong, NavigationStop> stops) =>
         NavigationMesh.Build(Landing() with { Stops = stops }, new NavigationMeshSettings());
 
