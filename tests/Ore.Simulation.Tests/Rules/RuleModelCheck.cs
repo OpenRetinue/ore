@@ -478,8 +478,10 @@ internal sealed class RuleModelCheck
                 "An action outlived the cancelled rule that attached it.");
             Assert.IsFalse(IsHeld(use, model.Owner, _hold), "An action goes on although its owner is held.");
         }
-        CompareClaims();
-        CompareStacks();
+        // Most of those known are gone by the end of a long run.
+        EntityId[] present = [.. _known.Where(_world.Exists).Distinct()];
+        CompareClaims(present);
+        CompareStacks(present);
         Assert.IsFalse(_dropped.Any(_world.Exists), "What a failed call asked for was done.");
         foreach ((EntityId started, EntityId by, Lasts lasts) in _endsWith)
         {
@@ -523,9 +525,9 @@ internal sealed class RuleModelCheck
             ? TopOf(starter)
             : holder;
 
-    private void CompareClaims()
+    private void CompareClaims(EntityId[] present)
     {
-        foreach (EntityId target in _known.Where(_world.Exists).Distinct())
+        foreach (EntityId target in present)
         {
             int[] values = _world.View.GetClaimValues(target, _room).ToArray();
             Assert.IsLessThanOrEqualTo(10, values.Sum(), "More was claimed than there is room for.");
@@ -561,7 +563,7 @@ internal sealed class RuleModelCheck
         }
     }
 
-    private void CompareStacks()
+    private void CompareStacks(EntityId[] present)
     {
         foreach ((ModelBeats beats, long endTick) in _finished)
         {
@@ -625,7 +627,7 @@ internal sealed class RuleModelCheck
                 + strongest.Sum(use => StackerParameters.LifeOf(use.Parameters.Strength - CallsOf(use.Use, use.Parameters)));
             most[stack.Key.Owner] = most.GetValueOrDefault(stack.Key.Owner) + sum;
         }
-        foreach (EntityId entity in _known.Where(entity => _world.Exists(entity) && _world.View.Has(entity, _life)).Distinct())
+        foreach (EntityId entity in present.Where(entity => _world.View.Has(entity, _life)))
         {
             double maximum = 100 + most.GetValueOrDefault(entity);
             Assert.AreEqual(maximum, _world.View.GetMaximum(entity, _life));
