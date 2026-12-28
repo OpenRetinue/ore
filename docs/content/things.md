@@ -72,7 +72,7 @@ It closes the way, hides what is behind it and stops shots.
 - What stops shots also stops hands: nobody uses, takes or talks through glass, but in smoke they do. Areas and chains with `needsSight` ask for `shots` alone, so smoke keeps nobody from an explosion. An ability with `needsSight` needs both sight and shots to be free.
 - Whoever stands in a volume that hides, such as smoke, sees nothing out of it.
 - A click passes what does not stop both sight and shots, and always passes a body that hides.
-- Something that moves all the time should not close the ground, since that is slow.
+- Something that moves all the time should not close the ground, since that is slow. A volume that rides on a [platform](thing-platforms.md#thingsplatform) closes none on the way, and still hides and stops shots.
 
 ### A body that closes the ground
 

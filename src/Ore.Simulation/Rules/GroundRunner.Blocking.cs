@@ -52,8 +52,9 @@ internal sealed partial class GroundRunner
         _toClose.Clear();
         foreach ((EntityId volume, EntityId use) in Blocks.Uses)
         {
+            // On a ride it closes no ground, which would be built again in each step.
             if (_runner.IsAwake(use) && _runner.Store.TryGet(volume, _schema.Volume, out VolumeState state) && !_runner.Store.Has(volume, _schema.VolumeOff)
-                && AskForBlocking(volume, use) is var blocking and not Blocking.None)
+                && (AskForBlocking(volume, use) & ~(_runner.Platforms.Rides(volume) ? Blocking.Ground : Blocking.None)) is var blocking and not Blocking.None)
             {
                 CheckGroundFor(volume, blocking);
                 ClosedWay before = _toClose.GetValueOrDefault(volume);

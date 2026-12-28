@@ -249,6 +249,22 @@ public sealed class PlatformStopTests : IDisposable
     }
 
     [TestMethod]
+    public void AVolumeThatClosesTheWayClosesNoGroundWhileItRides()
+    {
+        EntityId crate = _world.Create(new NewEntity { Volume = new Volume(VolumeShape.Box(Vector3.One), new Vector3(1.85f, 6.5f, -18)), Rules = [new Blocks { Sight = false }] });
+        _world.Step();
+        Send("lid", "up");
+        Step(RideSteps - 10);
+        Assert.IsGreaterThan(4.5f, _world.View.GetVolume(crate).Position.X);
+        Assert.IsTrue(CanReachCrate(), "on the way");
+
+        Step(10);
+        Assert.IsFalse(CanReachCrate(), "at the stop");
+
+        bool CanReachCrate() => _navigator.CanReach(0, Above, new(_world.View.GetVolume(crate).Position with { Y = 6 }), 0.1f);
+    }
+
+    [TestMethod]
     public void OfTwoSentToAFreePlaceTheFirstGoesAndTheOtherOnceThatOneIsGone()
     {
         Send("plate", "open");
