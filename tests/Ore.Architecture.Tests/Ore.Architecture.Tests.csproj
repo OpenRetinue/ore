@@ -1,6 +1,11 @@
 <Project Sdk="MSTest.Sdk">
 
   <ItemGroup>
+    <!-- Only built before, for the projects that AddonBuildTests makes. -->
+    <ProjectReference Include="../../src/*/*.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Include="../KernelFolders.cs" Link="KernelFolders.cs" />
     <Compile Include="../Parallelism.cs" Link="Parallelism.cs" />
   </ItemGroup>

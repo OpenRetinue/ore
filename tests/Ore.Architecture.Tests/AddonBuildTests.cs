@@ -9,7 +9,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Ore.Architecture.Tests;
 
 [TestClass]
-[DoNotParallelize]
 [TestCategory("Slow")]
 public sealed class AddonBuildTests
 {
@@ -77,7 +76,7 @@ public sealed class AddonBuildTests
     [TestMethod]
     public async Task APublishedGameHasTheLicencesOfOreBesideIt()
     {
-        (int exitCode, string output, string[] files) = await RunInProjectAsync(["publish", "-o", "published"], ProjectWith($"<ItemGroup>{Modules()}</ItemGroup>{Import}"));
+        (int exitCode, string output, string[] files) = await RunInProjectAsync(["publish", "-c", "Debug", "-o", "published"], ProjectWith($"<ItemGroup>{Modules()}</ItemGroup>{Import}"));
 
         Assert.AreEqual(0, exitCode, output);
         Assert.Contains(Path.Combine("published", "ORE-LICENSE.txt"), files);
@@ -143,8 +142,9 @@ public sealed class AddonBuildTests
             File.Copy(GlobalJson, Path.Combine(directory.FullName, "global.json"));
             await File.WriteAllTextAsync(Path.Combine(directory.FullName, "Game.csproj"), project, TestContext.CancellationToken);
 
-            // A build server that outlives the build would keep the output stream open.
-            var startInfo = new ProcessStartInfo("dotnet", [.. command, "-nodeReuse:false", "-p:UseSharedCompilation=false"])
+            // A build server that outlives the build would keep the output stream open. The modules are built with this project, since builds side by side
+            // would write the same files of them.
+            var startInfo = new ProcessStartInfo("dotnet", [.. command, "-nodeReuse:false", "-p:UseSharedCompilation=false", "-p:BuildProjectReferences=false"])
             {
                 WorkingDirectory = directory.FullName,
                 RedirectStandardOutput = true,
