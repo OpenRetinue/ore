@@ -87,6 +87,24 @@ public sealed class PlatformTests
         Assert.AreEqual(MathF.PI / 2, _world.View.GetFacing(rider), 1e-4f);
     }
 
+    [TestMethod]
+    public void TheSpeedOfAPlatformIsThatOfTheDeckBelowEachRider()
+    {
+        EntityId rider = CreateBody(new(1, 0, 0));
+        EntityId bystander = CreateBody(new(3, 0, 0));
+        _world.Step();
+        const float Turn = 0.01f;
+
+        Ride(0.02f, Turn, isLoaded: true);
+
+        // 0.6 m and 0.1 m up in a step of 0.05 s. A turn from the Z axis to the X axis takes whoever is on the X axis towards -Z.
+        Assert.AreEqual(0, Vector3.Distance(new(12, 2, -Turn * TicksPerSecond), _world.View.GetPlatformVelocity(rider)), 2e-3f);
+        Assert.AreEqual(Vector3.Zero, _world.View.GetVelocity(rider));
+        Assert.AreEqual(Vector3.Zero, _world.View.GetPlatformVelocity(bystander));
+        Ride(1, Turn);
+        Assert.AreEqual(Vector3.Zero, _world.View.GetPlatformVelocity(rider));
+    }
+
     // Out there the turn of one step is less than a place can say.
     [TestMethod]
     public void ALongTurnFarFromTheOriginDoesNotShiftTheRiders()

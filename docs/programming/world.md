@@ -17,6 +17,7 @@ A `World` holds all that there is and happens. The game steps it, reads it throu
 - **An `EntityId` can be of somebody who is gone.** Ask `Exists` before you read one that you kept. After a load all ids are others: keep the name.
 - **`AsIf`** answers a question as if something were otherwise, such as the life with another ring.
 - **`GetRevision(who)`** rises when somebody changes, so a window needs to draw only then. `Generation` differs for each world.
+- **`GetVelocity`** is how fast somebody walks, such as for the pace of their feet, and `GetPlatformVelocity` how fast a platform carries them. Together they are how fast they move in the world.
 - **`Explain`** lists what makes up a value, for a tooltip.
 
 ## Events

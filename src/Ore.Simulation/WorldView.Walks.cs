@@ -42,9 +42,15 @@ public sealed partial class WorldView
     /// <exception cref="InvalidOperationException">The rule has asked to change it, or the speed, in this call.</exception>
     public bool TryGetWalk(EntityId body, out CurrentWalk walk) => _runner.OnGround.TryGetWalk(body, out walk);
 
-    /// <summary>How fast somebody walks and where to, in metres per second, or zero for whoever stands or is moved by something else.</summary>
+    /// <summary>How fast somebody walks and where to, in metres per second, or zero for whoever stands or is moved by something else. What a platform adds is in
+    /// <see cref="GetPlatformVelocity"/>.</summary>
     [NoAllocation]
     public Vector3 GetVelocity(EntityId body) => _runner.GetVelocity(body);
+
+    /// <summary>How fast the platform on which somebody rides carries them, in metres per second and with what its turning adds where they stand, or zero for whoever does not ride or jumps.
+    /// With <see cref="GetVelocity"/> it adds up to how fast they move in the world.</summary>
+    [NoAllocation]
+    public Vector3 GetPlatformVelocity(EntityId body) => _runner.Platforms.GetVelocityBelow(body);
 
     /// <summary>Finds the angle from how somebody faces to where they go, in radians from -π to π, for whoever walks but is turned to something else by <see cref="Walk.Faces"/> or
     /// <see cref="Face.TurnsWalkers"/>. A quarter turn is to their left and minus that to their right.</summary>

@@ -34,6 +34,19 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
 
     public bool IsOnTheWay(EntityId platform) => _runner.Store.Has(platform, _schema.OnTheWay);
 
+    /// <summary>How fast the deck moves below a rider, in metres per second.</summary>
+    public Vector3 GetVelocityBelow(EntityId rider)
+    {
+        // One that was not moved in the last step stands still, and it has not yet moved while others ask early in this one.
+        if (!TryGetPlatform(rider, out EntityId platform) || _runner.IsJumping(rider) || !_runner.Store.TryGet(rider, _schema.Place, out NavigationPlace place)
+            || !_runner.Store.TryGet(platform, _schema.PlatformStep, out PlatformStep last) || last.Tick < _runner.Tick - 1)
+        {
+            return Vector3.Zero;
+        }
+        Vector3 before = last.Before.ToWorld(PlatformFrame.Of(_runner.Volumes.VolumeOf(platform)).ToDeck(place.Position));
+        return (place.Position - before) * _runner.TicksPerSecond;
+    }
+
     public void FindRiders(EntityId platform, List<EntityId> found)
     {
         found.Clear();
@@ -53,6 +66,11 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         Shift shift = new(moved.Before.Position, moved.After.Position, moved.After.Shape.Facing - moved.Before.Shape.Facing);
         var before = PlatformFrame.Of(moved.Before);
         var after = PlatformFrame.Of(moved.After);
+        // It can move twice in the step in which it leaves.
+        if (!_runner.Store.TryGet(moved.Platform, _schema.PlatformStep, out PlatformStep last) || last.Tick != _runner.Tick)
+        {
+            _runner.Store.Set(moved.Platform, _schema.PlatformStep, new(before, _runner.Tick));
+        }
         List<EntityId> riders = _runner.ListSources(moved.Platform, _schema.RidesOn);
         _runner.Volumes.MoveVolume(moved.Platform, moved.After.Position, shift.Turn);
         _runner.OnGround.MoveSolidGroundOf(moved.Platform);
@@ -63,6 +81,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         if (moved.HasArrived)
         {
             _runner.Store.Clear(moved.Platform, _schema.OnTheWay);
+            _runner.Store.Clear(moved.Platform, _schema.PlatformStep);
             _runner.Volumes.NoteAtRest(moved.Platform);
             foreach (EntityId rider in riders)
             {

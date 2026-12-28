@@ -14,6 +14,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 - `RideBegan` and `RideEnded` tell that a platform carries a body, and `KeptPlace` keeps a place on its deck.
 - An `ai:home` on the deck of a platform goes along when that carries its owner.
+- `WorldView.GetPlatformVelocity` tells how fast a platform carries somebody.
 
 ### Fixed
 

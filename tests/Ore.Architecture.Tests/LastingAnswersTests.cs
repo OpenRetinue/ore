@@ -80,6 +80,7 @@ public sealed partial class LastingAnswersTests
         "ore:order",
         "ore:place",
         "ore:place-on-deck",
+        "ore:platform-step",
         "ore:priority",
         "ore:projectile",
         "ore:push-seconds",
