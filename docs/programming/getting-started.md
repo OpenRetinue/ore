@@ -22,6 +22,20 @@ This page makes a console program in which a hero walks across a floor. It needs
 
 `Ore.Simulation` is the world and its rules, and `Ore.Navigation.DotRecast` finds ways on the ground. Add the other [modules](../../README.md#modules) when you use them.
 
+## A version of ORE
+
+Each [release](https://github.com/OpenRetinue/ore/releases) has a tag, such as `v0.2.0`. If your game is a Git repository, add ORE to it as a submodule in place of the clone, and choose the tag there. Git then keeps your game on that version:
+
+```sh
+git submodule add https://github.com/OpenRetinue/ore.git ore
+git -C ore checkout v0.2.0
+git add ore
+```
+
+Whoever clones the game adds `--recurse-submodules`.
+
+For a newer version, read its upgrade notes in the [changelog](../../CHANGELOG.md), then run `git -C ore fetch --tags`, check out its tag and add `ore` again. Before 1.0.0 the second number goes up when something breaks. `main` is what comes after the last release.
+
 ## The content
 
 People, items, abilities and levels are [content](../content/index.md): JSON files that are checked when the game starts. This is `data/entities/people.json`:

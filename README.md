@@ -40,6 +40,8 @@ godot --path examples/DemoGame
 
 This starts a very simple [demo game](examples/DemoGame/README.md).
 
+A game of your own stays on one [version of ORE](docs/programming/getting-started.md#a-version-of-ore) until you choose the next.
+
 The project reaches the add-on through a symbolic link. On Windows, enable Developer Mode and clone with `git clone -c core.symlinks=true`.
 
 ## Documentation
