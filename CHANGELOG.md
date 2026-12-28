@@ -4,6 +4,12 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-28
+
+### Upgrade notes
+
+- Add the second parameter, `Source`, where your code creates an `AmountFilled` or takes one apart.
+
 ### Changed
 
 - `AmountFilled` has a second parameter, `Source`.
