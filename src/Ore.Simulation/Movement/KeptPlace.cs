@@ -11,7 +11,7 @@ using Ore.Simulation.State;
 namespace Ore.Simulation.Movement;
 
 /// <summary>A place that a rule remembers for longer than a step. It lies in the world, or on the deck of a platform and then goes along with it. <see cref="WorldView.Keep"/> makes one on a
-/// deck, and <see cref="WorldView.TryGetKeptPlace"/> tells where it is now. It can be part of saved state, but a state that lasts beyond the world has to turn
+/// deck, <see cref="WorldView.TryKeepPlaceOf"/> one of where somebody stands, and <see cref="WorldView.TryGetKeptPlace"/> tells where it is now. It can be part of saved state, but a state that lasts beyond the world has to turn
 /// it into a place of the world in <see cref="Rules.Rule{TParameters, TState}.GetLasting"/>.</summary>
 [JsonConverter(typeof(KeptPlaceJsonConverter))]
 public readonly record struct KeptPlace
@@ -19,7 +19,7 @@ public readonly record struct KeptPlace
     private const ulong Decks = 1UL << 63;
 
     /// <summary>A place that stays where it is in the world.</summary>
-    public KeptPlace(NavigationPlace place) => Place = place;
+    public KeptPlace(NavigationPlace place) => Place = OffDecks(place);
 
     /// <summary>A place on the deck of a platform.</summary>
     /// <param name="platform">The platform.</param>
@@ -30,7 +30,7 @@ public readonly record struct KeptPlace
     public EntityId Platform => PlatformOf(Place.Region);
 
     // On a deck it is the offset, with the platform as its region.
-    internal NavigationPlace Place { get; }
+    internal NavigationPlace Place { get; init; }
 
     /// <summary>The region of all places on the deck of a platform.</summary>
     internal static NavigationRegion RegionOf(EntityId platform) => new(Decks | platform.Value);
@@ -49,7 +49,7 @@ public sealed class KeptPlaceJsonConverter : JsonConverter<KeptPlace>
 
     /// <inheritdoc/>
     public override KeptPlace Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-        new(Places.Read(ref reader, typeof(NavigationPlace), options));
+        new() { Place = Places.Read(ref reader, typeof(NavigationPlace), options) };
 
     /// <inheritdoc/>
     public override void Write(Utf8JsonWriter writer, KeptPlace value, JsonSerializerOptions options) => Places.Write(writer, value.Place, options);

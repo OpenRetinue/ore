@@ -143,7 +143,7 @@ The same holds for functions that a game hands over in options, such as `GetSpee
 
 ## A place on a platform
 
-A rule that remembers a place for longer than a step can keep it as a `KeptPlace`, which goes along with a platform. `RideBegan` and `RideEnded` tell a body, and whoever watches it, that its ride begins and is over. On the first ask `happened.TryKeep(rule.World, place, out KeptPlace kept)`, which is false for a place that was not on the deck. `rule.World.TryGetKeptPlace(kept, out NavigationPlace place)` tells where it is now, and is false once the platform is gone.
+A rule that remembers a place for longer than a step can keep it as a `KeptPlace`, which goes along with a platform. `RideBegan` and `RideEnded` tell a body, and whoever watches it, that its ride begins and is over. On the first ask `happened.TryKeep(rule.World, place, out KeptPlace kept)`, which is false for a place that was not on the deck. `rule.World.TryKeepPlaceOf(who, out kept)` keeps where somebody stands now, whether they ride or not. `rule.World.TryGetKeptPlace(kept, out NavigationPlace place)` tells where it is now, and is false once the platform is gone.
 
 ## A rule that lasts
 

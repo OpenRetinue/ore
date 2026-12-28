@@ -78,6 +78,17 @@ public sealed partial class WorldView
     [NoAllocation]
     public KeptPlace Keep(in NavigationPlace place, EntityId platform) => new(platform, PlatformFrame.Of(GetVolume(platform)).ToDeck(place.Position));
 
+    /// <summary>Lets a rule remember where somebody stands on the ground now, on the deck if a platform carries them.</summary>
+    /// <returns>Whether they stand somewhere.</returns>
+    /// <inheritdoc cref="TryGetPlaceOnGround" path="/exception"/>
+    [NoAllocation]
+    public bool TryKeepPlaceOf(EntityId who, out KeptPlace kept)
+    {
+        bool isThere = TryGetPlaceOnGround(who, out NavigationPlace place);
+        kept = !isThere ? default : TryGetPlatform(who, out EntityId platform) ? Keep(place, platform) : new(place);
+        return isThere;
+    }
+
     /// <summary>Where a place that a rule remembers is now.</summary>
     /// <returns>Whether there is one, which is false if it was on a platform that is gone.</returns>
     /// <inheritdoc cref="GetVolume" path="/exception"/>

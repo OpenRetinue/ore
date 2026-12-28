@@ -174,4 +174,26 @@ public sealed partial class BrainTests
         Assert.AreEqual(0, Vector3.Distance(new(12, 0, 0), PositionOf(actor)), 1.6f);
         Assert.AreEqual(0, Vector3.Distance(new(6, 0, 0), PositionOf(other)), 1.6f);
     }
+
+    [TestMethod]
+    public void AHomeThatMovesToADeckOnTheWayRidesAlongFromThere()
+    {
+        EntityId actor = CreateAt(2, 0, new Brain([new KeepNear(1, 4)]), new Home { Moves = HomeMoves.Order });
+        EntityId platform = _world.Create(new NewEntity { Volume = new Volume(VolumeShape.Box(new(7, 2.2f, 7)), new Vector3(0, 1, 0)) });
+        _world.Step();
+        EntityId order = _world.Attach(actor, new MoveTo(new Walk(At(-8, 0), 4)));
+        for (int step = 1; step <= 20; step++)
+        {
+            _world.MovePlatform(new(platform, new(12 * step / 20f, 1, 0)) { HasArrived = step == 20 });
+            Run(1f / TicksPerSecond, actor);
+            if (step == 5)
+            {
+                _world.End(order);
+            }
+        }
+
+        Run(2, actor);
+
+        Assert.AreEqual(0, Vector3.Distance(new(14, 0, 0), PositionOf(actor)), 0.01f);
+    }
 }

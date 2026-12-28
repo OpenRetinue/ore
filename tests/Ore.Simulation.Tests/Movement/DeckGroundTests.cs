@@ -99,6 +99,7 @@ public sealed class DeckGroundTests
             Assert.IsFalse(_world.View.CanWalkTo(one, other, 1));
             Assert.IsTrue(_world.View.CanWalkTo(bystander, new NavigationPlace(new(-5, 0, 3)), 0.1f));
         }
+        Assert.AreEqual(default, new KeptPlace(_world.View.GetPlace(one)).Platform, "a place of the world");
         Ride(isLoaded);
 
         Assert.IsNull(_world.View.GetPlace(one).Region);

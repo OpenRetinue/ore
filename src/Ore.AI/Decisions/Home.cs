@@ -151,9 +151,9 @@ internal sealed class HomeRule(BrainOptions options, Brains brains) : Rule<Home,
 
     private static void Settle(RuleContext rule)
     {
-        if (rule.World.TryGetPlaceOnGround(rule.Owner, out NavigationPlace place))
+        if (rule.World.TryKeepPlaceOf(rule.Owner, out KeptPlace place))
         {
-            SetState(rule, new HomeState(new KeptPlace(place)));
+            SetState(rule, new HomeState(place));
         }
     }
 
