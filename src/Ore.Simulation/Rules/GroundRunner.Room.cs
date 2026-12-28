@@ -112,7 +112,7 @@ internal sealed partial class GroundRunner
         for (int index = 0; index < places.Length; index++)
         {
             BodyPlacement placement = placements[index];
-            if (!TryFindRoomBeside(placement.Body, placement.Place, within, out NavigationPlace place, out OccupiedPlace taken))
+            if (!TryFindRoomBeside(placement.Body, _runner.Platforms.WantedFor(placement.Body, placement.Place), within, out NavigationPlace place, out OccupiedPlace taken))
             {
                 return NoRoomFor(placement.Body, within);
             }

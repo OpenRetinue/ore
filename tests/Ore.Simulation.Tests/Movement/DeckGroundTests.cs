@@ -509,6 +509,71 @@ public sealed class DeckGroundTests
         })];
     }
 
+    [TestMethod]
+    [DataRow(1, false)]
+    [DataRow(1, true, DisplayName = "Loaded after each step")]
+    [DataRow(RideSteps - 5, false, DisplayName = "They walk on after the arrival")]
+    public void APartyIsSentToAPointOnTheirDeckByItsPositionAlone(int steps, bool isLoaded)
+    {
+        (_, EntityId leader, EntityId[] followers) = CreateParty(new(-2, 0, -2), new(-2, 0, -0.8f), new(-2, 0, 0.4f), new(-2, 0, 1.6f));
+        EntityId left = CreateBody(new(-8, 0, 0));
+        _world.Step();
+        Step(steps, rides: true);
+        Vector3 wanted = new(2, 0, 1.8f);
+        FormationWalkOrder order = new(new(At(_first, wanted)), Speed: 3, Places.Places, Within: 0.5f);
+
+        SharedOrderAnswer[] answers = Give([leader, left, .. followers], order);
+
+        Assert.AreEqual("nobody can stand there", answers[1].Refusal?.Reason, "whoever is on the landing");
+        Assert.IsTrue(answers.Where((_, index) => index != 1).All(static answer => answer.Refusal is null));
+        while (answers.Any(answer => _world.Exists(answer.Started)))
+        {
+            Assert.IsLessThan(RideSteps + (3 * TicksPerSecond), _step);
+            if (_step < RideSteps)
+            {
+                Ride(isLoaded);
+            }
+            else
+            {
+                Step(1);
+                _step++;
+            }
+        }
+        EntityId[] party = [leader, .. followers];
+        Assert.IsTrue(party.Any(who => Vector3.Distance(OffsetOf(who, _first), wanted) < 0.1f));
+        foreach (Vector3 offset in party.Select(who => OffsetOf(who, _first)))
+        {
+            Assert.IsLessThan(3.5f, Vector3.Distance(offset, wanted));
+            Assert.IsInRange(1.3f, 2.7f, Math.Max(MathF.Abs(offset.X), MathF.Abs(offset.Z)), "between the hole and the edge");
+        }
+    }
+
+    [TestMethod]
+    public void WhoeverIsOnTheLandingGetsNoRoomOnADeckOnItsWay()
+    {
+        EntityId rider = CreateOn(_first, new(2, 0, 0.5f));
+        EntityId left = CreateBody(new(-8, 0, 0));
+        _world.Step();
+        Ride();
+        NavigationPlace deck = new(At(_first, new(-2, 0, 0.5f)));
+        NavigationPlace landing = new(new(-8, 0, 3));
+
+        Assert.IsTrue(_world.View.TryFindRoom(rider, deck, 0.5f, out _));
+        Assert.IsFalse(_world.View.TryFindRoom(left, deck, 0.5f, out _));
+        Assert.IsTrue(_world.View.TryFindRoom(rider, landing, 0.5f, out NavigationPlace found));
+        Assert.IsNull(found.Region);
+        _world.PutBodies([new BodyPlacement(rider, deck)], within: 0.5f);
+        Ride();
+        AssertNear(new(-2, 0, 0.5f), rider, _first);
+    }
+
+    private SharedOrderAnswer[] Give(EntityId[] who, in FormationWalkOrder order)
+    {
+        var answers = new SharedOrderAnswer[who.Length];
+        Assert.IsNull(FormationOrders.Walk.Give(_world, who, order, answers));
+        return answers;
+    }
+
     private (EntityId Group, EntityId Leader, EntityId[] Followers) CreateParty(params Vector3[] offsets)
     {
         EntityId group = _world.Create(new NewEntity { IsGroup = true, Rules = [Places] });

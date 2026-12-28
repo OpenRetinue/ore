@@ -119,7 +119,7 @@ internal sealed class RideRule(Mechanisms mechanisms) : Rule<Ride>, IRunEachStep
     private static NavigationPlace FindGround(WorldView world, EntityId rider, Vector3 onDeck, Ride ride, float within)
     {
         NavigationPlace goal = new(ride.To + onDeck);
-        return world.TryFindRoom(rider, goal, within, out NavigationPlace found) || world.TryFindRoom(rider, new(ride.From + onDeck), within, out found)
-            || world.TryFindRoom(rider, goal, MostMetersToGround, out found) ? found : goal;
+        return world.TryFindRoomOffDeck(rider, goal, within, out NavigationPlace found) || world.TryFindRoomOffDeck(rider, new(ride.From + onDeck), within, out found)
+            || world.TryFindRoomOffDeck(rider, goal, MostMetersToGround, out found) ? found : goal;
     }
 }

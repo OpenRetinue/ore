@@ -4,6 +4,15 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+### Added
+
+- `WorldView.TryFindRoomOffDeck` finds room in the world for somebody whose platform is about to be gone.
+
+### Fixed
+
+- Whoever rides on a platform can be sent to a point on its deck, alone or in a formation, with nothing but its position. Of a party that a platform has parted, only those on the deck go there.
+- `WorldView.TryFindRoom`, `PutBodies` and other questions about somebody who rides find the deck at a position on it.
+
 ## 0.2.0 - 2026-12-28
 
 ### Upgrade notes

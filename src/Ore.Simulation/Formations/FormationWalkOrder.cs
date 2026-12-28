@@ -61,6 +61,11 @@ internal sealed class FormationWalkOrders() : SharedOrderKind<FormationWalkOrder
         {
             return WalkOrders.NoPlace;
         }
+        LeaveOutWhoeverIsNotAboard(view, goal, who, answers, able);
+        if (able.Count == 0)
+        {
+            return null;
+        }
         MoveTo walk = new(new Walk(goal, order.Speed));
         (Vector3 from, float looks) = order.IsAdded ? FindEndOfLine(view, able[0], walk) : (view.GetPlace(able[0]).Position, view.GetFacing(able[0]));
         float facing = FacingAlong(goal.Position - from, looks);
@@ -80,6 +85,24 @@ internal sealed class FormationWalkOrders() : SharedOrderKind<FormationWalkOrder
             }
         }
         return null;
+    }
+
+    // Nobody walks onto a deck that is on the way.
+    private static void LeaveOutWhoeverIsNotAboard(WorldView world, in NavigationPlace goal, IReadOnlyList<EntityId> who, Span<SharedOrderAnswer> answers, List<EntityId> able)
+    {
+        EntityId deck = KeptPlace.PlatformOf(goal.Region);
+        if (deck == default || !world.Exists(deck) || !world.IsOnTheWay(deck))
+        {
+            return;
+        }
+        for (int index = 0; index < who.Count; index++)
+        {
+            if (answers[index].Refusal is null && !(world.TryGetPlatform(who[index], out EntityId below) && below == deck))
+            {
+                answers[index] = new(default, WalkOrders.NoPlace);
+                able.Remove(who[index]);
+            }
+        }
     }
 
     internal override OrderNote Describe(in FormationWalkOrder order) => new(Place: order.To.Position);

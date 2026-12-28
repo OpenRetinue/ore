@@ -36,6 +36,21 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     public NavigationPlace OnDeckOf(EntityId body, in NavigationPlace place) =>
         TryGetDeck(body, out EntityId platform) ? place with { Region = KeptPlace.RegionOf(platform) } : KeptPlace.OffDecks(place);
 
+    /// <summary>A place that somebody asks about for a body, which lies on the deck that carries the body if it is there. Whoever asks may know only the position, such as of a click.</summary>
+    public NavigationPlace WantedFor(EntityId body, in NavigationPlace wanted) => TryGetDeckAt(body, wanted.Position, out EntityId platform, out _) ? wanted with { Region = KeptPlace.RegionOf(platform) } : wanted;
+
+    // Whoever rides without a place is an item or a volume, which lies at places of the world.
+    private bool TryGetDeckAt(EntityId body, Vector3 position, out EntityId platform, out Volume deck)
+    {
+        deck = default;
+        if (!TryGetDeck(body, out platform) || !_runner.Store.Has(body, _schema.Place))
+        {
+            return false;
+        }
+        deck = _runner.Volumes.VolumeOf(platform);
+        return deck.Shape.Contains(deck.Position, position);
+    }
+
     /// <summary>Whether a platform with ground carries a body.</summary>
     public bool IsOnDeck(EntityId body) => TryGetDeck(body, out _);
 
@@ -43,9 +58,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
 
     /// <summary>A goal of a walker, which goes along with them if they can walk to it on the deck that carries them.</summary>
     public KeptPlace KeepGoal(EntityId walker, in NavigationPlace goal, float range) =>
-        TryGetDeck(walker, out EntityId platform)
-        && _runner.Volumes.VolumeOf(platform) is var deck
-        && deck.Shape.Contains(deck.Position, goal.Position)
+        TryGetDeckAt(walker, goal.Position, out EntityId platform, out Volume deck)
         && _runner.OnGround.MayWalkOnDeck(walker, platform, goal, range)
             ? new(platform, PlatformFrame.Of(deck).ToDeck(goal.Position))
             : new(KeptPlace.OffDecks(goal));

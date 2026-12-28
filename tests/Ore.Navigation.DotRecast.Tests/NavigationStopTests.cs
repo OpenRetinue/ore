@@ -180,6 +180,23 @@ public sealed class NavigationStopTests
     }
 
     [TestMethod]
+    [DataRow(0f, 0f)]
+    [DataRow(0.05f, 0.5f)]
+    public void AWayLeadsAcrossTwoDecksThatTouchOnlyEachOtherWhileBothAreThere(float gap, float yaw)
+    {
+        NavigationStop one = Stop("one", new(20, 0, 10)) with { YawRadians = yaw };
+        NavigationStop other = one with { Name = "other", Position = one.Position + Vector3.Transform(new(3 + gap, 0, 0), Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw)) };
+        DotRecastNavigator navigator = new(Build(new() { [1] = one, [2] = other }));
+        int walker = navigator.AddAgentType(Walker);
+
+        navigator.SetClosed(1, false);
+        Assert.IsFalse(navigator.CanReach(walker, new(one.Position), new(other.Position), 0.1f));
+        navigator.SetClosed(2, false);
+        Assert.IsTrue(navigator.CanReach(walker, new(one.Position), new(other.Position), 0.1f));
+        Assert.IsTrue(navigator.CanReach(walker, new(other.Position), new(one.Position), 0.1f));
+    }
+
+    [TestMethod]
     [DataRow(3, 0, 0)]
     [DataRow(1, -1.3f, -2.7f)]
     public void AStopAboveALandingThatGoesOnUnderItJoinsIt(float width, float x, float z)
