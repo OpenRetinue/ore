@@ -20,7 +20,7 @@ ORE is inspired by party-based RPGs such as Dungeon Siege II, Baldur's Gate 3 an
 ## Status
 
 > [!WARNING]
-> ORE is at an early stage. Its API changes without notice, and there are no releases or packages yet. Saves are expected to load only in the version of the game that wrote them.
+> ORE is at an early stage. Its API can change in each version, as the [changelog](CHANGELOG.md) says, and there are no packages yet. Saves are expected to load only in the version of the game that wrote them.
 
 - It is developed on Linux.
 - There is no editor: content is currently written in text files.
