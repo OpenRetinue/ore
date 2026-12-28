@@ -151,6 +151,9 @@ public sealed partial class Abilities
     /// <summary>Whether the game has the rule that keeps them.</summary>
     internal Func<bool> HasCooldowns { get; init; } = static () => false;
 
+    /// <summary>Whether an ability of the content answers an event, by its name in <see cref="AbilityEventNames"/>.</summary>
+    internal Func<string, bool> IsAnswered { get; init; } = static _ => true;
+
     internal FactNames Names => _names;
 
     internal GameCommands Commands => _commands;

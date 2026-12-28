@@ -125,6 +125,54 @@ A mage freezes an enemy, and the heavy blow of a fighter shatters them, with spl
 - In the `area` the `target` is whoever is reached, so its condition spares the one in the middle and others who are frozen.
 - With the `weight` a brain takes a frozen target first. With `? 5 : 0` it keeps the blow for them.
 
+## A guard that breaks
+
+A strong enemy has a guard beside their life. Heavy blows wear it down, and when it is gone the enemy staggers.
+
+`amounts/guard.json`
+
+```json
+[{ "id": "guard", "most": 100, "regains": 5, "pause": 3 }]
+```
+
+`statuses/guard.json`
+
+```json
+[{ "id": "staggered", "seconds": 4,
+   "gives": { "held": { "rule": "ore:hold", "condition": "stunned" } } },
+ { "id": "steady", "seconds": 6 }]
+```
+
+`abilities/guard.json`
+
+```json
+[{ "id": "hammer_blow", "marks": ["heavy"], "targets": "enemy", "range": { "most": 1 }, "windUp": 0.9, "recovery": 0.6,
+   "do": [{ "strike": { "harm": [{ "kind": "blunt", "least": 12 }], "criticalChance": "target.has_status(staggered) ? 1 : 0" } }] },
+ { "id": "slash", "targets": "enemy", "range": { "most": 1 }, "windUp": 0.3, "recovery": 0.3,
+   "do": [{ "strike": { "harm": [{ "kind": "steel", "least": 6 }], "criticalChance": "target.has_status(staggered) ? 1 : 0" } }] },
+ { "id": "guard_wears", "on": "struck", "hits": { "marks": ["heavy"], "ends": ["hit"] }, "targets": "self",
+   "needs": [{ "if": "not user.has_status(steady)", "reason": "guard:steady" }],
+   "do": [{ "gives": { "guard": -30 }, "to": "user" }] },
+ { "id": "guard_breaks", "on": "emptied", "of": "guard", "targets": "self",
+   "do": [{ "attach": { "rule": "statuses:active", "status": "staggered" }, "to": "user" },
+          { "attach": { "rule": "statuses:active", "status": "steady" }, "to": "user" },
+          { "delayed": { "after": 4, "until": "user", "do": [{ "command": "fill", "who": "user", "amount": "guard" }] } }] }]
+```
+
+`entities/guard.json`
+
+```json
+[{ "id": "ogre", "inherits": "actor", "attributes": { "max_life": 300 }, "amounts": ["life", "guard"],
+   "rules": { "guard": { "rule": "abilities:known", "abilities": ["guard_wears", "guard_breaks"] } } }]
+```
+
+- The fourth blow of the hammer breaks the guard. For 4 seconds the ogre can do nothing and every blow is critical. Then the guard is whole again.
+- `steady` lasts 2 seconds longer than `staggered`, and the guard takes nothing meanwhile. Without it a party could keep the ogre down for good.
+- The ogre answers the blow, so all heavy weapons need only the mark, and enemies without a guard need nothing. A blow that misses, is dodged or is blocked wears nothing, by `ends`.
+- For a shield that costs guard, add an ability on `struck` with `"hits": { "ends": ["blocked"] }` that gives `"guard": "0 - harm.kept_off"`. It counts blows of which the block keeps off everything.
+- A `strike` without `harm` has the `criticalChance` of the weapon, which cannot read the target. Give whoever strikes an [`ore:harm-bonus`](harm.md#the-rule-oreharm-bonus) with `"when": "target.has_status(staggered)"` instead.
+- Rage that bursts when it is full is the same with `filled`. See [amounts that run out or fill up](ability-reactions.md#amounts-that-run-out-or-fill-up).
+
 ## An effect that comes later
 
 `abilities/later.json`

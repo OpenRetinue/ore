@@ -7,7 +7,7 @@ using Ore.Simulation.State;
 namespace Ore.Simulation.Rules;
 
 /// <summary>Asks for an amount of somebody to rise or fall, such as 10 fury for a blow. It stays between 0 and its maximum.
-/// <see cref="AmountChanged"/> tells of it, and <see cref="AmountFilled"/> when it is full. Rules contribute to the number through
+/// <see cref="AmountChanged"/> tells of it, <see cref="AmountFilled"/> when it is full, and <see cref="AmountEmptied"/> when nothing is left. Rules contribute to the number through
 /// <see cref="IContribute{TQuestion}"/>. Life is healed and harmed instead.</summary>
 /// <param name="Who">Who has it.</param>
 /// <param name="Amount">The amount.</param>

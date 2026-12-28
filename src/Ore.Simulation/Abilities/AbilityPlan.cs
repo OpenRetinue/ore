@@ -164,7 +164,9 @@ internal sealed class AbilityPlan
     /// <summary>Whether it answers the death of its user.</summary>
     public bool IsForDeath => Ability.On.Contains(AbilityEventNames.Dies);
 
-    private bool AnswersHarm => Ability.On.Count > 0 && !IsForDeath;
+    private bool AnswersHarm => Ability.On.Count > 0 && !IsForDeath && !AnswersAmount;
+
+    private bool AnswersAmount => Ability.On.Any(AbilityEventNames.IsOfAmount);
 
     public bool IsForPoint => Ability.Targets.Contains(Point);
 
@@ -357,6 +359,14 @@ internal sealed class AbilityPlan
         {
             yield return fault;
         }
+        if (AnswersAmount && ability.Of is null)
+        {
+            yield return new("$.on", $"'{AbilityEventNames.Emptied}' and '{AbilityEventNames.Filled}' need 'of', the name of an amount.");
+        }
+        else if (ability.Of is { } amount && FindFaultOfAmount(amount) is { } wrongAmount)
+        {
+            yield return new("$.of", wrongAmount);
+        }
         if (ability.Hits is not null && !ability.On.Any(static name => name is AbilityEventNames.Struck or AbilityEventNames.Strikes))
         {
             yield return new("$.hits", $"It goes with 'on' of '{AbilityEventNames.Struck}' or '{AbilityEventNames.Strikes}'.");
@@ -464,6 +474,12 @@ internal sealed class AbilityPlan
             yield return fault;
         }
     }
+
+    private string? FindFaultOfAmount(string name) =>
+        !AnswersAmount ? $"It goes with 'on' of '{AbilityEventNames.Emptied}' or '{AbilityEventNames.Filled}'."
+            : !_abilities.Amounts.TryGetValue(name, out Amount? amount) ? $"The game has no amount '{name}' for abilities."
+            : amount is Life ? $"Life is no such amount. Use 'on' of '{AbilityEventNames.Harmed}' or '{AbilityEventNames.Dies}'."
+            : null;
 
     private IEnumerable<DefinitionFault> FindFaultsOfDeath()
     {

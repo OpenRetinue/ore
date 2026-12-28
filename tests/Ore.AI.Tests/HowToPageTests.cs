@@ -204,6 +204,62 @@ public sealed partial class HowToPageTests
     }
 
     [TestMethod]
+    public void AGuardBreaksUnderHeavyBlowsThatHitAndTakesNothingUntilItsOwnerStandsFirm()
+    {
+        const string Title = "A guard that breaks";
+        (World world, Abilities abilities, EntityId hero, EntityId ogre, List<double> blows, List<double> guards) = Start(static json => json);
+        for (int blow = 0; blow < 4; blow++)
+        {
+            Use("hammer_blow", 30);
+        }
+        Assert.IsTrue(GameStatuses.Has(world.View, ogre, new("staggered")));
+        Use("slash", 12);
+        Use("hammer_blow", 30);
+        Assert.AreSequenceEqual([12, 12, 12, 12, 12, 24], blows);
+        Assert.AreEqual(0, guards[^1]);
+
+        Step(40);
+        Assert.IsFalse(GameStatuses.Has(world.View, ogre, new("staggered")));
+        Use("hammer_blow", 30);
+        Assert.AreEqual((100, 12), (guards[^1], blows[^1]));
+        Use("hammer_blow", 30);
+        Assert.AreEqual(70, guards[^1]);
+
+        (world, abilities, hero, ogre, blows, guards) = Start(static json => json.Replace("\"kind\": \"blunt\", \"least\": 12 }]", "\"kind\": \"blunt\", \"least\": 12 }], \"hitChance\": 0", StringComparison.Ordinal));
+        Use("hammer_blow", 30);
+        Assert.AreEqual((0, 0), (guards.Count, blows.Count));
+
+        (World, Abilities, EntityId, EntityId, List<double>, List<double>) Start(Func<string, string> change)
+        {
+            IReadOnlyList<ContentProblem> problems = Load(Title, out RuleSchema? schema, out Abilities known, out EntityDefinitions entities, out _, change);
+            Assert.IsEmpty(problems, string.Join('\n', problems));
+            World made = new(schema!, ticksPerSecond: 20, seed: 1) { ThrowsOnRuleError = true };
+            (List<double> harm, List<double> left) = ([], []);
+            made.Events.Listen<LifeChanged>(one => harm.Add(one.Event.Before - one.Event.After));
+            made.Events.Listen<AmountChanged>(one => left.Add(one.Event.After));
+            EntityId Create(string id, float x) => made.Create(entities.Make(new DefinitionId(id), new NavigationPlace(new Vector3(x, 0, 0))));
+            (EntityId user, EntityId target) = (Create("hero", 0), Create("ogre", 1.2f));
+            made.Step();
+            return (made, known, user, target, harm, left);
+        }
+
+        void Use(string name, int steps)
+        {
+            Assert.IsNull(abilities.Use(world, hero, abilities.Find(new(name))!, new(ogre), isOnce: true));
+            Step(steps);
+        }
+
+        void Step(int steps)
+        {
+            for (int step = 0; step < steps; step++)
+            {
+                world.Step();
+                world.Events.Deliver();
+            }
+        }
+    }
+
+    [TestMethod]
     [DataRow("floor(level / 3)", "", "cleave")]
     [DataRow("level / 3", "cleave", "cleave")]
     public void ARankFromAFormulaFollowsTheLevelInPlay(string rank, string before, string after)

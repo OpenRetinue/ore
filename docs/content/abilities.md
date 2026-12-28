@@ -54,7 +54,8 @@ More: [effects](ability-effects.md), [shots](ability-shots.md), [reactions](abil
 | `isImmediate` | flag | false | It interrupts nothing, such as a potion in a fight. Nobody walks for it, so the target has to be in reach. Goes without times, `repeats`, `runsIn`, `takesPlace`, `standsStill`, `on`, `endedBy` and `every` of a shot. |
 | `usableWhileHeld` | flag | false | With `isImmediate`: also for whoever is held, such as stunned, but not for whoever is down or dead. `stoppedBy` still counts. |
 | `source` | `user`, `maker`, `killer` | `user` | [Whose deed it is](#whose-deed-it-is). `killer` is for a [death](ability-reactions.md#deaths). |
-| `on` | one or list of events | none | Events that start it in place of an order: `struck`, `harmed`, `strikes`, `kills`, `dies`. See [reactions](ability-reactions.md). |
+| `on` | one or list of events | none | Events that start it in place of an order: `struck`, `harmed`, `strikes`, `kills`, `dies`, `emptied`, `filled`. See [reactions](ability-reactions.md). |
+| `of` | amount | none | With `on` of `emptied` or `filled`: [which amount](ability-reactions.md#amounts-that-run-out-or-fill-up). |
 | `hits` | object | every blow that lands | With `on`: [which blows](ability-reactions.md#reactions). |
 | `chance` | formula | 1 | With `on`: how likely it starts. |
 | `ai` | object | see below | [When a brain uses it](#ai). |

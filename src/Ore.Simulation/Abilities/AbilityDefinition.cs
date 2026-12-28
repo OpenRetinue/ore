@@ -34,10 +34,14 @@ public record AbilityDefinition : IDefinition, ITrains
 
     /// <summary>The events that start it in place of an order, see <see cref="AbilityEventNames"/>. Whoever knows it then uses it by itself on the
     /// other who takes part in the event, or on themselves if it is for them only. Nobody can order it, and no reaction answers a reaction, but for
-    /// <see cref="AbilityEventNames.Dies"/>.
+    /// <see cref="AbilityEventNames.Dies"/>, <see cref="AbilityEventNames.Emptied"/> and <see cref="AbilityEventNames.Filled"/>.
     /// <see cref="TakesPlace"/>, <see cref="StandsStill"/>, <see cref="Repeats"/> and <see cref="Ai"/> mean nothing for it.</summary>
     [JsonConverter(typeof(OneOrMoreJsonConverter<string>))]
     public IReadOnlyList<string> On { get; init; } = [];
+
+    /// <summary>With <see cref="AbilityEventNames.Emptied"/> and <see cref="AbilityEventNames.Filled"/>: the amount of the user that they are about, by its name in
+    /// <see cref="AbilityOptions.Amounts"/> or <see cref="Amounts.GameAmounts"/>.</summary>
+    public string? Of { get; init; }
 
     /// <summary>How likely the event starts it, from 0 to 1, or null for always.</summary>
     public Formula? Chance { get; init; }
@@ -202,7 +206,16 @@ public static class AbilityEventNames
     /// that moment, whatever has become of them. It answers a death by a reaction too.</summary>
     public const string Dies = "dies";
 
-    internal static readonly string[] All = [Struck, Harmed, Strikes, Kills, Dies];
+    /// <summary>The amount <see cref="AbilityDefinition.Of"/> of the user has fallen to 0. The other is whoever did it, if anybody, which can be the user. It answers what a
+    /// reaction has taken too.</summary>
+    public const string Emptied = "emptied";
+
+    /// <summary>The amount <see cref="AbilityDefinition.Of"/> of the user has risen to its maximum. Otherwise as <see cref="Emptied"/>.</summary>
+    public const string Filled = "filled";
+
+    internal static readonly string[] All = [Struck, Harmed, Strikes, Kills, Dies, Emptied, Filled];
+
+    internal static bool IsOfAmount(string name) => name is Emptied or Filled;
 }
 
 /// <summary>Whose deed it is what an ability does.</summary>

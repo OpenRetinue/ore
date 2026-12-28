@@ -4,6 +4,14 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+### Changed
+
+- `AmountFilled` has a second parameter, `Source`.
+
+### Added
+
+- An ability can react to an amount of its user that has run out or is full, with `on` of `emptied` or `filled` and the amount in `of`. The event `AmountEmptied` tells the first in code.
+
 ## 0.2.1 - 2026-12-28
 
 ### Added

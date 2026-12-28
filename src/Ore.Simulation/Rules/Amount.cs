@@ -68,9 +68,13 @@ public class Amount
     internal virtual void TellChange(RuleRunner runner, EntityId entity, double before, double after)
     {
         runner.TellWhoeverTakesPart(entity, new AmountChanged(this, before, after));
-        if (after > before && runner.MaximumOf(entity, this) is { } maximum && after >= maximum)
+        if (before > 0 && after <= 0)
         {
-            runner.TellWhoeverTakesPart(entity, new AmountFilled(this));
+            runner.TellWhoeverTakesPart(entity, new AmountEmptied(this, runner.Landing.Source));
+        }
+        else if (after > before && runner.MaximumOf(entity, this) is { } maximum && after >= maximum)
+        {
+            runner.TellWhoeverTakesPart(entity, new AmountFilled(this, runner.Landing.Source));
         }
     }
 }

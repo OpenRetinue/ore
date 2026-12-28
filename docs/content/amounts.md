@@ -29,6 +29,7 @@ Mana comes back once nothing was spent for 2 seconds. Fury fades by 10 a second.
 - A `beat` is rounded to a step of the world, and is one step at least.
 - Whoever is away at their beat waits for the next one.
 - The dead and the away get nothing back, and do not get it later.
+- An ability can [answer](ability-reactions.md#amounts-that-run-out-or-fill-up) that an amount has run out or is full.
 
 ## An amount in a formula
 

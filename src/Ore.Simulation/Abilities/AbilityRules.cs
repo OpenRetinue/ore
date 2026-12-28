@@ -75,6 +75,7 @@ public static class AbilityRules
         {
             GetAmounts = () => setup.Amounts,
             HasCooldowns = () => setup.Rules.HasRule("things:cooldown"),
+            IsAnswered = name => catalog.All.Any(ability => ability.On.Contains(name)),
             CanGiveOverTime = () => setup.Rules.HasRule(HealOverTimeRule.Name),
             Weapons = new ContentWeapons(options.Entities, setup.Facts, () => setup.Hands),
         };

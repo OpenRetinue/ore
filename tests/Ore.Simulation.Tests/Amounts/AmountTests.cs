@@ -5,6 +5,7 @@
 
 using System.Text.Json;
 using Ore.Content;
+using Ore.Content.Formulas;
 using Ore.Content.Tests;
 using Ore.Navigation;
 using Ore.Simulation.Actors;
@@ -173,6 +174,32 @@ public sealed class AmountTests
         Wait(4);
         _world.Events.Deliver();
         Assert.AreEqual((20, 1), (Get(hero, "mana"), filled));
+    }
+
+    // Mana is twice the intellect of 10.
+    [TestMethod]
+    public void AMaximumThatFallsEmptiesOnlyAtZeroAndFillsNothing()
+    {
+        Assert.IsEmpty(Load());
+        (EntityId hero, EntityId other) = (Create("hero"), Create("hero"));
+        List<string> told = [];
+        _world.Events.Listen<AmountEmptied>(one => told.Add($"{one.Event.Amount} empty {one.Event.Source == other}"));
+        _world.Events.Listen<AmountFilled>(one => told.Add($"{one.Event.Amount} full"));
+        AttributeChange Lower(int by) => new(new DefinitionReference<AttributeDefinition>(_attributes[new("intellect")])) { Add = Formula.FromNumber(-by) };
+        _world.Step();
+
+        EntityId half = _world.Attach(hero, Lower(5));
+        _world.Step();
+        Assert.AreEqual(10, Get(hero, "mana"));
+        _world.End(half);
+        _world.Step();
+        _world.Events.Deliver();
+        Assert.IsEmpty(told);
+
+        _world.Attach(new Attach(hero, Lower(10)) { Source = other });
+        _world.Step();
+        _world.Events.Deliver();
+        Assert.AreEqual("amounts:mana empty True", Assert.ContainsSingle(told));
     }
 
     [TestMethod]

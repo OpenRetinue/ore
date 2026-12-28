@@ -37,6 +37,7 @@ Each answer has the smallest content that works, and links to the page that expl
 - [A poison](how-to-abilities.md#a-poison)
 - [An effect that goes on to the next](how-to-abilities.md#an-effect-that-goes-on-to-the-next)
 - [A combo of two characters](how-to-abilities.md#a-combo-of-two-characters)
+- [A guard that breaks](how-to-abilities.md#a-guard-that-breaks)
 - [An effect that comes later](how-to-abilities.md#an-effect-that-comes-later)
 - [A barrage of meteors, with signs on the ground](how-to-abilities.md#a-barrage-of-meteors-with-signs-on-the-ground)
 - [A leap that strikes where it lands](how-to-abilities.md#a-leap-that-strikes-where-it-lands)

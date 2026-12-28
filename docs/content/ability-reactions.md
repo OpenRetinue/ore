@@ -18,6 +18,7 @@ A shield that strikes back whenever it blocks.
 | `strikes` | A blow of the user has hit. | Whoever was struck. |
 | `kills` | Somebody has died by the user. | Whoever died. |
 | `dies` | The user has [died](#deaths). | Whoever caused it, if anybody. |
+| `emptied`, `filled` | An [amount](#amounts-that-run-out-or-fill-up) of the user has run out or is full. | Whoever did it, if anybody. |
 
 `hits` says which blows `struck` and `strikes` mean:
 
@@ -33,7 +34,7 @@ A shield that strikes back whenever it blocks.
 - `targets` can also be `point`, for the place of the other, or `self`.
 - Needs, costs, cooldown and range are checked, and then `chance` is rolled. If anything fails, nothing happens.
 - An ability that the user knows twice, such as from two items, reacts once. A blow with several weapons or on several targets is answered for each.
-- No reaction answers a reaction, except `dies`. A poison that a reaction attaches is answered like any other harm.
+- No reaction answers a reaction, except `dies`, `emptied` and `filled`. A poison that a reaction attaches is answered like any other harm.
 - The command `harm` is no blow, so it never starts `struck` or `strikes`.
 - Without times it takes effect at once, also from somebody who is held. With times it is left out while the user is using an ability.
 - Whoever is held makes no reaction with times, unless what holds them also gave them the ability, such as a scene.
@@ -42,7 +43,7 @@ A shield that strikes back whenever it blocks.
 
 ### The harm that it answers
 
-All but `dies` can read these in `do`, `onHit`, `needs` and `chance`:
+All but `dies`, `emptied` and `filled` can read these in `do`, `onHit`, `needs` and `chance`:
 
 | Name | Meaning |
 |---|---|
@@ -55,6 +56,25 @@ All but `dies` can read these in `do`, `onHit`, `needs` and `chance`:
 - `(harm.done + harm.kept_off) / harm.critical` is the blow without its luck.
 - A formula with one of them is worked out where the effect happens, for a shot at the hit. If it reads the `user` too and they are gone, that effect is left out.
 - Sizes of areas, counts and times cannot read them, and neither can a rule in `attach`. For a bleeding use [`harms`](ability-effects.md#harms).
+
+### Amounts that run out or fill up
+
+`of` names the [amount](amounts.md) that `emptied` and `filled` are about:
+
+```json
+{ "id": "outburst", "on": "filled", "of": "fury", "targets": "self", "spends": "fury",
+  "do": [{ "area": { "sphere": 4, "counts": "enemy", "do": [{ "strike": { "harm": [{ "kind": "fire", "least": 20 }] } }] } }] }
+```
+
+- It comes once, as the amount reaches 0 or its maximum, and again only after it has left it. Nothing comes for an amount that somebody begins with, or after loading.
+- The target is whoever took or gave the last of it. That is the user if they paid an ability with it or an ability of theirs did it, and nobody if it came back or faded by itself.
+- If it runs out and is filled again within one step, both come.
+- A maximum that falls to 0 empties the amount. One that falls to what is there does not fill it, and one that rises does nothing.
+- Whoever is dead or away does not answer, and not later either.
+- It is about an amount of the user, not of their group. `life` is refused, since `harmed` and `dies` are there for it.
+- `emptied` and `filled` in one `on` are about the same amount. With another event beside them nothing can read the [harm](#the-harm-that-it-answers).
+- An ability that fills on `emptied` and one that empties on `filled` would go on without an end, so the engine breaks them off with an error. Give one a `cooldown`.
+- See [a guard that breaks](how-to-abilities.md#a-guard-that-breaks).
 
 ### Deaths
 

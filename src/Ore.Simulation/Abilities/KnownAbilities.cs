@@ -37,9 +37,14 @@ public readonly record struct KnownAbility(AbilityDefinition Ability, EntityId G
 internal readonly record struct MayReact(EntityId User, EntityId Rule, DefinitionId Ability, EntityId Other, AnsweredHarm? Harm, WhereStruck? Struck);
 
 internal sealed class KnownAbilitiesRule(Abilities abilities) : Rule<KnownAbilities>, IReactTo<Struck>, IReactTo<Harmed>, IReactTo<MayReact>, IReactTo<Died>,
-    IReactInRole<Struck, AsSource>, IReactInRole<Harmed, AsSource>, IReactTo<BlowAvoided>, IReactInRole<BlowAvoided, AsSource>, IContribute<AnswersAvoided>
+    IReactInRole<Struck, AsSource>, IReactInRole<Harmed, AsSource>, IReactTo<BlowAvoided>, IReactInRole<BlowAvoided, AsSource>, IContribute<AnswersAvoided>,
+    IReactTo<AmountEmptied>, IReactTo<AmountFilled>
 {
     private readonly Abilities _abilities = abilities;
+
+    protected internal override bool Hears(Type happened) =>
+        happened == typeof(AmountEmptied) ? _abilities.IsAnswered(AbilityEventNames.Emptied)
+            : happened != typeof(AmountFilled) || _abilities.IsAnswered(AbilityEventNames.Filled);
 
     public void React(RuleContext rule, in Struck happened) => Suffer(rule, happened.Outcome, isBlow: true);
 
@@ -95,6 +100,28 @@ internal sealed class KnownAbilitiesRule(Abilities abilities) : Rule<KnownAbilit
         }
     }
 
+    public void React(RuleContext rule, in AmountEmptied happened) => React(rule, happened.Amount, happened.Source, AbilityEventNames.Emptied);
+
+    public void React(RuleContext rule, in AmountFilled happened) => React(rule, happened.Amount, happened.Source, AbilityEventNames.Filled);
+
+    private void React(RuleContext rule, Amount amount, EntityId source, string name)
+    {
+        IReadOnlyList<DefinitionReference<AbilityDefinition>> abilities = Parameters(rule).Abilities;
+        for (int index = 0; index < abilities.Count; index++)
+        {
+            AbilityDefinition ability = abilities[index].Definition;
+            if (IsOn(ability, name) && _abilities.Amounts[ability.Of!] == amount && Simulation.Abilities.Abilities.FindWhoGives(rule.World, rule.Wearer, ability).Rule == rule.Id)
+            {
+                LetReact(rule, ability, source, harm: null);
+            }
+        }
+    }
+
+    // Each in a call of its own, since it has to see what the one before has paid and begun.
+    private void LetReact(RuleContext rule, AbilityDefinition ability, EntityId other, AnsweredHarm? harm) =>
+        rule.Request(_abilities.TellMayReact, new MayReact(rule.Wearer, rule.Id, ability.Id, other, harm, _abilities.Reactions.FindWhereStruck(rule.World, rule.Wearer, ability, other)))
+            .MayBeRefused();
+
     private void Suffer(RuleContext rule, in HarmOutcome harm, bool isBlow) => React(
         rule, harm, harm.Context.Source, isBlow ? AbilityEventNames.Struck : null, harm.LifeLost > 0 ? AbilityEventNames.Harmed : null, isSource: false);
 
@@ -117,9 +144,7 @@ internal sealed class KnownAbilitiesRule(Abilities abilities) : Rule<KnownAbilit
                 && !(isSource && first is not null && !harm.Context.IsInHand && AbilityReactions.IsCarriedBy(rule.World, harm.Context.Means, rule.Wearer, ability))
                 && Simulation.Abilities.Abilities.FindWhoGives(rule.World, rule.Wearer, ability).Rule == rule.Id)
             {
-                // Each in a call of its own, since it has to see what the one before has paid and begun.
-                rule.Request(_abilities.TellMayReact, new MayReact(
-                    rule.Wearer, rule.Id, ability.Id, other, AnsweredHarm.For(_abilities.PlanOf(ability), harm), _abilities.Reactions.FindWhereStruck(rule.World, rule.Wearer, ability, other))).MayBeRefused();
+                LetReact(rule, ability, other, AnsweredHarm.For(_abilities.PlanOf(ability), harm));
             }
         }
     }
