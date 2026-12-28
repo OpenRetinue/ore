@@ -509,10 +509,14 @@ public abstract class NavigatorContractTests
     [TestMethod]
     [TestCategory("Slow")]
     [Timeout(TimeLimit)]
-    public void EveryStepOfAWalkIsAnswered()
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    [DataRow(4)]
+    public void EveryStepOfAWalkIsAnswered(int seed)
     {
-        Random random = new(1);
-        for (int walk = 0; walk < 1000; walk++)
+        Random random = new(seed);
+        for (int walk = 0; walk < 250; walk++)
         {
             NavigationPlace place = new(RandomPlace(random));
             (float z, float x) = MathF.SinCos(random.NextSingle() * MathF.Tau);
