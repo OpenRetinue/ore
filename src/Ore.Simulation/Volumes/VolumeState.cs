@@ -10,4 +10,5 @@ namespace Ore.Simulation.Volumes;
 /// <param name="Shape">Its shape.</param>
 /// <param name="Position">Where it is, unless somebody carries it.</param>
 /// <param name="IsOnGround">Whether nobody who hovers is inside.</param>
-internal readonly record struct VolumeState(VolumeShape Shape, Vector3 Position, bool IsOnGround);
+/// <param name="IsByBody">Whether whoever touches it is inside.</param>
+internal readonly record struct VolumeState(VolumeShape Shape, Vector3 Position, bool IsOnGround, bool IsByBody);

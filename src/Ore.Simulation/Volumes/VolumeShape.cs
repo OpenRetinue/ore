@@ -65,7 +65,9 @@ public readonly record struct VolumeShape
     internal float GetDistance(Vector3 position, Vector3 point) => GetWayFrom(point - position).Length();
 
     // From the closest point of the shape around the origin.
-    private Vector3 GetWayFrom(Vector3 point) => point - Kind switch
+    private Vector3 GetWayFrom(Vector3 point) => point - GetClosestPoint(point);
+
+    internal Vector3 GetClosestPoint(Vector3 point) => Kind switch
     {
         VolumeShapeKind.Sphere => AsSphere.GetClosestPoint(point),
         VolumeShapeKind.Cylinder => AsCylinder.GetClosestPoint(point),

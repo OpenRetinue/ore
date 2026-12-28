@@ -104,7 +104,7 @@ internal sealed partial class GroundRunner
         !BodyBounds.IsFinite(volume.Position) ? throw new ArgumentException($"The position {volume.Position} is not finite.")
             : _schema.VolumeOptions is null ? throw new ArgumentException("No volumes are declared.")
             : [
-                _schema.Volume.WithValue(new(volume.Shape, volume.Carrier == default ? volume.Position : default, volume.IsOnGround)),
+                _schema.Volume.WithValue(new(volume.Shape, volume.Carrier == default ? volume.Position : default, volume.IsOnGround, volume.IsByBody)),
                 .. volume.Carrier == default ? [] : new[] { _schema.CarriedBy.WithTarget(volume.Carrier) },
                 .. volume.IsOff ? new[] { _schema.VolumeOff.AsValue() } : [],
             ];

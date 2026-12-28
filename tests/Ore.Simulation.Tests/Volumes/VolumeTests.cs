@@ -1056,7 +1056,7 @@ public sealed class VolumeTests
                     {
                         Volume = (isCarried ? new Volume(SomeShape(), some) : new Volume(SomeShape(), Somewhere()))
                             with
-                        { IsOff = random.Next(5) == 0 },
+                        { IsOff = random.Next(5) == 0, IsByBody = random.Next(3) == 0 },
                         States = random.Next(4) == 0 ? [_ghost.WithValue(1), .. life] : life,
                         Rules = [new Font()],
                     }));
@@ -1244,6 +1244,17 @@ public sealed class VolumeTests
     {
         Vector3 from = point - volume.Position;
         Vector3 size = volume.Shape.Size;
+        if (volume.IsByBody)
+        {
+            (float sine, float cosine) = MathF.SinCos(volume.Shape.Facing);
+            float above = Math.Max(from.Y, -from.Y - Person.Height);
+            float level = volume.Shape.Kind == VolumeShapeKind.Box
+                ? new Vector2(Math.Max(0, Math.Abs((from.X * cosine) - (from.Z * sine)) - (size.X / 2)), Math.Max(0, Math.Abs((from.X * sine) + (from.Z * cosine)) - (size.Z / 2))).Length()
+                : MathF.Sqrt((from.X * from.X) + (from.Z * from.Z));
+            return volume.Shape.Kind == VolumeShapeKind.Sphere
+                ? new Vector2(Math.Max(0, level - Person.Radius), Math.Max(0, above)).Length() - (size.X / 2)
+                : Math.Max(level - Person.Radius - (volume.Shape.Kind == VolumeShapeKind.Cylinder ? size.X / 2 : 0), above - (size.Y / 2));
+        }
         switch (volume.Shape.Kind)
         {
             case VolumeShapeKind.Sphere:

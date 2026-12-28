@@ -80,6 +80,9 @@ A space without a body, such as a trap, a door or a platform.
 | `shape.facing` | angle | required | How a box is turned. 0 for something round. |
 | `offset` | `[x, y, z]` | `[0, 0, 0]` | Where the middle is from the place, before the turn: it turns with the entity. A box on the ground has half its height here. |
 | `onGround` | flag | false | Whether it is on the ground, such as burning ground. Whoever hovers is not inside then. Not for a platform. |
+| `byBody` | flag | false | Whether whoever touches it with any part of their body is inside, and not only whoever stands in it. Not for a platform. |
+
+With `byBody` a fire with a radius of 2 metres reaches a giant with one of 1.5 metres who stands 3 metres from its middle, and no child there. It counts for all that asks who is inside: [`things:affects`](thing-platforms.md#thingsaffects), [triggers](triggers.md) and rules. The body counts, also where a hitbox stands apart from it.
 
 ### A volume with life
 

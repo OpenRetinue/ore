@@ -40,10 +40,17 @@ internal sealed class VolumeCrossings(RuleRunner runner, RuleSchema schema, Volu
     private readonly HashSet<EntityId> _newSleepers = [];
     private readonly HashSet<EntityId> _compared = [];
 
+    // Whether there has been a volume in this world in which whoever touches it is inside. Without one, only where somebody stands is looked at.
+    private bool _countsBodies;
+
     /// <summary>Whether crossings were found that have not all landed.</summary>
     public bool HasAny => _crossings.Count > 0;
 
-    public void NoteNewVolume(EntityId volume) => _newVolumes.Add(volume);
+    public void NoteNewVolume(EntityId volume)
+    {
+        _newVolumes.Add(volume);
+        _countsBodies = _countsBodies || (_runner.Store.TryGet(volume, _schema.Volume, out VolumeState state) && state.IsByBody);
+    }
 
     public void NoteNewSleeper(EntityId who) => _newSleepers.Add(who);
 
@@ -143,8 +150,7 @@ internal sealed class VolumeCrossings(RuleRunner runner, RuleSchema schema, Volu
             }
             Vector3 end = _runner.Store.Get(who, _schema.Place).Position;
             Vector3 start = _runner.MovedFrom.GetValueOrDefault(who, end);
-            BoundingBox way = new(Vector3.Min(start, end) - new Vector3(BesideWay), Vector3.Max(start, end) + new Vector3(BesideWay));
-            foreach (BroadPhaseHit near in index.SweepBox(way, Vector3.Zero, VolumeLayers, BroadPhaseOrder.None).Timed(_runner.OnGround.Queries.FindCrossings))
+            foreach (BroadPhaseHit near in index.SweepBox(BoundsOf(who, start, end), Vector3.Zero, VolumeLayers, BroadPhaseOrder.None).Timed(_runner.OnGround.Queries.FindCrossings))
             {
                 EntityId volume = new(near.Key);
                 if (!_volumes.IsInside(who, volume) && !_movedVolumes.ContainsKey(volume) && _volumes.TryGetWorking(volume, out Volume state))
@@ -153,6 +159,18 @@ internal sealed class VolumeCrossings(RuleRunner runner, RuleSchema schema, Volu
                 }
             }
         }
+    }
+
+    private BoundingBox BoundsOf(EntityId who, Vector3 start, Vector3 end)
+    {
+        (Vector3 least, Vector3 most) = (Vector3.Min(start, end) - new Vector3(BesideWay), Vector3.Max(start, end) + new Vector3(BesideWay));
+        if (_countsBodies)
+        {
+            CylinderShape body = _runner.Store.Get(who, _schema.Body);
+            least -= new Vector3(body.Radius, 0, body.Radius);
+            most += new Vector3(body.Radius, body.Height, body.Radius);
+        }
+        return new(least, most);
     }
 
     // Nothing moves a sleeper, so they are compared only once with each volume that comes to be where they sleep. One that somebody carries passes them by.
@@ -174,7 +192,7 @@ internal sealed class VolumeCrossings(RuleRunner runner, RuleSchema schema, Volu
         {
             if (_runner.Store.Has(who, _schema.StaysInVolumes) && _runner.Store.TryGet(who, _schema.Place, out NavigationPlace place))
             {
-                foreach (BroadPhaseHit near in index.SweepBox(new(place.Position - new Vector3(BesideWay), place.Position + new Vector3(BesideWay)), Vector3.Zero, VolumeLayers, BroadPhaseOrder.None).Timed(_runner.OnGround.Queries.FindCrossings))
+                foreach (BroadPhaseHit near in index.SweepBox(BoundsOf(who, place.Position, place.Position), Vector3.Zero, VolumeLayers, BroadPhaseOrder.None).Timed(_runner.OnGround.Queries.FindCrossings))
                 {
                     EntityId volume = new(near.Key);
                     if (_volumes.TryGetWorking(volume, out Volume state))
@@ -224,9 +242,10 @@ internal sealed class VolumeCrossings(RuleRunner runner, RuleSchema schema, Volu
         // Its way as seen from the volume.
         start = who == state.Carrier ? end : _arrived.Contains(who) ? start : moved.Apply(start);
         bool wasInside = _volumes.IsInside(who, volume);
-        bool isInside = state.Shape.Contains(state.Position, end);
+        CylinderShape body = state.IsByBody ? _runner.Store.Get(who, _schema.Body) : default;
+        bool isInside = state.Holds(body, end);
         SweepHit hit = default;
-        bool touches = start != end && state.Shape.SweepPoint(state.Position, start, end - start, out hit);
+        bool touches = start != end && state.Sweep(body, start, end - start, out hit);
         if (!wasInside && !isInside && !touches)
         {
             return;

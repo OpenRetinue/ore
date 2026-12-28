@@ -34,7 +34,7 @@ internal sealed class ChangeVolumeOperation(StateKind<VolumeState> volume, FlagK
     protected internal override void Apply(in ChangeVolume request, in VolumeChanged outcome, OperationChanges changes)
     {
         (Volume before, Volume after) = (outcome.Before, outcome.After);
-        changes.Set(outcome.Volume, _volume, new(after.Shape, after.Carrier == default ? before.Position : default, after.IsOnGround));
+        changes.Set(outcome.Volume, _volume, new(after.Shape, after.Carrier == default ? before.Position : default, after.IsOnGround, after.IsByBody));
         if (after.IsOff)
         {
             changes.Set(outcome.Volume, _off);

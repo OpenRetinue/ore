@@ -148,6 +148,7 @@ A volume does something to everybody inside, again and again.
 - A thing can have several.
 - `anybody` leaves out the maker and the dead. Add `self` or `dead` to reach them.
 - A volume that nobody made, or whose maker is gone, has no friends and no enemies.
+- Somebody is inside where they stand. To reach whoever touches the volume, give it [`byBody`](entity-bodies.md#volume).
 - To spare some, ask for them in `when`: `"when": "not target.in_party"`, with a name that your game has.
 - Harm and healing count for the maker, unless `source` names somebody.
 - The turns go on while somebody walks out and in again. Whoever sleeps inside is left out.

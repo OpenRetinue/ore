@@ -32,7 +32,8 @@ internal sealed class PlatformRule(Platforms platforms, Mechanisms mechanisms)
     protected internal override Refusal? Check(Platform parameters, EntityId owner, WorldView world) =>
         _platforms.FindPlaced(world, owner) is not { } thing ? Refusal.Mistake("only a thing of a level is a platform")
             : parameters.Carries && !thing.IsVolume ? Refusal.Mistake("only a volume is a platform that carries somebody")
-            : parameters.Carries && world.GetVolume(owner).IsOnGround ? Refusal.Mistake("a platform carries those who hover too, so its volume is not 'onGround'") : null;
+            : parameters.Carries && world.GetVolume(owner).IsOnGround ? Refusal.Mistake("a platform carries those who hover too, so its volume is not 'onGround'")
+            : parameters.Carries && world.GetVolume(owner).IsByBody ? Refusal.Mistake("a platform carries those who stand on it, so its volume is not 'byBody'") : null;
 
     [NoAllocation]
     public ulong? GetOpenGround(RuleAnswer rule)

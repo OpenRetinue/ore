@@ -12,6 +12,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 - An ability can react to an amount of its user that has run out or is full, with `on` of `emptied` or `filled` and the amount in `of`. The event `AmountEmptied` tells the first in code.
 - The checks of each change also run the tests, and start the demo game, on Windows.
+- `byBody` of a volume, `Volume.IsByBody` in code, counts whoever touches it with any part of their body as inside.
 
 ## 0.2.1 - 2026-12-28
 

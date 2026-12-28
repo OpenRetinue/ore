@@ -169,7 +169,7 @@ internal sealed class LeftBehindRule(Abilities abilities)
                 NewEntity known = made with
                 {
                     Volume = leaves.CarriedBy is { } carrier && made.Volume is { } volume
-                        ? new Volume(volume.Shape, carrier == AbilityPlan.Target ? target : user) { IsOnGround = volume.IsOnGround }
+                        ? new Volume(volume.Shape, carrier == AbilityPlan.Target ? target : user) { IsOnGround = volume.IsOnGround, IsByBody = volume.IsByBody }
                         : made.Volume,
                     States = [.. made.States, abilities.MadeBy.WithValue(new(ability.Id, new WeakId(user), left.IsReaction))],
                 };

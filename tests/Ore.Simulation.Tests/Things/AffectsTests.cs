@@ -124,6 +124,21 @@ public sealed class AffectsTests
     }
 
     [TestMethod]
+    [DataRow("", 10)]
+    [DataRow(", \"byBody\": true", 7)]
+    public void AFireByBodyReachesAGiantBesideItAndNoChildThere(string byBody, double lifeOfGiant)
+    {
+        Start(level: $$"""
+            [{ "id": "fire", "at": [0, 0, 0], "volume": { "shape": { "kind": "cylinder", "size": [4, 0.5, 4], "facing": 0 }{{byBody}} },
+               "rules": { "affects": { "rule": "things:affects", "every": 1, "do": [{{Harm}}] } } }]
+            """);
+        EntityId giant = Create(new(3, 0, 0), new(1.5f, 3));
+        EntityId child = Create(new(-3, 0, 0), new(0.3f, 1));
+        Run(1.5f);
+        Assert.AreEqual((lifeOfGiant, 10), (LifeOf(giant), LifeOf(child)));
+    }
+
+    [TestMethod]
     public void HarmCountsForWhoeverMadeTheVolumeWhileTheyAreThere()
     {
         Start($$"""{ "every": 1, "do": [{{Harm.Replace("3", "10", StringComparison.Ordinal)}}] }""", isPlaced: false);
@@ -281,9 +296,9 @@ public sealed class AffectsTests
         return problems;
     }
 
-    private EntityId Create(Vector3 at)
+    private EntityId Create(Vector3 at, CylinderShape? body = null)
     {
-        EntityId who = _world.Create(new NewEntity { States = [_life.WithValue(10)], Body = new CylinderShape(0.4f, 1.8f), Place = new NavigationPlace(at) });
+        EntityId who = _world.Create(new NewEntity { States = [_life.WithValue(10)], Body = body ?? new CylinderShape(0.4f, 1.8f), Place = new NavigationPlace(at) });
         _world.Attach(who, new Ear());
         return who;
     }

@@ -73,8 +73,8 @@ internal sealed class VolumeRunner : IBodyMechanism
         VolumeState state = _runner.Store.Get(volume, _schema.Volume);
         bool isOff = _runner.Store.Has(volume, _schema.VolumeOff);
         return _runner.Store.TryGetTarget(volume, _schema.CarriedBy, out EntityId carrier)
-            ? new Volume(state.Shape, carrier) { Position = _runner.Store.Get(carrier, _schema.Place).Position, IsOff = isOff, IsOnGround = state.IsOnGround }
-            : new Volume(state.Shape, state.Position) { IsOff = isOff, IsOnGround = state.IsOnGround };
+            ? new Volume(state.Shape, carrier) { Position = _runner.Store.Get(carrier, _schema.Place).Position, IsOff = isOff, IsOnGround = state.IsOnGround, IsByBody = state.IsByBody }
+            : new Volume(state.Shape, state.Position) { IsOff = isOff, IsOnGround = state.IsOnGround, IsByBody = state.IsByBody };
     }
 
     /// <summary>Whether something is a volume that can be harmed. One that somebody carries cannot.</summary>
@@ -530,7 +530,7 @@ internal sealed class VolumeRunner : IBodyMechanism
     {
         VolumeState before = _runner.Store.Get(volume, _schema.Volume);
         VolumeShape shape = turn == 0 ? before.Shape : PlatformRunner.Turned(before.Shape, before.Shape.Facing + turn);
-        _runner.Store.Set(volume, _schema.Volume, new(shape, position, before.IsOnGround));
+        _runner.Store.Set(volume, _schema.Volume, before with { Shape = shape, Position = position });
         _crossings.NoteMoved(volume, before.Position, position, turn);
         _runner.OnGround.UpdateIndex(volume);
     }
@@ -597,11 +597,8 @@ internal sealed class VolumeRunner : IBodyMechanism
         _putDown.Clear();
     }
 
-    private bool StandsInside(EntityId who, EntityId volume)
-    {
-        Volume state = VolumeOf(volume);
-        return state.Shape.Contains(state.Position, _runner.Store.Get(who, _schema.Place).Position);
-    }
+    private bool StandsInside(EntityId who, EntityId volume) =>
+        VolumeOf(volume).Holds(_runner.Store.Get(who, _schema.Body), _runner.Store.Get(who, _schema.Place).Position);
 
     private void LeaveIfOutside(EntityId who, EntityId volume)
     {
