@@ -1,5 +1,10 @@
 <Project Sdk="MSTest.Sdk">
 
+  <PropertyGroup>
+    <!-- Four tests at a time wait less for memory with a heap for each processor. -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="../../src/Ore.Characters/Ore.Characters.csproj" />
     <ProjectReference Include="../../src/Ore.Content/Ore.Content.csproj" />

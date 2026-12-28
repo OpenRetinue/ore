@@ -7,4 +7,10 @@
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
 
+  <!-- A test ends before code that was measured to be compiled once more is any quicker. The scenes keep the runtime of a game, since their
+       budgets are measured in it. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'Ore.Scenes.Tests'">
+    <TieredPGO>false</TieredPGO>
+  </PropertyGroup>
+
 </Project>
