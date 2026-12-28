@@ -12,6 +12,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 - Whoever rides on a platform can be sent to a point on its deck, alone or in a formation, with nothing but its position. Of a party that a platform has parted, only those on the deck go there.
 - `WorldView.TryFindRoom`, `PutBodies` and other questions about somebody who rides find the deck at a position on it.
+- `WorldView.GetPlatformVelocity` tells the velocity also in the step in which the platform arrives.
 
 ## 0.2.0 - 2026-12-28
 

@@ -79,8 +79,37 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     /// <summary>How fast the deck moves below a rider, in metres per second.</summary>
     public Vector3 GetVelocityBelow(EntityId rider)
     {
+        if (!TryGetPlatform(rider, out EntityId platform))
+        {
+            return _runner.Store.TryGet(rider, _schema.VelocityAtArrival, out Vector3 velocity) ? velocity : Vector3.Zero;
+        }
+        return GetVelocityOn(platform, rider);
+    }
+
+    /// <summary>Forgets how fast platforms were that arrived in the last step.</summary>
+    [NoAllocation]
+    public void BeginStep()
+    {
+        if (_runner.Store.With(_schema.VelocityAtArrival).Count == 0)
+        {
+            return;
+        }
+        List<EntityId> arrived = _runner.RentList();
+        foreach (EntityId rider in _runner.Store.With(_schema.VelocityAtArrival))
+        {
+            arrived.Add(rider);
+        }
+        foreach (EntityId rider in arrived)
+        {
+            _runner.Store.Clear(rider, _schema.VelocityAtArrival);
+        }
+        _runner.ReturnList(arrived);
+    }
+
+    private Vector3 GetVelocityOn(EntityId platform, EntityId rider)
+    {
         // One that was not moved in the last step stands still, and it has not yet moved while others ask early in this one.
-        if (!TryGetPlatform(rider, out EntityId platform) || _runner.IsJumping(rider) || !_runner.Store.TryGet(rider, _schema.Place, out NavigationPlace place)
+        if (_runner.IsJumping(rider) || !_runner.Store.TryGet(rider, _schema.Place, out NavigationPlace place)
             || !_runner.Store.TryGet(platform, _schema.PlatformStep, out PlatformStep last) || last.Tick < _runner.Tick - 1)
         {
             return Vector3.Zero;
@@ -123,10 +152,10 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         if (moved.HasArrived)
         {
             _runner.Store.Clear(moved.Platform, _schema.OnTheWay);
-            _runner.Store.Clear(moved.Platform, _schema.PlatformStep);
             _runner.Volumes.NoteAtRest(moved.Platform);
             foreach (EntityId rider in riders)
             {
+                Vector3 velocity = GetVelocityOn(moved.Platform, rider);
                 LetGo(rider, hasArrived: true);
                 if (_runner.Store.Has(rider, _schema.Volume))
                 {
@@ -143,7 +172,12 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
                     _runner.Volumes.NotePutForVolumes(rider);
                 }
                 _runner.OnGround.LetBeParted(rider);
+                if (velocity != Vector3.Zero)
+                {
+                    _runner.Store.Set(rider, _schema.VelocityAtArrival, velocity);
+                }
             }
+            _runner.Store.Clear(moved.Platform, _schema.PlatformStep);
         }
         _runner.ReturnList(riders);
     }
@@ -209,6 +243,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     public void NotePut(EntityId entity)
     {
         MarkPlace(entity);
+        _runner.Store.Clear(entity, _schema.VelocityAtArrival);
         if (_runner.Store.With(_schema.OnTheWay).Count == 0 || _runner.Volumes.IsLoading)
         {
             return;

@@ -97,6 +97,7 @@ public sealed partial class LastingAnswersTests
         "ore:struck",
         "ore:timers",
         "ore:velocity",
+        "ore:velocity-at-arrival",
         "ore:volume",
         "ore:walk",
         "ore:walk-around-movable",

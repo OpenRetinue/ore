@@ -284,6 +284,7 @@ internal sealed partial class RuleRunner
             Begin();
         }
         Tick++;
+        Platforms.BeginStep();
         Hitboxes.IsInStep = true;
         using (_markLanding.Begin())
         {

@@ -101,7 +101,11 @@ public sealed class PlatformTests
         Assert.AreEqual(0, Vector3.Distance(new(12, 2, -Turn * TicksPerSecond), _world.View.GetPlatformVelocity(rider)), 2e-3f);
         Assert.AreEqual(Vector3.Zero, _world.View.GetVelocity(rider));
         Assert.AreEqual(Vector3.Zero, _world.View.GetPlatformVelocity(bystander));
-        Ride(1, Turn);
+        Ride(0.98f, Turn);
+        Ride(1, 2 * Turn, isLoaded: true);
+        Assert.IsFalse(_world.View.TryGetPlatform(rider, out _));
+        Assert.AreEqual(0, Vector3.Distance(new(12, 2, -Turn * TicksPerSecond), _world.View.GetPlatformVelocity(rider)), 5e-3f, "it has moved them in the step in which it arrives");
+        _world.Step();
         Assert.AreEqual(Vector3.Zero, _world.View.GetPlatformVelocity(rider));
     }
 

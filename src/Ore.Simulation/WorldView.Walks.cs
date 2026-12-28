@@ -48,7 +48,8 @@ public sealed partial class WorldView
     public Vector3 GetVelocity(EntityId body) => _runner.GetVelocity(body);
 
     /// <summary>How fast the platform on which somebody rides carries them, in metres per second and with what its turning adds where they stand, or zero for whoever does not ride or jumps.
-    /// With <see cref="GetVelocity"/> it adds up to how fast they move in the world.</summary>
+    /// With <see cref="GetVelocity"/> it adds up to how fast they move in the world. It is that of the last step in which the platform moved them: from the one in which it leaves, if it moves in
+    /// that already, to the one in which it arrives. From the next one on it is zero.</summary>
     [NoAllocation]
     public Vector3 GetPlatformVelocity(EntityId body) => _runner.Platforms.GetVelocityBelow(body);
 

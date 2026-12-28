@@ -149,6 +149,7 @@ public sealed class RuleSchema
         RidesOn = states.AddLink("ore:rides-on", TargetRemoval.ClearLink);
         PlaceOnDeck = states.AddState("ore:place-on-deck", 1, RuleForms.Default.PlaceOnDeck);
         PlatformStep = states.AddState("ore:platform-step", 1, RuleForms.Default.PlatformStep);
+        VelocityAtArrival = states.AddState("ore:velocity-at-arrival", 1, RuleForms.Default.Vector3);
         DeckOfPlatform = states.AddState("ore:deck-of-platform", 1, RuleForms.Default.DeckOfPlatform);
         BoxOnDeck = states.AddState("ore:box-on-deck", 1, RuleForms.Default.NavigationObstacle);
         MovedGoal = states.AddState("ore:moved-goal", 1, RuleForms.Default.KeptPlace);
@@ -302,6 +303,9 @@ public sealed class RuleSchema
 
     /// <summary>Of a platform that is on the way.</summary>
     internal StateKind<PlatformStep> PlatformStep { get; }
+
+    /// <summary>Of whoever a platform has carried to its stop in the last step, how fast it was. The next step takes it away.</summary>
+    internal StateKind<Vector3> VelocityAtArrival { get; }
 
     /// <summary>Of a platform that has stood at a stop with ground on its deck.</summary>
     internal StateKind<DeckOfPlatform> DeckOfPlatform { get; }
