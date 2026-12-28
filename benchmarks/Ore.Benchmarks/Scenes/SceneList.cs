@@ -47,8 +47,8 @@ public static class SceneList
         },
         new("Movers", 60, static (people, seed) => Movers.Create(people, seed), StepBudget: 162, StepCalls: 120, LargestStepCalls: 760)
         {
-            Rules = ["ore:steer", "ore:fling", "ore:jump", "ore:move-to"],
-            Operations = ["ore:put-bodies", "ore:leave", "ore:return"],
+            Rules = ["ore:steer", "ore:fling", "ore:jump", "ore:move-to", "movers:ferry"],
+            Operations = ["ore:put-bodies", "ore:leave", "ore:return", "ore:move-platform"],
         },
         new("Story", 24, static (people, seed) => Story.Create(people, seed), StepBudget: 740, StepCalls: 230, LargestStepCalls: 3100)
         {

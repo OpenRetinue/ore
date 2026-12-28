@@ -68,6 +68,20 @@ public sealed class SceneTests
     }
 
     [TestMethod]
+    public void TheDeckOfTheMoversIsWalkedOnWhileItMoves()
+    {
+        using Movers movers = Movers.Create(60);
+        int walked = 0;
+        for (int step = 0; step < 400; step++)
+        {
+            movers.World.StepWithoutErrors();
+            walked += movers.WalkersOnTheWay;
+            movers.Replenish();
+        }
+        Assert.IsGreaterThan(200, walked);
+    }
+
+    [TestMethod]
     public void EveryWayOfAShotComesAboutInTheSpells()
     {
         using Spells spells = Spells.Create(40);
