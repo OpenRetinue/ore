@@ -55,7 +55,7 @@ internal static class StopGround
     public static (float Lowest, float Highest) HeightsOfFloor(in NavigationObstacle closed) =>
         (closed.Center.Y - (closed.Size.Y / 2) + DepthBelow, closed.Center.Y + (closed.Size.Y / 2) - HeightAbove);
 
-    public static void Add(NavigationStop stop, List<Vector3> vertices, List<int> triangles)
+    public static void Add(NavigationStop stop, float maxClimb, List<Vector3> vertices, List<int> triangles)
     {
         int first = vertices.Count;
         vertices.AddRange(stop.Vertices.Select(vertex => ToWorld(stop, vertex)));
@@ -64,13 +64,27 @@ internal static class StopGround
         {
             return;
         }
-        first = vertices.Count;
-        List<Vector2> outline = OutlineOf(stop);
-        vertices.AddRange(outline.Select(corner => ToWorld(stop, new(corner.X, 0, corner.Y))));
-        for (int corner = 2; corner < outline.Count; corner++)
+        foreach (Vector3[] triangle in FindTrianglesAtEdge(stop, maxClimb))
         {
-            triangles.AddRange([first, first + corner - 1, first + corner]);
+            first = vertices.Count;
+            List<Vector2> outline = OutlineOf(triangle);
+            vertices.AddRange(outline.Select(corner => ToWorld(stop, new(corner.X, 0, corner.Y))));
+            for (int corner = 2; corner < outline.Count; corner++)
+            {
+                triangles.AddRange([first, first + corner - 1, first + corner]);
+            }
         }
+    }
+
+    // Each gets a rim of its own, so that holes and notches of the deck stay. Where the triangles of a deck do not share their corners there are more of them than needed, which does no harm.
+    private static IEnumerable<Vector3[]> FindTrianglesAtEdge(NavigationStop stop, float maxClimb)
+    {
+        Vector3[][] all = [.. stop.Triangles.Chunk(3).Select(corners => Array.ConvertAll(corners, corner => stop.Vertices[corner]))
+            .Where(triangle => Vector3.Cross(triangle[1] - triangle[0], triangle[2] - triangle[0]).Y > 0 && triangle.Min(static corner => corner.Y) <= maxClimb)];
+        HashSet<(Vector3 From, Vector3 To)> sides = [.. all.SelectMany(static triangle => SidesOf(triangle))];
+        return all.Where(triangle => SidesOf(triangle).Any(side => !sides.Contains((side.To, side.From))));
+
+        static IEnumerable<(Vector3 From, Vector3 To)> SidesOf(Vector3[] triangle) => Enumerable.Range(0, 3).Select(corner => (triangle[corner], triangle[(corner + 1) % 3]));
     }
 
     public static void ThrowIfInvalid(NavigationStop stop)
@@ -86,10 +100,10 @@ internal static class StopGround
         }
     }
 
-    // The convex outline of the deck with the rim, in the order of the ground's triangles, by Andrew's monotone chain.
-    private static List<Vector2> OutlineOf(NavigationStop stop)
+    // The outline of a triangle with the rim, in the order of the ground's triangles, by Andrew's monotone chain.
+    private static List<Vector2> OutlineOf(Vector3[] triangle)
     {
-        Vector2[] points = [.. stop.Vertices
+        Vector2[] points = [.. triangle
             .SelectMany(static vertex => new Vector2[] { new(-1, -1), new(-1, 1), new(1, 1), new(1, -1) }.Select(corner => new Vector2(vertex.X, vertex.Z) + (corner * RimMeters)))
             .Distinct().OrderBy(static point => point.X).ThenBy(static point => point.Y)];
         List<Vector2> outline = [];
@@ -113,10 +127,17 @@ internal static class StopGround
 
     private static (Vector3 Low, Vector3 High) BoundsOf(NavigationStop stop) => (stop.Vertices.Aggregate(Vector3.Min), stop.Vertices.Aggregate(Vector3.Max));
 
-    // On uneven ground no height is right everywhere, so it is the middle of the triangle that is the nearest from above.
-    private static Vector3 FindFloorNear(NavigationStop stop, Vector3 middle) => Enumerable.Range(0, stop.Triangles.Count / 3)
-        .Select(triangle => (stop.Vertices[stop.Triangles[triangle * 3]] + stop.Vertices[stop.Triangles[(triangle * 3) + 1]] + stop.Vertices[stop.Triangles[(triangle * 3) + 2]]) / 3)
-        .MinBy(floor => Vector2.DistanceSquared(new(floor.X, floor.Z), new(middle.X, middle.Z)));
+    // The middle can lie in a hole, and on uneven ground no height is right everywhere, so it is the first middle of a triangle with ground, from the middle of the deck outwards.
+    private static long FindPolygonNearMiddle(Ground ground, GroundFilter filter, NavigationStop stop)
+    {
+        (Vector3 low, Vector3 high) = BoundsOf(stop);
+        Vector3 middle = (low + high) / 2;
+        return stop.Triangles.Chunk(3).Select(corners => (stop.Vertices[corners[0]] + stop.Vertices[corners[1]] + stop.Vertices[corners[2]]) / 3)
+            .OrderBy(floor => Vector2.DistanceSquared(new(floor.X, floor.Z), new(middle.X, middle.Z)))
+            .Select(floor => ToWorld(stop, floor))
+            .Select(floor => ground.FindNearest(new(floor.X, floor.Y, floor.Z), RimMeters, RimMeters, filter, RimMeters).Polygon)
+            .FirstOrDefault(static polygon => polygon != 0);
+    }
 
     public static Vector3 ToWorld(NavigationStop stop, Vector3 point) =>
         stop.Position + Vector3.Transform(point, Quaternion.CreateFromAxisAngle(Vector3.UnitY, stop.YawRadians));
@@ -135,10 +156,8 @@ internal static class StopGround
         ground.SetClosed(key, false);
         ground.Update();
         GroundFilter filter = new(ground) { Layers = uint.MaxValue };
-        // At its middle a deck always has ground. One polygon can cover it and much of the landing, so its own middle says nothing.
-        (Vector3 low, Vector3 high) = BoundsOf(stop);
-        Vector3 middle = ToWorld(stop, stop.HasRim ? new((low.X + high.X) / 2, high.Y, (low.Z + high.Z) / 2) : FindFloorNear(stop, (low + high) / 2));
-        long first = ground.FindNearest(new(middle.X, middle.Y, middle.Z), RimMeters, RimMeters, filter, RimMeters).Polygon;
+        // One polygon can cover the deck and much of the landing, so its own middle says nothing.
+        long first = FindPolygonNearMiddle(ground, filter, stop);
         HashSet<long> seen = [first];
         Stack<long> open = new();
         if (first != 0)

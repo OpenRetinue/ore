@@ -20,6 +20,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Fixed
 
+- Nobody walks across a hole or a notch in the deck of a platform at a stop. Build the navigation mesh again.
 - A volume with `things:blocks` that rides on a platform closes no ground on the way.
 
 ## 0.1.0 - 2026-12-28

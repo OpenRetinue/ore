@@ -286,6 +286,21 @@ public sealed class NavigationStopTests
     }
 
     [TestMethod]
+    public void AtAStopNobodyStandsInTheHoleOrTheNotchOfTheDeck()
+    {
+        NavigationStop deck = DeckWithAHole("lift", new(4 + Gap + 3, 0.2f, 0));
+        NavigationMesh mesh = Build(new() { [1] = deck });
+        DotRecastNavigator navigator = new(mesh);
+        int walker = navigator.AddAgentType(Walker);
+        navigator.SetClosed(1, false);
+
+        Assert.IsTrue(navigator.CanReach(walker, new(Vector3.Zero), new(deck.Position + new Vector3(2, 0, 0.5f)), 0.1f), "a way leads around the hole");
+        Assert.IsFalse(navigator.CanStand(walker, new(deck.Position), 0), "the hole");
+        Assert.IsFalse(navigator.CanStand(walker, new(deck.Position + new Vector3(2, 0, 2)), 0), "the notch");
+        Assert.IsEmpty(mesh.UnjoinedStops);
+    }
+
+    [TestMethod]
     [DataRow(2f, true)]
     [DataRow(1f, false, DisplayName = "Too small for a walker")]
     public void ASmallDeckHasGroundIfSomebodyCanStandOnIt(float width, bool hasGround)

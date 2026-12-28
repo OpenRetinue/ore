@@ -62,7 +62,7 @@ public sealed record NavigationGeometry
             {
                 continue;
             }
-            StopGround.Add(stop, vertices, triangles);
+            StopGround.Add(stop, settings.MaxClimb, vertices, triangles);
             floors.Add(key, new([.. Enumerable.Range(layers.Count, (triangles.Count / 3) - layers.Count)], []));
             terrains.AddRange(Enumerable.Repeat(stop.Terrain, (triangles.Count / 3) - layers.Count));
             layers.AddRange(Enumerable.Repeat(stop.Layers, (triangles.Count / 3) - layers.Count));

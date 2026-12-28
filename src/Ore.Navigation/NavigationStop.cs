@@ -15,7 +15,7 @@ public sealed record NavigationStop
     public required string Name { get; init; }
 
     /// <summary>The deck, in a frame of its own whose Y axis points up and in which the floor of the deck is at height 0. The build adds a rim around it, so that it
-    /// joins ground that is up to 10 cm away, unless <see cref="HasRim"/> is false.</summary>
+    /// joins ground that is up to 10 cm away, unless <see cref="HasRim"/> is false. A hole or a notch in it stays one if it is wider than 0.6 m, since the rim takes 0.3 m on each side.</summary>
     public required IReadOnlyList<Vector3> Vertices { get; init; }
 
     /// <summary>Three indices of vertices for each triangle, counter-clockwise when seen from above.</summary>
