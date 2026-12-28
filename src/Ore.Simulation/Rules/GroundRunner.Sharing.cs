@@ -73,12 +73,12 @@ internal sealed partial class GroundRunner
     {
         var goals = (Walk)_runner.Store.Get(walk, _schema.Rule).Parameters;
         WalkGoal? redirect = _runner.Store.Get(walk, _schema.Movement!.Walk).Redirect;
-        // Which of several goals is the nearest is known only after a search to each.
-        if (redirect is null && goals.Goals.Count > 1)
+        // Which of several goals is the nearest is known only after a search to each. Few walk on a deck, and a search there is short.
+        if (redirect is { } sent ? sent.Place.Platform != default : goals.Goals.Count > 1)
         {
             return;
         }
-        NavigationPlace place = redirect?.Place ?? goals.Goals[0];
+        NavigationPlace place = redirect?.Place.Place ?? goals.Goals[0];
         float range = redirect?.Range ?? goals.Range;
         long goal = FindSharedGoal(agentType, place, range);
         if (goal == 0)

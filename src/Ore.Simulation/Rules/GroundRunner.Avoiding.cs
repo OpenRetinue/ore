@@ -80,7 +80,7 @@ internal sealed partial class GroundRunner
     {
         foreach ((EntityId body, EntityId use) in rules.Uses)
         {
-            if (_runner.IsAwake(use) && !_runner.Platforms.Rides(body))
+            if (_runner.IsAwake(use) && (!_runner.Platforms.Rides(body) || WalksOnDeck(use, body)))
             {
                 var mover = (IMover)_runner.Store.Get(use, _schema.Rule).Parameters;
                 if (TryGetPrecedence(use, body, mover.Precedence, out int precedence))
@@ -350,6 +350,8 @@ internal sealed partial class GroundRunner
         LocalPathRequest request = RequestWayAround(walk, goals, body, agentType, place, goal, progress);
         StateKind<LocalPathProgress> kind = _schema.Movement!.AroundMovable;
         bool hasLooked = _runner.Store.TryGet(walk, kind, out LocalPathProgress known);
+        bool rides = TryGetDeck(place, out _, out PlatformFrame deck);
+        known = rides ? TurnToWorld(known, deck) : known;
         if (_planner!.WouldSearch(request, CollectionsMarshal.AsSpan(_corners), CollectionsMarshal.AsSpan(Others), known))
         {
             if (_searchesAroundMovable == MostSearchesAroundMovable)
@@ -372,7 +374,8 @@ internal sealed partial class GroundRunner
             TakePath(walk, place, ref progress);
             around = around with { IsOnWayAround = true, HasOtherEnd = known.HasOtherEnd || around is { IsOnWayAround: true, HasOtherEnd: true } };
         }
-        _runner.Store.Set(walk, kind, known with { IsOnWayAround = false, HasOtherEnd = false });
+        known = known with { IsOnWayAround = false, HasOtherEnd = false };
+        _runner.Store.Set(walk, kind, rides ? TurnToDeck(known, deck) : known);
     }
 
     private LocalPathRequest RequestWayAround(
@@ -380,6 +383,7 @@ internal sealed partial class GroundRunner
     {
         CylinderShape shape = _runner.Store.Get(body, _schema.Body);
         WalkGoal? redirect = _runner.Store.Get(walk, _schema.Movement!.Walk).Redirect;
+        NavigationPlace? elsewhere = redirect is { } sent ? WhereNow(sent.Place) : null;
         return new()
         {
             AgentType = agentType,
@@ -387,9 +391,9 @@ internal sealed partial class GroundRunner
             Radius = shape.Radius,
             Height = shape.Height,
             // The first of several goals stands for all, or a walker that changes between them would never give up.
-            Goal = (redirect?.Place ?? goals.Goals[0]).Position,
+            Goal = (elsewhere ?? goals.Goals[0]).Position,
             Range = redirect?.Range ?? goals.Range,
-            RangeCenter = (redirect?.Place ?? goals.Goals[goal ?? 0]).Position,
+            RangeCenter = (elsewhere ?? goals.Goals[goal ?? 0]).Position,
             NextCorner = progress.NextCorner,
             StepSeconds = 1f / _runner.TicksPerSecond,
         };

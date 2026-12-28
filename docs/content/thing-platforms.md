@@ -28,16 +28,17 @@ It carries whoever and whatever is on it, in a straight line from one position t
 | `easing` | `linear`, `in`, `out` or `inOut` | `linear` | Where it is slow: nowhere, at the start, at the end, or at both. |
 | `carries` | boolean | true | Whether it has a deck. See [below](#a-platform-that-carries-nobody). |
 
-- There is ground on the deck only at a stop, and no path leads over a ride: nobody walks to the other side by themselves.
+- On the way people can walk about on the deck, but nobody walks off it. The deck needs ground at one of its stops for that, and is plain ground then.
+- No path leads over a ride: nobody walks to the other side by themselves.
 - Its deck joins ground that is up to 10 cm away and up to 0.4 metres higher or lower.
 - Ground below a stop is free only if it is at least 2.1 metres lower. While the platform is elsewhere, ground up to 2 metres above the stop is closed too.
 - A stop at which the whole deck lies on or under floor of its own region, at most 10 cm above it, closes nothing: the floor stays as it is, and people walk on it at its own height, also while the platform lies there. This does not hold if the deck has stairs or a ramp that lead up from the floor.
 - It does not leave while somebody alive stands where it would arrive, unless they ride or are in nobody's way, such as by [`things:hidden`](things.md#thingshidden) with `"inTheWay": false`. On the way it looks for nobody, and whoever it meets stands on the deck once it has arrived.
-- As it leaves, followers stop where they stand, on the deck and on the landing, if it carries them or their leader. They form up again when their leader walks on after the arrival. Other walks of those on the deck wait for the arrival.
+- As it leaves, followers stop where they stand, on the deck and on the landing, if it carries them or their leader. They form up again when their leader walks on after the arrival. Other walks go on if they lead to a place on the deck, and wait for the arrival if they do not.
 - It also rides while nobody is near, with those who sleep on it.
 - If it is removed or breaks, whoever is on it comes to the nearest ground.
 - Sent elsewhere on the way, it arrives first.
-- Its stops can lie in different regions, and it joins them like a [link](pieces.md#fields). It does not wait for a region that is not there yet: whoever rides stands on the deck until the ground comes.
+- Its stops can lie in different regions, and it joins them like a [link](pieces.md#fields). It does not wait for a region that is not there yet: whoever rides stays on the deck until the ground comes.
 - One that carries people cannot have `things:blocks`.
 - Two platforms of a level can [take turns at one place](#two-platforms-at-one-place).
 

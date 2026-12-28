@@ -37,6 +37,9 @@ public readonly record struct KeptPlace
 
     /// <summary>The platform on whose deck the places of a region are, or the default for ground of the world.</summary>
     internal static EntityId PlatformOf(NavigationRegion? region) => region is { Value: >= Decks and ulong deck } ? new(deck & ~Decks) : default;
+
+    /// <summary>A place of the world without the mark of a deck, for one that was taken from a rider.</summary>
+    internal static NavigationPlace OffDecks(in NavigationPlace place) => PlatformOf(place.Region) == default ? place : place with { Region = null };
 }
 
 /// <summary>Writes a kept place as a <see cref="NavigationPlace"/>.</summary>

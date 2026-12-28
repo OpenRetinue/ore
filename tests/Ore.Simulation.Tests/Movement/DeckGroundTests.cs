@@ -38,6 +38,7 @@ public sealed class DeckGroundTests
     private readonly EntityId _first;
     private readonly EntityId _second;
     private int _step;
+    private int _walksBegun;
 
     public DeckGroundTests()
     {
@@ -61,8 +62,9 @@ public sealed class DeckGroundTests
         });
         rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
         rules.AddRule("opens", 1, new OpensRule());
+        rules.AddRule("counts", 1, new CountsRule(this));
         _schema = rules.Build(new ContentReader());
-        _world = new World(_schema, TicksPerSecond, seed: 1, navigator: MakeNavigator(Regions)) { ThrowsOnRuleError = true };
+        _world = new World(_schema, TicksPerSecond, seed: 1, navigator: MakeNavigator(Regions), avoidance: new DotRecastAvoidance(1f / TicksPerSecond)) { ThrowsOnRuleError = true };
         _first = CreatePlatform(Vector3.Zero, facing: 0);
         _second = CreatePlatform(High + Aside, facing: MathF.PI / 2);
     }
@@ -120,6 +122,218 @@ public sealed class DeckGroundTests
         Assert.IsTrue(CanWalkTo(rider, _first, new(-2, 0, 0.5f)));
     }
 
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true, DisplayName = "Loaded after each step")]
+    public void AWalkGoesAroundTheHoleWhileThePlatformMovesAndTurns(bool isLoaded)
+    {
+        EntityId rider = CreateOn(_first, new(2, 0, 2));
+        _world.Step();
+        Ride(isLoaded);
+        EntityId order = Walk(rider, _first, new(-2, 0, -2));
+
+        float meters = 0;
+        while (_world.Exists(order))
+        {
+            Vector3 before = OffsetOf(rider, _first);
+            Ride(isLoaded);
+            Vector3 offset = OffsetOf(rider, _first);
+            meters += GroundRunner.LengthAlongGround(offset - before);
+            Assert.IsLessThan(RideSteps, _step, "It is there before the platform is.");
+            Assert.IsLessThan(3.01f / TicksPerSecond, GroundRunner.LengthAlongGround(offset - before));
+            Assert.IsGreaterThan(1.3f, Math.Max(MathF.Abs(offset.X), MathF.Abs(offset.Z)), "beside the hole");
+            Assert.AreEqual(0, offset.Y, 0.1f);
+            Assert.IsTrue(!_world.View.TryGetWalk(rider, out CurrentWalk walk) || walk is { WaitsFor: WalkWait.Nothing, Goal: not null });
+        }
+
+        AssertNear(new(-2, 0, -2), rider, _first);
+        Assert.IsInRange(5.6f, 7.5f, meters);
+    }
+
+    [TestMethod]
+    public void AWalkOffTheDeckWaitsForTheArrival()
+    {
+        EntityId rider = CreateOn(_first, new(2, 0, 0.5f));
+        _world.Step();
+        Ride();
+        Vector3 landing = High + new Vector3(8, 0, 3);
+        EntityId order = _world.Attach(rider, new MoveTo(new Walk(new NavigationPlace(landing), 3)));
+
+        while (_step < RideSteps - 1)
+        {
+            Ride();
+            AssertNear(new(2, 0, 0.5f), rider, _first, within: 1e-3f);
+            Assert.IsTrue(_world.View.TryGetWalk(rider, out CurrentWalk walk));
+            Assert.AreEqual(WalkWait.Ride, walk.WaitsFor);
+        }
+        Ride();
+        Step(4 * TicksPerSecond);
+
+        Assert.IsFalse(_world.Exists(order));
+        Assert.AreEqual(0, Vector3.Distance(landing, _world.View.GetPlace(rider).Position), 0.1f);
+    }
+
+    [TestMethod]
+    public void AWalkToWhereTheDeckHasNoGroundWaitsForTheArrival()
+    {
+        EntityId rider = CreateOn(_first, new(2, 0, 2));
+        _world.Step();
+        Step(RideSteps - 2, rides: true);
+        Vector3 edge = High + new Vector3(2.3f, 0, 0);
+        EntityId order = _world.Attach(rider, new MoveTo(new Walk(new NavigationPlace(edge), 3)));
+
+        Ride();
+        Assert.IsTrue(_world.View.TryGetWalk(rider, out CurrentWalk walk));
+        Assert.AreEqual(WalkWait.Ride, walk.WaitsFor);
+        Ride();
+        Step(3 * TicksPerSecond);
+
+        Assert.IsFalse(_world.Exists(order));
+        Assert.AreEqual(0, Vector3.Distance(edge, _world.View.GetPlace(rider).Position), 0.1f);
+    }
+
+    [TestMethod]
+    public void OfSeveralGoalsAWalkTakesTheNearestOnTheDeck()
+    {
+        EntityId rider = CreateOn(_first, new(2, 0, 0));
+        _world.Step();
+        Ride();
+        Vector3 beside = At(_first, new(4, 0, 0));
+        _world.Attach(rider, new MoveTo(new Walk([new(beside), new(At(_first, new(-2, 0, -2))), new(At(_first, new(2, 0, 2)))], 3)));
+
+        Step(TicksPerSecond, rides: true);
+
+        AssertNear(new(2, 0, 2), rider, _first);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true, DisplayName = "Loaded after each step")]
+    public void WalkersOnTheDeckPassEachOtherAndGoAroundWhoeverStands(bool isLoaded)
+    {
+        EntityId one = CreateOn(_first, new(2.2f, 0, 2));
+        EntityId other = CreateOn(_first, new(-2.2f, 0, 2));
+        EntityId third = CreateOn(_first, new(2.2f, 0, -2));
+        EntityId standing = CreateOn(_first, new(0, 0, -2.4f));
+        _world.Step();
+        Ride(isLoaded);
+        Walk(one, _first, new(-2.2f, 0, 2));
+        Walk(other, _first, new(2.2f, 0, 2));
+        Walk(third, _first, new(-2.2f, 0, -2));
+
+        while (_step < RideSteps - 1)
+        {
+            Ride(isLoaded);
+            Assert.IsGreaterThan(0.75f, Vector3.Distance(OffsetOf(one, _first), OffsetOf(other, _first)));
+            Assert.IsGreaterThan(0.75f, Vector3.Distance(OffsetOf(third, _first), OffsetOf(standing, _first)));
+        }
+
+        AssertNear(new(-2.2f, 0, 2), one, _first);
+        AssertNear(new(2.2f, 0, 2), other, _first);
+        AssertNear(new(-2.2f, 0, -2), third, _first);
+        AssertNear(new(0, 0, -2.4f), standing, _first, within: 1e-3f);
+    }
+
+    [TestMethod]
+    public void AWalkThatIsSentOffTheDeckWaitsAndGoesOnOnceItIsSentBack()
+    {
+        EntityId rider = CreateOn(_first, new(2, 0, 2));
+        _world.Step();
+        Ride();
+        Walk(rider, _first, new(-2, 0, -2));
+        Step(5, rides: true);
+        Assert.IsTrue(_world.View.TryGetWalk(rider, out CurrentWalk walk));
+
+        Send(rider, walk.Walk, High + new Vector3(8, 0, 3));
+        Ride();
+        Vector3 waits = OffsetOf(rider, _first);
+        Step(5, rides: true);
+        AssertNear(waits, rider, _first, within: 1e-3f);
+        Send(rider, walk.Walk, At(_first, new(2, 0, -2)));
+        Step(2 * TicksPerSecond, rides: true);
+
+        AssertNear(new(2, 0, -2), rider, _first);
+    }
+
+    [TestMethod]
+    public void AWalkOnTheDeckGoesOnAcrossTheDepartureAndTheArrival()
+    {
+        EntityId rider = CreateOn(_first, new(2, 0, 2));
+        _world.Attach(rider, new Counts());
+        _world.Step();
+        EntityId order = Walk(rider, _first, new(2, 0, -2), speed: 0.7f);
+        Step(5);
+        float least = OffsetOf(rider, _first).Z;
+
+        for (int step = 0; step < RideSteps; step++)
+        {
+            Ride();
+            float now = OffsetOf(rider, _first).Z;
+            Assert.IsLessThan(least, now, $"{step}");
+            least = now;
+        }
+        Assert.IsTrue(_world.Exists(order));
+        Step(TicksPerSecond);
+
+        Assert.IsFalse(_world.Exists(order));
+        AssertNear(new(2, 0, -2), rider, _first);
+        Assert.AreEqual(1, _walksBegun);
+    }
+
+    [TestMethod]
+    [DataRow(2.9f, 0.5f)]
+    [DataRow(-0.5f, -2.8f)]
+    public void WhoeverStandsBesideTheGroundOfTheDeckStaysThereUntilTheyWalk(float x, float z)
+    {
+        Vector3 edge = new(x, 0, z);
+        EntityId rider = CreateOn(_first, edge);
+        EntityId neighbor = CreateOn(_first, new(2, 0, 2));
+        _world.Step();
+        Step(TicksPerSecond, rides: true);
+        AssertNear(edge, rider, _first, within: 1e-3f);
+
+        Walk(neighbor, _first, new(-2, 0, 2));
+        EntityId order = Walk(rider, _first, new(-2, 0, -2));
+        while (_world.Exists(order))
+        {
+            Vector3 before = OffsetOf(rider, _first);
+            Ride();
+            Assert.IsLessThan(RideSteps, _step);
+            Assert.IsLessThan(3.01f / TicksPerSecond, GroundRunner.LengthAlongGround(OffsetOf(rider, _first) - before), "at walking pace");
+        }
+
+        AssertNear(new(-2, 0, -2), rider, _first);
+    }
+
+    private EntityId Walk(EntityId rider, EntityId platform, Vector3 offset, float speed = 3)
+    {
+        EntityId order = _world.Attach(rider, new MoveTo(new Walk(new NavigationPlace(At(platform, offset)), speed)));
+        _world.Land();
+        return order;
+    }
+
+    private void Send(EntityId rider, EntityId walk, Vector3 goal) =>
+        _world.Request(_schema.Movement!.Redirect, new WalkRedirect(rider, walk, new(goal), Range: 0, Speed: 3));
+
+    private void AssertNear(Vector3 offset, EntityId rider, EntityId platform, float within = 0.1f) =>
+        Assert.AreEqual(0, Vector3.Distance(offset, OffsetOf(rider, platform)), within, $"{OffsetOf(rider, platform)}");
+
+    private void Step(int steps, bool rides = false)
+    {
+        for (int step = 0; step < steps; step++)
+        {
+            if (rides)
+            {
+                Ride();
+            }
+            else
+            {
+                _world.Step();
+                _world.Events.Deliver();
+            }
+        }
+    }
+
     private bool CanWalkTo(EntityId rider, EntityId platform, Vector3 offset) => _world.View.CanWalkTo(rider, new NavigationPlace(At(platform, offset)), 0.1f);
 
     // Both leave together, each to where the other kind of landing is.
@@ -146,7 +360,7 @@ public sealed class DeckGroundTests
         {
             snapshot.Write(writer);
         }
-        _world = World.Load(_schema, json.ToArray(), navigator: navigator);
+        _world = World.Load(_schema, json.ToArray(), navigator: navigator, avoidance: new DotRecastAvoidance(1f / TicksPerSecond));
         _world.ThrowsOnRuleError = true;
     }
 
@@ -215,6 +429,15 @@ public sealed class DeckGroundTests
     {
         public ulong? GetOpenGround(RuleAnswer rule) =>
             rule.World.IsOnTheWay(rule.Owner) ? null : rule.World.GetVolume(rule.Owner).Position.Y == Up.Y ? Parameters(rule).Low : Parameters(rule).High;
+    }
+
+    private sealed record Counts : RuleParameters;
+
+    private sealed class CountsRule(DeckGroundTests test) : Rule<Counts>, IReactTo<WalkBegan>
+    {
+        private readonly DeckGroundTests _test = test;
+
+        public void React(RuleContext rule, in WalkBegan happened) => _test._walksBegun++;
     }
 
     private sealed class Full : Value<FullLife>

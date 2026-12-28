@@ -10,6 +10,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `ore:keep-place` ends when a platform carries its owner or their leader.
 - Followers stay where they stand while a platform carries their leader, and until the leader walks on.
 - A navigator of a game may not give a `NavigationRegion` a number from 2^63 on.
+- A walk to a place on the deck of a platform goes on while that is on the way. `CurrentWalk.WaitsFor` is `WalkWait.Ride` only for the walks that lead elsewhere.
 - Questions about the ground, such as `WorldView.CanWalkTo`, answer for the deck when they are about somebody who rides on a platform. The region of their place then stands for the deck.
 
 ### Added

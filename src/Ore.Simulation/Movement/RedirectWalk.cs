@@ -56,7 +56,7 @@ internal sealed class RedirectWalkOperation(StateKind<WalkState> walk)
             Goal = null,
             Result = null,
             IsPartial = false,
-            Redirect = new WalkGoal(request.Goal, request.Range, request.Speed),
+            Redirect = new WalkGoal(changes.World.KeepGoal(request.Body, request.Goal, request.Range), request.Range, request.Speed),
         });
 
     protected internal override void Tell(in WalkRedirect request, in WalkRedirect outcome, OperationEvents events) =>

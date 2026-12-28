@@ -221,9 +221,15 @@ internal sealed partial class GroundRunner
         // It has a velocity since the step before if it was on a walk then.
         bool setsOut = goal is null && !_runner.Store.Has(body, _schema.Velocity);
         _corners.Clear();
-        foreach (ListEntry<NavigationPlace> corner in _runner.Store.Entries(walk, movement.Corners))
+        foreach (ListEntry<KeptPlace> corner in _runner.Store.Entries(walk, movement.Corners))
         {
-            _corners.Add(corner.Value);
+            _corners.Add(corner.Value.Place);
+        }
+        bool rides = TryGetDeck(place, out _, out PlatformFrame deck);
+        if (rides)
+        {
+            TurnToWorld(_corners, place, deck);
+            TurnToWorld(ref progress, ref around, deck);
         }
 
         // Whoever stands and waits for a search has asked for the straight line before, from the same place.
@@ -335,6 +341,10 @@ internal sealed partial class GroundRunner
                 NearestCount = nearest,
             });
         }
+        if (rides)
+        {
+            TurnToDeck(ref progress, ref around, deck);
+        }
         _runner.Store.Set(walk, movement.Walk, new WalkState(progress, around, goal, Result: null, isPartial, mostSpeed, redirect));
         return found is not (PathStatus.Found or PathStatus.NotYet) || (isPartial && status is WalkStatus.Arrived or WalkStatus.StoppedNearGoal) ? WalkResult.NoPath
             : status switch
@@ -367,12 +377,13 @@ internal sealed partial class GroundRunner
     {
         float length = 0;
         int index = 0;
-        foreach (ListEntry<NavigationPlace> corner in _runner.Store.Entries(walk, _schema.Movement!.Corners))
+        foreach (ListEntry<KeptPlace> corner in _runner.Store.Entries(walk, _schema.Movement!.Corners))
         {
             if (index++ >= progress.NextCorner)
             {
-                length += LengthAlongGround(corner.Value.Position - position);
-                position = corner.Value.Position;
+                Vector3 next = WhereNow(corner.Value).Position;
+                length += LengthAlongGround(next - position);
+                position = next;
             }
         }
         return length;
@@ -446,7 +457,7 @@ internal sealed partial class GroundRunner
         using RentedList<NavigationPlace> places = new();
         for (int index = 0; index < (redirect is null ? goals.Goals.Count : 1); index++)
         {
-            places.List.Add(redirect?.Place ?? goals.Goals[index]);
+            places.List.Add(redirect is { } elsewhere ? WhereNow(elsewhere.Place) : goals.Goals[index]);
         }
         PathRequest request = new()
         {
@@ -503,7 +514,7 @@ internal sealed partial class GroundRunner
         ref bool isPartial)
     {
         int nearest = 0;
-        NavigationPlace end = redirect?.Place ?? goals.Goals[0];
+        NavigationPlace end = redirect is { } elsewhere ? WhereNow(elsewhere.Place) : goals.Goals[0];
         for (int index = 1; index < (redirect is null ? goals.Goals.Count : 1); index++)
         {
             NavigationPlace candidate = goals.Goals[index];
@@ -542,7 +553,7 @@ internal sealed partial class GroundRunner
             progress, CollectionsMarshal.AsSpan(_corners), CollectionsMarshal.AsSpan(_newCorners), place.Position);
         _corners.Clear();
         _corners.AddRange(_newCorners);
-        _runner.Store.ReplaceAll(walk, _schema.Movement!.Corners, CollectionsMarshal.AsSpan(_corners));
+        KeepCorners(walk, place);
         _runner.Store.Set(walk, _schema.Movement!.PathGround, GroundNow);
     }
 
@@ -619,7 +630,7 @@ internal sealed partial class GroundRunner
         }
         var goals = (Walk)_runner.Store.Get(use, _schema.Rule).Parameters;
         WalkState state = _runner.Store.Get(use, movement.Walk);
-        NavigationPlace? goal = state.Redirect is { } redirect ? redirect.Place
+        NavigationPlace? goal = state.Redirect is { } redirect ? WhereNow(redirect.Place)
             : goals.Goals.Count == 1 ? goals.Goals[0]
             : state.Goal is { } index ? goals.Goals[index]
             : null;
@@ -630,7 +641,7 @@ internal sealed partial class GroundRunner
         }
         walk = new CurrentWalk(use, goal, speed)
         {
-            WaitsFor = _runner.Platforms.Rides(body) ? WalkWait.Ride : WalkWait.Nothing,
+            WaitsFor = _runner.Platforms.Rides(body) && !WalksOnDeck(use, body) ? WalkWait.Ride : WalkWait.Nothing,
         };
         return true;
     }
@@ -643,9 +654,9 @@ internal sealed partial class GroundRunner
         }
         end = default;
         bool isFound = false;
-        foreach (ListEntry<NavigationPlace> corner in _runner.Store.Entries(walk, movement.Corners))
+        foreach (ListEntry<KeptPlace> corner in _runner.Store.Entries(walk, movement.Corners))
         {
-            end = corner.Value;
+            end = WhereNow(corner.Value);
             isFound = true;
         }
         return isFound;
@@ -665,11 +676,11 @@ internal sealed partial class GroundRunner
         }
         corners.Add(place);
         int index = 0;
-        foreach (ListEntry<NavigationPlace> corner in _runner.Store.Entries(walk, movement.Corners))
+        foreach (ListEntry<KeptPlace> corner in _runner.Store.Entries(walk, movement.Corners))
         {
             if (index++ >= state.Progress.NextCorner)
             {
-                corners.Add(corner.Value);
+                corners.Add(WhereNow(corner.Value));
             }
         }
         // Whoever is too large for the ground by now ends the walk in the next step.
@@ -782,14 +793,15 @@ internal sealed partial class GroundRunner
         return default;
     }
 
-    /// <summary>Lets the walk of a body find its way anew, such as because it was carried off its path.</summary>
-    public void ForgetPath(EntityId body)
+    // Because it was carried off its path, or stands on other ground now.
+    private void ForgetPath(EntityId body)
     {
         if (_schema.Movement is not { } movement || FindWalk(body, except: default) is var walk && walk == default)
         {
             return;
         }
         _runner.Store.ReplaceAll(walk, movement.Corners, []);
+        _runner.Store.Clear(walk, movement.AroundMovable);
         WalkState state = _runner.Store.Get(walk, movement.Walk);
         _runner.Store.Set(walk, movement.Walk, new WalkState(default, default, Goal: null, state.Result, IsPartial: false, state.MostSpeed, state.Redirect));
     }

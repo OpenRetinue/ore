@@ -28,7 +28,7 @@ public sealed class BodyMovement
         ClaimKind<BodyBlocking> blocking,
         ClaimKind<float> hovering,
         StateKind<WalkState> walk,
-        ListKind<NavigationPlace> corners,
+        ListKind<KeptPlace> corners,
         StateKind<GroundSeen> pathGround,
         StateKind<GroundSeen> groundChanges,
         TurnKind pathChecks,
@@ -104,7 +104,7 @@ public sealed class BodyMovement
     internal RedirectWalkOperation Redirect { get; }
 
     /// <summary>The path of a walk, with its start first.</summary>
-    internal ListKind<NavigationPlace> Corners { get; }
+    internal ListKind<KeptPlace> Corners { get; }
 
     /// <summary>The ground that the path of a walk was last found or checked on.</summary>
     internal StateKind<GroundSeen> PathGround { get; }

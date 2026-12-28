@@ -115,6 +115,15 @@ internal sealed partial class GroundRunner
         if (_schema.Movement is not null && _runner.Store.Has(entity, _schema.Place))
         {
             _runner.Store.Clear(entity, _schema.Velocity);
+            LetBeParted(entity);
+        }
+    }
+
+    /// <summary>Parts somebody from those whom they may overlap now. A walk goes on.</summary>
+    internal void LetBeParted(EntityId entity)
+    {
+        if (_schema.Movement is not null)
+        {
             _runner.Store.Set(entity, _schema.PushSeconds, PushSeconds);
         }
     }

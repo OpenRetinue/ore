@@ -27,7 +27,8 @@ Walks to the nearest of some places. A new walk takes the place of the one befor
 | `goalPushRange` | number | 0 | How far around its goal it pushes others aside and does not go around them. |
 
 - The game says who may be moved, and without that nobody may. Those who may not are always gone around. If one of them stands at the goal, the walk ends beside them, and an order to walk fails unless its [`nearEnough`](order-rules.md#oremove-to) is a little more than the width of a body. With a `precedence` above 0 the walker pushes the others aside, and with 0 it goes around them, or waits and pushes by turns where no way leads around.
-- The walk waits while something holds the body or a [platform](thing-platforms.md) carries it. The walk that the game reads then still has the speed that it will go on with, and `WaitsFor` says that it waits for a ride.
+- The walk waits while something holds the body, or while a [platform](thing-platforms.md) carries it and none of the `goals` is on the deck. The walk that the game reads then still has the speed that it will go on with, and `WaitsFor` says that it waits for a ride.
+- On the deck of a platform that is on the way it goes to the nearest goal there as the crow flies, and forgets the others. Goals go along with the deck.
 - With `faces` the body goes backward or sideways, and does not see or block what is behind it. An `ore:face` with `turnsWalkers` comes first. On the spot of the place it keeps the facing that it had.
 - The game can also let some pass through each other. In narrow places many more monsters then reach the party at once, so set a [limit of attackers](abilities.md#how-many-attack-at-once).
 

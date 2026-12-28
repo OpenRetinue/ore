@@ -10,6 +10,6 @@ public enum WalkWait
     /// <summary>It does not wait.</summary>
     Nothing,
 
-    /// <summary>The walker rides on a platform, and walks once it has arrived.</summary>
+    /// <summary>The walker rides on a platform and no way on the deck leads to its goal, or the deck has no ground that is loaded. It walks once the platform has arrived.</summary>
     Ride,
 }

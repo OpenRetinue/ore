@@ -54,6 +54,8 @@ internal sealed class GroundWithDecks(INavigator navigator, RuleRunner runner, R
 
     public void Forget(EntityId platform) => _decks.Remove(platform);
 
+    public bool HasGround(EntityId platform) => TryFindDeck(new(default, KeptPlace.RegionOf(platform)), out Deck deck) && deck.Ground is not null;
+
     private void MakeDeck(EntityId platform, ulong shape)
     {
         if ((!_decks.TryGetValue(platform, out (ulong Shape, INavigator Ground) made) || made.Shape != shape) && _navigator.MakeDeck(shape) is { } ground)
@@ -76,8 +78,6 @@ internal sealed class GroundWithDecks(INavigator navigator, RuleRunner runner, R
         deck = new(ground, new(volume.ToWorld(known.Frame.Position), volume.Facing + known.Frame.Facing), start.Region);
         return true;
     }
-
-    private static NavigationPlace OffDecks(in NavigationPlace place) => KeptPlace.PlatformOf(place.Region) == default ? place : place with { Region = null };
 
     // Finds where on its ground somebody begins who stands beside it.
     private static bool TryFindStart(INavigator deck, int agentType, NavigationPlace place, out NavigationPlace start, out bool isBeside)
@@ -118,31 +118,31 @@ internal sealed class GroundWithDecks(INavigator navigator, RuleRunner runner, R
     {
         if (!TryFindDeck(place, out Deck deck))
         {
-            return _navigator.TryLocate(agentType, OffDecks(place), out ground);
+            return _navigator.TryLocate(agentType, KeptPlace.OffDecks(place), out ground);
         }
         ground = default;
         return deck.Ground?.TryLocate(agentType, deck.ToDeck(place), out ground) == true && deck.Finds(ref ground);
     }
 
     // The terrain belongs to a stop, and on the way the deck is plain ground.
-    public string? GetTerrain(NavigationPlace place) => TryFindDeck(place, out _) ? null : _navigator.GetTerrain(OffDecks(place));
+    public string? GetTerrain(NavigationPlace place) => TryFindDeck(place, out _) ? null : _navigator.GetTerrain(KeptPlace.OffDecks(place));
 
     public bool CanStand(int agentType, NavigationPlace place, float radius) =>
-        TryFindDeck(place, out Deck deck) ? deck.Ground?.CanStand(agentType, deck.ToDeck(place), radius) == true : _navigator.CanStand(agentType, OffDecks(place), radius);
+        TryFindDeck(place, out Deck deck) ? deck.Ground?.CanStand(agentType, deck.ToDeck(place), radius) == true : _navigator.CanStand(agentType, KeptPlace.OffDecks(place), radius);
 
     public bool IsOpen(int agentType, NavigationPlace place, float radius) =>
-        TryFindDeck(place, out Deck deck) ? deck.Ground?.IsOpen(agentType, deck.ToDeck(place), radius) == true : _navigator.IsOpen(agentType, OffDecks(place), radius);
+        TryFindDeck(place, out Deck deck) ? deck.Ground?.IsOpen(agentType, deck.ToDeck(place), radius) == true : _navigator.IsOpen(agentType, KeptPlace.OffDecks(place), radius);
 
     public bool CanReach(int agentType, NavigationPlace start, NavigationPlace goal, float range) =>
         TryFindDeck(start, out Deck deck)
             ? deck.Ground is { } ground && TryFindStart(ground, agentType, deck.ToDeck(start), out NavigationPlace from, out _) && ground.CanReach(agentType, from, deck.ToDeck(goal), range)
-            : _navigator.CanReach(agentType, OffDecks(start), OffDecks(goal), range);
+            : _navigator.CanReach(agentType, KeptPlace.OffDecks(start), KeptPlace.OffDecks(goal), range);
 
     public bool TryFindNearestReachable(int agentType, NavigationPlace start, NavigationPlace wanted, float within, out NavigationPlace found)
     {
         if (!TryFindDeck(start, out Deck deck))
         {
-            return _navigator.TryFindNearestReachable(agentType, OffDecks(start), OffDecks(wanted), within, out found);
+            return _navigator.TryFindNearestReachable(agentType, KeptPlace.OffDecks(start), KeptPlace.OffDecks(wanted), within, out found);
         }
         found = default;
         return deck.Ground is { } ground
@@ -155,7 +155,7 @@ internal sealed class GroundWithDecks(INavigator navigator, RuleRunner runner, R
     {
         if (!TryFindDeck(wanted, out Deck deck))
         {
-            return _navigator.TryFindNearestGround(agentType, OffDecks(wanted), within, out found);
+            return _navigator.TryFindNearestGround(agentType, KeptPlace.OffDecks(wanted), within, out found);
         }
         found = default;
         return deck.Ground?.TryFindNearestGround(agentType, deck.ToDeck(wanted), within, out found) == true && deck.Finds(ref found);
@@ -165,14 +165,14 @@ internal sealed class GroundWithDecks(INavigator navigator, RuleRunner runner, R
     {
         if (!TryFindDeck(place, out Deck deck))
         {
-            return _navigator.TryFindGroundBelow(agentType, OffDecks(place), depth, out ground);
+            return _navigator.TryFindGroundBelow(agentType, KeptPlace.OffDecks(place), depth, out ground);
         }
         ground = default;
         return deck.Ground?.TryFindGroundBelow(agentType, deck.ToDeck(place), depth, out ground) == true && deck.Finds(ref ground);
     }
 
     // Few walk on a deck, and a search there is short.
-    public long FindSharedGoal(int agentType, NavigationPlace goal, float range) => TryFindDeck(goal, out _) ? 0 : _navigator.FindSharedGoal(agentType, OffDecks(goal), range);
+    public long FindSharedGoal(int agentType, NavigationPlace goal, float range) => TryFindDeck(goal, out _) ? 0 : _navigator.FindSharedGoal(agentType, KeptPlace.OffDecks(goal), range);
 
     public ISharedPathSearch? BeginSharedSearch(int agentType, long goal) => _navigator.BeginSharedSearch(agentType, goal);
 
@@ -180,7 +180,7 @@ internal sealed class GroundWithDecks(INavigator navigator, RuleRunner runner, R
     {
         if (!TryFindDeck(request.Start, out Deck deck))
         {
-            return _navigator.FindPath(request with { Start = OffDecks(request.Start), Goals = OffDecks(request.Goals) }, corners);
+            return _navigator.FindPath(request with { Start = KeptPlace.OffDecks(request.Start), Goals = OffDecks(request.Goals) }, corners);
         }
         corners.Clear();
         NavigationPlace start = deck.ToDeck(request.Start);
@@ -242,7 +242,7 @@ internal sealed class GroundWithDecks(INavigator navigator, RuleRunner runner, R
     {
         if (!TryFindDeck(start, out Deck deck))
         {
-            return _navigator.MoveAlong(agentType, OffDecks(start), target);
+            return _navigator.MoveAlong(agentType, KeptPlace.OffDecks(start), target);
         }
         NavigationPlace place = deck.ToDeck(start);
         if (deck.Ground is not { } ground || !TryFindStart(ground, agentType, place, out NavigationPlace from, out bool isBeside))
@@ -264,7 +264,7 @@ internal sealed class GroundWithDecks(INavigator navigator, RuleRunner runner, R
     {
         if (!TryFindDeck(place, out Deck deck))
         {
-            return _navigator.FindEdges(agentType, OffDecks(place), radius, edges);
+            return _navigator.FindEdges(agentType, KeptPlace.OffDecks(place), radius, edges);
         }
         int count = deck.Ground?.FindEdges(agentType, deck.ToDeck(place), radius, edges) ?? 0;
         foreach (ref GroundEdge edge in edges[..count])
@@ -310,7 +310,7 @@ internal sealed class GroundWithDecks(INavigator navigator, RuleRunner runner, R
         _places.Clear();
         foreach (ref readonly NavigationPlace place in places)
         {
-            _places.Add(OffDecks(place));
+            _places.Add(KeptPlace.OffDecks(place));
         }
         return CollectionsMarshal.AsSpan(_places);
     }

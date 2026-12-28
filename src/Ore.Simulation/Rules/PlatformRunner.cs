@@ -33,11 +33,22 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     }
 
     /// <summary>A place where a body is or comes to, marked as one on the deck if a platform with ground carries the body, and otherwise as one of the world.</summary>
-    public NavigationPlace OnDeckOf(EntityId body, in NavigationPlace place)
-    {
-        NavigationRegion? deck = TryGetPlatform(body, out EntityId platform) && _runner.Store.Has(platform, _schema.DeckOfPlatform) ? KeptPlace.RegionOf(platform) : null;
-        return deck is null && KeptPlace.PlatformOf(place.Region) == default ? place : place with { Region = deck };
-    }
+    public NavigationPlace OnDeckOf(EntityId body, in NavigationPlace place) =>
+        TryGetDeck(body, out EntityId platform) ? place with { Region = KeptPlace.RegionOf(platform) } : KeptPlace.OffDecks(place);
+
+    /// <summary>Whether a platform with ground carries a body.</summary>
+    public bool IsOnDeck(EntityId body) => TryGetDeck(body, out _);
+
+    private bool TryGetDeck(EntityId body, out EntityId platform) => TryGetPlatform(body, out platform) && _runner.Store.Has(platform, _schema.DeckOfPlatform);
+
+    /// <summary>A goal of a walker, which goes along with them if they can walk to it on the deck that carries them.</summary>
+    public KeptPlace KeepGoal(EntityId walker, in NavigationPlace goal, float range) =>
+        TryGetDeck(walker, out EntityId platform)
+        && _runner.Volumes.VolumeOf(platform) is var deck
+        && deck.Shape.Contains(deck.Position, goal.Position)
+        && _runner.OnGround.MayWalkOnDeck(walker, platform, goal, range)
+            ? new(platform, PlatformFrame.Of(deck).ToDeck(goal.Position))
+            : new(KeptPlace.OffDecks(goal));
 
     public bool IsOnTheWay(EntityId platform) => _runner.Store.Has(platform, _schema.OnTheWay);
 
@@ -107,7 +118,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
                 {
                     _runner.Volumes.NotePutForVolumes(rider);
                 }
-                _runner.OnGround.NoteArrival(rider);
+                _runner.OnGround.LetBeParted(rider);
             }
         }
         _runner.ReturnList(riders);
@@ -223,8 +234,9 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     {
         if (_runner.Store.TryGetTarget(rider, _schema.RidesOn, out EntityId platform))
         {
-            _runner.OnGround.ForgetPath(rider);
-            AskToTell(rider, new(platform, PlatformFrame.Of(_runner.Volumes.VolumeOf(platform)), IsOver: true, hasArrived));
+            var deck = PlatformFrame.Of(_runner.Volumes.VolumeOf(platform));
+            _runner.OnGround.LetWalkLeave(rider, deck);
+            AskToTell(rider, new(platform, deck, IsOver: true, hasArrived));
         }
         _runner.Store.Clear(rider, _schema.RidesOn);
         _runner.Store.Clear(rider, _schema.PlaceOnDeck);
@@ -280,6 +292,10 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         }
         _runner.Store.Link(entity, _schema.RidesOn, platform);
         MarkPlace(entity);
+        if (IsOnDeck(entity))
+        {
+            _runner.OnGround.TakeWalkAlong(entity);
+        }
         AskToTell(entity, new(platform, PlatformFrame.Of(_runner.Volumes.VolumeOf(platform)), IsOver: false, HasArrived: false));
     }
 

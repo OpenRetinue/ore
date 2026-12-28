@@ -42,6 +42,7 @@ namespace Ore.Simulation.Rules;
 [JsonSerializable(typeof(LostClaim))]
 [JsonSerializable(typeof(MissedEnd))]
 [JsonSerializable(typeof(NavigationPlace))]
+[JsonSerializable(typeof(KeptPlace))]
 [JsonSerializable(typeof(GroundSeen))]
 [JsonSerializable(typeof(PlaceAround))]
 [JsonSerializable(typeof(SharedSearchSeen))]

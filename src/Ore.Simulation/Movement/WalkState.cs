@@ -22,4 +22,4 @@ internal readonly record struct WalkState(
 /// <param name="Place">Where to.</param>
 /// <param name="Range">How near is near enough, in metres.</param>
 /// <param name="Speed">The speed that takes the place of the one it was given.</param>
-internal readonly record struct WalkGoal(NavigationPlace Place, float Range, float Speed);
+internal readonly record struct WalkGoal(KeptPlace Place, float Range, float Speed);

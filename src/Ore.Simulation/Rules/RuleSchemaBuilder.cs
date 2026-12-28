@@ -403,7 +403,7 @@ public sealed class RuleSchemaBuilder
         }
         const string ClaimName = "ore:moves";
         StateKind<WalkState> walk = States.AddState(WalkRule.Name, 3, RuleForms.Default.WalkState);
-        ListKind<NavigationPlace> corners = States.AddList("ore:walk-corners", 1, RuleForms.Default.NavigationPlace);
+        ListKind<KeptPlace> corners = States.AddList("ore:walk-corners", 1, RuleForms.Default.KeptPlace);
         StateKind<SteerState> steer = States.AddState(SteerRule.Name, 1, RuleForms.Default.SteerState);
         if (options.Speed is { } speed)
         {

@@ -95,6 +95,8 @@ public sealed partial class WorldView
         return isThere;
     }
 
+    internal KeptPlace KeepGoal(EntityId walker, in NavigationPlace goal, float range) => _runner.Platforms.KeepGoal(walker, goal, range);
+
     /// <summary>Whether a platform is on the way (<see cref="Movement.MovePlatform"/>).</summary>
     public bool IsOnTheWay(EntityId platform) => _runner.Platforms.IsOnTheWay(platform);
 
