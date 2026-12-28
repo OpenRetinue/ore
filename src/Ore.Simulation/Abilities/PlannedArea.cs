@@ -77,7 +77,7 @@ internal sealed class PlannedArea(Abilities abilities, AbilityDefinition ability
             way = FindWay(world, user, own, middle);
             middle = _area.Around == AreaMiddle.User ? own : middle;
         }
-        FindReached(world, user, Abilities.SeenBy(world, user, _ability), size, middle, way, found);
+        FindReached(world, user, AbilityOrigins.SeenBy(world, user, _ability), size, middle, way, found);
     }
 
     private void FindReached(WorldView world, EntityId user, EntityId? maker, in AreaSize size, Vector3 middle, Vector3 way, List<EntityId> found)

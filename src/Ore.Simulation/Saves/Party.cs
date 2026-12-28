@@ -31,7 +31,7 @@ public sealed record Party(EntityId Group, IReadOnlyList<EntityId> Members)
         }
         List<EntityId> members = [];
         world.FindMembers(group, members);
-        members.RemoveAll(member => member != who && (Abilities.Abilities.IsMade(world, member) || world.IsTransient(member)));
+        members.RemoveAll(member => member != who && (Abilities.AbilityOrigins.IsMade(world, member) || world.IsTransient(member)));
         return new(group, members);
     }
 }

@@ -87,7 +87,7 @@ internal sealed class AbilityReactions(Abilities abilities)
         {
             return null;
         }
-        EntityId? seenBy = Abilities.SeenBy(world, user, ability);
+        EntityId? seenBy = AbilityOrigins.SeenBy(world, user, ability);
         return _abilities.IsAnyOf(world, user, who, ability.Targets, seenBy) && !_abilities.IsAnyOf(world, user, who, ability.Refuses, seenBy) ? new(who, shape.Middle, shape.OnGround) : null;
     }
 

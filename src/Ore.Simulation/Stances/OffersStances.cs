@@ -67,14 +67,14 @@ internal sealed class OffersStancesRule(GroupStances stances) : Rule<OffersStanc
             Give(rule, member, given, [rule.Id, world.GetMembership(member)]);
         }
         List<EntityId> made = [];
-        Abilities.Abilities.FindMade(world, made);
+        Abilities.AbilityOrigins.FindMade(world, made);
         foreach (EntityId one in made)
         {
             if (members.Contains(one) || !world.TryGetBody(one, out _))
             {
                 continue;
             }
-            if (Abilities.Abilities.FindMakerInGroup(world, one, out EntityId its) is var first && its == group)
+            if (Abilities.AbilityOrigins.FindMakerInGroup(world, one, out EntityId its) is var first && its == group)
             {
                 Give(rule, one, new(group, _stances.FindOwn(world, first, offered) ?? ofGroup, StancePart.Summoned), [rule.Id]);
             }

@@ -84,7 +84,7 @@ internal sealed class GuardedRule(Abilities abilities) : Rule<Guarded, GuardedSt
     // As for shots that are turned away, what somebody does for their maker counts as the deed of that one.
     private EntityId FindSource(WorldView world, in ArrivingAttack attack) =>
         attack.Projectile != default ? Abilities.GetSourceOfShot(world, attack.Projectile)
-            : _abilities.Find(attack.Ability) is { } ability && Abilities.SeenBy(world, attack.Attacker, ability) is { } maker ? maker : attack.Attacker;
+            : _abilities.Find(attack.Ability) is { } ability && AbilityOrigins.SeenBy(world, attack.Attacker, ability) is { } maker ? maker : attack.Attacker;
 
     private static Vector3 FindWayTo(WorldView world, EntityId guard, in ArrivingAttack attack) =>
         attack.Projectile != default ? -world.GetProjectile(attack.Projectile).Velocity

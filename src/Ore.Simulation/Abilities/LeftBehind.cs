@@ -143,7 +143,7 @@ internal sealed class LeftBehindRule(Abilities abilities)
         if (leaves.Attach is { } parameters)
         {
             EntityId to = leaves.To == AbilityPlan.Target ? target : user;
-            rule.Attach(new Attach(to, parameters) { BoundTo = endsWith, Source = Abilities.SeenBy(rule.World, user, ability) ?? (to == user ? user : null), Ability = ability.Id }, out EntityId use).IfRefused(static (rule, why) => rule.Fail(why));
+            rule.Attach(new Attach(to, parameters) { BoundTo = endsWith, Source = AbilityOrigins.SeenBy(rule.World, user, ability) ?? (to == user ? user : null), Ability = ability.Id }, out EntityId use).IfRefused(static (rule, why) => rule.Fail(why));
             if (seconds is { } time)
             {
                 rule.Attach(new Attach(to, new AbilityLasts(use, time)) { BoundTo = [use] }, out _).MayBeRefused();
@@ -190,7 +190,7 @@ internal sealed class LeftBehindRule(Abilities abilities)
                 {
                     keep(rule, new(new WeakId(made), new WeakId(origin)));
                 }
-                Abilities.FindMakerInGroup(rule.World, made, out EntityId group);
+                AbilityOrigins.FindMakerInGroup(rule.World, made, out EntityId group);
                 rule.Request(abilities.TellCreated, new AbilityCreated(made, user, ability.Id, group)).MayBeRefused();
             },
             static (rule, why) => rule.Fail(why));

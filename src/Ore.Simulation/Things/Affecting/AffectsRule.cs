@@ -110,7 +110,7 @@ internal sealed class AffectsRule(Mechanisms mechanisms, AffectsPlans plans, Eff
             return;
         }
         AffectsPlan plan = _plans.Of(affects);
-        EntityId maker = Abilities.Abilities.FindMaker(world, rule.Owner);
+        EntityId maker = Abilities.AbilityOrigins.FindMaker(world, rule.Owner);
         maker = maker == default ? rule.Source : maker;
         maker = world.Exists(maker) ? maker : default;
         // All are asked before anything is done, since a rule cannot read what it has asked to change.

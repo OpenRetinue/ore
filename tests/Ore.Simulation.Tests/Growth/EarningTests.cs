@@ -493,7 +493,7 @@ public sealed class EarningTests
         Assert.IsNull(_abilities.Use(_world, hero, _abilities.Find(new("call"))!, new AbilityTarget(hero)));
         Run(2);
         List<EntityId> pets = [];
-        Simulation.Abilities.Abilities.FindMade(_world.View, pets);
+        Simulation.Abilities.AbilityOrigins.FindMade(_world.View, pets);
         EntityId pet = Assert.ContainsSingle(pets);
 
         // The controlled one comes back first.

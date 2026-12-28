@@ -36,9 +36,9 @@ public static class Gathering
             party.AddRange(members.Where(member => member != who));
         }
         List<EntityId> made = [];
-        Abilities.Abilities.FindMade(world, made);
+        Abilities.AbilityOrigins.FindMade(world, made);
         // Those that somebody summoned who was summoned come after them.
-        party.AddRange(made.Where(one => !party.Contains(one) && party.Contains(Abilities.Abilities.FindMaker(world, one))));
+        party.AddRange(made.Where(one => !party.Contains(one) && party.Contains(Abilities.AbilityOrigins.FindMaker(world, one))));
         party.RemoveAll(one => !world.IsUp(one) || !world.TryGetBody(one, out _) || !world.TryGetPlace(one, out _));
         return party;
     }

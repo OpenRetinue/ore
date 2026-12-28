@@ -485,7 +485,7 @@ public sealed class StanceTests
     private List<EntityId> FindMade()
     {
         List<EntityId> made = [];
-        Simulation.Abilities.Abilities.FindMade(_world.View, made);
+        Simulation.Abilities.AbilityOrigins.FindMade(_world.View, made);
         return made;
     }
 

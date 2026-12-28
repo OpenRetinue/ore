@@ -119,7 +119,7 @@ public sealed class WorldRegions : IDisposable
         _sleepers = new Sleepers(world, map.States.Asleep, options.Awake.Radius);
         _placed = new PlacedThings(
             map, levels, _pieces, _sleepers.CellOf, options.Making is null ? null : Make,
-            (view, who) => Ask(options.Lasts, "Whether somebody lasts", who, view.TryGetName(who, out _)) && !Spawners.IsOfSpawner(view, who) && !Abilities.Abilities.IsMade(view, who)
+            (view, who) => Ask(options.Lasts, "Whether somebody lasts", who, view.TryGetName(who, out _)) && !Spawners.IsOfSpawner(view, who) && !Abilities.AbilityOrigins.IsMade(view, who)
                 && !view.IsTransient(who),
             world.ReportFailure);
         _added = new AddedThings(world, map, _placed, options.AddedThings);
@@ -773,7 +773,7 @@ public sealed class WorldRegions : IDisposable
     // has ever met would stay in memory.
     private bool IsOfPlayersGroup(WorldView view, EntityId who)
     {
-        if (!view.TryGetGroup(who, out EntityId group) || Abilities.Abilities.IsMade(view, who))
+        if (!view.TryGetGroup(who, out EntityId group) || Abilities.AbilityOrigins.IsMade(view, who))
         {
             return false;
         }
