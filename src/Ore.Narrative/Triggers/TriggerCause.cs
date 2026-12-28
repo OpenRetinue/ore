@@ -6,6 +6,7 @@
 using System.Text.Json.Serialization;
 using Ore.Content;
 using Ore.Simulation.Things;
+using Ore.Simulation.Volumes;
 
 namespace Ore.Narrative.Triggers;
 
@@ -26,6 +27,9 @@ public sealed record TriggerCause
     /// <param name="talkEnded">Happens when a talk that this one began or listened to is over, also if it was broken off. The other of the two is the activator.</param>
     /// <param name="taken">Happens each time that somebody gets this item, or some of the pile, from the ground. Whoever took it is the activator.</param>
     /// <param name="who">For whom the volume is, of <see cref="TriggerOptions.Kinds"/>. All others count as if they were not there.</param>
+    /// <param name="left">Happens each time that somebody leaves this volume for one of the <paramref name="reasons"/>.</param>
+    /// <param name="foundInside">Happens for each one who is inside this volume already when the trigger begins or is turned on.</param>
+    /// <param name="reasons">With <paramref name="left"/>, why they leave. Null for <see cref="LeftVolumeReason.Outside"/> alone.</param>
     /// <exception cref="ArgumentException">There is not one of them, or it names no volume.</exception>
     public TriggerCause(
         IReadOnlyList<DefinitionReference<PlacedThing>>? inside = null,
@@ -41,20 +45,28 @@ public sealed record TriggerCause
         DefinitionReference<PlacedThing>? cleared = null,
         DefinitionReference<PlacedThing>? talkEnded = null,
         DefinitionReference<PlacedThing>? taken = null,
-        string? who = null)
+        string? who = null,
+        DefinitionReference<PlacedThing>? left = null,
+        DefinitionReference<PlacedThing>? foundInside = null,
+        IReadOnlyList<LeftVolumeReason>? reasons = null)
     {
-        (Inside, Empty, Entered, Died, Harmed, Struck, Signal, Refused, Spawned, SpawnedDied, Cleared, TalkEnded, Taken) =
-            (inside, empty, entered, died, harmed, struck, signal, refused, spawned, spawnedDied, cleared, talkEnded, taken);
-        if (new object?[] { inside, empty, entered, died, harmed, struck, signal, refused, spawned, spawnedDied, cleared, talkEnded, taken }.Count(one => one is not null) != 1)
+        (Inside, Empty, Entered, Died, Harmed, Struck, Signal, Refused, Spawned, SpawnedDied, Cleared, TalkEnded, Taken, Left, FoundInside) =
+            (inside, empty, entered, died, harmed, struck, signal, refused, spawned, spawnedDied, cleared, talkEnded, taken, left, foundInside);
+        if (new object?[] { inside, empty, entered, died, harmed, struck, signal, refused, spawned, spawnedDied, cleared, talkEnded, taken, left, foundInside }.Count(one => one is not null) != 1)
         {
-            throw new ArgumentException("It needs one of 'inside', 'empty', 'entered', 'died', 'harmed', 'struck', 'signal', 'refused', 'spawned', 'spawnedDied', 'cleared', 'talkEnded' and 'taken'.", nameof(inside));
+            throw new ArgumentException("It needs one of 'inside', 'empty', 'entered', 'left', 'foundInside', 'died', 'harmed', 'struck', 'signal', 'refused', 'spawned', 'spawnedDied', 'cleared', 'talkEnded' and 'taken'.", nameof(inside));
         }
-        if (who is not null && (inside ?? empty) is null && entered is null)
+        DefinitionReference<PlacedThing>? crossed = entered ?? left ?? foundInside;
+        if (who is not null && (inside ?? empty) is null && crossed is null)
         {
-            throw new ArgumentException("Only 'inside', 'empty' and 'entered' have a 'who'.", nameof(who));
+            throw new ArgumentException("Only 'inside', 'empty', 'entered', 'left' and 'foundInside' have a 'who'.", nameof(who));
         }
-        Who = who;
-        Volumes = inside ?? empty ?? (entered is null ? [] : [entered]);
+        if (reasons is not null && (left is null || reasons.Count == 0))
+        {
+            throw new ArgumentException("Only 'left' has 'reasons', and at least one.", nameof(reasons));
+        }
+        (Who, Reasons) = (who, reasons);
+        Volumes = inside ?? empty ?? (crossed is null ? [] : [crossed]);
         if ((inside ?? empty) is { Count: 0 })
         {
             throw new ArgumentException("It names no volume.", nameof(inside));
@@ -71,6 +83,12 @@ public sealed record TriggerCause
 
     /// <summary>The volume that somebody enters. Null for a cause of another kind.</summary>
     public DefinitionReference<PlacedThing>? Entered { get; }
+
+    /// <summary>The volume that somebody leaves. Null for a cause of another kind.</summary>
+    public DefinitionReference<PlacedThing>? Left { get; }
+
+    /// <summary>The volume in which somebody is already when the trigger begins or is turned on. Null for a cause of another kind.</summary>
+    public DefinitionReference<PlacedThing>? FoundInside { get; }
 
     /// <summary>The thing whose death it is. Null for a cause of another kind.</summary>
     public DefinitionReference<PlacedThing>? Died { get; }
@@ -102,8 +120,12 @@ public sealed record TriggerCause
     /// <summary>The item that somebody takes from the ground. Null for a cause of another kind.</summary>
     public DefinitionReference<PlacedThing>? Taken { get; }
 
-    /// <summary>For whom a volume is, a kind that <see cref="TriggerOptions.Kinds"/> names. Only <c>inside</c>, <c>empty</c> and <c>entered</c> have it, and null counts everybody.</summary>
+    /// <summary>For whom a volume is, a kind that <see cref="TriggerOptions.Kinds"/> names. Only the causes about a volume have it, and null counts everybody.</summary>
     public string? Who { get; }
+
+    /// <summary>Why somebody leaves, for <see cref="Left"/>. Null for <see cref="LeftVolumeReason.Outside"/> alone.</summary>
+    [JsonConverter(typeof(OneOrMoreJsonConverter<LeftVolumeReason>))]
+    public IReadOnlyList<LeftVolumeReason>? Reasons { get; }
 
     internal IReadOnlyList<DefinitionReference<PlacedThing>> Volumes { get; }
 
@@ -113,8 +135,9 @@ public sealed record TriggerCause
             .Concat(Signal is { } signal ? [signal] : Array.Empty<DefinitionId>());
 
     /// <summary>What it waits for, so that a save shows whether that has changed.</summary>
-    internal string Text => (Inside is not null ? "inside " : Empty is not null ? "empty " : Entered is not null ? "entered " : Died is not null ? "died "
+    internal string Text => (Inside is not null ? "inside " : Empty is not null ? "empty " : Entered is not null ? "entered " : Left is not null ? "left " : FoundInside is not null ? "foundInside " : Died is not null ? "died "
             : Harmed is not null ? "harmed " : Struck is not null ? "struck " : Refused is not null ? "refused " : Spawned is not null ? "spawned " : SpawnedDied is not null ? "spawnedDied " : Cleared is not null ? "cleared " : TalkEnded is not null ? "talkEnded " : Taken is not null ? "taken " : "signal ")
         + string.Join(',', Things.Select(static thing => thing.Value))
-        + (Who is null ? "" : $" for {Who}");
+        + (Who is null ? "" : $" for {Who}")
+        + (Reasons is null ? "" : $" by {string.Join(',', Reasons)}");
 }

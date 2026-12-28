@@ -12,6 +12,9 @@ internal enum Happening
     Entered,
     Left,
 
+    /// <summary>Somebody is inside as the trigger begins or is turned on. The trigger finds them itself.</summary>
+    FoundInside,
+
     /// <summary>A volume came, was removed, or was turned off or on.</summary>
     Switched,
     Died,
@@ -78,10 +81,17 @@ internal sealed class TriggerIndex
         {
             foreach (DefinitionId volume in cause.Volumes.Select(static volume => volume.Id))
             {
-                yield return (Happening.Entered, volume);
-                if (cause.Entered is null)
+                bool holds = (cause.Inside ?? cause.Empty) is not null;
+                if (holds || cause.Entered is not null)
+                {
+                    yield return (Happening.Entered, volume);
+                }
+                if (holds || cause.Left is not null)
                 {
                     yield return (Happening.Left, volume);
+                }
+                if (holds)
+                {
                     yield return (Happening.Switched, volume);
                 }
             }

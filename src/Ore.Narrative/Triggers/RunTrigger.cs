@@ -54,6 +54,9 @@ internal readonly record struct TriggerMemory
     /// <summary>Whether everybody who was there from the start is in their volumes, so that whatever happens counts from now on.</summary>
     public bool HasBegun { get; init; }
 
+    /// <summary>Whether it has begun and has yet to look who was inside before.</summary>
+    public bool HasToFind { get; init; }
+
     /// <summary>Whether it is doing what it does, and fires again only once all of that has landed.</summary>
     public bool IsActing { get; init; }
 

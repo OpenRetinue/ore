@@ -14,6 +14,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - The checks of each change also run the tests, and start the demo game, on Windows.
 - `byBody` of a volume, `Volume.IsByBody` in code, counts whoever touches it with any part of their body as inside.
 - `WaitsForPrice` of `AbilityOrder`, `BarOrder` and `UseAbility` lets an ability that repeats wait until its user can pay again, and `AbilityOptions.PriceWaitSeconds` says how often it looks.
+- The causes `left` and `foundInside` of a trigger tell of each one who leaves a volume, and of each who is inside already when the trigger begins or is turned on. `reasons` says which ways out count.
 
 ## 0.2.1 - 2026-12-28
 

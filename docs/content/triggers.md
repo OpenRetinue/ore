@@ -40,6 +40,8 @@ A cause has exactly one of these members. `inside` and `empty` take one id or a 
 | `inside` | volumes | Somebody is inside one of them. | Who is inside, unless somebody makes another cause happen |
 | `empty` | volumes | Nobody is inside any of them, and at least one is there and on. | Nobody |
 | `entered` | volume | Somebody enters it. | Who entered |
+| `left` | volume | Somebody walks out of it or is moved out. For other reasons, see [below](#who-comes-goes-and-is-there-already). | Who left |
+| `foundInside` | volume | Somebody is inside already when the trigger begins or is turned on. It happens for each of them. | Who is inside |
 | `died` | thing | It dies. | Who killed it |
 | `harmed` | thing | It loses life by a blow or other harm, also when it dies of that. Not by `kill` or a change of its full life. | Who did it |
 | `struck` | thing | A blow hits it, also if it takes no life. Not other harm, such as that of a fire. | Who struck |
@@ -51,7 +53,7 @@ A cause has exactly one of these members. `inside` and `empty` take one id or a 
 | `talkEnded` | thing | A [talk](talks.md) that they began or listened to is over. See [below](#the-end-of-a-talk). | The other one |
 | `taken` | item | Somebody takes it from the ground. See [below](#an-item-that-is-taken). | Who took it |
 
-Add `who` to `inside`, `empty` or `entered` to count only people of one kind, such as `"who": "party"`. The game names the kinds.
+Add `who` to `inside`, `empty`, `entered`, `left` or `foundInside` to count only people of one kind, such as `"who": "party"`. The game names the kinds.
 
 `died`, `harmed` and `struck` need something with life, so a volume needs a [life of its own](entity-bodies.md#a-volume-with-life).
 
@@ -92,6 +94,34 @@ To act only when a door begins to open, use its `signal` with `"when": "goes_to(
 - A volume that is off is neither `inside` nor `empty`.
 - A room stays as it was while nobody is near. People who sleep there are still inside, and it does not become empty because it is away. What a trigger remembers stays too. While all that it waits for is away, it does nothing.
 - A room that a spawner fills is `empty` until the first one comes. Use `cleared` for it. It is not `empty` while its spawner still has some of its own to bring back.
+
+## Who comes, goes and is there already
+
+These three triggers keep the fact `sheltered` of everybody true while they are in the hut, also of those who are there from the start:
+
+```json
+[
+  { "id": "hut_found", "on": [{ "foundInside": "hut" }], "sets": [{ "fact": "activator.sheltered", "to": true }] },
+  { "id": "hut_entered", "on": [{ "entered": "hut" }], "sets": [{ "fact": "activator.sheltered", "to": true }] },
+  { "id": "hut_left", "on": [{ "left": "hut", "reasons": ["outside", "turnedOff"] }], "sets": [{ "fact": "activator.sheltered", "to": false }] }
+]
+```
+
+`reasons` says which ways out count for `left`, one or a list:
+
+| Reason | Meaning |
+|---|---|
+| `outside` | They walked out or were put elsewhere, or the volume moved or has another shape. The only one without `reasons`. |
+| `died` | They died inside. |
+| `notCounted` | The volume does not count them any more for another reason. |
+| `away` | They left the world for a while, such as on a journey, or the volume fell asleep around them. |
+| `turnedOff` | The volume was turned off. |
+| `removed` | The volume was removed. |
+
+- Whoever is removed themselves is told of by no `left`. The volume can become `empty` by it, as by any other reason.
+- `foundInside` counts those who sleep there too. It looks once, so whoever is in a volume that is made or turned on after that has `entered` it.
+- `foundInside` happens again after each `turn_on` of a trigger that was off, and after the load of a save at a waypoint, where the world begins anew. After the load of a full save it does not.
+- If several are found or leave at once, the trigger fires for each. With a `delay`, a `cooldown` or `times`, some of them are left out.
 
 ## The end of a talk
 

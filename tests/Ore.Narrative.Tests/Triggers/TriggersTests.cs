@@ -121,6 +121,7 @@ public sealed class TriggersTests
             new(""" "id": "lever", "when": "ready", "do": [{ "command": "say", "text": "x" }] """, "two meanings"),
             new(""" "on": [{ "inside": "plate", "who": "crew" }], "do": [{ "command": "say", "text": "x" }] """, "'crew'"),
             new(""" "on": [{ "signal": "lever", "who": "party" }], "do": [{ "command": "say", "text": "x" }] """, "'who'"),
+            new(""" "on": [{ "entered": "plate", "reasons": "died" }], "do": [{ "command": "say", "text": "x" }] """, "Only 'left' has 'reasons'"),
             new(""" "when": "ready", "do": [{ "command": "sing" }] """, "no command 'sing'"),
             new(""" "when": "ready", "do": [{ "command": "say" }] """, "needs 'text'"),
             new(""" "when": "ready", "do": [{ "command": "say", "text": "x", "loud": 1 }] """, "has no 'loud'"),
@@ -163,6 +164,73 @@ public sealed class TriggersTests
         _world.StepPaused();
         Run(3);
         AssertTold();
+    }
+
+    [TestMethod]
+    public void EachWhoLeavesIsToldOfForTheReasonsThatCount()
+    {
+        Start("""
+            { "id": "out", "on": [{ "left": "plate" }], "do": [{ "command": "greet", "who": "activator" }] },
+            { "id": "out_of_party", "on": [{ "left": "plate", "who": "party" }], "do": [{ "command": "say", "text": "party" }] },
+            { "id": "taken", "on": [{ "left": "plate", "reasons": ["died", "turnedOff"] }], "do": [{ "command": "greet", "who": "activator" }, { "command": "say", "text": "taken" }] },
+            { "id": "z_empty", "on": [{ "empty": "plate" }], "do": [{ "command": "say", "text": "empty" }] }
+            """);
+        AssertTold("empty");
+        Put(_hero, 0);
+        Put(_thief, 0);
+        Put(_captain, 0);
+        AssertTold();
+        _world.PutBodies([new BodyPlacement(_hero, new NavigationPlace(new Vector3(30, 0, 0))), new BodyPlacement(_thief, new NavigationPlace(new Vector3(-30, 0, 0)))]);
+        Step();
+        Assert.AreEquivalent(["hello hero", "party", "hello thief"], _told);
+        _told.Clear();
+
+        _world.Request(_life.Kill, new Kill(_captain));
+        Step();
+        AssertTold("hello captain", "taken", "empty");
+        Put(_hero, 0);
+        Assert.IsTrue(_world.View.TryFind(new("plate"), out EntityId plate));
+        _world.ChangeVolume(new ChangeVolume(plate) { IsOff = true });
+        Step();
+        AssertTold("hello hero", "taken");
+        _world.ChangeVolume(new ChangeVolume(plate) { IsOff = false });
+        Step();
+        _world.Remove(_hero);
+        Step();
+        AssertTold("empty");
+    }
+
+    [TestMethod]
+    public void EachWhoIsInsideAsATriggerBeginsOrIsTurnedOnIsToldOfOnce()
+    {
+        _captainStands = 0;
+        Assert.IsEmpty(Declare("""
+            { "id": "a", "on": [{ "foundInside": "plate" }], "do": [{ "command": "greet", "who": "activator" }] },
+            { "id": "b", "on": [{ "foundInside": "plate", "who": "party" }], "startsOff": true, "do": [{ "command": "say", "text": "party" }] }
+            """));
+        World world = new(_schema, TicksPerSecond, seed: 1);
+        _hero = CreateAt(world, 0);
+        _thief = CreateAt(world, 30);
+        _levels.Create(world, "cave");
+        Take(world);
+        Run(3);
+        AssertTold("hello hero", "hello captain");
+        Put(_thief, 0);
+        AssertTold();
+
+        foreach (string trigger in (string[])["a", "b"])
+        {
+            Turn(trigger, isOff: true);
+            Turn(trigger, isOff: false);
+            Turn(trigger, isOff: false);
+        }
+        AssertTold("hello hero", "hello thief", "hello captain", "party");
+
+        void Turn(string trigger, bool isOff)
+        {
+            _world.Request(_triggers.Turn, new TriggerTurned(_world.Entity, new(trigger), isOff));
+            Step();
+        }
     }
 
     [TestMethod]

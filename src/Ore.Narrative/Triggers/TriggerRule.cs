@@ -68,12 +68,17 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         present.LookLater(plan);
     }
 
-    public void React(RuleContext rule, in TriggerBegins happened) => SetState(rule, State(rule) with { HasBegun = true });
+    public void React(RuleContext rule, in TriggerBegins happened) => SetState(rule, State(rule) with { HasBegun = true, HasToFind = true });
 
     public void React(RuleContext rule, in TriggerLooksAgain happened)
     {
         if (_triggers.GetPlan(Parameters(rule).Trigger) is { } plan)
         {
+            if (State(rule).HasToFind)
+            {
+                SetState(rule, State(rule) with { HasToFind = false });
+                NoteWhoIsInside(rule, plan);
+            }
             Look(rule, plan, State(rule), allHaveCrossed: true);
         }
     }
@@ -98,8 +103,13 @@ internal sealed class TriggerRule(LevelTriggers triggers)
     {
         if (happened.Trigger == Parameters(rule).Trigger && _triggers.GetPlan(happened.Trigger) is { } plan)
         {
+            TriggerMemory memory = State(rule);
             // First, since a function of the game may throw as the trigger looks.
-            SetState(rule, State(rule) with { State = State(rule).State.WithOff(happened.IsOff) });
+            SetState(rule, memory with { State = memory.State.WithOff(happened.IsOff) });
+            if (memory.State.IsOff && !happened.IsOff)
+            {
+                NoteWhoIsInside(rule, plan);
+            }
             Look(rule, plan, State(rule));
         }
     }
@@ -144,7 +154,7 @@ internal sealed class TriggerRule(LevelTriggers triggers)
     {
         if (rule.World.TryGetName(happened.Volume, out DefinitionId name))
         {
-            Note(rule, Happening.Left, name, default);
+            Note(rule, Happening.Left, name, happened.Who, left: happened.Reason);
         }
     }
 
@@ -254,6 +264,20 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         }
     }
 
+    private void NoteWhoIsInside(RuleContext rule, TriggerPlan plan)
+    {
+        for (int at = 0; at < plan.FindsInside.Length; at++)
+        {
+            // Of its own, since each look uses the shared list.
+            using RentedList<EntityId> found = new();
+            LevelTriggers.TryFindInside(rule.World, plan.FindsInside[at], found.List);
+            for (int index = 0; index < found.List.Count; index++)
+            {
+                Note(rule, Happening.FoundInside, plan.FindsInside[at].Id, found.List[index]);
+            }
+        }
+    }
+
     private void NoteSwitched(RuleContext rule, EntityId volume)
     {
         if (rule.World.TryGetName(volume, out DefinitionId name))
@@ -290,9 +314,12 @@ internal sealed class TriggerRule(LevelTriggers triggers)
 
     private bool NoteSignal(RuleContext rule, DefinitionId name, EntityId by) => Note(rule, Happening.Signal, name, by);
 
-    private bool HasHappened(WorldView world, TriggerCause cause, Happening what, DefinitionId name, EntityId by) => what switch
+    private bool HasHappened(WorldView world, TriggerCause cause, Happening what, DefinitionId name, EntityId by, LeftVolumeReason? left) => what switch
     {
         Happening.Entered => cause.Entered?.Id == name && _triggers.IsFor(world, cause, by),
+        // Of whoever is removed, nothing is left to ask about.
+        Happening.Left => cause.Left?.Id == name && left is { } reason && Counts(cause, reason) && world.Exists(by) && _triggers.IsFor(world, cause, by),
+        Happening.FoundInside => cause.FoundInside?.Id == name && _triggers.IsFor(world, cause, by),
         Happening.Died => cause.Died?.Id == name,
         Happening.Harmed => cause.Harmed?.Id == name,
         Happening.Struck => cause.Struck?.Id == name,
@@ -306,9 +333,25 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         _ => false,
     };
 
+    private static bool Counts(TriggerCause cause, LeftVolumeReason reason)
+    {
+        if (cause.Reasons is not { } reasons)
+        {
+            return reason == LeftVolumeReason.Outside;
+        }
+        for (int index = 0; index < reasons.Count; index++)
+        {
+            if (reasons[index] == reason)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static bool HasChanged(TriggerCause cause, Happening what, DefinitionId name)
     {
-        if (what == Happening.Entered || (what is Happening.Left or Happening.Switched && cause.Entered is null))
+        if ((cause.Inside ?? cause.Empty) is not null ? what is Happening.Entered or Happening.Left or Happening.Switched : what == Happening.Entered && cause.Entered is not null)
         {
             for (int index = 0; index < cause.Volumes.Count; index++)
             {
@@ -322,7 +365,7 @@ internal sealed class TriggerRule(LevelTriggers triggers)
     }
 
     // Returns whether it has looked whether the trigger fires.
-    private bool Note(RuleContext rule, Happening what, DefinitionId name, EntityId by, TalkEnded? talk = null)
+    private bool Note(RuleContext rule, Happening what, DefinitionId name, EntityId by, TalkEnded? talk = null, LeftVolumeReason? left = null)
     {
         if (_triggers.GetPlan(Parameters(rule).Trigger) is not { } plan)
         {
@@ -337,11 +380,11 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         {
             people = people with { Speaker = ended.Speaker, Listener = ended.Listener };
         }
-        if (memory is { HasBegun: true, State: { IsOff: false, IsCoolingDown: false } } && HasAnyHappened(world, causes, what, name, by) && WhenHolds(rule, plan, people))
+        if (memory is { HasBegun: true, State: { IsOff: false, IsCoolingDown: false } } && HasAnyHappened(world, causes, what, name, by, left) && WhenHolds(rule, plan, people))
         {
             for (int index = 0; index < causes.Count; index++)
             {
-                if (HasHappened(world, causes[index], what, name, by))
+                if (HasHappened(world, causes[index], what, name, by, left))
                 {
                     happens = true;
                     memory = memory with { State = memory.State.WithHappened(index) };
@@ -370,11 +413,11 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         return true;
     }
 
-    private bool HasAnyHappened(WorldView world, IReadOnlyList<TriggerCause> causes, Happening what, DefinitionId name, EntityId by)
+    private bool HasAnyHappened(WorldView world, IReadOnlyList<TriggerCause> causes, Happening what, DefinitionId name, EntityId by, LeftVolumeReason? left)
     {
         for (int index = 0; index < causes.Count; index++)
         {
-            if (HasHappened(world, causes[index], what, name, by))
+            if (HasHappened(world, causes[index], what, name, by, left))
             {
                 return true;
             }

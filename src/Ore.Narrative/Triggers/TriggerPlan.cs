@@ -32,6 +32,7 @@ internal sealed class TriggerPlan : ConditionReads
         };
         Actions = new(trigger, [.. trigger.Do.Select(action => new PlannedAction(action, names, commands, levels))], names);
         Things = trigger.On.SelectMany(static cause => cause.Things).Where(thing => levels.Find(thing) is not null).Distinct().ToArray();
+        FindsInside = [.. trigger.On.Select(static cause => cause.FoundInside).OfType<DefinitionReference<PlacedThing>>().DistinctBy(static volume => volume.Id)];
         WhenRoles = trigger.When is { } when ? [.. names.RolesIn(when).Distinct()] : [];
         On = string.Join(';', trigger.On.Select(cause => cause.Text));
         When = trigger.When?.ToString() ?? "";
@@ -46,6 +47,9 @@ internal sealed class TriggerPlan : ConditionReads
 
     /// <summary>Whether it matters who is inside, which can change while they stay there, such as when they join the party, or while they are away.</summary>
     public bool AsksWhoIsInside => Trigger.On.Any(static cause => cause.Inside is not null || cause.Empty is not null);
+
+    /// <summary>The volumes of which it looks who is inside already when it begins or is turned on.</summary>
+    public DefinitionReference<PlacedThing>[] FindsInside { get; }
 
     public TriggerSettings Settings { get; }
 
