@@ -19,7 +19,7 @@ namespace Ore.Godot;
 
 /// <summary>
 /// Brings and frees the regions of a world as <see cref="WorldRegions"/> wants and lets go. Godot loads the scene of a region and
-/// a worker prepares its parts while play goes on. At most one region a frame joins the tree, its parts all or none, and only then does the
+/// a worker prepares its parts, and lets them work on the scene, while play goes on. At most one region a frame joins the tree, its parts all or none, and only then does the
 /// world count it as loaded. A part that is too much for one frame adds most of itself over some frames before, see <see cref="IRegionPart.AttachAhead"/>. A region let go gives up its parts at once and its scene over some frames.
 /// </summary>
 /// <remarks>Call <see cref="Update"/> between steps, after <see cref="WorldRegions.Update"/> and before <see cref="Journeys.Update"/>,
@@ -36,8 +36,8 @@ public sealed class RegionLoader : IDisposable
     private readonly HashSet<string> _wanted = new(StringComparer.Ordinal);
     private readonly HashSet<string> _failed = new(StringComparer.Ordinal);
 
-    // What a load that ended halfway had prepared, which the worker hands to the main thread.
-    private readonly ConcurrentQueue<(IRegionPart Part, object? Prepared)> _undone = new();
+    // What frees the parts and the scene of a load that ended halfway, which the worker hands to the main thread.
+    private readonly ConcurrentQueue<Action> _undone = new();
 
     // Scenes that only this loader holds. One that the worker may still use is disposed later.
     private readonly List<PackedScene> _ownScenes = [];
@@ -510,6 +510,7 @@ public sealed class RegionLoader : IDisposable
             throw new InvalidOperationException($"The scene '{path}' of the region '{region}' cannot be loaded.");
         }
         List<object?> prepared = [];
+        Node? instance = null;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -519,13 +520,26 @@ public sealed class RegionLoader : IDisposable
                 prepared.Add(part.Prepare(region, scene, cancellationToken));
             }
             NowAt(path);
-            return new Arrival(scene.Instantiate(), [.. prepared]);
+            instance = scene.Instantiate();
+            for (int part = 0; part < _parts.Length; part++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                NowAt(_parts[part].GetType().Name);
+                _parts[part].PrepareScene(region, instance, prepared[part], cancellationToken);
+            }
+            return new Arrival(instance, [.. prepared]);
         }
         catch
         {
-            for (int part = prepared.Count - 1; part >= 0; part--)
+            for (int index = prepared.Count - 1; index >= 0; index--)
             {
-                _undone.Enqueue((_parts[part], prepared[part]));
+                (IRegionPart part, object? made) = (_parts[index], prepared[index]);
+                _undone.Enqueue(() => part.Discard(made));
+            }
+            // Last, since what was prepared may hold nodes of it.
+            if (instance is not null)
+            {
+                _undone.Enqueue(() => _freeing.Add(instance));
             }
             throw;
         }
@@ -541,9 +555,9 @@ public sealed class RegionLoader : IDisposable
 
     private void DiscardUndone()
     {
-        while (_undone.TryDequeue(out (IRegionPart Part, object? Prepared) undone))
+        while (_undone.TryDequeue(out Action? free))
         {
-            undone.Part.Discard(undone.Prepared);
+            free();
         }
     }
 

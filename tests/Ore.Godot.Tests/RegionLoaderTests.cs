@@ -107,10 +107,14 @@ public sealed partial class RegionLoaderTests : IDisposable
             Assert.IsFalse(_regions.IsLoaded("west"));
             Assert.AreEqual(0, _parent.GetChildCount());
         }
+        Assert.IsNotNull(large.Scene);
+        Assert.AreNotEqual(System.Environment.CurrentManagedThreadId, large.SceneOn);
+        Assert.AreSame(large.Made, large.SceneWith);
         loader.Update();
 
         Assert.AreEqual("prepare west, ahead west, ahead west, ahead west, attach west", string.Join(", ", large.Told));
         Assert.AreEqual("prepare west, attach west", string.Join(", ", _part.Told));
+        Assert.AreSame(_parent.GetNode("west"), large.Scene);
         Assert.IsTrue(_regions.IsLoaded("west"));
         Assert.IsFalse(loader.IsLoading);
     }
@@ -183,6 +187,27 @@ public sealed partial class RegionLoaderTests : IDisposable
         RunUntil(() => loader.Failed.Contains("west"), loader);
 
         Assert.AreEqual("prepare west, ahead west, detach west, discard", string.Join(", ", large.Told));
+        Assert.ContainsSingle(TestHost.Exceptions.TakeAll());
+    }
+
+    [GodotTestMethod]
+    public void APartThatFailsOnTheSceneFreesItAndDiscardsWhatWasPrepared()
+    {
+        Part failing = new() { FailsOnScene = true };
+        using RegionLoader loader = new(_parent, region => Folder + region + ".tscn", [_part, failing], TimeSpan.Zero);
+        _regions.SetSource("camera", new(4, 0, 4));
+        _regions.Update();
+        loader.Begin(_world, _regions, []);
+
+        RunUntil(() => loader.Failed.Contains("west"), loader);
+        RunUntil(() => !GodotObject.IsInstanceValid(failing.Scene), loader);
+
+        foreach (Part part in (Part[])[_part, failing])
+        {
+            Assert.AreEqual("prepare west, discard", string.Join(", ", part.Told));
+            Assert.AreEqual(System.Environment.CurrentManagedThreadId, Assert.ContainsSingle(part.DiscardedOn));
+        }
+        Assert.IsFalse(_regions.IsLoaded("west"));
         Assert.ContainsSingle(TestHost.Exceptions.TakeAll());
     }
 
@@ -719,6 +744,16 @@ public sealed partial class RegionLoaderTests : IDisposable
 
         public ManualResetEventSlim? WaitsAfter { get; init; }
 
+        public bool FailsOnScene { get; init; }
+
+        public object? Made { get; private set; }
+
+        public Node? Scene { get; private set; }
+
+        public object? SceneWith { get; private set; }
+
+        public int SceneOn { get; private set; }
+
         public object? Prepare(string region, PackedScene scene, CancellationToken cancellationToken)
         {
             lock (Told)
@@ -737,7 +772,18 @@ public sealed partial class RegionLoaderTests : IDisposable
                 ThrowIfItFails();
                 cancellationToken.ThrowIfCancellationRequested();
             }
-            return region;
+            // A string of its own, so that a test can tell it from that of another part.
+            return Made = new string(region.AsSpan());
+        }
+
+        public void PrepareScene(string region, Node scene, object? prepared, CancellationToken cancellationToken)
+        {
+            (Scene, SceneWith, SceneOn) = (scene, prepared, System.Environment.CurrentManagedThreadId);
+            Thread.Sleep(MillisecondsToPrepare);
+            if (FailsOnScene)
+            {
+                throw new InvalidOperationException("Expected in this test.");
+            }
         }
 
         public bool AttachAhead(World world, string region, object? prepared)

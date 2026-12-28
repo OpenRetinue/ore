@@ -20,11 +20,12 @@ What comes with a region, such as its ground, is an `IRegionPart`:
 
 | Method | Runs on | Do there |
 |---|---|---|
-| `FindResources` | a worker | Name the files that `Prepare` needs. Load nothing and touch no node |
+| `FindResources` | a worker | Name the files that `Prepare` and `PrepareScene` need. Load nothing and touch no node |
 | `Prepare` | the same worker | Make what is large, such as a `BepuGroundPiece` or `NavigationMesh.MakeReady`. Load nothing and touch no node |
+| `PrepareScene` | the same worker | Look up nodes of the scene and set values on them, such as for each mesh. It is not in the tree yet. Load nothing, touch no other node and change no resource that another region may share |
 | `AttachAhead` | main thread, over some frames | Place some of the tiles with `DotRecastNavigator.AddAhead`, 128 in a frame |
 | `Attach` | main thread | Add what was prepared |
 | `Detach` | main thread | Take it away. Dispose of a large piece with `Task.Run` |
 | `Discard` | main thread | Dispose of what was prepared and is not used |
 
-A load in `Prepare` can wait for the main thread while that waits for the worker, and then the game stands still. For the same reason name the script of a node or resource of your own that `Prepare` makes.
+A load in `Prepare` or `PrepareScene` can wait for the main thread while that waits for the worker, and then the game stands still. For the same reason name the script of a node or resource of your own that they make.
