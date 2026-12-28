@@ -56,10 +56,7 @@ public sealed class WorldRegions : IDisposable
     private readonly Sleepers _sleepers;
     private readonly List<Vector3> _feet = [];
     private readonly HashSet<int> _loadedRegions = [];
-    private readonly Dictionary<EntityId, Dictionary<EntityId, double>> _fights = [];
-
-    // They live for seconds, so what one had is kept for the next.
-    private readonly Stack<Dictionary<EntityId, double>> _freeFights = [];
+    private readonly RecentFights _fights;
     private readonly List<EntityId> _found = [];
     private readonly List<EntityId> _insiders = [];
     private readonly List<EntityId> _carriers = [];
@@ -91,10 +88,8 @@ public sealed class WorldRegions : IDisposable
     private readonly HashSet<EntityId> _madeAsleep = [];
     private readonly List<EntityId> _rooms = [];
     private readonly Predicate<EntityId> _isGone;
-    private readonly List<EntityId> _endedFights = [];
     private readonly List<EntityId> _kept = [];
     private readonly HashSet<EntityId> _flagged = [];
-    private readonly List<SavedFight> _keptFights = [];
     private readonly List<(int Number, int Waiting, double? Since)> _keptRegionNumbers = [];
     private readonly List<SavedRegion> _keptRegions = [];
     private readonly List<(int Source, string Name)> _keptPlaceSources = [];
@@ -159,6 +154,7 @@ public sealed class WorldRegions : IDisposable
         _regions = new AreaInterest(options.Regions, map.NumbersApart, options.ChangeBeyondMeters);
         _world = world;
         _isGone = world.IsGone;
+        _fights = new RecentFights(world, map.States.Fights, options.FightSeconds);
         Restore(world);
         _tickAtStart = world.Tick;
         Listen(world);
@@ -779,7 +775,7 @@ public sealed class WorldRegions : IDisposable
             SetSource(source, at, region, _map.NumbersApart.Count > 0 && _keepers.ContainsValue(source) ? SourceRank.Keeps : SourceRank.Follows);
         }
         _regions.Update(_map.Regions, now);
-        DropOldFights(now);
+        _fights.DropOld(now);
         LetNewBodiesGo(view, now);
         _removing.RemoveWhere(_isGone);
         _leaving.RemoveWhere(_isGone);
@@ -829,7 +825,7 @@ public sealed class WorldRegions : IDisposable
                 removed++;
             }
             _sleepers.Remove(due.Who);
-            EndFights(due.Who);
+            _fights.End(due.Who);
         }
         _placed.DropNameTaken(view, _droppedLeft);
         foreach (LeftThingDropped dropped in _droppedLeft)
@@ -1052,7 +1048,7 @@ public sealed class WorldRegions : IDisposable
             removed++;
             _departures.Forget(room);
             _sleepers.Remove(room);
-            EndFights(room);
+            _fights.End(room);
         }
         return true;
     }
@@ -1467,24 +1463,10 @@ public sealed class WorldRegions : IDisposable
     private bool IsInFight(WorldView view, EntityId who, double now)
     {
         EntityId target = Ask(_options.TargetOf, "Whom somebody fights", who, otherwise: default);
-        if (target != default && IsAwake(view, target))
-        {
-            return true;
-        }
-        if (_fights.TryGetValue(who, out Dictionary<EntityId, double>? others))
-        {
-            foreach ((EntityId other, double at) in others)
-            {
-                if (now - at <= _options.FightSeconds && IsAwake(view, other))
-                {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return (target != default && IsAwake(view, target)) || _fights.HasAnyWithSomebodyAwake(view, who, now);
     }
 
-    private static bool IsAwake(WorldView view, EntityId who) => view.Exists(who) && !view.IsAway(who);
+    internal static bool IsAwake(WorldView view, EntityId who) => view.Exists(who) && !view.IsAway(who);
 
     private void Listen(World world)
     {
@@ -1569,11 +1551,7 @@ public sealed class WorldRegions : IDisposable
             HarmContext context = happened.Event.Outcome.Context;
             if (context.Source != default && context.Source != context.Target)
             {
-                double at = happened.Tick / (double)world.TicksPerSecond;
-                NoteFight(context.Target, context.Source, at);
-                NoteFight(context.Source, context.Target, at);
-                KeepFights(context.Target);
-                KeepFights(context.Source);
+                _fights.Note(context.Target, context.Source, happened.Tick / (double)world.TicksPerSecond);
             }
         }));
     }
@@ -1607,25 +1585,6 @@ public sealed class WorldRegions : IDisposable
             _departures.Revived(who);
         }
         KeepDepartures();
-    }
-
-    private void KeepFights(EntityId who)
-    {
-        if (_isKept && _world.View.Exists(who) && _fights.TryGetValue(who, out Dictionary<EntityId, double>? others))
-        {
-            SetFights(_world.Store, who, others);
-        }
-    }
-
-    private void SetFights(EntityStore store, EntityId who, Dictionary<EntityId, double> others)
-    {
-        _keptFights.Clear();
-        foreach ((EntityId other, double at) in others)
-        {
-            _keptFights.Add(new SavedFight(new WeakId(other), at));
-        }
-        _keptFights.Sort(static (one, other) => one.Other.Target.Value.CompareTo(other.Other.Target.Value));
-        SetList(store, who, _map.States.Fights, CollectionsMarshal.AsSpan(_keptFights));
     }
 
     // All that a save needs is in the world, so that a save is one thing. What changed is written at once, between steps, so that a save
@@ -1825,13 +1784,7 @@ public sealed class WorldRegions : IDisposable
             SavedDeparture saved = store.Get(who, states.Departure);
             _departures.Restore(new Departure(who, saved.At, saved.Reason));
         }
-        foreach (EntityId who in store.With(states.Fights))
-        {
-            foreach (ListEntry<SavedFight> fight in store.Entries(who, states.Fights))
-            {
-                NoteFight(who, fight.Value.Other.Target, fight.Value.At);
-            }
-        }
+        _fights.Restore();
         // All of them, also those that are not loaded, since something of theirs may lie in another one.
         foreach (ListEntry<SavedAsked> asked in store.Entries(world.Entity, states.Asked))
         {
@@ -1885,55 +1838,5 @@ public sealed class WorldRegions : IDisposable
         {
             _world.Warn($"'{name}' has left the party and still belongs to their level, so they will be back at their place there. Ask for RegionMap.FreeFromLevels as somebody joins.");
         }
-    }
-
-    private void NoteFight(EntityId one, EntityId other, double at)
-    {
-        if (!_fights.TryGetValue(one, out Dictionary<EntityId, double>? others))
-        {
-            _fights.Add(one, others = _freeFights.TryPop(out Dictionary<EntityId, double>? free) ? free : []);
-        }
-        others[other] = at;
-    }
-
-    private void EndFights(EntityId who)
-    {
-        if (_fights.Remove(who, out Dictionary<EntityId, double>? others))
-        {
-            others.Clear();
-            _freeFights.Push(others);
-            if (_isKept && _world.Store.Exists(who))
-            {
-                SetList(_world.Store, who, _map.States.Fights, ReadOnlySpan<SavedFight>.Empty);
-            }
-        }
-    }
-
-    private void DropOldFights(double now)
-    {
-        foreach ((EntityId who, Dictionary<EntityId, double> others) in _fights)
-        {
-            int before = others.Count;
-            foreach ((EntityId other, double at) in others)
-            {
-                if (now - at > _options.FightSeconds)
-                {
-                    others.Remove(other);
-                }
-            }
-            if (others.Count == 0)
-            {
-                _endedFights.Add(who);
-            }
-            else if (others.Count < before)
-            {
-                KeepFights(who);
-            }
-        }
-        foreach (EntityId who in _endedFights)
-        {
-            EndFights(who);
-        }
-        _endedFights.Clear();
     }
 }
