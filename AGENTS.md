@@ -18,5 +18,6 @@ ORE is a reusable engine for party-based action RPGs. It provides mechanisms, an
 
 ## Documentation
 
+- Add a line under "Unreleased" in `CHANGELOG.md` for what somebody who uses ORE would notice, with what breaks first. A refactoring or a test needs none.
 - `docs/content/` describes the data of a game and changes together with the code that reads it.
 - Each example in `docs/programming/` is also part of a test. Change both.

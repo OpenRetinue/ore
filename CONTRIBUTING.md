@@ -27,6 +27,10 @@ dotnet build
 timeout 400 godot --headless --path tests/Ore.Godot.Tests
 ```
 
+## Send a change
+
+Work on a short-lived branch and open a pull request against `main`, with one change in each. If somebody who uses ORE would notice the change, add a line under "Unreleased" in [CHANGELOG.md](CHANGELOG.md), with what breaks first.
+
 ## AI tools
 
 You may use AI tools, as long as you have read, understood and tested what you send.
