@@ -14,19 +14,74 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The only job that builds everything with the analyzers, which the others leave out to save time.
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      - run: dotnet build
-      # A fight goes another way on another processor, so its tight budgets hold only on the machine where they were measured.
-      - run: dotnet test --no-build --filter "FullyQualifiedName!~NoPartOfAStepAllocatesOnceWarm"
-      - run: dotnet format --verify-no-changes
       - run: .githooks/pre-commit
+      - run: dotnet build
+
+  # The other jobs build in Debug.
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet build -c Release src/Ore.Godot -p:RunAnalyzers=false
+
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet format --verify-no-changes
+
+  tests:
+    name: tests (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - Ore.Architecture.Tests
+          - Ore.Scenes.Tests
+          - Ore.Simulation.Tests
+          - the others
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      # A test project without a line of its own in the matrix above is one of the others. Those of Godot run in the job godot.
+      - name: Choose the test projects
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: |
+          projects=("$PROJECT")
+          if [[ $PROJECT == 'the others' ]]; then
+            projects=()
+            for file in tests/*/*.csproj; do
+              name="$(basename "$file" .csproj)"
+              [[ $name == Ore.Godot.Tests ]] || grep -qxE " +- ${name//./\\.}" .github/workflows/checks.yml || projects+=("$name")
+            done
+          fi
+          printf '%s\n' "${projects[@]}"
+          printf '%s\n' "${projects[@]}" | jq -Rn '{solution: {path: "Ore.slnx", projects: [inputs | "tests/\(.)/\(.).csproj"]}}' > tests.slnf
+      - run: dotnet build tests.slnf -p:RunAnalyzers=false
+      # A fight goes another way on another processor, so its tight budgets hold only on the machine where they were measured.
+      - run: dotnet test --solution tests.slnf --no-build --filter "FullyQualifiedName!~NoPartOfAStepAllocatesOnceWarm"
 
   godot:
     runs-on: ubuntu-latest
@@ -45,6 +100,21 @@ jobs:
           echo "1f1c74707951bb597000bdeaabf5b2ce3df30db558abb5c6a8acd626893bd2cce17b53bca544e1f5ef7431e24670195220e77c236cf4c6eb84e07b0dd337ca6c  $GODOT.zip" | sha512sum --check
           unzip -q "$GODOT.zip"
           echo "GODOT_BIN=$PWD/$GODOT/Godot_v4.8-stable_mono_linux.x86_64" >> "$GITHUB_ENV"
-      - run: dotnet build tests/Ore.Godot.Tests
+      - run: dotnet build tests/Ore.Godot.Tests -p:RunAnalyzers=false
       - run: '"$GODOT_BIN" --headless --import --path tests/Ore.Godot.Tests'
       - run: timeout 400 "$GODOT_BIN" --headless --path tests/Ore.Godot.Tests
+
+  # The one name that the protection of main asks for.
+  checks:
+    needs: [build, release, format, tests, godot]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require that every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          [[ "$RESULTS" == 'success success success success success' ]]
