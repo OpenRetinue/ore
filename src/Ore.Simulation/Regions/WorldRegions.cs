@@ -20,7 +20,6 @@ using Ore.Simulation.Rules;
 using Ore.Simulation.Spawning;
 using Ore.Simulation.State;
 using Ore.Simulation.Things;
-using Ore.Simulation.Things.Moving;
 
 namespace Ore.Simulation.Regions;
 
@@ -43,15 +42,8 @@ public sealed class WorldRegions : IDisposable
     private readonly RegionOptions _options;
     private readonly AreaInterest _regions;
     private readonly Departures _departures = new();
-    private readonly Dictionary<EntityId, int> _sources = [];
-    private readonly Dictionary<string, int> _placeSources = [];
-    private readonly Dictionary<int, Vector3> _places = [];
-
-    // The uses of KeepsAwake. They are in a save themselves, so the numbers of their sources are not.
-    private readonly Dictionary<EntityId, int> _keepers = [];
-    private readonly HashSet<EntityId> _keptByThemselves = [];
+    private readonly RegionSources _sources;
     private readonly Sleepers _sleepers;
-    private readonly List<Vector3> _feet = [];
     private readonly HashSet<int> _loadedRegions = [];
     private readonly RecentFights _fights;
     private readonly List<EntityId> _found = [];
@@ -62,7 +54,6 @@ public sealed class WorldRegions : IDisposable
     // Who was asked about in this update because of a volume that somebody carries: whether they stay awake, or null for those who sleep whoever needs them.
     private readonly Dictionary<EntityId, bool?> _needed = [];
     private readonly List<EntityId> _carried = [];
-    private readonly List<EntityId> _endedSources = [];
     private readonly List<EntityId> _waking = [];
     private readonly HashSet<EntityId> _wakingOnce = [];
     private readonly HashSet<EntityId> _judged = [];
@@ -86,25 +77,17 @@ public sealed class WorldRegions : IDisposable
     private readonly List<EntityId> _rooms = [];
     private readonly Predicate<EntityId> _isGone;
     private readonly List<EntityId> _kept = [];
-    private readonly HashSet<EntityId> _flagged = [];
     private readonly List<(int Number, int Waiting, double? Since)> _keptRegionNumbers = [];
     private readonly List<SavedRegion> _keptRegions = [];
-    private readonly List<(int Source, string Name)> _keptPlaceSources = [];
-    private readonly List<SavedPlace> _keptPlaces = [];
     private readonly List<IDisposable> _listeners = [];
     private readonly World _world;
     private readonly Dictionary<int, double?> _toBring = [];
     private readonly ISpatialIndex _pieces;
     private readonly PlacedThings _placed;
     private readonly AddedThings _added;
-    private readonly RegionFollower _follower;
-    private readonly HashSet<EntityId> _followed = [];
-    private readonly Dictionary<int, int> _placeRegions = [];
     private bool _isDisposed;
     private bool _isKept;
     private readonly long _tickAtStart;
-
-    private int _nextSource;
 
     // For the rules of the world, which know no regions.
     private sealed class Present
@@ -140,12 +123,12 @@ public sealed class WorldRegions : IDisposable
                 && !view.IsTransient(who),
             world.ReportFailure);
         _added = new AddedThings(world, map, _placed, options.AddedThings);
-        _follower = new RegionFollower(world, map, _pieces);
         if (!(options.ChangeBeyondMeters >= 0 && float.IsFinite(options.ChangeBeyondMeters)))
         {
             throw new ArgumentException($"{nameof(options.ChangeBeyondMeters)} needs to be at least 0.", nameof(options));
         }
         _regions = new AreaInterest(options.Regions, map.NumbersApart, options.ChangeBeyondMeters);
+        _sources = new RegionSources(world, map, _pieces, _regions);
         _world = world;
         _isGone = world.IsGone;
         _fights = new RecentFights(world, map.States.Fights, options.FightSeconds);
@@ -180,53 +163,23 @@ public sealed class WorldRegions : IDisposable
     public IReadOnlySet<DefinitionId> Gone => _placed.Gone;
 
     /// <summary>Somebody whose surroundings are to be there, such as a member of a party.</summary>
-    public void AddSource(EntityId who)
-    {
-        if (_sources.TryAdd(who, _nextSource))
-        {
-            _nextSource++;
-            KeepSources();
-        }
-    }
+    public void AddSource(EntityId who) => _sources.Add(who);
 
     /// <summary>A place whose surroundings are to be there, such as where a scene plays.</summary>
     public void SetSource(string name, Vector3 at)
     {
         ArgumentNullException.ThrowIfNull(name);
-        PutSource(name, at);
-        KeepPlaces();
+        _sources.Set(name, at);
     }
 
     /// <inheritdoc cref="SetSource(string, Vector3)"/>
     /// <param name="name">Any name, by which it is moved and removed.</param>
     /// <param name="at">Where it is.</param>
     /// <param name="region">The region that it lies in, also where the pieces of others hold it.</param>
-    internal void SetSource(string name, Vector3 at, string region)
-    {
-        _placeRegions[PutSource(name, at)] = RegionNumber(region);
-        KeepPlaces();
-    }
-
-    private int PutSource(string name, Vector3 at)
-    {
-        if (!_placeSources.TryGetValue(name, out int source))
-        {
-            _placeSources.Add(name, source = _nextSource++);
-        }
-        _places[source] = at;
-        return source;
-    }
+    internal void SetSource(string name, Vector3 at, string region) => _sources.Set(name, at, RegionNumber(region));
 
     /// <summary>Somebody is no longer a source, so what only they kept is let go after its delay. Nothing happens if they were none.</summary>
-    public void RemoveSource(EntityId who)
-    {
-        if (_sources.Remove(who, out int source))
-        {
-            Forget(source);
-            ForgetRegion(who);
-            KeepSources();
-        }
-    }
+    public void RemoveSource(EntityId who) => _sources.Remove(who);
 
     /// <summary>Whether all is there and awake around a rule <see cref="KeepsAwake"/>, as <see cref="IsReadyAt"/> says it of a place. Not before the regions have looked at it,
     /// which they do after the step in which it was attached. In a world without regions all is there.</summary>
@@ -236,8 +189,7 @@ public sealed class WorldRegions : IDisposable
     {
         ArgumentNullException.ThrowIfNull(world);
         return world.PerWorld<Present>().Regions is not { } regions
-            || (regions._keepers.TryGetValue(keeper, out int source) && regions._places.TryGetValue(source, out Vector3 at)
-                && regions._placeRegions.GetValueOrDefault(source, -1) is >= 0 and int region && regions.IsReadyAt(at, regions._map.GetRegionName(region)));
+            || (regions._sources.TryGetPlaceOf(keeper, out Vector3 at, out int region) && regions.IsReadyAt(at, regions._map.GetRegionName(region)));
     }
 
     /// <summary>Whether a world has regions, so that a rule <see cref="KeepsAwake"/> does something in it.</summary>
@@ -252,7 +204,7 @@ public sealed class WorldRegions : IDisposable
     public static bool IsSource(WorldView world, EntityId who)
     {
         ArgumentNullException.ThrowIfNull(world);
-        return world.PerWorld<Present>().Regions?._sources.ContainsKey(who) == true;
+        return world.PerWorld<Present>().Regions?._sources.Contains(who) == true;
     }
 
     /// <summary>Whether a place lies in a region that is never there together with the one in which somebody stands who is a source, so that nothing can be made there meanwhile.</summary>
@@ -264,7 +216,7 @@ public sealed class WorldRegions : IDisposable
         ArgumentNullException.ThrowIfNull(world);
         who = default;
         return world.PerWorld<Present>().Regions is { HasRegionsApart: true } regions && regions._map.FindPieceAt(at) is >= 0 and int piece
-            && regions.IsHeldApart(regions._map.GetRegionName(regions._map.RegionOf(piece)), [], out who, out _);
+            && regions._sources.IsHeldApart(regions._map.RegionOf(piece), [], out who, out _);
     }
 
     /// <summary>Whether a place lies in a region that is not loaded, so that nobody knows its ground yet.</summary>
@@ -274,71 +226,13 @@ public sealed class WorldRegions : IDisposable
         return world.PerWorld<Present>().Regions is { } regions && regions._map.FindPieceAt(at) is >= 0 and int piece && !regions._loadedRegions.Contains(regions._map.RegionOf(piece));
     }
 
-    internal static void NoteKeepsAwake(WorldView world, EntityId keeper) => world.PerWorld<Present>().Regions?.AddKeeper(keeper);
-
-    private void AddKeeper(EntityId keeper)
-    {
-        if (_keepers.TryAdd(keeper, _nextSource))
-        {
-            _nextSource++;
-        }
-    }
-
-    // Those that have ended keep nothing. One that is not in use keeps its number.
-    private void PlaceKeepers(WorldView view)
-    {
-        _keptByThemselves.Clear();
-        foreach ((EntityId keeper, int source) in _keepers)
-        {
-            if (!view.Exists(keeper))
-            {
-                _keepers.Remove(keeper);
-                ForgetPlace(source);
-                continue;
-            }
-            EntityId owner = view.GetOwner(keeper);
-            Vector3? place = ((KeepsAwake)view.GetParameters(keeper)).At;
-            Vector3 at = place ?? default;
-            if (view.IsIdle(keeper) || (place is null && !TryGetFeet(view, owner, out at)))
-            {
-                ForgetPlace(source);
-                continue;
-            }
-            _places[source] = at;
-            if (place is null)
-            {
-                _keptByThemselves.Add(owner);
-            }
-        }
-    }
-
-    private void ForgetPlace(int source)
-    {
-        if (_places.Remove(source))
-        {
-            _placeRegions.Remove(source);
-            Forget(source);
-        }
-    }
+    internal static void NoteKeepsAwake(WorldView world, EntityId keeper) => world.PerWorld<Present>().Regions?._sources.AddKeeper(keeper);
 
     /// <summary>Has the region of somebody known who is no source, such as a companion elsewhere. Sources are followed by themselves.</summary>
-    public void Follow(EntityId who)
-    {
-        if (_followed.Add(who))
-        {
-            KeepFollowed();
-        }
-    }
+    public void Follow(EntityId who) => _sources.Follow(who);
 
     /// <summary>Ends <see cref="Follow"/>. The region of a source is known all the same.</summary>
-    public void StopFollowing(EntityId who)
-    {
-        if (_followed.Remove(who))
-        {
-            ForgetRegion(who);
-            KeepFollowed();
-        }
-    }
+    public void StopFollowing(EntityId who) => _sources.StopFollowing(who);
 
     /// <summary>
     /// The region that a source or somebody else whom these regions follow is in, as the last <see cref="Update"/> found it. A change is told as
@@ -348,7 +242,7 @@ public sealed class WorldRegions : IDisposable
     /// <returns>False for somebody who is not followed, or has been in no piece yet.</returns>
     public bool TryGetRegion(EntityId who, out string region)
     {
-        bool isKnown = _follower.TryGet(who, out int number);
+        bool isKnown = _sources.TryGetRegion(who, out int number);
         region = isKnown ? _map.GetRegionName(number) : "";
         return isKnown;
     }
@@ -390,27 +284,12 @@ public sealed class WorldRegions : IDisposable
         }
     }
 
-    internal void ExpectIn(EntityId who, string region) => _follower.Expect(who, RegionNumber(region));
+    internal void ExpectIn(EntityId who, string region) => _sources.Expect(who, RegionNumber(region));
 
-    internal void ArriveIn(EntityId who) => _follower.Arrive(who);
-
-    private void ForgetRegion(EntityId who)
-    {
-        if (!_sources.ContainsKey(who) && !_followed.Contains(who))
-        {
-            _follower.Forget(who);
-        }
-    }
+    internal void ArriveIn(EntityId who) => _sources.Arrive(who);
 
     /// <summary>Takes back a place that was given with <see cref="SetSource(string, Vector3)"/>. Nothing happens if there is none of this name.</summary>
-    public void RemoveSource(string name)
-    {
-        if (_placeSources.Remove(name, out int source))
-        {
-            ForgetPlace(source);
-            KeepPlaces();
-        }
-    }
+    public void RemoveSource(string name) => _sources.Remove(name);
 
     /// <summary>Tells that the ground of a region is there now.</summary>
     public void MarkLoaded(string region)
@@ -484,30 +363,10 @@ public sealed class WorldRegions : IDisposable
         {
             foreach ((EntityId who, Vector3 at) in there)
             {
-                if (_options.Awake.Holds(place, at) && IsNearSource(at) && IsToWakeNearSource(_world, who))
+                if (_options.Awake.Holds(place, at) && _sources.IsAnyNear(at, _options.Awake) && IsToWakeNearSource(_world, who))
                 {
                     return true;
                 }
-            }
-        }
-        return false;
-    }
-
-    // As the sources are now, which the last update may not have seen.
-    private bool IsNearSource(Vector3 at)
-    {
-        foreach (Vector3 source in _places.Values)
-        {
-            if (_options.Awake.Holds(source, at))
-            {
-                return true;
-            }
-        }
-        foreach (EntityId source in _sources.Keys)
-        {
-            if (_world.View.Exists(source) && TryGetFeet(_world.View, source, out Vector3 feet) && _options.Awake.Holds(feet, at))
-            {
-                return true;
             }
         }
         return false;
@@ -612,28 +471,7 @@ public sealed class WorldRegions : IDisposable
     {
         ArgumentNullException.ThrowIfNull(who);
         ArgumentNullException.ThrowIfNull(places);
-        int number = RegionNumber(region);
-        foreach ((EntityId entity, int source) in _sources)
-        {
-            if (_regions.Keeps(_map.Regions, source, number, out bool isKnown) || !isKnown)
-            {
-                who.Add(entity);
-            }
-        }
-        foreach ((EntityId keeper, int source) in _keepers)
-        {
-            if (_places.ContainsKey(source) && _world.View.Exists(keeper) && (_regions.Keeps(_map.Regions, source, number, out bool isKnown) || !isKnown))
-            {
-                who.Add(_world.View.GetOwner(keeper));
-            }
-        }
-        foreach ((string name, int source) in _placeSources)
-        {
-            if (_regions.Keeps(_map.Regions, source, number, out bool isKnown) || !isKnown)
-            {
-                places.Add(name);
-            }
-        }
+        _sources.FindKeeping(RegionNumber(region), who, places);
     }
 
     /// <summary>Whether the ground of a region is there, as <see cref="MarkLoaded"/> told.</summary>
@@ -675,43 +513,7 @@ public sealed class WorldRegions : IDisposable
         World world = _world;
         WorldView view = world.View;
         double now = Now(world);
-        _feet.Clear();
-        foreach ((EntityId who, int source) in _sources)
-        {
-            if (world.IsGone(who))
-            {
-                _endedSources.Add(who);
-            }
-            else if (view.Exists(who) && TryGetFeet(view, who, out Vector3 feet))
-            {
-                SetSource(source, feet, _follower.Update(who, feet, FindRegionOfDeck(view, who)), RankOf(view, who));
-            }
-        }
-        foreach (EntityId who in _followed)
-        {
-            if (world.IsGone(who))
-            {
-                _endedSources.Add(who);
-            }
-            else if (!_sources.ContainsKey(who) && view.Exists(who) && TryGetFeet(view, who, out Vector3 feet))
-            {
-                _follower.Update(who, feet, FindRegionOfDeck(view, who));
-            }
-        }
-        // Who is gone keeps nothing, as after a load, where the save leaves them out.
-        foreach (EntityId ended in _endedSources)
-        {
-            RemoveSource(ended);
-            StopFollowing(ended);
-        }
-        _endedSources.Clear();
-        PlaceKeepers(view);
-        foreach ((int source, Vector3 at) in _places)
-        {
-            int region = _map.FindRegionAt(at, _placeRegions.GetValueOrDefault(source, -1), _pieces, out _);
-            _placeRegions[source] = region;
-            SetSource(source, at, region, _map.NumbersApart.Count > 0 && _keepers.ContainsValue(source) ? SourceRank.Keeps : SourceRank.Follows);
-        }
+        _sources.Update();
         _regions.Update(_map.Regions, now);
         _fights.DropOld(now);
         LetNewBodiesGo(view, now);
@@ -725,14 +527,14 @@ public sealed class WorldRegions : IDisposable
             _added.GoOn(MostMadeInAStep);
         }
         _toDraw.Clear();
-        _placed.LetRespawn(_feet, _options.KeptAwake, _toDraw);
+        _placed.LetRespawn(_sources.Feet, _options.KeptAwake, _toDraw);
         foreach (PlacedThing thing in _toDraw)
         {
             world.Request(_map.States.DrawRespawn, new DrawRespawn(world.Entity, thing.Id, thing.RespawnChance));
         }
         _placed.FindReady(world, _loadedRegions);
         Wake(world, now);
-        _placed.Make(world, _feet, _options.Awake, _loadedRegions, MostMadeInAStep, _madeAsleep);
+        _placed.Make(world, _sources.Feet, _options.Awake, _loadedRegions, MostMadeInAStep, _madeAsleep);
         PutToSleep(world, now);
         int removed = 0;
         while (removed < _options.MostRemovedInAStep && _departures.TryTakeDue(now, out Departure due))
@@ -784,25 +586,6 @@ public sealed class WorldRegions : IDisposable
         _stillWaiting.Clear();
         _wakingOnce.Clear();
         Keep();
-    }
-
-    // On the way it is that of the stop to which the platform goes.
-    private int FindRegionOfDeck(WorldView view, EntityId who)
-    {
-        if (!_map.HasNamedStops)
-        {
-            return -1;
-        }
-        view.FindVolumesOf(who, _rooms);
-        foreach (EntityId volume in _rooms)
-        {
-            if (view.TryGetName(volume, out DefinitionId name)
-                && _map.FindRegionOfStop(name, view.FindParameters<Ride>(volume)?.To ?? view.GetVolume(volume).Position) is >= 0 and int region)
-            {
-                return region;
-            }
-        }
-        return -1;
     }
 
     private enum SleeperAnswer
@@ -1000,19 +783,7 @@ public sealed class WorldRegions : IDisposable
         }
         using RentedList<EntityId> members = new();
         view.FindMembers(group, members.List);
-        return HasSource(members.List);
-    }
-
-    private bool HasSource(List<EntityId> members)
-    {
-        foreach (EntityId member in members)
-        {
-            if (_sources.ContainsKey(member))
-            {
-                return true;
-            }
-        }
-        return false;
+        return _sources.ContainsAny(members.List);
     }
 
     private bool IsDead(WorldView view, EntityId who) => _map.States.Life?.IsDead(view, who) == true;
@@ -1090,7 +861,7 @@ public sealed class WorldRegions : IDisposable
     {
         WorldView view = world.View;
         int reach = (int)MathF.Ceiling(_options.Awake.Radius / _sleepers.CellSize);
-        foreach (Vector3 feet in _feet)
+        foreach (Vector3 feet in _sources.Feet)
         {
             (int x, int z) = _sleepers.CellOf(feet);
             for (int dx = -reach; dx <= reach; dx++)
@@ -1140,7 +911,7 @@ public sealed class WorldRegions : IDisposable
             float distance = float.PositiveInfinity;
             if (TryGetFeet(view, who, out Vector3 at))
             {
-                foreach (Vector3 feet in _feet)
+                foreach (Vector3 feet in _sources.Feet)
                 {
                     distance = Math.Min(distance, Vector3.DistanceSquared(feet, at));
                 }
@@ -1206,13 +977,13 @@ public sealed class WorldRegions : IDisposable
     private bool StaysAwake(WorldView view, EntityId thing, double now, out Vector3 at, out bool isOnLoadedGround)
     {
         isOnLoadedGround = false;
-        if (_sources.ContainsKey(thing) || _keptByThemselves.Contains(thing) || IsCarried(view, thing) || !TryGetFeet(view, thing, out at))
+        if (_sources.Contains(thing) || _sources.IsKeptByThemselves(thing) || IsCarried(view, thing) || !TryGetFeet(view, thing, out at))
         {
             at = default;
             return true;
         }
         isOnLoadedGround = _placed.IsOnLoadedGround(view, thing, at, _loadedRegions, out bool isInPiece);
-        return !isInPiece || (isOnLoadedGround && _options.KeptAwake.HoldsFromAny(_feet, at)) || IsInFight(view, thing, now);
+        return !isInPiece || (isOnLoadedGround && _options.KeptAwake.HoldsFromAny(_sources.Feet, at)) || IsInFight(view, thing, now);
     }
 
     // A volume sleeps after those in it, so that nobody has to enter it again when it wakes, and so does whoever carries one.
@@ -1296,18 +1067,6 @@ public sealed class WorldRegions : IDisposable
     private static bool IsCarried(WorldView view, EntityId thing) =>
         (view.IsItem(thing) && view.TryGetHolder(thing, out _)) || (view.IsVolume(thing) && view.GetVolume(thing).Carrier != default);
 
-    private void SetSource(int source, Vector3 at, int region, SourceRank rank = SourceRank.Follows)
-    {
-        _regions.SetSource(source, at, region, rank);
-        _feet.Add(at);
-    }
-
-    private SourceRank RankOf(WorldView view, EntityId who) =>
-        _map.NumbersApart.Count == 0 ? SourceRank.Follows
-        : view.IsAway(who) && !view.KeepsBonds(who) ? SourceRank.Away
-        : view.TryGetGroup(who, out EntityId group) && view.GetLeader(group) == who ? SourceRank.Leads
-        : SourceRank.Follows;
-
     /// <summary>Whether a source that does not come along stands in a region that is never there together with another one.</summary>
     /// <param name="region">The one to be there.</param>
     /// <param name="travellers">Who leaves where they stand.</param>
@@ -1315,26 +1074,9 @@ public sealed class WorldRegions : IDisposable
     /// <param name="held">The region where they stand.</param>
     internal bool IsHeldApart(string region, IReadOnlyCollection<EntityId> travellers, out EntityId who, out string held)
     {
-        int number = RegionNumber(region);
-        foreach (EntityId source in _sources.Keys)
-        {
-            if (!travellers.Contains(source) && _world.View.Exists(source) && RankOf(_world.View, source) != SourceRank.Away && _follower.TryGet(source, out int own) && _map.AreApart(own, number))
-            {
-                (who, held) = (source, _map.GetRegionName(own));
-                return true;
-            }
-        }
-        who = default;
-        foreach (int own in _placeRegions.Values)
-        {
-            if (own >= 0 && _map.AreApart(own, number))
-            {
-                held = _map.GetRegionName(own);
-                return true;
-            }
-        }
-        held = "";
-        return false;
+        bool isHeld = _sources.IsHeldApart(RegionNumber(region), travellers, out who, out int own);
+        held = isHeld ? _map.GetRegionName(own) : "";
+        return isHeld;
     }
 
     internal bool HasRegionsApart => _map.NumbersApart.Count > 0;
@@ -1384,8 +1126,6 @@ public sealed class WorldRegions : IDisposable
         feet = default;
         return false;
     }
-
-    private void Forget(int source) => _regions.RemoveSource(source);
 
     private int RegionNumber(string region)
     {
@@ -1524,56 +1264,11 @@ public sealed class WorldRegions : IDisposable
     // is never behind, and only what differs. Fights are written where they change, since there can be many.
     private void Keep()
     {
-        KeepSources();
-        KeepFollowed();
+        _sources.KeepWho();
         KeepDepartures();
         KeepPlaced();
         KeepLoaded();
-        KeepPlaces();
-    }
-
-    private void KeepSources()
-    {
-        _flagged.Clear();
-        foreach (EntityId who in _sources.Keys)
-        {
-            _flagged.Add(who);
-        }
-        KeepFlag(_map.States.Source);
-    }
-
-    private void KeepFollowed()
-    {
-        _flagged.Clear();
-        foreach (EntityId who in _followed)
-        {
-            _flagged.Add(who);
-        }
-        KeepFlag(_map.States.Followed);
-    }
-
-    private void KeepFlag(FlagKind flag)
-    {
-        if (!_isKept)
-        {
-            return;
-        }
-        EntityStore store = _world.Store;
-        Fill(_kept, store.With(flag));
-        foreach (EntityId who in _kept)
-        {
-            if (!_flagged.Contains(who) || !_world.View.Exists(who))
-            {
-                store.Clear(who, flag);
-            }
-        }
-        foreach (EntityId who in _flagged)
-        {
-            if (_world.View.Exists(who) && !store.Has(who, flag))
-            {
-                store.Set(who, flag);
-            }
-        }
+        _sources.KeepPlaces();
     }
 
     private void KeepDepartures()
@@ -1622,27 +1317,6 @@ public sealed class WorldRegions : IDisposable
         }
     }
 
-    private void KeepPlaces()
-    {
-        if (!_isKept)
-        {
-            return;
-        }
-        _keptPlaceSources.Clear();
-        foreach ((string name, int source) in _placeSources)
-        {
-            _keptPlaceSources.Add((source, name));
-        }
-        _keptPlaceSources.Sort(static (one, other) => one.Source.CompareTo(other.Source));
-        _keptPlaces.Clear();
-        foreach ((int source, string name) in _keptPlaceSources)
-        {
-            int region = _placeRegions.GetValueOrDefault(source, -1);
-            _keptPlaces.Add(new SavedPlace(name, _places[source], region < 0 ? null : _map.GetRegionName(region)));
-        }
-        SetList(_world.Store, _world.Entity, _map.States.Places, CollectionsMarshal.AsSpan(_keptPlaces));
-    }
-
     // The regions that are loaded come before those still waiting to be brought, where a number would be in both.
     private void KeepLoaded()
     {
@@ -1688,30 +1362,13 @@ public sealed class WorldRegions : IDisposable
         }
     }
 
-    private static void Fill(List<EntityId> all, EntityStore.EntitiesWith entities)
-    {
-        all.Clear();
-        foreach (EntityId entity in entities)
-        {
-            all.Add(entity);
-        }
-    }
-
     // A save counts no region as loaded: the host brings again those of RegionsToBring, and each goes on waiting where it was.
     private void Restore(World world)
     {
         RegionStates states = _map.States;
         EntityStore store = world.Store;
         _sleepers.Restore();
-        foreach (EntityId who in store.With(states.Source))
-        {
-            AddSource(who);
-        }
-        foreach (EntityId who in store.With(states.Followed))
-        {
-            _followed.Add(who);
-        }
-        _follower.Restore();
+        _sources.Restore();
         foreach (EntityId who in store.With(states.Departure))
         {
             SavedDeparture saved = store.Get(who, states.Departure);
@@ -1720,17 +1377,6 @@ public sealed class WorldRegions : IDisposable
         _fights.Restore();
         _added.Restore();
         _placed.Restore(world, states);
-        foreach (ListEntry<SavedPlace> place in store.Entries(world.Entity, states.Places))
-        {
-            SetSource(place.Value.Name, place.Value.At);
-            if (place.Value.Region is { } region && _map.FindRegion(region) is >= 0 and int number)
-            {
-                _placeRegions[_placeSources[place.Value.Name]] = number;
-            }
-        }
-        List<EntityId> keepers = [];
-        world.View.FindRules<KeepsAwake>(keepers);
-        keepers.ForEach(AddKeeper);
         foreach (ListEntry<SavedRegion> region in store.Entries(world.Entity, states.Loaded))
         {
             int number = _map.FindRegion(region.Value.Name);
@@ -1756,7 +1402,7 @@ public sealed class WorldRegions : IDisposable
         }
         List<EntityId> members = [];
         view.FindMembers(left.Group, members);
-        if (HasSource(members) && view.TryGetName(left.Who, out DefinitionId name))
+        if (_sources.ContainsAny(members) && view.TryGetName(left.Who, out DefinitionId name))
         {
             _world.Warn($"'{name}' has left the party and still belongs to their level, so they will be back at their place there. Ask for RegionMap.FreeFromLevels as somebody joins.");
         }
