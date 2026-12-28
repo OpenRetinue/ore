@@ -145,7 +145,7 @@ internal sealed class ChainRule(Abilities abilities, ChainSetOffOperation setOff
         SetState(rule, new(1, default, new WeakId(chain.First), chain.Kept.From ?? chain.At, chain.At));
         if (rule.World.TryGetTarget(chain.First, out _))
         {
-            EffectOf(chain).TakeTurn(rule, chain, 1, chain.First, chain.Kept.From ?? chain.At);
+            PlannedOf(chain).TakeTurn(rule, chain, 1, chain.First, chain.Kept.From ?? chain.At);
         }
         GoOnAfterIt(rule);
     }
@@ -155,19 +155,19 @@ internal sealed class ChainRule(Abilities abilities, ChainSetOffOperation setOff
         WorldView world = rule.World;
         ChainUnderWay chain = Parameters(rule);
         ChainState state = State(rule);
-        PlannedEffect effect = EffectOf(chain);
+        PlannedChain planned = PlannedOf(chain);
         EntityId who = state.To.Target;
         bool isThere = world.Exists(who);
-        bool hasEffect = isThere && world.TryGetTarget(who, out _) && _abilities.Options.Life.IsDead(world, who) == effect.Effect.Chain!.Counts.Contains(AbilityPlan.Dead);
+        bool hasEffect = isThere && world.TryGetTarget(who, out _) && _abilities.Options.Life.IsDead(world, who) == planned.Definition.Counts.Contains(AbilityPlan.Dead);
         rule.Request(_arrived, new ChainArrives(isThere ? who : rule.Owner, new(chain.Kept.User, chain.Kept.Ability.Id, state.From.Target, who, state.Turn, hasEffect))).MayBeRefused();
         if (hasEffect)
         {
-            effect.TakeTurn(rule, chain, state.Turn, who, state.Left);
+            planned.TakeTurn(rule, chain, state.Turn, who, state.Left);
         }
         GoOnAfterIt(rule);
     }
 
-    private PlannedEffect EffectOf(ChainUnderWay chain) => _abilities.PlanOf(chain.Kept.Ability.Definition).GetEffect(chain.Effect, chain.IsOfHit);
+    private PlannedChain PlannedOf(ChainUnderWay chain) => _abilities.PlanOf(chain.Kept.Ability.Definition).GetEffect(chain.Effect, chain.IsOfHit).Chain!;
 
     // Once all that the turn did is done, so that nobody is next who has died of it.
     private void GoOnAfterIt(RuleContext rule) => rule.Request(_abilities.WaitForTurn, new EffectTurn(rule.World.Entity)).Then(this, static (rule, _, chain) =>
@@ -184,22 +184,22 @@ internal sealed class ChainRule(Abilities abilities, ChainSetOffOperation setOff
         ChainUnderWay chain = Parameters(rule);
         ChainState state = State(rule);
         EntityId user = chain.Kept.User;
-        PlannedEffect effect = EffectOf(chain);
+        PlannedChain planned = PlannedOf(chain);
         KeptChain numbers = chain.Kept.Chains![chain.Effect]!;
         using RentedList<WeakId> had = new();
         world.GetList(rule.Owner, _setOff.Had, had.List);
         had.List.Add(state.To);
-        Vector3 from = PlannedEffect.PointOf(world, state.To, state.At);
+        Vector3 from = PlannedChain.PointOf(world, state.To, state.At);
         if (state.Turn >= numbers.Most || !world.Exists(user) || _abilities.Options.Life.IsDead(world, user)
-            || !effect.TryFindNext(world, chain, state.Turn + 1, from, had.List, out EntityId next, out Vector3 at))
+            || !planned.TryFindNext(world, chain, state.Turn + 1, from, had.List, out EntityId next, out Vector3 at))
         {
             rule.Remove(rule.Owner);
             return;
         }
-        float seconds = effect.Effect.Chain!.Speed is { } speed ? Vector3.Distance(from, at) / speed : numbers.Seconds;
+        float seconds = planned.Definition.Speed is { } speed ? Vector3.Distance(from, at) / speed : numbers.Seconds;
         SetState(rule, new(state.Turn + 1, state.To, new WeakId(next), from, at));
         rule.Request(_setOff, new ChainSetsOff(
-            rule.Owner, new(user, chain.Kept.Ability.Id, state.To.Target, next, from, state.Turn + 1, seconds), effect.Effect.Chain!.Again ? [] : [.. had.List])).MayBeRefused();
+            rule.Owner, new(user, chain.Kept.Ability.Id, state.To.Target, next, from, state.Turn + 1, seconds), planned.Definition.Again ? [] : [.. had.List])).MayBeRefused();
         rule.StartTimer(ChainTimer.Arrive, seconds);
     }
 }

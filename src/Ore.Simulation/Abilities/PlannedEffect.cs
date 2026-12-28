@@ -56,7 +56,6 @@ internal sealed class PlannedEffect : IActionGiver
 
     // The chain or the delay around it, whose turns its numbers are kept for, or null.
     private readonly PlannedEffect? _around;
-    private readonly Formula[] _prefers;
     private (Amount What, Formula By)[]? _gives;
     private string[]? _whenRoles;
     private string[]? _roles;
@@ -71,13 +70,13 @@ internal sealed class PlannedEffect : IActionGiver
     {
         (_abilities, _ability, _effect, _isInArea, _around) = (abilities, ability, effect, isInArea, around);
         _index = before.Count;
-        _prefers = [.. (effect.Chain?.Prefers ?? effect.Shoot?.Prefers)?.Values ?? []];
         before.Add(this);
         Shooting = effect.Shoot is { } shoot ? new PlannedShooting(abilities, ability, shoot, _index) : null;
         Inner = effect.Chain is { } link
             ? [.. link.Do.Select(one => new PlannedEffect(abilities, ability, one, before, around: this))]
             : effect.Delayed is { } delayed ? [.. delayed.Do.Select(one => new PlannedEffect(abilities, ability, one, before, around: this))]
             : [.. effect.Area?.Do.Select(one => new PlannedEffect(abilities, ability, one, before, isInArea: true, around)) ?? effect.Shoot?.OnHit.Select(one => new PlannedEffect(abilities, ability, one, before)) ?? []];
+        Chain = effect.Chain is { } chain ? new PlannedChain(abilities, ability, chain, _index, this) : null;
         _action = IsOwn ? null : new PlannedAction(
             effect, abilities.Names, abilities.Commands, abilities.Options.Levels, everybody: null, isInArea ? CommandPlaces.PointAndMiddle : CommandPlaces.Point, (CombatRules.Source, AbilityPlan.User));
         OnlyCommandsHeld = _action?.Command?.Roles.Contains(AbilityPlan.Held) == true && NameReader(AbilityPlan.Held) is null;
@@ -98,6 +97,9 @@ internal sealed class PlannedEffect : IActionGiver
 
     /// <summary>Its shots, or null if it shoots nothing.</summary>
     public PlannedShooting? Shooting { get; }
+
+    /// <summary>Its chain, or null if it is none.</summary>
+    public PlannedChain? Chain { get; }
 
     /// <summary>Whether it is done in a call of its own, since it reads what an effect before it, or what others did about that, may have changed.</summary>
     public bool WaitsForItsTurn { get; private set; }
@@ -151,7 +153,9 @@ internal sealed class PlannedEffect : IActionGiver
 
     /// <summary>The roles that a chain reads of who can be next.</summary>
     public IEnumerable<string> RolesOfNext =>
-        [.. _effect.Chain?.When is { } when ? _abilities.RolesIn(when) : Enumerable.Empty<string>(), .. _prefers.SelectMany(_abilities.RolesIn)];
+        [.. _effect.Chain?.When is { } when ? _abilities.RolesIn(when) : Enumerable.Empty<string>(), .. Prefers.SelectMany(_abilities.RolesIn)];
+
+    private IReadOnlyList<Formula> Prefers => Chain?.Prefers ?? Shooting?.Prefers ?? [];
 
     private string[] WhenRoles => _whenRoles ??=
         [
@@ -195,7 +199,7 @@ internal sealed class PlannedEffect : IActionGiver
             ("count", _effect.Shoot?.Count), ("within", _effect.Shoot?.Within), ("most", _effect.Shoot?.Most), ("every", _effect.Shoot?.Every), ("limit", _effect.Shoot?.Limit),
             ("sideways", _effect.Shoot?.Strays?.Sideways), ("upward", _effect.Shoot?.Strays?.Upward), ("chance", _effect.Shoot?.Strays?.Chance),
             ("sphere", _effect.Area?.Sphere), ("length", _effect.Area?.Length), ("width", _effect.Area?.Width), ("height", _effect.Area?.Height),
-            ("most", _effect.Chain?.Most), ("within", _effect.Chain?.Within), ("seconds", _effect.Chain?.Seconds),
+            .. Chain?.Numbers ?? [],
             ("after", _effect.Delayed?.After), ("every", _effect.Delayed?.Every), ("times", _effect.Delayed?.Times), ("scatter", _effect.Delayed?.Scatter),
         ];
 
@@ -209,7 +213,7 @@ internal sealed class PlannedEffect : IActionGiver
                 return Tell(member, _abilities.Names.FindReader(condition, role));
             }
         }
-        IEnumerable<(string Name, Formula? Formula)> formulas = Members.Prepend(("chance", _effect.Chance)).Concat(_prefers.Select(static one => ("prefers", (Formula?)one)));
+        IEnumerable<(string Name, Formula? Formula)> formulas = Members.Prepend(("chance", _effect.Chance)).Concat(Prefers.Select(static one => ("prefers", (Formula?)one)));
         foreach ((string member, Formula? formula) in formulas)
         {
             if (formula is not null && _abilities.RolesIn(formula).Contains(role))
@@ -271,21 +275,10 @@ internal sealed class PlannedEffect : IActionGiver
                     : area.AtEdge is not (>= 0 and <= 1) ? "'atEdge' is a share from 0 to 1."
                     : area.Angle is not (> 0 and <= 360) ? "'angle' is above 0 and up to 360 degrees."
                     : area.Speed is null || (area.Speed > 0 && float.IsFinite(area.Speed.Value)) ? null : "'speed' is above 0."
-            : _effect.Chain is { } chain ? FindFault(chain)
+            : Chain is { } chain ? chain.FindFault(isNested: _isInArea || _around?.Chain is not null)
             : _effect.Delayed is { } delay ? FindFault(delay)
             : null;
     }
-
-    private string? FindFault(AbilityChain chain) =>
-        _isInArea || _around?.Effect.Chain is not null ? "A 'chain' is neither in an 'area' nor in another 'chain'."
-            : chain.Counts.FirstOrDefault(kind => !_abilities.IsKind(kind)) is { } unknown ? _abilities.NameKinds(unknown)
-            : chain.Do.Count == 0 ? "The chain does nothing."
-            : chain.Prefers is { Count: 0 } ? "'prefers' has no formula."
-            : Abilities.TryGetConstant(chain.Most, out float most) && !(most is >= 1 and <= AbilityChain.MostTurns) ? $"'most' is from 1 to {AbilityChain.MostTurns} turns."
-            : Abilities.TryGetConstant(chain.Within, out float within) && !(within >= 0 && float.IsFinite(within)) ? "'within' is not below 0."
-            : chain.Seconds is not null && chain.Speed is not null ? "A chain has 'seconds' or 'speed'."
-            : chain.Seconds is { } time && Abilities.TryGetConstant(time, out float seconds) && !(seconds >= 0 && float.IsFinite(seconds)) ? "'seconds' is not below 0."
-            : chain.Speed is null || (chain.Speed > 0 && float.IsFinite(chain.Speed.Value)) ? null : "'speed' is above 0.";
 
     private string? FindFault(AbilityDelay delay) =>
         _around is not null ? $"A 'delayed' is not in {(_around.Effect.Chain is not null ? "a 'chain'" : "another 'delayed'")}, also not in an 'area' there."
@@ -415,9 +408,9 @@ internal sealed class PlannedEffect : IActionGiver
         {
             Release(rule, circling, aim);
         }
-        else if (_effect.Chain is not null)
+        else if (Chain is { } chain)
         {
-            BeginChain(rule, aim, scope);
+            chain.Begin(rule, aim, scope);
         }
         else if (_effect.Delayed is not null)
         {
@@ -824,10 +817,10 @@ internal sealed class PlannedEffect : IActionGiver
             {
                 continue;
             }
-            if (effect._effect.Chain is { } link)
+            if (effect.Chain is { } chain)
             {
                 chains ??= new KeptChain?[effects.Count];
-                chains[index] = effect.KeepChain(link, plan, effects, scope, user, isReaction, from);
+                chains[index] = chain.Keep(plan, effects, scope, user, isReaction, from);
             }
             if (effect._effect.Delayed is { } delay)
             {
@@ -882,15 +875,6 @@ internal sealed class PlannedEffect : IActionGiver
         return new(by, _effect.Over?.Evaluate(scope) ?? 0);
     }
 
-    private KeptChain KeepChain(AbilityChain chain, AbilityPlan plan, IReadOnlyList<PlannedEffect> effects, FactScope scope, EntityId user, bool isReaction, Vector3 from)
-    {
-        WorldView world = scope.World;
-        int most = Math.Clamp((int)MathF.Round((float)_abilities.GetNumber(world, user, _ability, AbilityNumbers.Turns, chain.Most.Evaluate(scope))), 1, AbilityChain.MostTurns);
-        float seconds = chain.Seconds is { } time ? NotBelowZero(time.Evaluate(scope)) : AbilityChain.UsualSeconds;
-        AbilityShot[] turns = KeepTurns(most, plan, effects, scope, user, isReaction, from);
-        return new(most, NotBelowZero(chain.Within.Evaluate(scope)), seconds, turns);
-    }
-
     private KeptDelay KeepDelay(AbilityDelay delay, AbilityPlan plan, IReadOnlyList<PlannedEffect> effects, FactScope scope, EntityId user, bool isReaction, Vector3 from)
     {
         DelayTimes? times = HasNumberOfTarget || HasNumberOfPoint ? null : TimesOf(delay, scope);
@@ -910,7 +894,7 @@ internal sealed class PlannedEffect : IActionGiver
     private int MostTimes => _innerReadTurn ? AbilityDelay.MostTimesByTurn : AbilityDelay.MostTimes;
 
     // Once for all turns if nothing in them reads which it is.
-    private AbilityShot[] KeepTurns(int most, AbilityPlan plan, IReadOnlyList<PlannedEffect> effects, FactScope scope, EntityId user, bool isReaction, Vector3 from)
+    internal AbilityShot[] KeepTurns(int most, AbilityPlan plan, IReadOnlyList<PlannedEffect> effects, FactScope scope, EntityId user, bool isReaction, Vector3 from)
     {
         var turns = new AbilityShot[_innerReadTurn ? most : 1];
         ILentRole? lent = scope.Lent;
@@ -923,7 +907,7 @@ internal sealed class PlannedEffect : IActionGiver
         return turns;
     }
 
-    private static float NotBelowZero(float value) => value > 0 && float.IsFinite(value) ? value : 0;
+    internal static float NotBelowZero(float value) => value > 0 && float.IsFinite(value) ? value : 0;
 
     private KeptBlow KeepBlow(AbilityStrike strike, FactScope scope, bool isReaction)
     {
@@ -1060,28 +1044,15 @@ internal sealed class PlannedEffect : IActionGiver
 
     private bool IsOfHit => _abilities.PlanOf(_ability).Kept is var kept && _index < kept.Count && kept[_index] == this;
 
-    private AbilityShot KeepFor(in EffectAim aim, FactScope scope, Vector3 from, out bool isOfHit)
+    internal AbilityShot KeepFor(in EffectAim aim, FactScope scope, Vector3 from, out bool isOfHit)
     {
         AbilityPlan plan = _abilities.PlanOf(_ability);
         isOfHit = IsOfHit;
         return aim.Kept ?? (aim.Shot ?? Keep(plan, plan.All, scope, aim.User, aim.IsReaction, from)).Answering(aim.Harm);
     }
 
-    private static IReadOnlyList<RuleParameters> Carry(RuleContext rule, in EffectAim aim, Vector3 from) =>
+    internal static IReadOnlyList<RuleParameters> Carry(RuleContext rule, in EffectAim aim, Vector3 from) =>
         aim.Shot is null ? CombatRules.CarryBonuses(rule.World, aim.MadeBy ?? aim.User, from) : FindCarried(rule.World, rule.Owner, aim.User);
-
-    private void BeginChain(RuleContext rule, in EffectAim aim, FactScope scope)
-    {
-        if (!scope.Has(AbilityPlan.Target))
-        {
-            return;
-        }
-        aim.Item?.UseAll();
-        Vector3 from = aim.Shot?.From ?? MiddleOf(rule.World, aim.User);
-        AbilityShot kept = KeepFor(aim, scope, from, out bool isOfHit);
-        ChainUnderWay chain = new(kept, _index, isOfHit, aim.Target, AimOf(rule.World, aim.User, aim.Target), aim.Source);
-        rule.Create(new NewEntity { Rules = [chain, .. Carry(rule, aim, from)] }, Lasts.ByItself);
-    }
 
     private void BeginDelay(RuleContext rule, in EffectAim aim, FactScope scope, FactScope read)
     {
@@ -1167,103 +1138,6 @@ internal sealed class PlannedEffect : IActionGiver
         return steps;
     }
 
-    /// <summary>Does what a chain does at one turn.</summary>
-    /// <param name="rule">The rule of the chain.</param>
-    /// <param name="chain">The chain.</param>
-    /// <param name="turn">Which turn it is.</param>
-    /// <param name="who">Whose turn it is, who has a place.</param>
-    /// <param name="from">Where it came from.</param>
-    public void TakeTurn(RuleContext rule, ChainUnderWay chain, int turn, EntityId who, Vector3 from)
-    {
-        rule.World.TryGetAim(who, out TargetShape shape);
-        EffectAim aim = EffectAim.Of(chain.Kept, who, shape.GetStruckPoint(from)) with
-        {
-            From = from,
-            Aimed = shape.OnGround,
-            Shot = chain.Kept.Chains![_index]![turn].For(chain.Kept.User),
-            Source = chain.Source,
-            Turn = turn,
-        };
-        for (int index = 0; index < Inner.Count; index++)
-        {
-            Inner[index].DoInTurn(rule, aim);
-        }
-    }
-
-    /// <summary>Finds who has the next turn of a chain.</summary>
-    /// <param name="world">The world.</param>
-    /// <param name="chain">The chain, whose user is there.</param>
-    /// <param name="turn">Which turn that is.</param>
-    /// <param name="last">Where the last one is.</param>
-    /// <param name="had">Those who cannot have it.</param>
-    /// <param name="next">Who has it.</param>
-    /// <param name="at">Where it goes to.</param>
-    public bool TryFindNext(WorldView world, ChainUnderWay chain, int turn, Vector3 last, List<WeakId> had, out EntityId next, out Vector3 at)
-    {
-        AbilityChain link = _effect.Chain!;
-        EntityId user = chain.Kept.User;
-        Vector3 first = PointOf(world, new WeakId(chain.First), chain.At);
-        Vector3 near = link.NearestTo == ChainLink.First ? first : last;
-        using RentedList<EntityId> found = new();
-        world.FindTargets(link.From == ChainLink.First ? first : last, chain.Kept.Chains![_index]!.Within, found.List);
-        at = default;
-        BestTarget best = new();
-        foreach (EntityId who in found.List)
-        {
-            if (had.Contains(new WeakId(who)) || !world.TryGetAim(who, out TargetShape shape))
-            {
-                continue;
-            }
-            double score = 0;
-            if (_prefers.Length > 0)
-            {
-                if (!_abilities.Fits(world, user, who, link.Counts, chain.Kept.MadeBy))
-                {
-                    continue;
-                }
-                score = ScoreNext(world, chain, user, who, turn);
-            }
-            float distance = Vector3.DistanceSquared(near, shape.GetStruckPoint(near));
-            if (best.IsBeatenBy(who, distance, score) && (_prefers.Length > 0 || _abilities.Fits(world, user, who, link.Counts, chain.Kept.MadeBy)) && (!link.NeedsSight || world.IsClear(last, who, SolidFor.Shots)) && CanBeNext(world, chain, link, user, who, turn))
-            {
-                best.Set(who, distance, score);
-                at = shape.GetStruckPoint(last);
-            }
-        }
-        next = best.Who;
-        return next != default;
-    }
-
-    private bool CanBeNext(WorldView world, ChainUnderWay chain, AbilityChain link, EntityId user, EntityId who, int turn)
-    {
-        if (link.When is not { } when)
-        {
-            return true;
-        }
-        FactScope scope = RentScopeOfNext(world, chain, user, who, turn);
-        try
-        {
-            return when.Holds(scope);
-        }
-        finally
-        {
-            scope.Return();
-        }
-    }
-
-    private double ScoreNext(WorldView world, ChainUnderWay chain, EntityId user, EntityId who, int turn)
-    {
-        FactScope scope = RentScopeOfNext(world, chain, user, who, turn);
-        try
-        {
-            return Score(_prefers, scope);
-        }
-        finally
-        {
-            scope.Return();
-        }
-    }
-
     /// <summary>How good somebody is, who is the target of the scope.</summary>
     internal static double Score(Formula[] prefers, FactScope scope)
     {
@@ -1276,18 +1150,6 @@ internal sealed class PlannedEffect : IActionGiver
         }
         return score;
     }
-
-    private FactScope RentScopeOfNext(WorldView world, ChainUnderWay chain, EntityId user, EntityId who, int turn)
-    {
-        EntityId formulaUser = chain.Kept.FormulaUser;
-        FactScope scope = _abilities.RentScopeOf(world, world.Exists(formulaUser) ? formulaUser : user, who, _ability, chain.Kept.Maker);
-        (scope.Lent, scope.AlsoLent) = (ChainTurn.Of(turn), chain.Kept.Harm);
-        return scope;
-    }
-
-    /// <summary>Where the middle of somebody is, or where they were if they are gone.</summary>
-    public static Vector3 PointOf(WorldView world, WeakId who, Vector3 before) =>
-        world.TryResolve(who, out EntityId there) && world.TryGetAim(there, out TargetShape shape) ? shape.Middle : before;
 
     // A reaction is that of whoever shot it, so it does not go on with the shot of somebody else.
     internal static List<RuleParameters> FindCarried(WorldView world, EntityId shot, EntityId user)
@@ -1417,7 +1279,7 @@ internal sealed class PlannedEffect : IActionGiver
     public static bool TryGetAim(WorldView world, EntityId user, EntityId who, out TargetShape target) =>
         who == user ? world.TryGetTarget(who, out target) : world.TryGetAim(who, out target);
 
-    private static Vector3 AimOf(WorldView world, EntityId user, EntityId who) =>
+    internal static Vector3 AimOf(WorldView world, EntityId user, EntityId who) =>
         TryGetAim(world, user, who, out TargetShape target) ? target.Middle : world.GetPlace(who).Position;
 
     public static Vector3 MiddleOf(WorldView world, EntityId who) =>

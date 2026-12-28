@@ -48,6 +48,9 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
 
     public DefinitionReference<EntityDefinition> What => _shoot.What;
 
+    /// <summary>The formulas by which the best is aimed at.</summary>
+    public IReadOnlyList<Formula> Prefers => _prefers;
+
     /// <summary>The radius of what flies.</summary>
     public float Radius => _shoot.What.Definition.Projectile!.Radius;
 
