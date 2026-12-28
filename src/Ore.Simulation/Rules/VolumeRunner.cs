@@ -5,7 +5,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Runtime.ExceptionServices;
-using Ore.Navigation;
 using Ore.Physics;
 using Ore.Physics.Shapes;
 using Ore.Simulation.Actors;
@@ -17,41 +16,27 @@ namespace Ore.Simulation.Rules;
 
 /// <summary>Keeps who is inside which volume. What takes somebody or a volume away ends that at once, and all else is compared once in
 /// each step.</summary>
-internal sealed class VolumeRunner(RuleRunner runner, RuleSchema schema) : IBodyMechanism
+internal sealed class VolumeRunner : IBodyMechanism
 {
-    private readonly RuleRunner _runner = runner;
-    private readonly RuleSchema _schema = schema;
-
-    private const uint VolumeLayers = (1u << GroundRunner.VolumeLayer) | (1u << GroundRunner.LifelessVolumeLayer);
-
-    // In metres. Whether a point is in a shape is only as exact as its numbers.
-    private const float BesideWay = 0.01f;
+    private readonly RuleRunner _runner;
+    private readonly RuleSchema _schema;
 
     // The other way round from what is saved.
     private readonly Dictionary<EntityId, HashSet<EntityId>> _inside = [];
     private readonly Stack<HashSet<EntityId>> _freeInside = new();
 
-    private readonly List<Crossing> _crossings = [];
+    private readonly VolumeCrossings _crossings;
 
     // Bodies that came to stand somewhere else and may have to leave volumes for it.
     private readonly List<EntityId> _putDown = [];
 
-    // Those of them that did so after the bodies moved in this step, so nothing that moved has passed them.
-    private readonly HashSet<EntityId> _arrived = [];
     internal bool HoldsLeaving { get; set; }
-
-    // How the volumes have moved that did so since the bodies were last compared with them.
-    private readonly Dictionary<EntityId, PlatformRunner.Shift> _movedVolumes = [];
 
     internal bool IsLoading { get; set; }
 
-    // The volumes that came or were turned on after that, and those whose shape has changed since the crossings were found.
-    private readonly HashSet<EntityId> _arrivedVolumes = [];
+    // The volumes whose shape has changed since the crossings were found.
     private readonly HashSet<EntityId> _reshaped = [];
 
-    // The volumes and the sleepers that are where they were not when the others were last compared.
-    private readonly HashSet<EntityId> _newVolumes = [];
-    private readonly HashSet<EntityId> _newSleepers = [];
     private readonly List<EntityId> _sleepingVolumes = [];
     private readonly List<EntityId> _turnedOnAsleep = [];
     private readonly HashSet<EntityId> _turnedOnAwake = [];
@@ -64,8 +49,17 @@ internal sealed class VolumeRunner(RuleRunner runner, RuleSchema schema) : IBody
 
     // Those who have left and of whom nobody was told yet.
     private readonly List<LeftVolume> _left = [];
-    private readonly HashSet<EntityId> _compared = [];
     private readonly List<(float Distance, EntityId Volume)> _nearVolumes = [];
+
+    public VolumeRunner(RuleRunner runner, RuleSchema schema)
+    {
+        _runner = runner;
+        _schema = schema;
+        _crossings = new(runner, schema, this);
+    }
+
+    /// <summary>Who is inside each volume that is not empty.</summary>
+    internal Dictionary<EntityId, HashSet<EntityId>> Inside => _inside;
 
     internal bool HasLeft => _left.Count > 0;
 
@@ -378,7 +372,7 @@ internal sealed class VolumeRunner(RuleRunner runner, RuleSchema schema) : IBody
         }
         else if (_runner.IsAway(actor))
         {
-            _newSleepers.Add(actor);
+            _crossings.NoteNewSleeper(actor);
         }
         List<EntityId> volumes = _runner.RentList();
         ListVolumesOf(actor, volumes);
@@ -520,10 +514,10 @@ internal sealed class VolumeRunner(RuleRunner runner, RuleSchema schema) : IBody
     /// <summary>Notes a volume that was not there before, or was off or away.</summary>
     public void NoteNewVolume(EntityId volume)
     {
-        _newVolumes.Add(volume);
+        _crossings.NoteNewVolume(volume);
         if (_runner.BodiesHaveMoved && _runner.Store.Has(volume, _schema.Volume))
         {
-            _arrivedVolumes.Add(volume);
+            _crossings.NoteArrivedVolume(volume);
         }
         if (_runner.Store.Has(volume, _schema.Volume))
         {
@@ -537,19 +531,17 @@ internal sealed class VolumeRunner(RuleRunner runner, RuleSchema schema) : IBody
         VolumeState before = _runner.Store.Get(volume, _schema.Volume);
         VolumeShape shape = turn == 0 ? before.Shape : PlatformRunner.Turned(before.Shape, before.Shape.Facing + turn);
         _runner.Store.Set(volume, _schema.Volume, new(shape, position, before.IsOnGround));
-        _movedVolumes[volume] = _movedVolumes.TryGetValue(volume, out PlatformRunner.Shift moved)
-            ? new(moved.From, position, moved.Turn + turn)
-            : new(before.Position, position, turn);
+        _crossings.NoteMoved(volume, before.Position, position, turn);
         _runner.OnGround.UpdateIndex(volume);
     }
 
     /// <summary>Lets those who sleep where a volume has come to be enter it.</summary>
-    public void NoteAtRest(EntityId volume) => _newVolumes.Add(volume);
+    public void NoteAtRest(EntityId volume) => _crossings.NoteNewVolume(volume);
 
     public void NoteReshaped(EntityId volume)
     {
-        _newVolumes.Add(volume);
-        if (_crossings.Count > 0)
+        _crossings.NoteNewVolume(volume);
+        if (_crossings.HasAny)
         {
             _reshaped.Add(volume);
         }
@@ -564,11 +556,11 @@ internal sealed class VolumeRunner(RuleRunner runner, RuleSchema schema) : IBody
         }
         if (_runner.IsAway(body))
         {
-            _newSleepers.Add(body);
+            _crossings.NoteNewSleeper(body);
         }
         if (_runner.BodiesHaveMoved)
         {
-            _arrived.Add(body);
+            _crossings.NoteArrived(body);
         }
         _runner.Platforms.NotePut(body);
         _putDown.Add(body);
@@ -693,7 +685,7 @@ internal sealed class VolumeRunner(RuleRunner runner, RuleSchema schema) : IBody
         _runner.TellWatchersInRoles(who, happened, until);
     }
 
-    private bool IsCounted(EntityId who, EntityId volume)
+    internal bool IsCounted(EntityId who, EntityId volume)
     {
         if (_runner.Store.Get(volume, _schema.Volume).IsOnGround && (_runner.OnGround.GetHoverHeight(who) > 0 || _runner.TryFindAloft(who, out _)))
         {
@@ -743,7 +735,7 @@ internal sealed class VolumeRunner(RuleRunner runner, RuleSchema schema) : IBody
         }
         else if (_runner.Store.Has(entity, _schema.StaysInVolumes))
         {
-            _newSleepers.Add(entity);
+            _crossings.NoteNewSleeper(entity);
             if (_runner.Store.Has(entity, _schema.Volume))
             {
                 _sleepingVolumes.Add(entity);
@@ -774,36 +766,16 @@ internal sealed class VolumeRunner(RuleRunner runner, RuleSchema schema) : IBody
         // Which of them were still to be compared is not saved.
         foreach (EntityId volume in _runner.Store.With(_schema.Volume))
         {
-            _newVolumes.Add(volume);
+            _crossings.NoteNewVolume(volume);
         }
     }
 
-    // Compares everybody with every volume near them. Which of them may have changed costs more to know than to look.
     private void CompareVolumes()
     {
-        // Whoever are fewer look for the others.
-        if (_runner.Store.With(_schema.Volume).Count < _runner.Store.With(_schema.Place).Count)
-        {
-            FindCrossingsOf(_schema.Volume);
-        }
-        else
-        {
-            // They move with their carriers, so they are in no index.
-            FindCrossingsOf(_schema.CarriedBy);
-            FindCrossingsOfMoved();
-            FindCrossingsOfThoseInside();
-            FindCrossingsOfBodies();
-        }
-        FindCrossingsOfSleepers();
-        _runner.MovedFrom.Clear();
-        _movedVolumes.Clear();
-        _arrived.Clear();
-        _arrivedVolumes.Clear();
-        _runner.BodiesHaveMoved = false;
-        _crossings.Sort(Crossing.Compare);
+        List<VolumeCrossings.Crossing> crossings = _crossings.Find();
         try
         {
-            foreach (Crossing crossing in _crossings)
+            foreach (VolumeCrossings.Crossing crossing in crossings)
             {
                 Land(crossing);
                 _runner.LandAll();
@@ -819,23 +791,17 @@ internal sealed class VolumeRunner(RuleRunner runner, RuleSchema schema) : IBody
 
     private void Interrupt(EntityId entity)
     {
-        if (_crossings.Count > 0)
+        if (_crossings.HasAny)
         {
             _interrupted.Add(entity);
         }
     }
 
-    private bool TryGetWorking(EntityId volume, out Volume state)
+    internal bool TryGetWorking(EntityId volume, out Volume state)
     {
         state = VolumeOf(volume);
         return _runner.Exists(volume) && !_runner.IsAway(volume) && !state.IsOff;
     }
-
-    // How it has moved in this step.
-    private PlatformRunner.Shift GetShift(EntityId volume, in Volume state) =>
-        _arrivedVolumes.Contains(volume) ? default
-            : _movedVolumes.TryGetValue(volume, out PlatformRunner.Shift shift) ? shift
-            : _runner.MovedFrom.TryGetValue(state.Carrier, out Vector3 from) ? new(from, state.Position, Turn: 0) : default;
 
     /// <summary>Finds a volume that is on, and how far its middle has moved in this step.</summary>
     internal bool TryGetWorking(EntityId volume, out Volume state, out Vector3 moved)
@@ -845,174 +811,13 @@ internal sealed class VolumeRunner(RuleRunner runner, RuleSchema schema) : IBody
         {
             return false;
         }
-        PlatformRunner.Shift shift = GetShift(volume, state);
+        PlatformRunner.Shift shift = _crossings.GetShift(volume, state);
         moved = shift.To - shift.From;
         return true;
     }
 
-    private void FindCrossingsOf(StateKind volumes)
-    {
-        float farthest = -1;
-        foreach (EntityId volume in _runner.Store.With(volumes))
-        {
-            if (TryGetWorking(volume, out Volume state))
-            {
-                farthest = farthest < 0 ? _runner.GetFarthestMove() : farthest;
-                FindCrossings(volume, state, farthest);
-            }
-        }
-    }
-
-    private void FindCrossingsOfMoved()
-    {
-        float farthest = -1;
-        foreach ((EntityId volume, _) in _movedVolumes)
-        {
-            if (_runner.Exists(volume) && TryGetWorking(volume, out Volume state))
-            {
-                farthest = farthest < 0 ? _runner.GetFarthestMove() : farthest;
-                FindCrossings(volume, state, farthest);
-            }
-        }
-    }
-
-    // The volume may have become smaller, so that they are not found near it.
-    private void FindCrossingsOfThoseInside()
-    {
-        foreach ((EntityId volume, HashSet<EntityId> inside) in _inside)
-        {
-            if (TryGetWorking(volume, out Volume state) && state.Carrier == default && !_movedVolumes.ContainsKey(volume))
-            {
-                foreach (EntityId who in inside)
-                {
-                    FindCrossings(who, volume, state, moved: default, isNew: _arrivedVolumes.Contains(volume));
-                }
-            }
-        }
-    }
-
-    private void FindCrossingsOfBodies()
-    {
-        BroadPhase index = _runner.OnGround.Bodies;
-        foreach (EntityId who in _runner.Store.With(_schema.Place))
-        {
-            if (!_runner.Exists(who) || _runner.IsAway(who))
-            {
-                continue;
-            }
-            Vector3 end = _runner.Store.Get(who, _schema.Place).Position;
-            Vector3 start = _runner.MovedFrom.GetValueOrDefault(who, end);
-            BoundingBox way = new(Vector3.Min(start, end) - new Vector3(BesideWay), Vector3.Max(start, end) + new Vector3(BesideWay));
-            foreach (BroadPhaseHit near in index.SweepBox(way, Vector3.Zero, VolumeLayers, BroadPhaseOrder.None).Timed(_runner.OnGround.Queries.FindCrossings))
-            {
-                EntityId volume = new(near.Key);
-                if (!IsInside(who, volume) && !_movedVolumes.ContainsKey(volume) && TryGetWorking(volume, out Volume state))
-                {
-                    FindCrossings(who, volume, state, moved: default, isNew: _arrivedVolumes.Contains(volume));
-                }
-            }
-        }
-    }
-
-    // Nothing moves a sleeper, so they are compared only once with each volume that comes to be where they sleep. One that somebody carries passes them by.
-    private void FindCrossingsOfSleepers()
-    {
-        BroadPhase index = _runner.OnGround.Bodies;
-        foreach (EntityId volume in _newVolumes)
-        {
-            if (_runner.Store.Has(volume, _schema.Volume) && TryGetWorking(volume, out Volume state) && state.Carrier == default)
-            {
-                foreach (BroadPhaseHit near in index.SweepBox(state.Shape.GetBounds(state.Position), Vector3.Zero, 1u << GroundRunner.SleeperLayer, BroadPhaseOrder.None).Timed(_runner.OnGround.Queries.FindCrossings))
-                {
-                    FindCrossings(new(near.Key), volume, state, moved: default, isNew: true);
-                }
-            }
-        }
-        _newVolumes.Clear();
-        foreach (EntityId who in _newSleepers)
-        {
-            if (_runner.Store.Has(who, _schema.StaysInVolumes) && _runner.Store.TryGet(who, _schema.Place, out NavigationPlace place))
-            {
-                foreach (BroadPhaseHit near in index.SweepBox(new(place.Position - new Vector3(BesideWay), place.Position + new Vector3(BesideWay)), Vector3.Zero, VolumeLayers, BroadPhaseOrder.None).Timed(_runner.OnGround.Queries.FindCrossings))
-                {
-                    EntityId volume = new(near.Key);
-                    if (TryGetWorking(volume, out Volume state))
-                    {
-                        FindCrossings(who, volume, state, moved: default, isNew: true);
-                    }
-                }
-            }
-        }
-        _newSleepers.Clear();
-    }
-
-    private void FindCrossings(EntityId volume, in Volume state, float farthest)
-    {
-        _compared.Clear();
-        // Nothing has passed one that was not there yet.
-        bool isNew = _arrivedVolumes.Contains(volume);
-        PlatformRunner.Shift moved = GetShift(volume, state);
-        farthest += Vector3.Distance(moved.From, moved.To) + (Math.Abs(moved.Turn) * state.Shape.Size.Length());
-        // The index has the bodies where they are now.
-        BoundingBox bounds = state.Shape.GetBounds(state.Position);
-        BoundingBox reach = new(bounds.Min - new Vector3(farthest), bounds.Max + new Vector3(farthest));
-        foreach (BroadPhaseHit near in _runner.OnGround.Bodies.SweepBox(reach, Vector3.Zero, 1u << GroundRunner.BodyLayer, BroadPhaseOrder.None).Timed(_runner.OnGround.Queries.FindCrossings))
-        {
-            EntityId who = new(near.Key);
-            _compared.Add(who);
-            FindCrossings(who, volume, state, moved, isNew);
-        }
-        if (_inside.TryGetValue(volume, out HashSet<EntityId>? inside))
-        {
-            // The volume may have become smaller.
-            foreach (EntityId who in inside)
-            {
-                if (!_compared.Contains(who))
-                {
-                    FindCrossings(who, volume, state, moved, isNew);
-                }
-            }
-        }
-    }
-
-    private void FindCrossings(EntityId who, EntityId volume, in Volume state, in PlatformRunner.Shift moved, bool isNew)
-    {
-        Vector3 end = _runner.Store.Get(who, _schema.Place).Position;
-        Vector3 start = isNew ? end : _runner.MovedFrom.GetValueOrDefault(who, end);
-        float length = Vector3.Distance(start, end);
-        // Its way as seen from the volume.
-        start = who == state.Carrier ? end : _arrived.Contains(who) ? start : moved.Apply(start);
-        bool wasInside = IsInside(who, volume);
-        bool isInside = state.Shape.Contains(state.Position, end);
-        SweepHit hit = default;
-        bool touches = start != end && state.Shape.SweepPoint(state.Position, start, end - start, out hit);
-        if (!wasInside && !isInside && !touches)
-        {
-            return;
-        }
-        if (!IsCounted(who, volume))
-        {
-            if (wasInside)
-            {
-                _crossings.Add(new(who, volume, 0, 0, LeftVolumeReason.NotCounted));
-            }
-            return;
-        }
-        bool passes = hit.ExitFraction > hit.EnterFraction;
-        if (!wasInside && (isInside || passes))
-        {
-            float part = touches ? hit.EnterFraction : start != end ? 1 : 0;
-            _crossings.Add(new(who, volume, part * length, part, null));
-        }
-        if (!isInside && (wasInside || passes))
-        {
-            float part = touches ? hit.ExitFraction : 0;
-            _crossings.Add(new(who, volume, part * length, part, LeftVolumeReason.Outside));
-        }
-    }
-
     // What came before in this step may have changed everything.
-    private void Land(in Crossing crossing)
+    private void Land(in VolumeCrossings.Crossing crossing)
     {
         (EntityId who, EntityId volume, _, _, LeftVolumeReason? reason) = crossing;
         bool isEntering = reason is null;
@@ -1034,22 +839,5 @@ internal sealed class VolumeRunner(RuleRunner runner, RuleSchema schema) : IBody
             Enter(who, volume);
             TellEntered(who, volume);
         }
-    }
-
-    /// <param name="Who">The body.</param>
-    /// <param name="Volume">The volume.</param>
-    /// <param name="Distance">How far along its way, in metres. For somebody who stands it is 0, and a volume passes them.</param>
-    /// <param name="Part">After which part of the step.</param>
-    /// <param name="Reason">Why it leaves, or null if it enters.</param>
-    private readonly record struct Crossing(EntityId Who, EntityId Volume, float Distance, float Part, LeftVolumeReason? Reason)
-    {
-        public static readonly Comparison<Crossing> Compare = (left, right) =>
-        {
-            int order = left.Distance.CompareTo(right.Distance);
-            order = order != 0 ? order : left.Who.Serial.CompareTo(right.Who.Serial);
-            order = order != 0 ? order : left.Part.CompareTo(right.Part);
-            order = order != 0 ? order : (left.Reason is null).CompareTo(right.Reason is null);
-            return order != 0 ? order : left.Volume.Serial.CompareTo(right.Volume.Serial);
-        };
     }
 }
