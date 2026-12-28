@@ -39,9 +39,6 @@ namespace Ore.Simulation.Regions;
 /// lay there.</remarks>
 public sealed class WorldRegions : IDisposable
 {
-    // How many of those that the game adds are checked in a step, which takes less than 1 ms.
-    private const int MostAddedInAStep = 250;
-
     private readonly RegionMap _map;
     private readonly RegionOptions _options;
     private readonly AreaInterest _regions;
@@ -99,14 +96,10 @@ public sealed class WorldRegions : IDisposable
     private readonly Dictionary<int, double?> _toBring = [];
     private readonly ISpatialIndex _pieces;
     private readonly PlacedThings _placed;
+    private readonly AddedThings _added;
     private readonly RegionFollower _follower;
     private readonly HashSet<EntityId> _followed = [];
     private readonly Dictionary<int, int> _placeRegions = [];
-    private readonly List<string> _asked = [];
-    private readonly HashSet<string> _answered = [];
-    // What the game has answered and is not all added yet, and how many of it are. The region may be gone by now.
-    private (int Region, PlacedThing[] Things, bool IsAgain)? _adding;
-    private int _added;
     private bool _isDisposed;
     private bool _isKept;
     private readonly long _tickAtStart;
@@ -146,6 +139,7 @@ public sealed class WorldRegions : IDisposable
             (view, who) => Ask(options.Lasts, "Whether somebody lasts", who, view.TryGetName(who, out _)) && !Spawners.IsOfSpawner(view, who) && !Abilities.Abilities.IsMade(view, who)
                 && !view.IsTransient(who),
             world.ReportFailure);
+        _added = new AddedThings(world, map, _placed, options.AddedThings);
         _follower = new RegionFollower(world, map, _pieces);
         if (!(options.ChangeBeyondMeters >= 0 && float.IsFinite(options.ChangeBeyondMeters)))
         {
@@ -433,64 +427,8 @@ public sealed class WorldRegions : IDisposable
             _regions.MarkLoaded(number, now);
             _placed.BeginToMake(_world.View, number);
         }
-        if (_options.AddedThings is not null && !_answered.Contains(_map.GetRegionName(number)) && !_placed.ToAsk.Contains(number))
-        {
-            _placed.AskFor(number);
-        }
+        _added.NoteLoaded(number);
         KeepLoaded();
-    }
-
-    // Once for each region.
-    [IgnoreAllocation]
-    private bool TryAskForAdded(int number)
-    {
-        string region = _map.GetRegionName(number);
-        PlacedThing[] things;
-        try
-        {
-            things = [.. _options.AddedThings!(_world.View, region)];
-        }
-        catch (Exception error)
-        {
-            _world.ReportFailure($"What the game adds to the region '{region}'", default, error);
-            return false;
-        }
-        bool isAgain = _asked.Contains(region);
-        if (!isAgain)
-        {
-            // Before any of them is added, since a save can come before the last one is.
-            _asked.Add(region);
-            SetList(_world.Store, _world.Entity, _map.States.Asked, [.. _asked.Select(static name => new SavedAsked(name))]);
-        }
-        _adding = (number, things, isAgain);
-        _added = 0;
-        return true;
-    }
-
-    // Adds so many of what the game has answered, and returns how many that were.
-    [IgnoreAllocation]
-    private int AddSome(int most)
-    {
-        (int number, PlacedThing[] things, bool isAgain) = _adding!.Value;
-        int first = _added;
-        for (; _added < things.Length && _added - first < most; _added++)
-        {
-            PlacedThing thing = things[_added];
-            if (_placed.FindFaultOfAdded(_world.View, thing, number, isAgain) is { } fault)
-            {
-                _world.ReportFailure($"'{thing.Id}', which the game adds to the region '{_map.GetRegionName(number)}',", default, new ArgumentException(fault));
-                continue;
-            }
-            _placed.Add(_world.View, thing, number);
-        }
-        int count = _added - first;
-        if (_added == things.Length)
-        {
-            _answered.Add(_map.GetRegionName(number));
-            _placed.ToAsk.Remove(number);
-            _adding = null;
-        }
-        return count;
     }
 
     /// <summary>How much is made in a step at most. It begins as <see cref="RegionOptions.MostMadeInAStep"/>, and is not saved. Behind a loading screen, where nobody
@@ -782,14 +720,9 @@ public sealed class WorldRegions : IDisposable
         _madeAsleep.Clear();
         _placed.ForgetMissing();
         // Only after a step, so that the game can read what it has set in a new world before.
-        for (int left = Math.Max(MostAddedInAStep, MostMadeInAStep); left > 0 && world.Tick != _tickAtStart && (_adding is not null || _placed.ToAsk.Count > 0);)
+        if (world.Tick != _tickAtStart)
         {
-            if (_adding is null && !TryAskForAdded(_placed.ToAsk[0]))
-            {
-                _placed.ToAsk.RemoveAt(0);
-                continue;
-            }
-            left -= AddSome(left);
+            _added.GoOn(MostMadeInAStep);
         }
         _toDraw.Clear();
         _placed.LetRespawn(_feet, _options.KeptAwake, _toDraw);
@@ -1002,7 +935,7 @@ public sealed class WorldRegions : IDisposable
         List<EntityId> things = [];
         view.FindPlaced(things, alsoAway: true);
         things.RemoveAll(thing => apart.Contains(thing) || IsCarried(view, thing));
-        return _placed.TakeAll(view, things, apart, Now(_world), IsDead, DoAmountsLast, resets) with { Asked = [.. _asked] };
+        return _placed.TakeAll(view, things, apart, Now(_world), IsDead, DoAmountsLast, resets) with { Asked = [.. _added.Asked] };
     }
 
     /// <summary>Those of the regions of a world, or null if it has none.</summary>
@@ -1785,18 +1718,7 @@ public sealed class WorldRegions : IDisposable
             _departures.Restore(new Departure(who, saved.At, saved.Reason));
         }
         _fights.Restore();
-        // All of them, also those that are not loaded, since something of theirs may lie in another one.
-        foreach (ListEntry<SavedAsked> asked in store.Entries(world.Entity, states.Asked))
-        {
-            _asked.Add(asked.Value.Region);
-        }
-        foreach (int number in _asked.Select(_map.FindRegion).Where(number => number >= 0 && _options.AddedThings is not null))
-        {
-            if (TryAskForAdded(number))
-            {
-                AddSome(int.MaxValue);
-            }
-        }
+        _added.Restore();
         _placed.Restore(world, states);
         foreach (ListEntry<SavedPlace> place in store.Entries(world.Entity, states.Places))
         {
