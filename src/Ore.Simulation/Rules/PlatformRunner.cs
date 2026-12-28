@@ -235,7 +235,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         if (_runner.Store.TryGetTarget(rider, _schema.RidesOn, out EntityId platform))
         {
             var deck = PlatformFrame.Of(_runner.Volumes.VolumeOf(platform));
-            _runner.OnGround.LetWalkLeave(rider, deck);
+            _runner.OnGround.LetGoalsLeave(rider, deck);
             AskToTell(rider, new(platform, deck, IsOver: true, hasArrived));
         }
         _runner.Store.Clear(rider, _schema.RidesOn);
@@ -294,7 +294,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         MarkPlace(entity);
         if (IsOnDeck(entity))
         {
-            _runner.OnGround.TakeWalkAlong(entity);
+            _runner.OnGround.TakeGoalsAlong(entity);
         }
         AskToTell(entity, new(platform, PlatformFrame.Of(_runner.Volumes.VolumeOf(platform)), IsOver: false, HasArrived: false));
     }

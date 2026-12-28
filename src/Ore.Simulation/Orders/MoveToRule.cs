@@ -54,9 +54,10 @@ internal sealed class MoveToRule(StackId line, ConditionKind moves)
     {
         MoveTo order = Parameters(rule);
         Vector3 at = rule.World.GetPlace(rule.Owner).Position;
-        for (int index = 0; index < order.Walk.Goals.Count; index++)
+        bool hasMoved = rule.World.TryGetMovedGoal(rule.Id, out NavigationPlace moved);
+        for (int index = 0; index < (hasMoved ? 1 : order.Walk.Goals.Count); index++)
         {
-            Vector3 way = order.Walk.Goals[index].Position - at;
+            Vector3 way = (hasMoved ? moved : order.Walk.Goals[index]).Position - at;
             if (GroundRunner.LengthAlongGround(way) <= order.NearEnough && Math.Abs(way.Y) <= MostHeight)
             {
                 return true;

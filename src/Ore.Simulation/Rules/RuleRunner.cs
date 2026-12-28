@@ -1566,6 +1566,10 @@ internal sealed partial class RuleRunner
         bool countsOn = reasons == SleepReasons.NotStrongest && declaration.DurationCountsWhileAsleep(parameters);
         SetTimeLeft(use, declaration.GetDuration(parameters), countsOn);
         Register(use);
+        if (attach.Asker != default)
+        {
+            OnGround.TakeGoalOfOrder(use, attach.Asker);
+        }
         if (Platforms.IsOnDeck(attach.Owner))
         {
             OnGround.TakeGoalAlong(attach.Owner, use);

@@ -281,6 +281,61 @@ public sealed class DeckGroundTests
     }
 
     [TestMethod]
+    [DataRow(1.5f, true, DisplayName = "Its turn comes on the way, loaded after each step")]
+    [DataRow(0.7f, false, DisplayName = "Its turn comes after the arrival")]
+    public void AnOrderThatWaitsForItsTurnGoesAlongWithTheDeck(float speed, bool isLoaded)
+    {
+        EntityId rider = CreateOn(_first, new(2, 0, 2));
+        _world.Step();
+        EntityId order = Walk(rider, _first, new(2, 0, -2), speed);
+        EntityId next = AddStep(rider, new MoveTo(new Walk([new(new(-20, 0, 0)), new(At(_first, new(-2, 0, -2)))], 3)));
+
+        while (_step < RideSteps)
+        {
+            Ride(isLoaded);
+            Vector3 leadsTo = _world.Exists(next) ? _world.View.PreviewStep(next)!.Value.Walk!.Goals[^1].Position : At(_first, new(-2, 0, -2));
+            Assert.AreEqual(0, Vector3.Distance(At(_first, new(-2, 0, -2)), leadsTo), 1e-3f);
+        }
+        Assert.AreEqual(speed < 1, _world.Exists(order));
+        Step(3 * TicksPerSecond);
+
+        Assert.IsFalse(_world.Exists(next));
+        AssertNear(new(-2, 0, -2), rider, _first);
+    }
+
+    [TestMethod]
+    public void AnOrderGoesOnToItsPlaceOnTheDeckAfterAThrow()
+    {
+        EntityId rider = CreateOn(_first, new(2, 0, 2));
+        _world.Step();
+        EntityId order = Walk(rider, _first, new(2, 0, -2));
+        Step(10, rides: true);
+        _world.Attach(rider, new Fling(direction: 0, distance: 0.5f, seconds: 0.5f));
+
+        Step(2 * TicksPerSecond, rides: true);
+
+        Assert.IsFalse(_world.Exists(order));
+        AssertNear(new(2, 0, -2), rider, _first);
+    }
+
+    [TestMethod]
+    public void AnOrderThatEndsBesideItsPlaceOnTheDeckHasArrivedIfThatIsNearEnough()
+    {
+        Vector3 taken = new(-2, 0, 2);
+        CreateOn(_first, taken);
+        EntityId rider = CreateOn(_first, new(2, 0, 2));
+        _world.Step();
+        EntityId order = _world.Attach(rider, new MoveTo(new Walk(new NavigationPlace(At(_first, taken)), 3)) { NearEnough = 1.2f });
+        // A step that fails takes those after it along.
+        AddStep(rider, new MoveTo(new Walk(new NavigationPlace(At(_first, new(2, 0, -2))), 3)));
+
+        Step(RideSteps - 1, rides: true);
+
+        Assert.IsFalse(_world.Exists(order));
+        AssertNear(new(2, 0, -2), rider, _first);
+    }
+
+    [TestMethod]
     [DataRow(2.9f, 0.5f)]
     [DataRow(-0.5f, -2.8f)]
     public void WhoeverStandsBesideTheGroundOfTheDeckStaysThereUntilTheyWalk(float x, float z)
@@ -310,6 +365,13 @@ public sealed class DeckGroundTests
         EntityId order = _world.Attach(rider, new MoveTo(new Walk(new NavigationPlace(At(platform, offset)), speed)));
         _world.Land();
         return order;
+    }
+
+    private EntityId AddStep(EntityId rider, MoveTo order)
+    {
+        EntityId step = _world.Attach(new Attach(rider, order) { Placing = Placing.AsStep });
+        _world.Land();
+        return step;
     }
 
     private void Send(EntityId rider, EntityId walk, Vector3 goal) =>

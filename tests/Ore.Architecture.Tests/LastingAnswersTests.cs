@@ -75,6 +75,7 @@ public sealed partial class LastingAnswersTests
         "ore:lost-claim",
         "ore:missed-ends",
         "ore:move-to",
+        "ore:moved-goal",
         "ore:name",
         "ore:never-awake",
         "ore:on-the-way",

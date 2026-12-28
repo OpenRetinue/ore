@@ -21,6 +21,8 @@ Walks somewhere, and ends on arrival. It waits while something holds the body, a
 
 With `nearEnough` a walk to somewhere behind a closed door goes to the nearest place on this side, if that is within the distance. If they are that near already, they stay.
 
+A goal on the deck of a [platform](thing-platforms.md) goes along when that carries the walker, also while the order waits for its turn. Of several `goals` it is the nearest on the deck.
+
 ## `ore:gather`
 
 Goes to a place and stays there until all who were sent are there, such as before a gate that needs the whole party. A thing that waits for a party gives it, see [things](things.md). Whoever ends beside the place, since somebody else stands there, is there too. Whoever is thrown off it goes back. It ends if another order comes first.

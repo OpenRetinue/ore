@@ -150,6 +150,7 @@ public sealed class RuleSchema
         PlaceOnDeck = states.AddState("ore:place-on-deck", 1, RuleForms.Default.PlaceOnDeck);
         PlatformStep = states.AddState("ore:platform-step", 1, RuleForms.Default.PlatformStep);
         DeckOfPlatform = states.AddState("ore:deck-of-platform", 1, RuleForms.Default.DeckOfPlatform);
+        MovedGoal = states.AddState("ore:moved-goal", 1, RuleForms.Default.KeptPlace);
         MovePlatform = new MovePlatformOperation(Volume, OnTheWay);
         Projectile = states.AddState("ore:projectile", 2, RuleForms.Default.ProjectileState);
         Struck = states.AddList("ore:struck", 1, RuleForms.Default.StruckBody);
@@ -303,6 +304,9 @@ public sealed class RuleSchema
 
     /// <summary>Of a platform that has stood at a stop with ground on its deck.</summary>
     internal StateKind<DeckOfPlatform> DeckOfPlatform { get; }
+
+    /// <summary>Of an <see cref="Orders.MoveTo"/> whose goal has gone along with a deck, where that is. It counts in place of the goals of the order, also after the ride.</summary>
+    internal StateKind<KeptPlace> MovedGoal { get; }
 
     internal MovePlatformOperation MovePlatform { get; }
 

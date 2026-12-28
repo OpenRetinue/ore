@@ -4,6 +4,8 @@
 
 using System.Diagnostics.CodeAnalysis;
 using Ore.Content;
+using Ore.Navigation;
+using Ore.Simulation.Movement;
 using Ore.Simulation.Orders;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
@@ -213,7 +215,11 @@ public sealed partial class WorldView
     internal Refusal? CheckTurn(EntityId step) => _runner.CheckTurn(step);
 
     /// <summary>What an order says of itself, or null if its rule is no <see cref="IPreviewStep{TParameters}"/>.</summary>
-    internal StepOutline? PreviewStep(EntityId order) => _runner.PreviewStep(order);
+    internal StepOutline? PreviewStep(EntityId order)
+    {
+        StepOutline? told = _runner.PreviewStep(order);
+        return told is { Walk: { } walk } outline && TryGetMovedGoal(order, out NavigationPlace goal) ? outline with { Walk = new Walk(goal, walk.Speed, walk.Range) } : told;
+    }
 
     /// <summary>Whether a use of a rule exists and does not sleep.</summary>
     public bool IsAwake(EntityId rule) => _runner.IsAwakeAsIf(rule);
