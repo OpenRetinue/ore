@@ -571,6 +571,35 @@ public sealed class WeaponNumbersTests
         void Listen() => _world.Events.Listen<Healed>(told => given.Add(told.Event.Outcome.Amount));
     }
 
+    // Whoever is struck is given as much life as the number of the weapon says. Only the claw has the part, while its wearer is strong.
+    [TestMethod]
+    [DataRow("jab", 2, "", 9, "10, 1, 4+5, 2")]
+    [DataRow("jab", 2, "", 4, "10, 1, 4, 2")]
+    [DataRow("swing", 1, """, "swings": [{ "id": "left_right", "blows": [{}, { "after": 0.2, "weapon": "second" }] }]""", 9, "10, 1, 4+5, 2")]
+    public void TheSecondWeaponStrikesWithItsOwnPartsAndNumbers(string ability, int uses, string swings, int strength, string expected)
+    {
+        Assert.AreEqual("", string.Join('\n', Load(
+            more: $$"""
+                , { "id": "fencer", "body": { "radius": 0.4, "height": 1.8 }, "equipment": "human", "attributes": { "strength": {{strength}} }, "holds": [{ "item": "sabre", "worn": true }, { "item": "claw", "worn": true }] },
+                  { "id": "sabre", "isItem": true, "marks": ["blade"], "takes": { "hand": 1 }, "weapon": { "harm": [{ "least": 10 }], "numbers": { "bleed": 1 }{{swings}} } },
+                  { "id": "claw", "isItem": true, "marks": ["blade"], "takes": { "hand": 1 }, "weapon": { "harm": [{ "least": 4 }] }, "rules": {
+                     "burns": { "rule": "ore:weapon-harm", "while": "strength > 5", "kind": "fire", "least": 5 }, "bleeds": { "rule": "ore:weapon-number", "of": "bleed", "add": 2 } } },
+                  { "id": "martyr", "body": { "radius": 0.4, "height": 1.8 }, "rules": { "answers": { "rule": "abilities:known", "abilities": ["wince"] } } }
+                """,
+            abilities: """, { "id": "wince", "on": "struck", "targets": "enemy", "range": { "most": 9 }, "do": [{ "gives": { "life": "harm.weapon(bleed)" }, "to": "user" }] }""")));
+        (EntityId fencer, EntityId martyr) = (Create("fencer", 0), Create("martyr", 1.5f));
+        List<string> told = [];
+        _world.Events.Listen<Struck>(one => told.Add(string.Join('+', Parts(one.Event.Outcome))));
+        _world.Events.Listen<Healed>(one => told.Add($"{one.Event.Outcome.Amount}"));
+
+        for (int use = 0; use < uses; use++)
+        {
+            Strike(fencer, martyr, ability, steps: 10);
+        }
+
+        Assert.AreEqual(expected, string.Join(", ", told));
+    }
+
     [TestMethod]
     public void WhatHasNoRoomInABlowIsLeftOutAndStopsNothing()
     {
