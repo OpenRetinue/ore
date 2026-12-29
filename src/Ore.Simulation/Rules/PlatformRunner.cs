@@ -5,6 +5,7 @@
 using System.Numerics;
 using Ore.Navigation;
 using Ore.Physics;
+using Ore.Physics.Shapes;
 using Ore.Simulation.Movement;
 using Ore.Simulation.State;
 using Ore.Simulation.Volumes;
@@ -22,6 +23,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
 
     // Those that are asked to be told, by the slot of the request.
     private readonly List<RideNews> _news = [];
+    private readonly List<(EntityId Platform, Volume Deck)> _near = [];
     private int _untold;
 
     /// <summary>Whether a platform has arrived since what blocks was last compared, so that the ground of its stop is still closed.</summary>
@@ -62,26 +64,69 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     private bool IsAt(Vector3 point, EntityId platform) => _runner.Volumes.VolumeOf(platform) is var deck && deck.Shape.Contains(deck.Position, point);
 
     /// <summary>Keeps a place on the platform where it lies, also one at rest, or else in the world.</summary>
-    public KeptPlace Keep(in NavigationPlace place) =>
-        IsAny && FindPlatformBelow(place) is var platform && platform != default ? new(platform, FrameOf(platform).ToDeck(place.Position)) : new(place);
+    public KeptPlace Keep(in NavigationPlace place)
+    {
+        if (!IsAny)
+        {
+            return new(place);
+        }
+        FindNear(place.Position, 0);
+        return KeepNear(place);
+    }
 
     /// <summary>Keeps a goal of a walker. For a rider the position alone counts, since the goal can be from before the ride.</summary>
     public KeptPlace KeepGoal(EntityId walker, in NavigationPlace goal) => Keep(Rides(walker) ? goal with { Region = null } : goal);
 
-    // A place that is known not to be on a deck on the way can still be on one at rest, whose ground is part of the world.
-    private EntityId FindPlatformBelow(in NavigationPlace place)
+    /// <summary>Keeps all goals of a walker as <see cref="KeepGoal"/> does each, and tells whether one of them is on a platform. It looks at each platform only once.</summary>
+    public bool TryKeepGoals(EntityId walker, IReadOnlyList<NavigationPlace> goals, List<KeptPlace> kept)
     {
-        EntityId marked = KeptPlace.PlatformOf(place.Region);
-        if (marked != default && IsOnTheWay(marked))
+        Vector3 first = goals[0].Position;
+        float farthest = 0;
+        for (int index = 1; index < goals.Count; index++)
         {
-            return marked;
+            farthest = Math.Max(farthest, Vector3.Distance(first, goals[index].Position));
         }
-        EntityId found = default;
+        FindNear(first, farthest);
+        bool rides = Rides(walker);
+        bool isAnyOnPlatform = false;
+        for (int index = 0; index < goals.Count; index++)
+        {
+            KeptPlace goal = KeepNear(rides ? goals[index] with { Region = null } : goals[index]);
+            isAnyOnPlatform |= goal.Platform != default;
+            kept.Add(goal);
+        }
+        return isAnyOnPlatform;
+    }
+
+    private void FindNear(Vector3 middle, float radius)
+    {
+        _near.Clear();
         foreach (EntityId platform in _runner.Store.With(_schema.Platform))
         {
-            found = (place.Region is null || !IsOnTheWay(platform)) && IsAt(place.Position, platform) ? platform : found;
+            Volume deck = _runner.Volumes.VolumeOf(platform);
+            if (Vector3.Distance(deck.Position, middle) <= radius + (deck.Shape.Size.Length() / 2) + ShapeSweep.Tolerance)
+            {
+                _near.Add((platform, deck));
+            }
         }
-        return found;
+    }
+
+    // A place that is known not to be on a deck on the way can still be on one at rest, whose ground is part of the world.
+    private KeptPlace KeepNear(in NavigationPlace place)
+    {
+        if (KeptPlace.PlatformOf(place.Region) is var marked && marked != default && IsOnTheWay(marked))
+        {
+            return KeepMarked(place);
+        }
+        KeptPlace kept = new(place);
+        foreach ((EntityId platform, Volume deck) in _near)
+        {
+            if (deck.Shape.Contains(deck.Position, place.Position) && (place.Region is null || !IsOnTheWay(platform)))
+            {
+                kept = new(platform, PlatformFrame.Of(deck).ToDeck(place.Position));
+            }
+        }
+        return kept;
     }
 
     /// <summary>Keeps a place on the deck where it is marked to be, or else in the world, for whoever is in the air. A platform that leaves does not take them along.</summary>

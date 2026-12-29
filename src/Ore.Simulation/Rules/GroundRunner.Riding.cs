@@ -35,14 +35,7 @@ internal sealed partial class GroundRunner
         {
             _runner.Store.AddTo(asker, _schema.KeptGoals, _keptGoals);
         }
-        bool isAnyOnPlatform = _keptGoals.Count > 0;
-        for (int index = _keptGoals.Count; index < walk.Goals.Count; index++)
-        {
-            KeptPlace goal = _runner.Platforms.KeepGoal(_runner.OwnerOf(use), walk.Goals[index]);
-            isAnyOnPlatform |= goal.Platform != default;
-            _keptGoals.Add(goal);
-        }
-        if (isAnyOnPlatform)
+        if (_keptGoals.Count > 0 || _runner.Platforms.TryKeepGoals(_runner.OwnerOf(use), walk.Goals, _keptGoals))
         {
             _runner.Store.ReplaceAll(use, _schema.KeptGoals, CollectionsMarshal.AsSpan(_keptGoals));
         }
@@ -109,11 +102,27 @@ internal sealed partial class GroundRunner
         _runner.Platforms.TryGetPlatform(body, out EntityId platform) && (goal.Platform != platform || !MayWalkOnDeck(body, platform, WhereNow(goal), range));
 
     /// <summary>Finds where the goals of a walk or an order to walk are now.</summary>
+    /// <param name="use">The walk or the order.</param>
+    /// <param name="walk">With the goals that it was given.</param>
+    /// <param name="redirect">Where it was sent since, or null.</param>
+    /// <param name="found">Gets them. It has to be empty.</param>
     public void FindGoals(EntityId use, Walk walk, WalkGoal? redirect, List<NavigationPlace> found)
     {
-        for (int index = 0; index < (redirect is null ? walk.Goals.Count : 1); index++)
+        if (redirect is not null)
         {
-            found.Add(GoalOf(use, walk, redirect, index));
+            found.Add(GoalOf(use, walk, redirect, 0));
+            return;
+        }
+        if (_runner.Platforms.IsAny)
+        {
+            foreach (ListEntry<KeptPlace> goal in _runner.Store.Entries(use, _schema.KeptGoals))
+            {
+                found.Add(_runner.View.TryGetKeptPlace(goal.Value, out NavigationPlace kept) ? kept : _runner.Platforms.InWorld(walk.Goals[found.Count]));
+            }
+        }
+        for (int index = found.Count; index < walk.Goals.Count; index++)
+        {
+            found.Add(_runner.Platforms.InWorld(walk.Goals[index]));
         }
     }
 
