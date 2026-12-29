@@ -15,8 +15,11 @@ namespace Ore.Simulation.Combat;
 /// Nobody loses or gains below 0.</param>
 public abstract record OverTime(Formula Amount) : RuleParameters
 {
-    /// <summary>The seconds between two beats. The first comes after as many.</summary>
+    /// <summary>The seconds between two beats. The first comes after as many, unless <see cref="BeatsAtStart"/>.</summary>
     public float Every { get; init; } = 1;
+
+    /// <summary>Whether each beat comes at the start of its <see cref="Every"/> in place of its end: the first in the next step, and none as the time runs out. There are as many, or one more if the time is no multiple of <see cref="Every"/>.</summary>
+    public bool BeatsAtStart { get; init; }
 
     /// <summary>How long it lasts, or null for as long as its owner lives.</summary>
     public float? Seconds { get; init; }
@@ -31,7 +34,7 @@ public abstract record OverTime(Formula Amount) : RuleParameters
 
     // Content that is loaded again, as after a save, makes other formulas of the same text.
     internal virtual bool IsSame(OverTime other) =>
-        GetType() == other.GetType() && Every == other.Every && Seconds == other.Seconds && Amount.ToString() == other.Amount.ToString();
+        GetType() == other.GetType() && Every == other.Every && BeatsAtStart == other.BeatsAtStart && Seconds == other.Seconds && Amount.ToString() == other.Amount.ToString();
 }
 
 /// <summary>What a dose does that meets another one of its stack.</summary>

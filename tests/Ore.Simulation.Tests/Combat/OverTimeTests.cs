@@ -184,6 +184,47 @@ public sealed class OverTimeTests
     }
 
     [TestMethod]
+    public void ADoseWithItsBeatsAtTheStartHasAsManyAndNoneAtTheEnd()
+    {
+        Assert.IsEmpty(Load("""{ "rule": "ore:heal-over-time", "amount": 10, "every": 0.5, "seconds": 1.5, "beatsAtStart": true }"""));
+        EntityId wolf = Create("wolf");
+        _world.Request(_life.Harm, new Harm(wolf, 90));
+        Run(1);
+        Give("dose", wolf);
+        _world.Step();
+        Assert.AreEqual((10, 30), (LifeOf(wolf), _world.View.GetComing(wolf, _life)));
+        SaveAndLoad();
+        Run(1);
+        Assert.AreEqual((20, 20), (LifeOf(wolf), _world.View.GetComing(wolf, _life)));
+        Run(10);
+        Assert.AreEqual((40, 0), (LifeOf(wolf), _world.View.GetComing(wolf, _life)));
+        Assert.HasCount(1, Doses(wolf));
+        Run(20);
+        Assert.AreEqual(40, LifeOf(wolf));
+        Assert.IsEmpty(Doses(wolf));
+    }
+
+    [TestMethod]
+    [DataRow(SecondDose.Extends)]
+    [DataRow(SecondDose.Joins)]
+    public void DosesWithTheirBeatsAtTheStartBringTheirWholeSumTogether(SecondDose again)
+    {
+        Assert.IsEmpty(Load("""{ "rule": "ore:heal-over-time", "amount": 10, "every": 0.5, "seconds": 1.5, "beatsAtStart": true }"""));
+        EntityId wolf = Create("wolf");
+        _world.Request(_life.Harm, new Harm(wolf, 90));
+        Run(1);
+        HealOverTime dose = (HealOverTime)_doses[new("dose")].Gives with { Again = again };
+        _world.Attach(wolf, dose);
+        Run(4);
+        _world.Attach(wolf, dose);
+        Run(3);
+        // One beat of the first, and one of the five that are left of both.
+        Assert.AreEqual((30, 40), (Math.Round(LifeOf(wolf), 3), Math.Round(_world.View.GetComing(wolf, _life), 3)));
+        Run(40);
+        Assert.AreEqual(70, LifeOf(wolf), 1e-3);
+    }
+
+    [TestMethod]
     public void ADoseOfAnotherAmountTakesThePlaceOfOneInTheSameStack()
     {
         Assert.IsEmpty(Load("""{ "rule": "ore:heal-over-time", "amount": 10, "seconds": 2, "stack": "potion" }"""));

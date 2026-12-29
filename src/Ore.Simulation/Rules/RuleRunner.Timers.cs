@@ -86,10 +86,29 @@ internal sealed partial class RuleRunner
             : null;
 
     /// <summary>How often a timer that repeats is due yet before the time of its rule is over, or null if either has no end.</summary>
-    public long? GetTimesLeft(EntityId use, string name) =>
+    /// <param name="use">The use of the rule.</param>
+    /// <param name="name">The timer.</param>
+    /// <param name="countsEnd">Whether the tick counts in which the time is over.</param>
+    public long? GetTimesLeft(EntityId use, string name, bool countsEnd) =>
         TryFindTimer(use, name, out ulong key) && Store.TryGet(use, _schema.Timers, key, out RuleTimer timer) && Store.TryGet(use, _schema.Duration, out RuleDuration duration)
-            ? timer.TimesUntil(duration.EndTick)
+            ? timer.TimesUntil(countsEnd ? duration.EndTick : duration.EndTick - 1)
             : null;
+
+    public bool HasTimer(EntityId use, string name) => TryFindTimer(use, name, out _);
+
+    /// <summary>Whether the time of a rule, or of one that it ends with, is over in this tick.</summary>
+    public bool IsTimeOver(EntityId use)
+    {
+        do
+        {
+            if (Store.TryGet(use, _schema.Duration, out RuleDuration duration) && duration.TicksLeft(Tick) == 0)
+            {
+                return true;
+            }
+        }
+        while (Store.TryGetTarget(use, _schema.EndsWith, out use));
+        return false;
+    }
 
     private bool TryFindTimer(EntityId use, string name, out ulong key)
     {

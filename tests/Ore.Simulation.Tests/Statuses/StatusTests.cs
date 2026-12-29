@@ -226,6 +226,18 @@ public sealed class StatusTests
     }
 
     [TestMethod]
+    public void ADoseWithItsBeatsAtTheStartHasNoneAsItsStatusEnds()
+    {
+        Assert.IsEmpty(Load("""{ "id": "burn", "seconds": 3, "gives": { "harm": { "rule": "ore:harm-over-time", "amount": 10, "beatsAtStart": true } } }"""));
+        EntityId wolf = Create("wolf");
+        Give("burn", wolf);
+        Run(5);
+        Assert.AreEqual(90, LifeOf(wolf));
+        Run(40);
+        Assert.AreEqual(70, LifeOf(wolf));
+    }
+
+    [TestMethod]
     [DataRow("""{ "id": "a", "again": "keepsStronger" }""", "$[0].strength 'keepsStronger' compares")]
     [DataRow("""{ "id": "a", "seconds": 0 }""", "$[0].seconds A status lasts more than 0 seconds")]
     [DataRow("""{ "id": "a", "values": { "x": 1, "y": "value(x)" } }""", "$[0].values.y The values of a status do not read each other")]

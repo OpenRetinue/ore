@@ -57,6 +57,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 - The mitigation `share` in `combat/blows.json`, `ShareStep` in code, leaves a share of the harm by a formula.
 - `criticalFactor` of a `strike` with `harm` says what a critical blow multiplies that harm by.
+- `every` beside the `over` of `harms` and `gives` sets the time between two beats.
+- `beatsAtStart`, beside `over` and in `ore:harm-over-time` and `ore:heal-over-time`, lets the first beat come at once.
 - `LootOdds.Draw` draws from a loot table many times and gives the shares of what came, for a test or as a text in columns.
 - `fillsFirst` of a rarity, `ItemRarity.FillsFirst` in code, says which slot its modifiers fill before the other.
 - `"else": { "drawn": true }` of a rarity draws the one that takes its place.

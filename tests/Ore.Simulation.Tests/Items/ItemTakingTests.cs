@@ -110,6 +110,7 @@ public sealed class ItemTakingTests
         { "id": "drink_cure", "targets": "self", "windUp": 0.3, "do": [{ "gives": { "life": "item.offered" }, "to": "user" }, { "attach": { "rule": "ore:invulnerable" }, "to": "user" }] },
         { "id": "drink_round", "targets": "self", "windUp": 0.3, "do": [{ "area": { "sphere": 5, "counts": ["self", "ally"], "do": [{ "gives": { "life": "item.offered" }, "to": "target" }] } }] },
         { "id": "sip", "targets": "self", "windUp": 0.3, "do": [{ "gives": { "life": "item.offered" }, "to": "user", "over": "item.offered / 13" }] },
+        { "id": "sip_fast", "targets": "self", "do": [{ "gives": { "life": "item.offered" }, "to": "user", "over": "item.offered / 10", "every": 0.5, "beatsAtStart": true }, { "gives": { "life": "item.offered" }, "to": "user", "over": 10 }] },
         { "id": "sip_twice", "targets": "self", "do": [{ "gives": { "life": "item.offered / 2" }, "to": "user", "over": 2 }, { "gives": { "life": "item.offered / 2" }, "to": "user", "over": 2 }] },
         { "id": "draw", "targets": "self", "do": [{ "gives": { "life": 20 }, "to": "user", "over": 2, "again": "extends" }] },
         { "id": "chew", "targets": "self", "do": [{ "gives": { "life": 40 }, "to": "user", "over": 4 }] },
@@ -133,6 +134,7 @@ public sealed class ItemTakingTests
         { "id": "cure", "isItem": true, "use": { "ability": "drink_cure", "holds": 100 } },
         { "id": "round", "isItem": true, "use": { "ability": "drink_round", "holds": 100 } },
         { "id": "brew", "isItem": true, "use": { "ability": "sip", "holds": 100 } },
+        { "id": "elixir", "isItem": true, "use": { "ability": "sip_fast", "holds": 100 } },
         { "id": "spirits", "isItem": true, "use": { "ability": "gulp", "holds": 100 } },
         { "id": "dregs", "isItem": true, "use": { "ability": "sip_twice", "holds": 100 } },
         { "id": "bread", "isItem": true, "use": { "ability": "chew", "uses": 2 } },
@@ -874,6 +876,25 @@ public sealed class ItemTakingTests
     }
 
     [TestMethod]
+    public void AShareWithItsBeatsAtTheStartBeginsAtOnceAndLeavesNothingForTheNextGift()
+    {
+        Assert.IsEmpty(Load());
+        EntityId elixir = Give("elixir", _hero);
+        Lose(_hero, 20, 0);
+        Use(_hero, elixir);
+        Step(4);
+        // 20 of 100 in 10 seconds: 4 beats in 2 seconds.
+        Assert.AreEqual((85, 15), Read());
+        Step(5);
+        Assert.AreEqual((90, 10), Read());
+        Step(10);
+        Assert.AreEqual((100, 0), Read());
+        Assert.AreEqual(80, _world.View.GetLeft(elixir), 1e-3);
+
+        (double Life, double Coming) Read() => (Math.Round(_world.View.Get(_hero, _life), 3), Math.Round(_world.View.GetComing(_hero, _life), 3));
+    }
+
+    [TestMethod]
     public void AGiftThatExtendsAddsWhatIsLeftAndKeepsItsPace()
     {
         Assert.IsEmpty(Load());
@@ -964,6 +985,9 @@ public sealed class ItemTakingTests
     [DataRow("""{ "id": "shoot", "targets": "self", "do": [{ "gives": { "life": 1 }, "to": "user", "over": 0 }] }""", "'over'")]
     [DataRow("""{ "id": "shoot", "targets": "self", "do": [{ "attach": { "rule": "ore:invulnerable" }, "to": "user", "over": 3 }] }""", "'over'")]
     [DataRow("""{ "id": "shoot", "targets": "self", "do": [{ "gives": { "life": 1 }, "to": "user", "over": 2, "again": "renews" }] }""", "'over'")]
+    [DataRow("""{ "id": "shoot", "targets": "self", "do": [{ "gives": { "life": 1 }, "to": "user", "over": 2, "every": 3 }] }""", "'every' is longer than 'over'")]
+    [DataRow("""{ "id": "shoot", "targets": "self", "do": [{ "gives": { "life": 1 }, "to": "user", "over": 2, "every": 0 }] }""", "'every' is above 0")]
+    [DataRow("""{ "id": "shoot", "targets": "self", "do": [{ "gives": { "life": 1 }, "to": "user", "beatsAtStart": true }] }""", "go with 'over'")]
     [DataRow("""{ "id": "shoot", "targets": "self", "paysAt": "start", "do": [{ "gives": { "life": 1 }, "to": "user", "over": "item.left" }] }""", "item")]
     public void OnlyAGiftGoesOverSomeTime(string ability, string message) => Assert.Contains(message, string.Join('\n', Load(ability)));
 

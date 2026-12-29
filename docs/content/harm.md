@@ -45,6 +45,7 @@ Poison, burning, bleeding, a potion and the healing of a troll. For one with a n
 | `kind` | id | none | The kind of harm. Only for harm. |
 | `what` | text | `life` | The amount that is given, such as `mana`. Only for healing. |
 | `every` | seconds above 0 | 1 | The time between two beats. The first comes after as long. |
+| `beatsAtStart` | flag | false | Whether each beat comes at the start of its `every`, so the first comes at once and none at the end. |
 | `seconds` | seconds above 0 | as long as its owner lives | How long it lasts. |
 | `stack` | text | the kind, `what` or the name of the rule | Doses with the same name meet each other, also harm and healing. |
 | `again` | see below | `renews` | What a dose does that meets another one. |
@@ -60,7 +61,8 @@ Poison, burning, bleeding, a potion and the healing of a troll. For one with a n
 
 - The amount is worked out once, when the dose is given. If nobody gave it or they are gone, each name of the `source` is 0.
 - What its giver deals more of the kind counts as it is given. What its owner resists counts at each beat, as they are then.
-- A dose that takes the place of another begins its beats anew. The same dose again keeps the beats.
+- With `beatsAtStart` three beats of a second come after 0, 1 and 2 seconds, and without it after 1, 2 and 3. The first comes in the next step. If `seconds` is no multiple of `every`, there is one beat more than without it.
+- A dose that takes the place of another begins its beats anew, with `beatsAtStart` by one at once. The same dose again keeps the beats.
 - With `extends` and `joins` the beat begins anew. A dose without `seconds` goes on beside the other.
 - With `joins` a new dose of 0 changes nothing.
 - While its owner is away, its time stands still.

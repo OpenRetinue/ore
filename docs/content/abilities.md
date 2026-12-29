@@ -184,6 +184,8 @@ Each entry of `do` and `onHit` has exactly one of the first eleven:
 | `sets` | list | [Facts](facts.md) to change. |
 | `to` | `user`, `target` | Who gets `gives`, `harms` or `attach`. For `attach` also a thing of a level. |
 | `over` | formula, seconds | With `gives` or `harms`: over how long. |
+| `every` | number above 0, by default 1 | With `over`: about how many seconds are [between two beats](ability-effects.md#beats). |
+| `beatsAtStart` | flag, by default false | With `over`: whether the first beat comes at once. |
 | `again` | text, by default `adds` | With `over`: how it meets what is [still coming](harm.md#the-rules-oreharm-over-time-and-oreheal-over-time). For `gives` `adds`, `extends` or `joins`, for `harms` `adds`, `renews`, `refuses` or `keepsStronger`. |
 | `when` | condition | Asked when its turn comes. It does not hold if somebody that it reads is missing, also with `not`. |
 | `chance` | formula | How likely it is done, from 0 to 1. In an `area` it is drawn for each target. |

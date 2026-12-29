@@ -26,6 +26,9 @@ internal sealed class PlannedGiving(Abilities abilities, AbilityDefinition abili
     // The shortest time in steps, so that a beat is never shorter than a step.
     private const float ShortestTicks = 2;
 
+    // Seconds have single precision, so a time of three steps can be a little less.
+    private const double AllButRounding = 1 + 5e-7;
+
     private readonly Abilities _abilities = abilities;
     private readonly AbilityDefinition _ability = ability;
     private readonly AbilityEffect _content = content;
@@ -54,6 +57,18 @@ internal sealed class PlannedGiving(Abilities abilities, AbilityDefinition abili
         if (effect.Over is { } seconds && ((effect.Gives is null && effect.Harms is null) || (seconds.IsConstant && !PlannedEffect.IsTime(seconds.Evaluate(null)))))
         {
             return "'over' is above 0 seconds, and goes with 'gives' and 'harms'.";
+        }
+        if ((effect.Every is not null || effect.BeatsAtStart) && effect.Over is null)
+        {
+            return "'every' and 'beatsAtStart' go with 'over'.";
+        }
+        if (effect.Every is { } every && !PlannedEffect.IsTime(every))
+        {
+            return "'every' is above 0 seconds.";
+        }
+        if (effect is { Every: { } beat, Over: { IsConstant: true } over } && beat > over.Evaluate(null))
+        {
+            return "'every' is longer than 'over', so no beat has room in that time.";
         }
         if (effect.Again is { } again && (effect.Over is null || (effect.Harms is null ? again is not (SecondDose.Adds or SecondDose.Extends or SecondDose.Joins) : again is SecondDose.Extends or SecondDose.Joins)))
         {
@@ -119,7 +134,7 @@ internal sealed class PlannedGiving(Abilities abilities, AbilityDefinition abili
         }
         aim.Item?.UseAll();
         EntityId source = aim.MadeBy ?? aim.Source ?? (scope.Has(AbilityPlan.User) ? aim.User : default);
-        rule.Attach(new Attach(scope[_content.To!], DoseOf(wound, amount, MathF.Max(seconds, ShortestTicks / rule.World.TicksPerSecond))) { Source = source, Ability = _ability.Id }, out _)
+        rule.Attach(new Attach(scope[_content.To!], DoseOf(rule.World, wound, amount, MathF.Max(seconds, ShortestTicks / rule.World.TicksPerSecond))) { Source = source, Ability = _ability.Id }, out _)
             .MayBeRefused();
     }
 
@@ -186,7 +201,7 @@ internal sealed class PlannedGiving(Abilities abilities, AbilityDefinition abili
         }
         if (item is { IsByAmount: true } && share > 0)
         {
-            int beats = BeatsIn(seconds);
+            int beats = BeatsIn(world, seconds);
             double arriving = world.GetArriving(to, amount, given / beats, source) * beats;
             share = arriving > 0 ? Math.Clamp(FindMissing(world, to, amount) / arriving, 0, 1) : 0;
         }
@@ -195,7 +210,7 @@ internal sealed class PlannedGiving(Abilities abilities, AbilityDefinition abili
             item?.Hear(0, 0);
             return;
         }
-        rule.Attach(new Attach(to, DoseOf(amount, given * share, MathF.Max(seconds * (float)share, ShortestTicks / world.TicksPerSecond))) { Source = source, Ability = _ability.Id }, out _)
+        rule.Attach(new Attach(to, DoseOf(world, amount, given * share, MathF.Max(seconds * (float)share, ShortestTicks / world.TicksPerSecond))) { Source = source, Ability = _ability.Id }, out _)
             .Then((Item: item, Share: share), static (_, _, taken) => taken.Item?.Hear(taken.Share, 1))
             .IfRefused(item, static (_, _, item) => item?.Hear(0, 0));
     }
@@ -221,7 +236,7 @@ internal sealed class PlannedGiving(Abilities abilities, AbilityDefinition abili
             {
                 continue;
             }
-            int beats = _content.Over is null ? 1 : BeatsIn(seconds);
+            int beats = _content.Over is null ? 1 : BeatsIn(world, seconds);
             found.Add(new(to, amount, world.GetArriving(to, amount, given / beats, source) * beats, FindMissing(world, to, amount), seconds));
         }
     }
@@ -263,15 +278,15 @@ internal sealed class PlannedGiving(Abilities abilities, AbilityDefinition abili
 
     // A parameter object, until rule parameters are structs.
     [IgnoreAllocation]
-    private HarmOverTime DoseOf(AbilityWound wound, float sum, float seconds)
+    private HarmOverTime DoseOf(WorldView world, AbilityWound wound, float sum, float seconds)
     {
-        int beats = BeatsIn(seconds);
+        int beats = BeatsIn(world, seconds);
         return new HarmOverTime(Formula.FromNumber(sum / beats))
         {
             Kind = wound.Kind,
             Seconds = seconds,
-            // Never later than the end, or the last beat would be lost.
-            Every = MathF.BitDecrement(seconds / beats),
+            Every = TimeOfBeat(seconds, beats),
+            BeatsAtStart = _content.BeatsAtStart,
             Again = _content.Again ?? SecondDose.Adds,
             Stack = wound.Stack,
         };
@@ -279,20 +294,25 @@ internal sealed class PlannedGiving(Abilities abilities, AbilityDefinition abili
 
     // A parameter object, until rule parameters are structs.
     [IgnoreAllocation]
-    private HealOverTime DoseOf(Amount amount, double sum, float seconds)
+    private HealOverTime DoseOf(WorldView world, Amount amount, double sum, float seconds)
     {
-        int beats = BeatsIn(seconds);
+        int beats = BeatsIn(world, seconds);
         return new HealOverTime(Formula.FromNumber((float)(sum / beats)))
         {
             What = amount is Life ? null : amount.State.Name,
             Seconds = seconds,
-            // Never later than the end, or the last beat would be lost.
-            Every = MathF.BitDecrement(seconds / beats),
+            Every = TimeOfBeat(seconds, beats),
+            BeatsAtStart = _content.BeatsAtStart,
             Again = _content.Again ?? SecondDose.Adds,
             // Apart from the rules of content, one of which would take its place.
             Stack = GiftStack + amount.State.Name,
         };
     }
 
-    private static int BeatsIn(float seconds) => (int)Math.Clamp(MathF.Round(seconds), 1, int.MaxValue);
+    // At most one in each step.
+    private int BeatsIn(WorldView world, float seconds) =>
+        (int)Math.Clamp(Math.Min(MathF.Round(seconds / (_content.Every ?? 1)), Math.Floor((double)seconds * world.TicksPerSecond * AllButRounding)), 1, int.MaxValue);
+
+    // Never later than the end, or the last beat would be lost. With the beats at the start never earlier, or there would be one more.
+    private float TimeOfBeat(float seconds, int beats) => _content.BeatsAtStart ? MathF.BitIncrement(seconds / beats) : MathF.BitDecrement(seconds / beats);
 }

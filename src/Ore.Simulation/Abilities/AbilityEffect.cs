@@ -42,10 +42,17 @@ public sealed record AbilityEffect : GameAction
     /// below 0 does anything.</summary>
     public IReadOnlyDictionary<string, Formula>? Gives { get; init; }
 
-    /// <summary>With <see cref="Gives"/>, and always with <see cref="Harms"/>: over how many seconds they get all of it, in beats of about a second, or null for at once. If only a share is taken of an item, it
+    /// <summary>With <see cref="Gives"/>, and always with <see cref="Harms"/>: over how many seconds they get all of it, in beats of about <see cref="Every"/>, or null for at once. If only a share is taken of an item, it
     /// lasts that share of the time. Nothing below 0 does anything. It is the rule <see cref="HealOverTime"/> or <see cref="HarmOverTime"/>, which needs
     /// <see cref="CombatRules.AddLifeEffects"/>.</summary>
     public Formula? Over { get; init; }
+
+    /// <summary>With <see cref="Over"/>: about how many seconds are between two beats, or null for 1. A whole number of beats fills the time, and all together bring the same whatever it is. If the time
+    /// is shorter, there is one beat.</summary>
+    public float? Every { get; init; }
+
+    /// <inheritdoc cref="OverTime.BeatsAtStart"/>
+    public bool BeatsAtStart { get; init; }
 
     /// <summary>With <see cref="Over"/>: what happens while something is still coming to the same amount from another gift. <see cref="SecondDose.Adds"/>, as without it,
     /// lets both go on side by side, and <see cref="SecondDose.Extends"/> adds up what is left of the two and their times. With <see cref="SecondDose.Joins"/>

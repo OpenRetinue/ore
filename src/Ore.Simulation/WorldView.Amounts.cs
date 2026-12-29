@@ -123,7 +123,11 @@ public sealed partial class WorldView
     }
 
     /// <summary>How many beats something over time has left, or null if it has no end.</summary>
-    internal long? GetBeatsLeft(EntityId rule) => _runner.GetTimesLeft(rule, _runner.NameOfTimer(rule, OverTimeTimer.Beat));
+    internal long? GetBeatsLeft(EntityId rule) =>
+        _runner.GetTimesLeft(rule, _runner.NameOfTimer(rule, OverTimeTimer.Beat), countsEnd: GetParameters(rule) is not OverTime { BeatsAtStart: true })
+            + (_runner.HasTimer(rule, _runner.NameOfTimer(rule, OverTimeTimer.First)) ? 1 : 0);
+
+    internal bool IsTimeOver(EntityId rule) => _runner.IsTimeOver(rule);
 
     /// <summary>How much of what is given would arrive with what rules contribute, such as half as much again, if there were no maximum. Life is healed.</summary>
     /// <param name="entity">Who gets it.</param>

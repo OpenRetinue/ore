@@ -46,6 +46,11 @@ internal abstract class OverTimeRule<TParameters>(FactNames names, Life life)
     public void React(RuleContext rule, in Attached happened)
     {
         rule.StartTimer(OverTimeTimer.Beat, Parameters(rule).Every, repeat: true);
+        if (Parameters(rule).BeatsAtStart)
+        {
+            // A timer, so that until then the beat counts among those that are still to come.
+            rule.StartTimer(OverTimeTimer.First, 0);
+        }
         Measure(rule);
     }
 
@@ -53,6 +58,10 @@ internal abstract class OverTimeRule<TParameters>(FactNames names, Life life)
 
     public void ReactToTimer(RuleContext rule, OverTimeTimer timer, int times)
     {
+        if (timer == OverTimeTimer.Beat && Parameters(rule).BeatsAtStart && rule.World.IsTimeOver(rule.Id))
+        {
+            times--;
+        }
         double amount = State(rule).Amount * times;
         if (amount > 0)
         {
@@ -116,6 +125,7 @@ internal abstract class OverTimeRule<TParameters>(FactNames names, Life life)
 internal enum OverTimeTimer
 {
     Beat,
+    First,
 }
 
 internal sealed class HarmOverTimeRule(FactNames names, Life life) : OverTimeRule<HarmOverTime>(names, life)
@@ -156,7 +166,8 @@ internal sealed class HealOverTimeRule(FactNames names, Life life, Func<string, 
         {
             return StackAnswer.KeepBoth;
         }
-        double beats = Math.Floor((seconds / dose.Every) + LeastBeat);
+        // With its beats at the start, one that is cut short comes too.
+        double beats = dose.BeatsAtStart ? Math.Ceiling((seconds / dose.Every) - LeastBeat) : Math.Floor((seconds / dose.Every) + LeastBeat);
         (double Seconds, float Every) alone = dose.Alone ?? (beats * dose.Every, dose.Every);
         double sum = (each * beats) + (state.Amount * left);
         if (dose.Again == SecondDose.Joins)
@@ -174,7 +185,7 @@ internal sealed class HealOverTimeRule(FactNames names, Life life, Func<string, 
     {
         int beats = (int)Math.Clamp(Math.Floor((seconds / alone.Every) + LeastBeat), 1, int.MaxValue);
         float every = (float)(seconds / beats);
-        return dose with { Amount = Formula.FromNumber((float)(sum / beats)), Every = every, Seconds = MathF.BitIncrement(every * beats), Alone = alone };
+        return dose with { Amount = Formula.FromNumber((float)(sum / beats)), Every = every, Seconds = dose.BeatsAtStart ? MathF.BitDecrement(every * beats) : MathF.BitIncrement(every * beats), Alone = alone };
     }
 
     // Text only for a fault in what content asks for.

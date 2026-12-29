@@ -169,9 +169,9 @@ Harm over time that is no blow, such as a bleeding for a third of a blow:
 | `amount` | formula | required | How much in all, before resistance. |
 | `stack` | text | the kind, or `ore:harm-over-time` | Harm with the same name meets as [`again`](abilities.md#effects) says. |
 
-- It comes in beats of about a second. The sum is worked out once, and the target resists each beat with what they have then.
+- It comes in [beats](#beats). The sum is worked out once, and the target resists each beat with what they have then.
 - Only `harmed` and `kills` answer it, so it starts no second bleeding.
-- With `renews` a wound of another size begins the beats anew, so somebody wounded more often than once a second loses nothing until that stops.
+- With `renews` a wound of another size begins the beats anew, so somebody wounded more often than once in `every` loses nothing until that stops. With `beatsAtStart` each wound brings its first beat.
 - It meets a rule `ore:harm-over-time` with the same `stack`. In an `area` the share of `atEdge` counts.
 
 ## gives
@@ -182,13 +182,26 @@ Gives [amounts](amounts.md), or takes them if below 0. With `life` it heals.
 { "gives": { "life": 40 }, "to": "user", "over": 12, "again": "joins" }
 ```
 
-- With `over` it comes in beats of about a second, and ends when they die.
+- With `over` it comes in [beats](#beats), and ends when they die.
 - Of two such potions, `adds` heals twice as fast. `extends` adds up what is left and the times. `joins` goes on at the pace of the new one, so two last twice as long.
-- With `extends` and `joins` the beat begins anew, so somebody who gets such gifts more often than once a second gets nothing until they stop.
+- With `extends` and `joins` the beat begins anew, so somebody who gets such gifts more often than once in `every` gets nothing until they stop. With `beatsAtStart` each gift brings its first beat.
 - `life` below 0 does nothing, and neither does a sum of 0 or below with `over`.
 - It does not meet a rule `ore:heal-over-time` that content attaches.
 - If only a share is taken of an item [by amount](item-use.md#by-amount), it lasts that share of `over`.
 - `user.life_coming == 0` in the `needs` keeps somebody from drinking twice.
+
+## Beats
+
+What comes over time, by `harms` or `gives` with `over`, comes in beats:
+
+```json
+{ "gives": { "life": 40 }, "to": "user", "over": 4, "every": 0.5, "beatsAtStart": true }
+```
+
+- Here 8 beats of 5 come, the first at once and the last after 3.5 seconds. Without `beatsAtStart` the first comes after half a second and the last after 4.
+- The sum is the same with any `every`. A whole number of beats fills `over`, so the time between two is a little longer or shorter than `every` if that does not fit.
+- An `every` above a fixed `over` is refused. If a formula or a share of an item makes `over` shorter than `every`, all comes in one beat.
+- There is at most one beat in each step of the world.
 
 ## Commands
 
