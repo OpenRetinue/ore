@@ -351,7 +351,7 @@ public sealed class PlaythroughTests : IDisposable
         _world = world;
         _world.ThrowsOnRuleError = true;
         _triggers.Begin(_world);
-        _quests.Begin(_world);
+        QuestLog.Begin(_world);
         _regions = new WorldRegions(_world, _map, _levels, new RegionOptions
         {
             Awake = ReachShape.Round(12),

@@ -239,13 +239,6 @@ internal sealed class ScenePlan
             _attaching.Where(step => step.IsIn(repeat)).Aggregate(0ul, static (all, step) => all | 1ul << step.Number)))];
         LastMovements = [.. _movements.Find().Select(movement => movement with { Put = PlanPut(movement.Step) })];
         Afterwards = [.. scene.Afterwards.Select(action => new PlannedAction(action, names, commands, levels, Controlled))];
-        Form = StableHash.Of(string.Join(
-            ';',
-            _lines.SelectMany(static line => line.Value.Select(step => $"{line.Key}:{step.Place}:{step.Kind}{step.Channel}:{step.Step.Command}:{step.Target}:{step.Step.Signal}:{step.Step.To}:{step.Step.Attach?.GetType().Name}:{step.Step.Moment}:{step.Step.UntilMoment}:{step.Step.Release}:{step.Step.Hold}:{step.CountsAt?.ToString(CultureInfo.InvariantCulture)}{string.Concat(step.Due.Select(static due => string.Create(CultureInfo.InvariantCulture, $":{due.Second}{due.Kind}{due.Number}")))}"))
-                .Concat(scene.Roles.Keys)
-                .Concat(scene.Roles.Where(static role => role.Value.IsMade).Select(static role => $"{role.Key}={role.Value.What?.Id.Value ?? $"{role.Value.StandsFor} {role.Value.Of}"}"))
-                .Append(scene.TakesControl)
-                .Append(scene.TakesCamera))).ToString("x", CultureInfo.InvariantCulture);
         AsksForMoments = Steps.Any(static step => step.ConditionRoles.Contains(LevelScenes.OwnScene) || step.Action?.Roles.Contains(LevelScenes.OwnScene) == true);
         HeldLater = [.. scene.Roles.Where(role => !role.Value.Held && Steps.Any(step => step.Step.Hold == role.Key)).Select(static role => role.Key)];
         Actors = [.. scene.Roles.Where(static role => role.Value.IsMade).Select(role => new PlannedActor(new(role.Key), role.Value.What?.Definition, IsProp(role.Key) ? null : WrittenPlace.FromPoint(role.Value.At!.Value), role.Value.Facing))];
@@ -424,9 +417,6 @@ internal sealed class ScenePlan
         : step.Due.Where(static due => due.Kind == DueKind.Moment).Select(static due => due.Number);
 
     public IEnumerable<PlannedStep> Steps => _lines.Values.SelectMany(static line => line);
-
-    /// <summary>Stands for the order of the steps, so that a save shows whether that has changed.</summary>
-    public string Form { get; }
 
     /// <summary>Whether a role is there only for the camera of its group, so that the scene goes on without whoever has it. With an empty stage it is so of every role that no step names.</summary>
     public bool OnlyWatches(string role) => (Scene.EmptyStage is not null || (role == Scene.TakesCamera && role != Scene.TakesControl)) && !Steps.Any(step => Uses(step, role));

@@ -198,11 +198,6 @@ public sealed class World
     /// <summary>Tells the game what happened, when the game asks for it.</summary>
     public WorldEvents Events => Runner.Events;
 
-    /// <summary>What <see cref="Load"/> has left out of a save because the content no longer has it: facts that are gone, or whose type
-    /// has changed, which have their defaults now, and what <see cref="RuleSchemaBuilder.AddLoadCheck"/> adds, such as quests that are gone.
-    /// </summary>
-    public IReadOnlyList<ContentProblem> LoadProblems { get; private init; } = [];
-
     /// <summary>The rules that failed since the last step began.</summary>
     public IReadOnlyList<RuleError> Errors => Runner.Errors;
 
@@ -231,10 +226,8 @@ public sealed class World
     /// <param name="navigator">Knows the ground, as it was when the world was saved. Without it every walk ends.</param>
     /// <param name="avoidance">As for a new world.</param>
     /// <param name="physics">As for a new world. The places of bodies are indexed again.</param>
-    /// <remarks>What the world does without is in <see cref="LoadProblems"/>.</remarks>
-    /// <exception cref="InvalidDataException">The save contradicts itself, or has a rule, a version or a reference that
-    /// the game does not have, or a reference while there is no content. Or somebody lacks an amount of their definition, or has a rule that
-    /// their skill or modifier no longer gives in that form.</exception>
+    /// <remarks>It loads only with the content that wrote it, which is not checked. A game that wants to be sure compares <see cref="Setup.SaveHead"/>.</remarks>
+    /// <exception cref="InvalidDataException">The save cannot be loaded, such as since it contradicts itself, or has a rule or a reference that the game does not have.</exception>
     public static World Load(
         RuleSchema schema,
         ReadOnlySpan<byte> json,
@@ -245,6 +238,19 @@ public sealed class World
         WorldPhysics? physics = null)
     {
         ArgumentNullException.ThrowIfNull(schema);
+        try
+        {
+            return Read(schema, json, content, logger, navigator, avoidance, physics);
+        }
+        catch (Exception error) when (error is not InvalidDataException)
+        {
+            throw Saves.SaveText.NotLoaded(error);
+        }
+    }
+
+    private static World Read(
+        RuleSchema schema, ReadOnlySpan<byte> json, ContentCatalog? content, ILogger<World>? logger, INavigator? navigator, IAvoidance? avoidance, WorldPhysics? physics)
+    {
         EntityStore store = EntityStore.Load(schema.States, json);
         // What ended before the save was only there to be read. The saved world frees its slots as its next step begins.
         store.HoldSlots();
@@ -253,17 +259,7 @@ public sealed class World
             store.Remove(ended);
         }
         EntityId entity = SavedWorld.Check(schema, store, content ?? schema.Content);
-        LoadedState loaded = new(schema, store, entity);
-        List<ContentProblem> problems = [.. SavedWorld.TakeLostFacts(schema, store), .. schema.LoadChecks.SelectMany(check => check(loaded))];
-        loaded.ThrowIfRefused();
-        World world = new(schema, store, entity, logger, navigator, avoidance, physics) { LoadProblems = problems };
-        List<EntityId> takenOff = [];
-        problems.AddRange(world._runner.TakeOffWhatHasNoSlot(takenOff).Select(static name => new ContentProblem
-        {
-            Path = "save",
-            Code = ContentErrors.UnknownDefinition,
-            Message = $"The slot '{name}' is gone for somebody, so what they wore there is carried, or lies beside them.",
-        }));
+        World world = new(schema, store, entity, logger, navigator, avoidance, physics);
         world._runner.RegisterNames();
         foreach (EntityId use in store.With(schema.Rule))
         {
@@ -286,7 +282,6 @@ public sealed class World
             world._runner.RegisterItem(item);
         }
         world._runner.LoadMechanisms();
-        world._runner.MakeRoomFor(takenOff);
         world._runner.JudgeEverybodyLater();
         world._runner.OnGround.CompareBlocking();
         world._runner.OnGround.MakeDecks();

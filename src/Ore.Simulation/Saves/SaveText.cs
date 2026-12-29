@@ -18,6 +18,8 @@ internal static class SaveText
         return json.ToArray();
     }
 
+    public static InvalidDataException NotLoaded(Exception cause) => new($"The save cannot be loaded: {cause.Message}", cause);
+
     public static T Read<T>(ReadOnlySpan<byte> json, string what, Func<JsonElement, T> read)
     {
         try

@@ -80,18 +80,4 @@ public sealed partial class ScenesTests
         RunUntil(() => !LevelScenes.IsOn(_world.View, new("a")));
         Assert.IsNull(WorldRecord.Check(_world, [_friend, _hero]));
     }
-
-    [TestMethod]
-    public void SceneThatWaitsForAnotherSignalThanAtTheSaveIsBrokenOff()
-    {
-        const string Scene = """{ "id": "a", "steps": [{ "signal": "lever" }, { "command": "say", "text": "x" }] }""";
-        Start(Scene);
-        Play("a");
-        Run(2);
-        byte[] save = Save();
-        Assert.IsEmpty(Declare(Scene.Replace("lever", "left", StringComparison.Ordinal)));
-        Take(Load(save));
-        Run(1);
-        AssertTold("a BrokenOff");
-    }
 }

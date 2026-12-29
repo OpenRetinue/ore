@@ -115,8 +115,7 @@ If a scene has begun a talk, its commands `face` and `walk` turn or move the spe
 - Any other marker is for the game: `Meet me at [color="ffa812"]the harbour[/color].`
 - A marker without an end is written `[pause /]`.
 
-## Changed talks and saves
+## Talks and saves
 
-- You can change words at any time. If you add or remove a line, an answer, a condition or a command, or change a `<<set>>`, before the place where a saved talk is, that talk ends as the save is loaded. The same holds if you rename its node or the one where it began. Nodes that it has left by a `<<jump>>` do not count.
 - A save at a waypoint is refused while somebody of the party talks, and leaves out any other talk.
 - A talk that goes through more than 10,000 nodes without a line, an answer or a command ends with an error.

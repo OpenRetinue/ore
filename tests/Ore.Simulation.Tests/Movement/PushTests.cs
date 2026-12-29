@@ -623,7 +623,6 @@ public sealed class PushTests
             }
             _world = World.Load(_schema, json.ToArray(), navigator: new DotRecastNavigator(Cliff), physics: _physics);
             _world.ThrowsOnRuleError = true;
-            Assert.IsEmpty(_world.LoadProblems);
             Listen();
         }
     }

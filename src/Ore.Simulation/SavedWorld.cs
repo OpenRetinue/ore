@@ -96,38 +96,6 @@ internal static class SavedWorld
         return world;
     }
 
-    /// <summary>Takes away the facts that the content no longer has in that form, and lists them.</summary>
-    public static IReadOnlyList<ContentProblem> TakeLostFacts(RuleSchema schema, EntityStore store)
-    {
-        List<ContentProblem> problems = [];
-        List<(EntityId Of, ulong Key)> lost = [];
-        foreach (EntityId of in store.With(schema.Facts))
-        {
-            FactOwner owner = store.Has(of, schema.World) ? FactOwner.World : FactOwner.Actor;
-            foreach (ListEntry<FactEntry> entry in store.Entries(of, schema.Facts))
-            {
-                FactDefinition? fact = schema.FactNames?.FactOf(entry.Value.Name);
-                if (fact is not null && fact.Of == owner && entry.Value.TryGetValue(fact, out _))
-                {
-                    continue;
-                }
-                lost.Add((of, entry.Key));
-                problems.Add(new ContentProblem
-                {
-                    Path = "save",
-                    Code = fact is null ? ContentErrors.UnknownDefinition : ContentErrors.Invalid,
-                    Message = $"The fact '{entry.Value.Name}' of {(owner == FactOwner.World ? "the world" : of)} was {entry.Value}, "
-                        + (fact is null ? "and is gone." : "which it can no longer be."),
-                });
-            }
-        }
-        foreach ((EntityId of, ulong key) in lost)
-        {
-            store.Remove(of, schema.Facts, key);
-        }
-        return problems;
-    }
-
     private static void CheckItems(RuleSchema schema, EntityStore store)
     {
         Dictionary<EntityId, ulong> worn = [];

@@ -44,12 +44,11 @@ internal sealed record SceneMember(string Role, EntityId Who, bool IsHeld);
 
 /// <summary>A scene at work, with everybody who takes part. It holds them, and all that the scene starts ends with it.</summary>
 /// <param name="Scene">The scene.</param>
-/// <param name="Form">That of its plan.</param>
 /// <param name="Activator">Who set it off.</param>
 /// <param name="Cast">Who takes part.</param>
 /// <param name="Camera">The group, or somebody without one, whose camera it has, or the default for none.</param>
 /// <param name="Origin">As <see cref="ScenePlan.FindOrigin"/> gives it.</param>
-internal sealed record RunScene(DefinitionId Scene, string Form, EntityId Activator, IReadOnlyList<SceneMember> Cast, EntityId Camera, PlaceOrigin? Origin) : RuleParameters;
+internal sealed record RunScene(DefinitionId Scene, EntityId Activator, IReadOnlyList<SceneMember> Cast, EntityId Camera, PlaceOrigin? Origin) : RuleParameters;
 
 internal readonly record struct RunState
 {

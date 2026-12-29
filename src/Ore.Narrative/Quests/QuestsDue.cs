@@ -6,5 +6,5 @@ using Ore.Simulation.State;
 
 namespace Ore.Narrative.Quests;
 
-/// <summary>Tells the rule of the quests to look at them: at all, or at those for which something has changed since it looked last.</summary>
-internal readonly record struct QuestsDue(EntityId World, bool All);
+/// <summary>Tells the rule of the quests to look at those for which something has changed since it looked last.</summary>
+internal readonly record struct QuestsDue(EntityId World);

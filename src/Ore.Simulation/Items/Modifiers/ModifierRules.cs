@@ -34,7 +34,6 @@ public static class ModifierRules
             modifiers, static modifier => modifier.Rolls.Keys.Select(static name => new DefinitionId(name)), static id => new Roll(id),
             static id => $"No modifier rolls '{id}'.");
         setup.Facts.AddFunction(GameFunction.Of<Roll>("roll", FormulaType.Number, (scope, roll) => found.Read(scope, roll.Id.Value)));
-        setup.Rules.AddLoadCheck(found.CheckFit);
         setup.AddFirstStep(() =>
         {
             setup.Rules.RuleGivers = new ModifierGivers(setup.Rules.RuleGivers, found);

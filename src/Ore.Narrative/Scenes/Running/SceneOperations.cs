@@ -38,7 +38,7 @@ internal sealed class SkipOperation(LevelScenes scenes) : Operation<SkipScene, S
     protected override void Tell(in SkipScene request, in SkipScene outcome, OperationEvents events) => events.Tell(outcome);
 }
 
-/// <summary>Keeps how often each scene has happened, also of those that the content does not have for a while.</summary>
+/// <summary>Keeps how often each scene has happened.</summary>
 [NoAllocation]
 internal sealed class CountSceneOperation(ListKind<SceneCount> counts) : Operation<CountScene, CountScene>
 {

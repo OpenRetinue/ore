@@ -38,7 +38,6 @@ public static class AttributeRules
         setup.Attributes = attributes;
         setup.Rules.AddOperation("growth:gain", attributes.Gain);
         setup.Rules.AddOperation("growth:buy", attributes.Buy);
-        setup.Rules.AddLoadCheck(attributes.TakeLost);
         names.AddName(new GameName(Rank, FormulaType.Number, static scope =>
             scope.Rank ?? throw new InvalidOperationException($"'{Rank}' is there only for the costs and needs of a rank that is bought.")));
         names.AddFunction(ActorFunction.Of<AttributeDefinition>(

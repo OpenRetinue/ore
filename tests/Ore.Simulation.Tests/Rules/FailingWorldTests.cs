@@ -323,7 +323,6 @@ public sealed partial class FailingWorldTests
         _mayFail = true;
         World loaded = World.Load(_schema, saved);
         _mayFail = false;
-        Assert.IsEmpty(loaded.LoadProblems);
         return loaded;
     }
 

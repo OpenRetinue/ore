@@ -6,17 +6,25 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Upgrade notes
 
+- Catch the `InvalidDataException` of `World.Load`, `WorldRecord.CreateWorld` and `PartyRecord.CreateIn`.
+- Compare `SaveHead` or `WaypointSave.Engine` yourself if you want to be sure that a save fits the content.
 - Remove `formerIds` from the content.
 - Call `EntityDefinitions.Find` in place of `FindFormer`, and take the calls listed under "Removed" out of your code.
+- Call `QuestLog.Begin(world)` on the class.
 
 ### Removed
 
 - `formerIds` of definitions. Content that has it is refused.
 - `DefinitionCatalog.CurrentIdOf` and `WithCurrentIds`, `ContentCatalog.ResolveSaved`, `EntityDefinitions.FindFormer`, `FactNames.UseFormerIds`, `ItemModifiers.WithCurrentIds` and `Levels.CurrentIdOf`.
+- `World.LoadProblems`, `LevelScenes.EndChanged`, `Conversations.EndChanged`, `SaveHead.Compare`, `SourceDifference` and `SourceChange`.
+- `RuleSchemaBuilder.AddLoadCheck` and `LoadedState`.
+- The refusal `scenes:content-changed`.
 
 ### Changed
 
-- A full save with an amount that the content no longer has is refused.
+- A save loads only with the content that wrote it, and ORE neither checks nor adapts one of other content.
+- `World.Load`, `WorldRecord.CreateWorld` and `PartyRecord.CreateIn` throw an `InvalidDataException` for whatever keeps a save from loading.
+- `QuestLog.Begin` is static.
 - With `takesPlace`, whoever is nearer to the target than their range strikes from where they stand and no longer walks out to it first.
 - After `SubtreeFreeing.Add`, and after `RegionLoader` has let a region go, the scripts and bodies of a large scene go on for some frames. The scene is hidden at once as before.
 - `RegionLoader.Update` lets go of at most one region.

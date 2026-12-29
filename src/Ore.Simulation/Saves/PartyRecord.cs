@@ -70,27 +70,36 @@ public sealed class PartyRecord
     /// <param name="world">The world.</param>
     /// <param name="definitions">What they are made from.</param>
     /// <returns>Who they are there, in the same order. They exist after the next step.</returns>
-    /// <exception cref="InvalidDataException">The content no longer has something that they are or hold. Nothing was asked for.</exception>
+    /// <exception cref="InvalidDataException">The save cannot be loaded, such as since the content does not have something that they are or hold. Nothing was asked for.</exception>
     /// <exception cref="InvalidOperationException">Somebody in the world has the name of one of them, or it is in the middle of a step. Nothing was asked for.</exception>
     public Party CreateIn(World world, EntityDefinitions definitions)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(definitions);
         ThingRecord[] all = [.. Group is null ? [] : (ReadOnlySpan<ThingRecord>)[Group], .. Members, .. Things];
-        DefinitionId[] missing = [.. all.SelectMany(WithHeld).Select(static one => one.Definition).Where(id => definitions.Find(id) is null).Distinct()];
-        if (missing.Length > 0)
-        {
-            throw new InvalidDataException($"The content no longer has these definitions, which the party needs: {string.Join(", ", missing)}.");
-        }
         foreach (ThingRecord one in all.SelectMany(WithHeld))
         {
+            if (definitions.Find(one.Definition) is null)
+            {
+                throw SaveText.NotLoaded(new KeyNotFoundException($"There is no entity definition '{one.Definition}'."));
+            }
             if (one.Name is { } name && world.View.TryFind(name, out _))
             {
                 throw new InvalidOperationException($"'{name}' is in the world already, so the party cannot come into it.");
             }
         }
-        EntityId group = Group is null ? default : world.Create(definitions.Make(Group));
-        EntityId[] members = [.. Members.Select(member => world.Create(Join(definitions.Make(member), group)))];
+        NewEntity[] made;
+        try
+        {
+            made = [.. all.Select(one => definitions.Make(one))];
+        }
+        catch (Exception error)
+        {
+            throw SaveText.NotLoaded(error);
+        }
+        int first = Group is null ? 0 : 1;
+        EntityId group = first == 0 ? default : world.Create(made[0]);
+        EntityId[] members = [.. made.Skip(first).Take(Members.Count).Select(member => world.Create(Join(member, group)))];
         if (world.Schema.Operations.GetValueOrDefault(FreeFromLevelsOperation.Name) is FreeFromLevelsOperation free)
         {
             world.Request(free, new FreeFromLevels(world.Entity, [.. Members.Select(static member => member.Name).OfType<DefinitionId>()]));
@@ -99,7 +108,7 @@ public sealed class PartyRecord
         {
             world.SetLeader(new SetLeader(group, members[leader]));
         }
-        return new(group, members) { Things = [.. Things.Select(thing => world.Create(definitions.Make(thing)))] };
+        return new(group, members) { Things = [.. made.Skip(first + Members.Count).Select(world.Create)] };
     }
 
     private static NewEntity Join(NewEntity member, EntityId group) => group == default ? member : member with { Rules = [.. member.Rules, new Member(group)] };

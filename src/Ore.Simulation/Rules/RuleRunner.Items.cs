@@ -360,63 +360,6 @@ internal sealed partial class RuleRunner
 
     private bool IsHeldToALayout(EntityId wearer) => _schema.Equipment?.IsOfContent(View, wearer) != false;
 
-    /// <summary>After a load, takes off what is worn in a slot that its wearer no longer has. It is carried then, or lies beside them if there is no room.</summary>
-    /// <returns>The names of the slots that are gone.</returns>
-    public IReadOnlyList<string> TakeOffWhatHasNoSlot(List<EntityId> taken)
-    {
-        foreach (EntityId wearer in ListOf(Store.With(_schema.ChosenSet)))
-        {
-            if (Store.Get(wearer, _schema.ChosenSet) is var chosen && (chosen < 0 || chosen >= (FindLayout(wearer)?.Sets?.Sets.Length ?? 0)))
-            {
-                Store.Clear(wearer, _schema.ChosenSet);
-            }
-        }
-        ulong gone = 0;
-        foreach (EntityId item in _schema.HasLayouts ? ListOf(Store.With(_schema.Slots)) : [])
-        {
-            ulong lost = Store.TryGetTarget(item, _schema.Holder, out EntityId holder) && IsHeldToALayout(holder) ? Store.Get(item, _schema.Slots) & ~(FindLayout(holder)?.All.Bits ?? 0) : 0;
-            if (lost != 0)
-            {
-                gone |= lost;
-                Store.Set(item, _schema.Slots, 0UL);
-                taken.Add(item);
-            }
-        }
-        return _schema.SlotNames.NamesOf(new SlotSet(gone));
-
-        static List<EntityId> ListOf(EntityStore.EntitiesWith all)
-        {
-            List<EntityId> found = [];
-            foreach (EntityId entity in all)
-            {
-                found.Add(entity);
-            }
-            return found;
-        }
-    }
-
-    /// <summary>Gives what was taken off its place among what is carried, or has it laid beside whoever has no room.</summary>
-    public void MakeRoomFor(List<EntityId> taken)
-    {
-        foreach (EntityId item in taken)
-        {
-            Store.TryGetTarget(item, _schema.Holder, out EntityId holder);
-            ItemMove move = new(item, holder, holder);
-            ItemPlacing placing = new(PlannedMoves.Of(move, View.GetLeft(item)));
-            if (ItemsAfter.FindRoom([holder], _schema.ItemOptions!.RoomOf, View, placing, [move]) is null)
-            {
-                foreach ((EntityId placed, _, GridCell? cell) in placing.Cells)
-                {
-                    SetCell(placed, cell);
-                }
-            }
-            else if (Equipment.TryFindPlaceBeside(View, holder, out NavigationPlace place))
-            {
-                AskToMoveItems(new MoveItems([new ItemMove(item, holder, default) { Place = place }]), default);
-            }
-        }
-    }
-
     private static MoveItems WithCopies(in MoveItems request) =>
         request with
         {

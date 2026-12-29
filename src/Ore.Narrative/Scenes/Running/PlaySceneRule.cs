@@ -366,7 +366,7 @@ internal sealed class PlaySceneRule(LevelScenes scenes)
     [IgnoreAllocation]
     private static WeakId AttachRun(RuleContext rule, PlayScene play, ScenePlan plan, List<SceneMember> cast)
     {
-        RunScene scene = new(play.Scene, plan.Form, play.Activator, cast, LevelScenes.FindCamera(plan, rule.World, cast), plan.FindOrigin(play.Origin));
+        RunScene scene = new(play.Scene, play.Activator, cast, LevelScenes.FindCamera(plan, rule.World, cast), plan.FindOrigin(play.Origin));
         rule.Attach(new Attach(rule.Owner, scene) { Lasts = Lasts.WithRule }, out EntityId run)
             .IfRefused(static (rule, refusal) =>
             {

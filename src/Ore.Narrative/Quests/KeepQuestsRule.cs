@@ -62,9 +62,7 @@ internal sealed class KeepQuestsRule(QuestLog log)
 
     public void React(RuleContext rule, in QuestsDue happened)
     {
-        Looking looking = Looking.Of(rule.World);
-        looking.FollowedIn = -1;
-        looking.All |= happened.All;
+        Looking.Of(rule.World).FollowedIn = -1;
         _log.LookAtThoseDue(rule);
     }
 

@@ -773,19 +773,6 @@ public sealed class PartsTests
     }
 
     [TestMethod]
-    public void ASaveWithARuleThatItsSkillNoLongerGivesIsRefused()
-    {
-        Assert.IsEmpty(Load());
-        Create("hero");
-        byte[] save = Save();
-
-        Assert.IsEmpty(Load(Attributes.Replace(
-            """{ "rule": "attributes:change", "of": "wits", "add": 5 }""", """{ "rule": "attributes:change", "of": "strength", "add": 2 }""")));
-
-        Assert.Contains("made from 'hero', has a rule 'attributes:change' from 'focus'", Assert.ThrowsExactly<InvalidDataException>(() => World.Load(_schema, save)).Message);
-    }
-
-    [TestMethod]
     [DataRow("hour >= 5", "hour")]
     [DataRow("life_share > 0.5", "life_share")]
     public void NeedReadsOnlyWhatTellsWhenItChanges(string condition, string name)

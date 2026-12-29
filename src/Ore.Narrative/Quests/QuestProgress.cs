@@ -16,7 +16,7 @@ internal enum Advanced
 
 /// <summary>How far one quest is.</summary>
 /// <param name="State">The quest.</param>
-/// <param name="Outcome">How it has ended, if it has and the content still has that outcome.</param>
+/// <param name="Outcome">How it has ended, if it has.</param>
 /// <param name="Tasks">Its tasks, in the order of the definition.</param>
 internal sealed record QuestProgress(QuestState State, QuestOutcome? Outcome, QuestTaskState[] Tasks)
 {

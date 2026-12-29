@@ -24,9 +24,6 @@ public readonly record struct TriggerTurned(EntityId World, DefinitionId Trigger
 /// <summary>A trigger does one of its actions now. The world is told.</summary>
 internal readonly record struct TriggerActs(EntityId World, DefinitionId Trigger, int Action, TriggerPeople People);
 
-/// <summary>A world goes on after a load, and the content of a trigger has changed. The entity of the trigger is told.</summary>
-internal readonly record struct TriggerChanged(EntityId Entity);
-
 /// <summary>What happens counts for a trigger from now on. The entity of the trigger is told.</summary>
 internal readonly record struct TriggerBegins(EntityId Entity);
 

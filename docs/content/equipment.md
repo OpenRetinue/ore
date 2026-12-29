@@ -23,7 +23,7 @@ A human has two sets of two hands, of which one is in use, and wears two rings w
 - A slot is in one set at most, and its name is not the kind of another slot.
 - A layout that inherits adds its slots after those of its parent, and `null` removes one. `sets` is replaced whole.
 - The same name in two layouts is the same slot. A game has at most 64 names.
-- What a save has in a slot that its wearer no longer has is carried after the load, or lies beside them without room. A change of `takes` takes nothing off.
+- A change of `takes` takes nothing off.
 
 ## Who wears, and what fits
 

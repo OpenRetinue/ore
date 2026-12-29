@@ -291,7 +291,6 @@ public sealed class FactsTests
         Assert.IsFalse(world.View.TryFind(new("lever"), out _));
 
         World loaded = World.Load(schema!, Save(world));
-        Assert.IsEmpty(loaded.LoadProblems);
         (_, Condition? when, FactChange? then) = answers[new("my_mod:a")];
         FactScope scope = new(names, loaded.View, ("speaker", smith));
         Assert.IsTrue(when!.Holds(scope));
@@ -362,36 +361,10 @@ public sealed class FactsTests
         Step();
 
         World loaded = World.Load(_schema, Save());
-        Assert.IsEmpty(loaded.LoadProblems);
         Assert.AreEqual(0, loaded.View.GetFact(Fact("mood"), _smith));
         loaded.SetFact(new SetFact(Fact("rats_killed"), 1) { Adds = true });
         loaded.Step();
         Assert.AreEqual(2, loaded.View.GetFact(Fact("mood"), _smith));
-    }
-
-    [TestMethod]
-    public void SaveGoesWithoutFactsThatTheContentNoLongerHas()
-    {
-        _world.SetFact(new SetFact(Fact("met_smith"), 1));
-        _world.SetFact(new SetFact(Fact("rats_killed"), 3));
-        _world.SetFact(new SetFact(Fact("mood"), Fact("mood").ValueOf("angry"), _smith));
-        _world.SetFact(new SetFact(Fact("quest"), 1));
-        Step();
-        FactNames changed = Read("""
-            [
-              { "id": "rats_killed", "type": "flag" },
-              { "id": "mood", "type": "choice", "values": ["angry", "neutral"], "default": "neutral", "of": "actor" },
-              { "id": "quest", "type": "choice", "values": ["unknown", "done"] }
-            ]
-            """);
-
-        World loaded = World.Load(CreateSchema(changed), Save());
-
-        Assert.AreSequenceEqual(
-            [ContentErrors.UnknownDefinition, ContentErrors.Invalid, ContentErrors.Invalid],
-            loaded.LoadProblems.Select(problem => problem.Code));
-        Assert.AreEqual(0, loaded.View.GetFact(changed["mood"], _smith));
-        Assert.AreEqual(0, loaded.View.GetFact(changed["rats_killed"]));
     }
 
     private FactDefinition Fact(string name) => _names[name];

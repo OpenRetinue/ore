@@ -433,27 +433,6 @@ public sealed class AmountTests
     }
 
     [TestMethod]
-    [DataRow(1, "")]
-    [DataRow(4, " There are 3 more.")]
-    public void SaveOfSomebodyWithoutAnAmountOfTheirDefinitionIsRefusedOnceForAll(int heroes, string more)
-    {
-        Assert.IsEmpty(Load(Amounts, Entities.Replace("""["mana", "fury"]""", "[]", StringComparison.Ordinal)));
-        EntityId first = Create("hero");
-        for (int made = 1; made < heroes; made++)
-        {
-            Create("hero");
-        }
-        _world.Step();
-        byte[] save = Save();
-        Assert.IsEmpty(Load());
-
-        string message = Assert.ThrowsExactly<InvalidDataException>(() => World.Load(_schema, save)).Message;
-
-        Assert.StartsWith($"The save does not fit the content. {first}, made from 'hero', lacks the amount 'mana'. {first}, made from 'hero', lacks the amount 'fury'.", message);
-        Assert.EndsWith($".{more}", message);
-    }
-
-    [TestMethod]
     public void SaveKeepsAnAmountWhoseIdIsNowWrittenInAnotherCase()
     {
         Assert.IsEmpty(Load());
@@ -465,7 +444,6 @@ public sealed class AmountTests
         Assert.IsEmpty(Load(Amounts.Replace("mana", "Mana", StringComparison.Ordinal)));
         _world = World.Load(_schema, save);
 
-        Assert.IsEmpty(_world.LoadProblems);
         Assert.AreEqual(13, Get(hero, "mana"));
     }
 

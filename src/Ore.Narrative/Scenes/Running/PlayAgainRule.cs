@@ -43,11 +43,8 @@ internal sealed class PlayAgainRule(LevelScenes scenes) : Rule<PlayAgain>, IReac
             return;
         }
         EntityId activator = default;
-        if (_scenes.GetPlan(again.Scene) is not { } plan)
-        {
-            rule.End();
-        }
-        else if ((again.Activator is not { } name || rule.World.TryFind(name, out activator)) && _scenes.CanFindCast(plan, rule.World, activator))
+        ScenePlan plan = _scenes.GetPlan(again.Scene)!;
+        if ((again.Activator is not { } name || rule.World.TryFind(name, out activator)) && _scenes.CanFindCast(plan, rule.World, activator))
         {
             Play(rule, activator);
         }

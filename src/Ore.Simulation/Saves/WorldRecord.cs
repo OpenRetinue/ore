@@ -79,11 +79,23 @@ public sealed class WorldRecord
     /// <param name="avoidance">As for a new world.</param>
     /// <param name="physics">As for a new world.</param>
     /// <param name="seed">What its random numbers start from, or null to go on with those of the save, so that what is loaded twice has the same luck.</param>
-    /// <exception cref="InvalidDataException">A mechanism cannot read what the save has of it.</exception>
+    /// <exception cref="InvalidDataException">The save cannot be loaded, such as since a mechanism cannot read what it has of it.</exception>
     public World CreateWorld(
         RuleSchema schema, ILogger<World>? logger = null, INavigator? navigator = null, IAvoidance? avoidance = null, WorldPhysics? physics = null, ulong? seed = null)
     {
         ArgumentNullException.ThrowIfNull(schema);
+        try
+        {
+            return Create(schema, logger, navigator, avoidance, physics, seed);
+        }
+        catch (Exception error) when (error is not InvalidDataException)
+        {
+            throw SaveText.NotLoaded(error);
+        }
+    }
+
+    private World Create(RuleSchema schema, ILogger<World>? logger, INavigator? navigator, IAvoidance? avoidance, WorldPhysics? physics, ulong? seed)
+    {
         WorldState clock = _clock with { Random = seed is { } from ? new RandomNumbers(from).State : _clock.Random, NextOrder = 0 };
         World world = new(schema, clock, logger, navigator, avoidance, physics);
         if (_world is not null)
@@ -92,17 +104,9 @@ public sealed class WorldRecord
         }
         foreach (SavePart part in schema.SaveParts)
         {
-            if (!_parts.TryGetValue(part.Name, out SavedPart? saved))
-            {
-                continue;
-            }
-            try
+            if (_parts.TryGetValue(part.Name, out SavedPart? saved))
             {
                 part.Give(world, saved);
-            }
-            catch (JsonException error)
-            {
-                throw new InvalidDataException($"'{part.Name}' of the save cannot be read: {error.Message}", error);
             }
         }
         // Without this the clocks of its rules would stand still for a step.

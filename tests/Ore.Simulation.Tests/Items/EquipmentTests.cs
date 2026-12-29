@@ -257,27 +257,6 @@ public sealed class EquipmentTests
     }
 
     [TestMethod]
-    [DataRow(99, false)]
-    [DataRow(1, true)]
-    public void WhatWasWornInASlotThatIsGoneIsCarriedOrLiesBeside(int room, bool liesOnGround)
-    {
-        Assert.IsEmpty(Load());
-        EntityId hero = Create("hero");
-        (EntityId ring, EntityId sword, EntityId _) = (Give("ring", hero), Give("sword", hero), Give("stone", hero));
-        Move(new(ring, hero, hero) { Slots = _equipment.SlotsOf("ring_right") });
-        Wear(sword, hero);
-
-        _room = room;
-        Assert.IsEmpty(Load(Human.Replace("\"ring_right\": \"finger\", ", "", StringComparison.Ordinal)));
-        SaveAndLoad(expected: "The slot 'ring_right' is gone");
-        _world.Step();
-
-        Assert.AreEqual("main_hand", Slots(sword));
-        Assert.AreEqual("", Slots(ring));
-        Assert.AreEqual(liesOnGround, _world.View.TryGetGround(ring, out _));
-    }
-
-    [TestMethod]
     public void WhatIsHeldFromTheStartIsWornWhereItFits()
     {
         Assert.IsEmpty(Load(hero: """, "holds": [{ "item": "ring", "worn": true }, { "item": "ring", "worn": true }, { "item": "halberd", "slots": ["reserve_off"] }, { "item": "stone" }]"""));
@@ -473,7 +452,7 @@ public sealed class EquipmentTests
         return found;
     }
 
-    private void SaveAndLoad(string? expected = null)
+    private void SaveAndLoad()
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
@@ -484,8 +463,6 @@ public sealed class EquipmentTests
         }
         _world = World.Load(_schema, json.ToArray());
         _world.ThrowsOnRuleError = true;
-        Assert.AreEqual(expected is null ? 0 : 1, _world.LoadProblems.Count);
-        Assert.Contains(expected ?? "", _world.LoadProblems.Count > 0 ? _world.LoadProblems[0].Message : "");
     }
 
     [TestMethod]

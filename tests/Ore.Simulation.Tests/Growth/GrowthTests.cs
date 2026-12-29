@@ -135,23 +135,6 @@ public sealed class GrowthTests
 
         SaveAndLoad();
         Assert.AreEqual(3, Get(hero, "level"));
-        Assert.IsEmpty(_world.LoadProblems);
-    }
-
-    [TestMethod]
-    public void WhatTheContentNoLongerHasIsDropped()
-    {
-        LoadWell();
-        EntityId hero = Create("warrior");
-        Gain(hero, "melee", 10);
-        Gain(hero, "level", 100);
-        byte[] save = Save();
-
-        Assert.IsEmpty(Load(Attributes.Replace("\"melee\"", "\"archery\"")));
-        Take(World.Load(_schema, save));
-
-        Assert.Contains("'melee'", Assert.ContainsSingle(_world.LoadProblems).Message);
-        Assert.AreEqual("2 1", string.Join(' ', Get(hero, "level"), Get(hero, "archery")));
     }
 
     [TestMethod]
@@ -295,22 +278,6 @@ public sealed class GrowthTests
         EntityId wolf = Create("wolf");
 
         Assert.AreEqual(RankProblemKind.Unavailable, Assert.ContainsSingle(_attributes.GetPlan(_world.View, wolf).GetProblems(new("strength"))).Kind);
-    }
-
-    [TestMethod]
-    public void RanksOfWhatIsGoneAreFreeAgain()
-    {
-        LoadWell();
-        EntityId hero = Create("warrior");
-        Gain(hero, "level", 700);
-        Assert.AreEqual("bought", Buy(hero, "cleave", "thunder"));
-        byte[] save = Save();
-
-        Assert.IsEmpty(Load(Attributes.Replace("\"id\": \"thunder\"", "\"id\": \"frost\"")));
-        Take(World.Load(_schema, save));
-
-        Assert.Contains("'thunder'", Assert.ContainsSingle(_world.LoadProblems).Message);
-        Assert.AreEqual(2, _attributes.GetPlan(_world.View, hero).GetPointsLeft(new("skill_points")));
     }
 
     [TestMethod]

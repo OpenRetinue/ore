@@ -322,7 +322,6 @@ public sealed partial class ScenesTests : IDisposable
     [DataRow("kill captain", "gate BrokenOff")]
     [DataRow("remove hero", "gate BrokenOff")]
     [DataRow("take away captain", "gate BrokenOff")]
-    [DataRow("change", "gate BrokenOff")]
     [DataRow("kill guard", "gate Finished")]
     [DataRow("stop", "gate BrokenOff", false, DisplayName = "stop in a world that was not loaded since the scene began")]
     public void EachEndAtEachStepFreesEverybodyAndDoesWhatFollowsOnce(string how, string told, bool isLoaded = true)
@@ -336,10 +335,6 @@ public sealed partial class ScenesTests : IDisposable
             saves.Add(Save());
         }
         Assert.IsEmpty(_told.Where(static text => text != "no"));
-        if (how == "change")
-        {
-            Assert.IsEmpty(Declare(Gate.Replace("{ \"until\": \"ready\", \"within\": 0.3 },", "", StringComparison.Ordinal)));
-        }
         for (int steps = 1; steps < 16; steps++)
         {
             _told.Clear();
@@ -770,7 +765,6 @@ public sealed partial class ScenesTests : IDisposable
             $"shaken {told.Event.Strength} {told.Event.Seconds} s{(told.Event.Point is { } from ? $" at {from.X:0} {from.Z:0}" : "")}{(told.Event.Reach is { } reach ? $" within {reach}" : "")}{(told.Event is { Swells: { } swells } shaken ? $" in full to {shaken.InnerReach} of {shaken.MeasuredFrom} by {shaken.Move} of {shaken.Axes} {swells} times" : "")}")));
         _world.Events.Listen<CameraReturned>(told => _told.Add($"camera back in {told.Event.Flight?.Seconds ?? 0} s"));
         _world.Events.Listen<SceneEnded>(told => _told.Add($"{told.Event.Scene} {told.Event.How}"));
-        _scenes.EndChanged(_world);
     }
 
     private World Load(byte[] save) => World.Load(_schema, save, navigator: FlatGround.CreateNavigator(), physics: new(_ground, Ragdolls: _ragdolls), logger: new Warnings(_warnings, _notes, ThrowsNow));
@@ -819,7 +813,6 @@ public sealed partial class ScenesTests : IDisposable
             _world.Events.Deliver();
             Assert.IsEmpty(_world.Errors, string.Join('\n', _world.Errors));
             Take(Load(Save()));
-            Assert.IsEmpty(_world.LoadProblems);
         }
     }
 

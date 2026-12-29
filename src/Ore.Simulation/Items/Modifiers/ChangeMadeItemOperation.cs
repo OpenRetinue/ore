@@ -38,21 +38,20 @@ internal sealed class ChangeMadeItemOperation(ItemModifiers modifiers, Func<Enti
         }
         ItemModifiers.TryGetMade(world, request.Item, out MadeItem? now);
         return request.FollowsBefore && !Equals(now, request.Before) ? HasChanged
-            : FindMistake(request, now, world) is { } mistake ? Refusal.Mistake(mistake)
+            : FindMistake(request, world) is { } mistake ? Refusal.Mistake(mistake)
             : Equals(now, request.Made) ? IsSo
             : world.CheckRemade(request.Item, request.Made, cells: null);
     }
 
-    // One that the content has no more may stay, since it does nothing.
     [IgnoreAllocation]
-    private string? FindMistake(in ChangeMadeItem request, MadeItem? now, WorldView world)
+    private string? FindMistake(in ChangeMadeItem request, WorldView world)
     {
         MadeItem made = request.Made;
         return _getDefinitions() is not { } definitions || !definitions.TryGet(world, request.Item, out EntityDefinition? what) ? "no definition says what it is"
             : what.Stack > 1 ? "what stacks is made with nothing"
             : made.Level < 0 ? "a level is 0 or more"
             : made.Rarity != default && _modifiers.FindRarity(made.Rarity) is null ? $"there is no rarity '{made.Rarity}'"
-            : made.Modifiers.FirstOrDefault(picked => !_modifiers.Catalog.TryGet(picked.Modifier, out _) && now?.Modifiers.Any(picked.IsAlike) != true) is { } missing ? $"there is no modifier '{missing.Modifier}'"
+            : made.Modifiers.FirstOrDefault(picked => !_modifiers.Catalog.TryGet(picked.Modifier, out _)) is { } missing ? $"there is no modifier '{missing.Modifier}'"
             : made.Modifiers.DistinctBy(static picked => picked.Modifier).Count() < made.Modifiers.Count ? "a modifier is on an item only once"
             : null;
     }

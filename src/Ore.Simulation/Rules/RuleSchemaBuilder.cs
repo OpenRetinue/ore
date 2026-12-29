@@ -53,7 +53,6 @@ public sealed class RuleSchemaBuilder
     /// <summary>What a fall does to whoever fell, if the game has added it.</summary>
     internal FallHarms? FallHarms { get; set; }
 
-    private readonly List<Func<LoadedState, IEnumerable<ContentProblem>>> _loadChecks = [];
     private readonly List<SavePart> _saveParts = [];
     private readonly List<Func<SaveScope, Refusal?>> _saveChecks = [];
     private BodyMovement? _movement;
@@ -634,16 +633,6 @@ public sealed class RuleSchemaBuilder
         _facts = _facts is null ? facts : throw new ArgumentException("Facts are already declared.", nameof(facts));
     }
 
-    /// <summary>Declares what to do when a world is loaded, for state that content names: take away what the content no longer has, and list
-    /// it for <see cref="World.LoadProblems"/>, or refuse the save by <see cref="LoadedState.Refuse"/>. The checks are called in the order in which they
-    /// were added, before any rule.</summary>
-    public void AddLoadCheck(Func<LoadedState, IEnumerable<ContentProblem>> check)
-    {
-        ArgumentNullException.ThrowIfNull(check);
-        CheckThatOpen();
-        _loadChecks.Add(check);
-    }
-
     /// <summary>Declares what a mechanism keeps in a save of a world, see <see cref="Saves.WorldRecord"/>, for what is not a state that lasts on the entity of the world.</summary>
     /// <param name="name">Its name in the save.</param>
     /// <param name="savedForm">How it is written. That may happen on another thread, after the world has gone on.</param>
@@ -710,7 +699,7 @@ public sealed class RuleSchemaBuilder
         }
         _reader = reader;
         ChangeAspects.Close();
-        return new RuleSchema(States, _rules, _operations, [.. _amounts], [.. _claims], _movement, _volumes, _groups, _projectiles, _items, SlotNames, Equipment, _facts, [.. _loadChecks])
+        return new RuleSchema(States, _rules, _operations, [.. _amounts], [.. _claims], _movement, _volumes, _groups, _projectiles, _items, SlotNames, Equipment, _facts)
         {
             Content = content,
             SaveParts = [.. _saveParts],

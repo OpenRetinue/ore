@@ -196,7 +196,6 @@ public sealed class BreakableDoorTests
             }
             (WorldPhysics physics, DotRecastNavigator navigator) = MakeGround();
             Take(World.Load(_schema, json.ToArray(), navigator: navigator, physics: physics));
-            Assert.IsEmpty(_world.LoadProblems);
         }
     }
 

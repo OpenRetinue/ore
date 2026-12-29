@@ -65,11 +65,6 @@ internal readonly record struct TriggerMemory
 
     /// <summary>Whether its cooldown is over when it acts.</summary>
     public bool CoolsDownUntilItActs { get; init; }
-
-    /// <summary>What it waits for, to notice other content after a load.</summary>
-    public required string On { get; init; }
-
-    public required string When { get; init; }
 }
 
 [JsonSerializable(typeof(TriggerMemory))]

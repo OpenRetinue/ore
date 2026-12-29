@@ -19,8 +19,8 @@ internal sealed class Looking
     private int[] _first = [];
     private int[] _next = [];
 
-    /// <summary>Whether all quests are due.</summary>
-    public bool All { get; set; }
+    /// <summary>Whether all quests are due, as they are in a world that has just been made or loaded.</summary>
+    public bool All { get; set; } = true;
 
     /// <summary>Whether those that ask for other quests are due.</summary>
     public bool ForQuests { get; set; }

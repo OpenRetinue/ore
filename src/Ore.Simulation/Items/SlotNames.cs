@@ -70,7 +70,7 @@ internal sealed class SlotNames
         }
     }
 
-    // The slots of a save whose layout is gone or has changed keep a number until the load takes the item off.
+    // A name that no layout has gets a number too.
     private SlotSet Read(IReadOnlyList<string> names)
     {
         lock (_lock)

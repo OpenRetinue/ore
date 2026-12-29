@@ -393,41 +393,6 @@ public sealed partial class EntityDefinitions
         return (slots, faults);
     }
 
-    /// <summary>Refuses a save in which somebody lacks an amount of their definition, or has a rule of a skill that no longer gives it to them in that form.
-    /// One that a skill gives and they lack may have ended.</summary>
-    internal IEnumerable<ContentProblem> CheckFit(LoadedState loaded)
-    {
-        ILookup<EntityId, (EntityId Use, EntityId Owner, DefinitionId Giver, string Rule)> given = loaded.FindGiven().ToLookup(static one => one.Owner);
-        List<EntityId> all = [];
-        loaded.FindWith(_kind, all);
-        foreach (EntityId who in all)
-        {
-            if (Find(loaded.Get(who, _kind)) is not { } definition)
-            {
-                continue;
-            }
-            foreach (DefinitionId amount in definition.Amounts)
-            {
-                if (!loaded.Has(who, IsLife(amount) ? _rules.Life!.State : GetAmounts()![amount].State))
-                {
-                    loaded.Refuse($"{who}, made from '{definition.Id}', lacks the amount '{amount}'.");
-                }
-            }
-            if (definition.IsItem || GetAttributes() is not { } attributes)
-            {
-                continue;
-            }
-            foreach ((EntityId use, _, DefinitionId giver, string rule) in given[who])
-            {
-                if (!attributes.GetGiven(definition).Any(one => one.Giver == giver && loaded.HasParameters(use, one.Rule)))
-                {
-                    loaded.Refuse($"{who}, made from '{definition.Id}', has a rule '{rule}' from '{giver}', which no longer gives it in that form.");
-                }
-            }
-        }
-        return [];
-    }
-
     /// <summary>What is wrong with a rule wherever content writes it: in a definition, an ability, a trigger, a scene, or inside another rule.</summary>
     internal IEnumerable<ContentProblem> FindFaultyRules(ContentCatalog content, LoadReport? report) =>
         content.FindAll<RuleParameters>(nested: true)
@@ -448,18 +413,6 @@ public sealed partial class EntityDefinitions
         condition.Functions.Any(function => !Names.IsSteadyFunction(function)) ? condition.ToString()
         : GetAttributes() is { } attributes ? attributes.FindUnsteady(condition)
         : condition.Variables.Where(variable => !Names.IsSteady(variable)).Select(variable => Names.Variables[variable].Name).FirstOrDefault();
-
-    internal IEnumerable<ContentProblem> FindLost(LoadedState loaded)
-    {
-        List<EntityId> entities = [];
-        loaded.FindWith(_kind, entities);
-        return entities.Select(entity => loaded.Get(entity, _kind)).Distinct().Where(id => Find(id) is null).Select(static id => new ContentProblem
-        {
-            Path = "save",
-            Code = ContentErrors.UnknownDefinition,
-            Message = $"The entity definition '{id}' is gone.",
-        });
-    }
 
     /// <summary>The ways through items that a table finds by their marks, which are known only after <see cref="FindItemsFor"/>. The others are found by <see cref="Check(EntityDefinition)"/>.</summary>
     internal static IEnumerable<(string Path, string Message)> FindHoldsOfItself(EntityDefinition definition) =>

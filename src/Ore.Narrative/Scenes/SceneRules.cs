@@ -94,7 +94,6 @@ public static class SceneRules
         rules.AddRule("narrative:scene-line", 3, new SceneLineRule(scenes), SceneForms.Default.LineState);
         rules.AddRule("narrative:end-scene", 1, new EndSceneRule(scenes));
         rules.AddRule("narrative:play-again", 1, new PlayAgainRule(scenes));
-        rules.AddLoadCheck(scenes.FindLost);
         rules.AddSaveCheck(scenes.CheckSave);
         rules.AddToSave("narrative:scenes", SceneForms.Default.SavedScenes, scenes.TakeSaved, LevelScenes.GiveSaved);
         setup.Facts.AddFunction(GameFunction.Of<SceneDefinition>(

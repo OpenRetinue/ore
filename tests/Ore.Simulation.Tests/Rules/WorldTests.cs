@@ -166,7 +166,7 @@ public sealed class WorldTests
         }
 
         // What does not change while the world lives, and what a host sets itself.
-        string[] silent = [nameof(World.BeforeUse), nameof(World.BeforeViewRead), nameof(World.Entity), nameof(World.LoadProblems), nameof(World.TicksPerSecond)];
+        string[] silent = [nameof(World.BeforeUse), nameof(World.BeforeViewRead), nameof(World.Entity), nameof(World.TicksPerSecond)];
         foreach (PropertyInfo property in typeof(World).GetProperties().Where(property => !silent.Contains(property.Name)))
         {
             Uses(property.Name, () => property.GetValue(world));
@@ -277,6 +277,7 @@ public sealed class WorldTests
         }
         string save = Save(world);
         Assert.Contains("'pulse'", Assert.ThrowsExactly<InvalidDataException>(() => Load(schema, save)).Message);
+        Assert.Contains("'bang'", Assert.ThrowsExactly<InvalidDataException>(() => Load(schema, save.Replace("\"thud\"", "\"bang\"", StringComparison.Ordinal), content)).Message);
         world = Load(schema, save, content);
         for (int step = 0; step < 10; step++)
         {

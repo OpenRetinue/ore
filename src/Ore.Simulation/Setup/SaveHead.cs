@@ -17,36 +17,6 @@ public sealed record SaveHead(string Engine, IReadOnlyList<ContentSource> Source
 {
     internal static string EngineVersion { get; } = typeof(SaveHead).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
 
-    /// <summary>What is different in the game that runs: the sources of the save in their order, and then the new ones. Nothing is said of a version
-    /// that one of the two does not know, nor of <see cref="Engine"/>.</summary>
-    /// <param name="now">The head of the game that runs.</param>
-    public IReadOnlyList<SourceDifference> Compare(SaveHead now)
-    {
-        ArgumentNullException.ThrowIfNull(now);
-        List<SourceDifference> differences = [];
-        ContentSource[] kept = [.. now.Sources.Where(source => Find(Sources, source) is not null)];
-        int place = 0;
-        foreach (ContentSource saved in Sources)
-        {
-            if (Find(now.Sources, saved) is not { } current)
-            {
-                differences.Add(new(SourceChange.Missing, saved, null));
-                continue;
-            }
-            if (saved.Version is not null && current.Version is not null && saved.Version != current.Version)
-            {
-                differences.Add(new(SourceChange.OtherVersion, saved, current));
-            }
-            if (place >= kept.Length || !IsSame(kept[place], saved))
-            {
-                differences.Add(new(SourceChange.OtherPlace, saved, current));
-            }
-            place++;
-        }
-        differences.AddRange(now.Sources.Where(source => Find(Sources, source) is null).Select(static source => new SourceDifference(SourceChange.New, null, source)));
-        return differences;
-    }
-
     /// <summary>Writes it as JSON in UTF-8.</summary>
     public byte[] ToJson() => JsonSerializer.SerializeToUtf8Bytes(this, SaveHeadForms.Default.SaveHead);
 
@@ -54,10 +24,6 @@ public sealed record SaveHead(string Engine, IReadOnlyList<ContentSource> Source
     /// <exception cref="JsonException">It is no head of a save.</exception>
     public static SaveHead FromJson(ReadOnlySpan<byte> json) =>
         JsonSerializer.Deserialize(json, SaveHeadForms.Default.SaveHead) ?? throw new JsonException("It is no head of a save.");
-
-    private static ContentSource? Find(IReadOnlyList<ContentSource> sources, ContentSource wanted) => sources.FirstOrDefault(source => IsSame(source, wanted));
-
-    private static bool IsSame(ContentSource one, ContentSource other) => string.Equals(one.Name, other.Name, StringComparison.OrdinalIgnoreCase);
 }
 
 [JsonSourceGenerationOptions(

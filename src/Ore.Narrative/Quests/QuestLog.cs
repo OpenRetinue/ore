@@ -62,9 +62,8 @@ public sealed class QuestLog
         return [];
     }
 
-    /// <summary>Lets a world have its quests from the next step on. Call it for a new world and after each <see cref="World.Load"/>, which
-    /// also brings quests up to date whose content has changed since the save.</summary>
-    public void Begin(World world)
+    /// <summary>Lets a world have its quests from the next step on. Call it for a new world and after each <see cref="World.Load"/>.</summary>
+    public static void Begin(World world)
     {
         ArgumentNullException.ThrowIfNull(world);
         List<EntityId> rules = [];
@@ -72,34 +71,7 @@ public sealed class QuestLog
         if (rules.Count == 0)
         {
             world.Attach(world.Entity, new KeepQuests());
-            return;
         }
-        if (DoesAnyAdvance(world.View))
-        {
-            world.Request(Look, new QuestsDue(world.Entity, All: true));
-        }
-    }
-
-    private bool DoesAnyAdvance(WorldView world)
-    {
-        Looking looking = Looking.Of(world);
-        world.GetList(world.Entity, _entries, looking.Entries);
-        looking.SortByQuest(_places.Value);
-        FactScope scope = new(Names, world);
-        QuestReads[] quests = _quests.Value;
-        bool doesAny = false;
-        for (int at = 0; at < quests.Length && !doesAny; at++)
-        {
-            try
-            {
-                doesAny = looking.Advances(quests[at].Quest, at, scope);
-            }
-            catch (Exception)
-            {
-                // Reported when the rule looks.
-            }
-        }
-        return doesAny;
     }
 
     /// <summary>Asks for each quest that is due and that the facts move on, and tells what fails. What these change makes others due, which are looked at
@@ -148,7 +120,7 @@ public sealed class QuestLog
         if (looking.Moving.Count > 0)
         {
             looking.FollowedIn = world.Tick;
-            rule.Request(Look, new QuestsDue(rule.Owner, All: false));
+            rule.Request(Look, new QuestsDue(rule.Owner));
         }
         looking.Moving.Clear();
         looking.ClearDue();
@@ -348,36 +320,6 @@ public sealed class QuestLog
         List<QuestEntry> entries = [];
         world.GetList(world.Entity, _entries, entries);
         return entries;
-    }
-
-    /// <summary>Takes the quests and tasks out of a save that the content no longer has.</summary>
-    internal IEnumerable<ContentProblem> TakeLost(LoadedState loaded)
-    {
-        List<QuestEntry> entries = [];
-        loaded.GetList(loaded.World, _entries, entries);
-        if (entries.Count == 0)
-        {
-            return [];
-        }
-        Dictionary<DefinitionId, QuestDefinition> quests = _quests.Value.ToDictionary(reads => reads.Quest.Id, reads => reads.Quest);
-        List<ContentProblem> problems = [];
-        foreach (QuestEntry entry in entries)
-        {
-            string? what = !quests.TryGetValue(entry.Quest, out QuestDefinition? quest) ? entry.Task is null ? $"The quest '{entry.Quest}' is gone." : null
-                : entry.Task is not null ? IsGone(entry) ? $"The task '{entry.Task}' of the quest '{entry.Quest}' is gone." : null
-                : entry.Outcome is not null && quest.Outcomes.All(outcome => outcome.Id != entry.Outcome)
-                    ? $"The outcome '{entry.Outcome}' of the quest '{entry.Quest}' is gone. The quest stays ended."
-                : null;
-            if (what is not null)
-            {
-                problems.Add(new ContentProblem { Path = "save", Code = ContentErrors.UnknownDefinition, Message = what });
-            }
-        }
-        loaded.SetList<QuestEntry>(loaded.World, _entries, [.. entries.Where(entry => !IsGone(entry))]);
-        return problems;
-
-        bool IsGone(QuestEntry entry) => !quests.TryGetValue(entry.Quest, out QuestDefinition? quest)
-            || (entry.Task is { } name && quest.Tasks.All(task => task.Id != name));
     }
 
     private GameFunction CreateFunction(string name, Func<QuestEntry, bool> holds) => GameFunction.Of<QuestDefinition>(

@@ -142,7 +142,6 @@ public sealed class SceneTests
             played.World.StepPaused();
             played.World.Events.Deliver();
             loaded.SaveAndLoad();
-            Assert.IsEmpty(loaded.World.LoadProblems);
             Play(37);
             Assert.AreEqual(WithoutRevisions(played.World), WithoutRevisions(loaded.World), $"after save {save + 1}");
         }
@@ -183,7 +182,6 @@ public sealed class SceneTests
         played.World.StepPaused();
         played.World.Events.Deliver();
         loaded.SaveAndLoad();
-        Assert.IsEmpty(loaded.World.LoadProblems);
         Play(played, 400);
         Play(loaded, 400);
 

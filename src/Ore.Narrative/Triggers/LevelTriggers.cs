@@ -2,7 +2,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-
 using Ore.Content;
 using Ore.Simulation;
 using Ore.Simulation.Commands;
@@ -52,8 +51,6 @@ public sealed class LevelTriggers
     internal TellOperation<TriggerActs> Act { get; } = new(static acts => acts.World);
 
     internal TellOperation<TriggerFired> Fire { get; } = new(static fired => fired.World);
-
-    internal TellOperation<TriggerChanged> Continue { get; } = new(static changed => changed.Entity);
 
     internal TellOperation<TriggerBegins> BeginOne { get; } = new(static begins => begins.Entity);
 
@@ -167,19 +164,6 @@ public sealed class LevelTriggers
         if (rules.Count == 0 && (Index.All.Length > 0 || Waiting.AreAny(view)))
         {
             world.Attach(world.Entity, new KeepTriggers());
-        }
-        view.FindRules<RunTrigger>(rules);
-        foreach (EntityId rule in rules)
-        {
-            EntityId owner = view.GetOwner(rule);
-            if (GetPlan(((RunTrigger)view.GetParameters(rule)).Trigger) is not { } plan)
-            {
-                world.Remove(owner);
-            }
-            else if (view.TryGetState(rule, out TriggerMemory memory) && !plan.Fits(memory))
-            {
-                world.Request(Continue, new TriggerChanged(owner));
-            }
         }
         foreach (TriggerPlan plan in Index.All.Where(plan => present.UseOf(plan) == default))
         {
@@ -354,12 +338,4 @@ public sealed class LevelTriggers
     internal TriggerPlan? GetPlan(DefinitionId id) => Index.Get(id);
 
     internal TriggerDefinition? Find(DefinitionId id) => _triggers.TryGet(id, out TriggerDefinition? found) ? found : null;
-
-    internal IEnumerable<ContentProblem> FindLost(LoadedState loaded) =>
-        loaded.GetRules<RunTrigger>().Where(rule => GetPlan(rule.Trigger) is null).Select(rule => new ContentProblem
-        {
-            Path = "save",
-            Code = ContentErrors.UnknownDefinition,
-            Message = $"The trigger '{rule.Trigger}' is gone.",
-        });
 }

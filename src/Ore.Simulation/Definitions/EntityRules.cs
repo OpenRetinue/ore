@@ -71,8 +71,6 @@ public static class EntityRules
         rules.AddRule("entities:drop-loot", 1, new DropLootRule(drawn, tellLoot, FindTable));
         setup.Facts.AddRole(Drop.Killer);
         rules.AddRule("entities:spawn", 1, new SpawnRule(definitions, options.SpawnWithin));
-        rules.AddLoadCheck(definitions.FindLost);
-        rules.AddLoadCheck(definitions.CheckFit);
         rules.ItemNeeds = new ItemNeeds(definitions);
         rules.FindMostInPile = (world, item) => definitions.TryGet(world, item, out EntityDefinition? definition) ? definition.Stack : 1;
         rules.FindAmountOfItem = (world, item) =>

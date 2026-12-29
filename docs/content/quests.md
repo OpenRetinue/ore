@@ -88,4 +88,3 @@ The kinds of reward come from the game. Each entry names its kind, usually in `k
 - A quest that has ended never begins again.
 - First come the `sets`, then `do`, then the `rewards`. An action that is refused does not stop the others.
 - A quest that starts with `quest_done(a)` sees all that the end of `a` has done.
-- Saves keep the ids of quests, tasks and outcomes. A task with a new id is not done in old saves. A quest whose outcome is gone stays ended.

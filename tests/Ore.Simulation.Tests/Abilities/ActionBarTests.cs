@@ -133,7 +133,6 @@ public sealed class ActionBarTests
             snapshot.Write(writer);
         }
         Take(World.Load(_schema, json.ToArray()));
-        Assert.IsEmpty(_world.LoadProblems);
     }
 
     private EntityId Give(string what, EntityId holder, string? slot = null, int count = 1)

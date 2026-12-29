@@ -213,6 +213,5 @@ public sealed class DefeatTests
         }
         _world = World.Load(_schema, json.ToArray());
         _world.ThrowsOnRuleError = true;
-        Assert.IsEmpty(_world.LoadProblems);
     }
 }

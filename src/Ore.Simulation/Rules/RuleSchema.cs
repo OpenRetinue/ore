@@ -64,10 +64,8 @@ public sealed class RuleSchema
         ItemOptions? items,
         SlotNames slotNames,
         Equipment? equipment,
-        FactNames? facts,
-        IReadOnlyList<Func<LoadedState, IEnumerable<ContentProblem>>> loadChecks)
+        FactNames? facts)
     {
-        LoadChecks = loadChecks;
         FactNames = facts;
         ItemOptions = items;
         SlotNames = slotNames;
@@ -420,9 +418,6 @@ public sealed class RuleSchema
 
     /// <summary>What the parameters of rules refer to, if <see cref="Setup.GameSetup"/> has built this.</summary>
     internal ContentCatalog? Content { get; init; }
-
-    /// <summary>What to ask when a world is loaded, as <see cref="RuleSchemaBuilder.AddLoadCheck"/> says.</summary>
-    internal IReadOnlyList<Func<LoadedState, IEnumerable<ContentProblem>>> LoadChecks { get; }
 
     /// <summary>What mechanisms add to a save of a world, in the order in which they were added.</summary>
     internal IReadOnlyList<SavePart> SaveParts { get; init; } = [];

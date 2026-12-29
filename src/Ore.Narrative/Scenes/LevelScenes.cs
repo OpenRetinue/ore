@@ -298,9 +298,9 @@ public sealed partial class LevelScenes
 
     internal SceneDefinition? Find(DefinitionId id) => _scenes.TryGet(id, out SceneDefinition? found) ? found : null;
 
-    /// <summary>The plan of a scene at work, or null if it is gone or has changed, so that its steps mean nothing any more.</summary>
+    /// <summary>The plan of a scene at work, or null if it is gone.</summary>
     internal ScenePlan? PlanOf(WorldView world, EntityId run) =>
-        world.Exists(run) && world.GetParameters(run) is RunScene parameters && GetPlan(parameters.Scene) is { } plan && plan.Form == parameters.Form ? plan : null;
+        world.Exists(run) && world.GetParameters(run) is RunScene parameters ? GetPlan(parameters.Scene) : null;
 
     internal static EntityId ActivatorOf(WorldView world, EntityId run) => world.Exists(run) ? ((RunScene)world.GetParameters(run)).Activator : default;
 

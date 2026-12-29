@@ -47,7 +47,6 @@ An entity has at most one of `body`, `volume`, `projectile`, `isItem` and `isGro
 - A definition that inherits changes single members of an object, and replaces a list whole. `null` removes a member.
 - `worth` reads the entity alone, without a role. It goes to whoever harms it, by the harm, to whoever it harms, and to those who have killed it. What an ability made is worth nothing, and a result below 0 counts as 0.
 - A game can add fields of its own.
-- After the load of a full save an entity keeps the body, the rules and the numbers that it was made with. A change of its definition shows only in what is read from it later, such as its `value`. The load is refused if somebody lacks an amount that their definition now has.
 
 ## Marks
 

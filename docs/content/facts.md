@@ -58,4 +58,4 @@ Only the value is forgotten:
 - A talk remembers by itself what `<<once>>` and `visited` count.
 - What was given is still there. To give it again only if it was lost, ask for that in the condition.
 
-A full save keeps the value. In any save, a fact that the content no longer has, or whose value no longer fits its type, is dropped. The names of a choice can be put in another order.
+A full save keeps the value.

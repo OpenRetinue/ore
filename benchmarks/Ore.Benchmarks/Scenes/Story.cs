@@ -155,7 +155,7 @@ public sealed class Story : IScene
         });
         levels.Create(world, "story");
         triggers.Begin(world);
-        quests.Begin(world);
+        QuestLog.Begin(world);
         world.Land();
         EntityId elder = Find(world, "elder");
         Story story = new(world, indexes, talks, scenes, setup.Signals, setup.Facts, hero, elder, pairs);

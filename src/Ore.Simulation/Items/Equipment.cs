@@ -184,8 +184,6 @@ public sealed class Equipment
         return [.. FindWays(world, wearer, item).OrderBy(way => IsInUse(world, wearer, way) ? 0 : 1)];
     }
 
-    internal static bool TryFindPlaceBeside(WorldView world, EntityId holder, out NavigationPlace place) => LootScatter.TryFindBeside(world, holder, 0, out place);
-
     /// <summary>Whether content made something. What the game makes in code is held to no layout.</summary>
     internal bool IsOfContent(WorldView world, EntityId entity) => _entities.TryGet(world, entity, out EntityDefinition? _);
 

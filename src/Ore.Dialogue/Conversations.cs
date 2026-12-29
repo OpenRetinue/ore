@@ -76,33 +76,6 @@ public sealed class Conversations
         return TryGetState(world, talk, out ConversationState state) ? state.Pause : null;
     }
 
-    /// <summary>Ends all talks whose text has changed since they were saved. Call it after <see cref="World.Load"/>.</summary>
-    /// <returns>The nodes at which they were.</returns>
-    public IReadOnlyList<string> EndChanged(World world)
-    {
-        ArgumentNullException.ThrowIfNull(world);
-        List<EntityId> talks = [];
-        world.View.FindRules<Conversation>(talks);
-        List<string> changed = [];
-        foreach (EntityId talk in talks)
-        {
-            if (TryGetState(world.View, talk, out ConversationState state))
-            {
-                try
-                {
-                    _ = SettingsOf(state.Start);
-                    _ = Look(state);
-                }
-                catch (ScriptChangedException)
-                {
-                    changed.Add(state.Node);
-                    world.End(talk, EndReason.Failed, TextChanged);
-                }
-            }
-        }
-        return changed;
-    }
-
     internal static bool IsClipWithEnd(RuleParameters order) => order is Animate { Loops: false, KeepsPose: false };
 
     /// <summary>Whether an order goes on beside a talk since both come from one scene. A brain or a trigger that gives another order has changed its mind.</summary>

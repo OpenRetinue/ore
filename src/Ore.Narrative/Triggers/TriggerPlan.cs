@@ -34,8 +34,6 @@ internal sealed class TriggerPlan : ConditionReads
         Things = trigger.On.SelectMany(static cause => cause.Things).Where(thing => levels.Find(thing) is not null).Distinct().ToArray();
         FindsInside = [.. trigger.On.Select(static cause => cause.FoundInside).OfType<DefinitionReference<PlacedThing>>().DistinctBy(static volume => volume.Id)];
         WhenRoles = trigger.When is { } when ? [.. names.RolesIn(when).Distinct()] : [];
-        On = string.Join(';', trigger.On.Select(cause => cause.Text));
-        When = trigger.When?.ToString() ?? "";
     }
 
     public TriggerDefinition Trigger { get; }
@@ -60,11 +58,4 @@ internal sealed class TriggerPlan : ConditionReads
 
     /// <summary>What it remembers when it is new.</summary>
     public TriggerState Fresh => new() { IsOff = Trigger.StartsOff };
-
-    public string On { get; }
-
-    public string When { get; }
-
-    /// <summary>Whether a trigger has waited for the same before a load.</summary>
-    public bool Fits(in TriggerMemory memory) => memory.On == On && memory.When == When;
 }

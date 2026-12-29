@@ -344,6 +344,5 @@ public sealed class OverTimeTests
             snapshot.Write(writer);
         }
         Take(World.Load(_schema, json.ToArray()));
-        Assert.IsEmpty(_world.LoadProblems);
     }
 }

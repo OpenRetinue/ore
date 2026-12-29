@@ -120,7 +120,7 @@ public sealed class ExampleTests
         _hero = _world.Create(new NewEntity());
         _smith = _world.Create(new NewEntity());
         _world.SetFact(new SetFact(_names["gold"], 12));
-        _log.Begin(_world);
+        QuestLog.Begin(_world);
         _world.Step();
     }
 
@@ -305,7 +305,7 @@ public sealed class ExampleTests
         }
         _world = World.Load(_schema, json.ToArray());
         _world.ThrowsOnRuleError = true;
-        _log.Begin(_world);
+        QuestLog.Begin(_world);
     }
 
     private ConversationView? View() =>

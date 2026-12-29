@@ -74,18 +74,11 @@ public sealed class GameSetupTests
     }
 
     [TestMethod]
-    public void TheHeadOfASaveTellsWhatIsDifferentInTheGameThatRuns()
+    public void TheHeadOfASaveTellsWithWhatItWasMade()
     {
-        SaveHead saved = SaveHead.FromJson(new GameSetup(
-            new ContentSources(_files, "1.4").Add("gone", _files, "1").Add("a", _files, "1").Add("b", _files, "1").Add("c", _files).Add("d", _files, "1")).Head.ToJson());
-        SaveHead now = new GameSetup(
-            new ContentSources(_files, "1.5").Add("fresh", _files).Add("B", _files, "1").Add("a", _files, "2").Add("c", _files, "3").Add("d", _files)).Head;
+        SaveHead saved = SaveHead.FromJson(new GameSetup(new ContentSources(_files, "1.4").Add("a", _files, "1")).Head.ToJson());
 
-        Assert.AreEqual(
-            "OtherVersion , Missing gone, OtherVersion a, OtherPlace a, OtherPlace b, New fresh",
-            string.Join(", ", saved.Compare(now).Select(static one => $"{one.Change} {(one.Saved ?? one.Now)!.Name}")));
-        Assert.IsEmpty(now.Compare(now));
-        Assert.IsEmpty(SaveHead.FromJson(_setup.Head.ToJson()).Compare(_setup.Head));
+        Assert.AreEqual("1.4, a 1", string.Join(", ", saved.Sources.Select(static one => $"{one.Name} {one.Version}".Trim())));
         Assert.MatchesRegex(@"^\d+\.\d+\.\d+", saved.Engine);
         Assert.ThrowsExactly<JsonException>(() => SaveHead.FromJson("{}"u8));
     }

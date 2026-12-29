@@ -109,7 +109,7 @@ byte[] json = WaypointSave.Take(world, entities, party, arrival: new DefinitionI
 - `WaypointSave.Check(world, party)` says why now is a bad moment, such as a journey. A game adds its own reasons with `AddSaveCheck`.
 - Give each member a name, or nothing in content finds them after the load.
 - `Take` gives an object that no longer changes, so `ToJson` can run on another thread.
-- The game writes the file, with its own name, picture and version. A save loads only in the version of the game that wrote it.
+- The game writes the file, with its own name, picture and version. A save loads only with the content that wrote it. ORE does not check that, so to be sure compare `WaypointSave.Engine`, or a `SaveHead` that you keep with the save, with those of the game that runs.
 
 ## Loading
 
@@ -126,6 +126,7 @@ journeys.Bring(party.Members, save.Arrival);
 regions.AddSource(party.Members[0]);
 ```
 
+- `CreateWorld` and `CreateIn` throw an `InvalidDataException` if the save cannot be loaded, and its message says why.
 - Between these two, make the `WorldRegions` and `Journeys` of the new world, and call `Begin` of the triggers, quests and orders that you have. Listen to its events anew too.
 - Call `CreateIn` before the regions have made anything. Its members come in the order of the save, so find the character of the player by name.
 - Then step and update as always. The party stands there when `IsTravelling` is false.

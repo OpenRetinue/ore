@@ -954,7 +954,6 @@ public sealed partial class AbilityTests
             _world.Step();
             _world.Events.Deliver();
             Take(World.Load(_schema, Save(), navigator: new DotRecastNavigator(Floor), physics: _physics));
-            Assert.IsEmpty(_world.LoadProblems);
         }
     }
 

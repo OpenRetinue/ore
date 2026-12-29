@@ -295,14 +295,12 @@ public sealed partial class EntityDefinitionsTests
         byte[] save = Save();
 
         Assert.IsEmpty(Load(Content.Replace("\"price\": 7", "\"price\": 9", StringComparison.Ordinal)
-            .Replace("{ \"strength\": 2 }", "{ \"strength\": 5 }", StringComparison.Ordinal).Replace("\"id\": \"bow\"", "\"id\": \"long_bow\"", StringComparison.Ordinal)
-            .Replace("\"item\": \"bow\"", "\"item\": \"long_bow\"", StringComparison.Ordinal)));
+            .Replace("{ \"strength\": 2 }", "{ \"strength\": 5 }", StringComparison.Ordinal)));
         _world = World.Load(_schema, save);
 
         Assert.AreEqual("walks 2, aims 1", DescribeRules(archer));
         Assert.IsTrue(_entities.TryGet(_world.View, archer, out Thing? definition));
         Assert.AreEqual(9, definition.Price);
-        Assert.AreEqual("The entity definition 'bow' is gone.", Assert.ContainsSingle(_world.LoadProblems).Message);
         List<EntityId> held = [];
         _world.View.FindHeld(archer, held);
         Assert.HasCount(2, held);

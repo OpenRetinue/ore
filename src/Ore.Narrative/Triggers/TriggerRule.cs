@@ -23,7 +23,7 @@ namespace Ore.Narrative.Triggers;
 
 [NoAllocation]
 internal sealed class TriggerRule(LevelTriggers triggers)
-    : Rule<RunTrigger, TriggerMemory>, IReactTo<Attached>, IReactTo<TriggerChanged>, IReactTo<TriggerBegins>, IReactTo<TriggerLooksAgain>, IReactTo<TriggerFinds>, IReactTo<NextHasLeft>, IReactTo<TriggerTurned>, IReactTo<TriggerFired>,
+    : Rule<RunTrigger, TriggerMemory>, IReactTo<Attached>, IReactTo<TriggerBegins>, IReactTo<TriggerLooksAgain>, IReactTo<TriggerFinds>, IReactTo<NextHasLeft>, IReactTo<TriggerTurned>, IReactTo<TriggerFired>,
         IReactTo<QuestChanged>, IReactTo<TalkEnded>, IReactInRole<EnteredVolume, AsPlace>, IReactInRole<LeftVolume, AsPlace>, IReactInRole<VolumeChanged, AsPlace>, IReactInRole<VolumeCreated, AsPlace>, IReactInRole<VolumeRemoved, AsPlace>,
         IReactInRole<Died, AsPlace>, IReactInRole<Harmed, AsPlace>, IReactInRole<Struck, AsPlace>, IReactInRole<Signal, AsPlace>, IReactInRole<UseRefused, AsPlace>, IReactInRole<SpawnedOne, AsPlace>, IReactInRole<SpawnedDied, AsPlace>, IReactInRole<SpawnerCleared, AsPlace>, IReactInRole<ItemMoved, AsPlace>,
         IReactInRole<FactChanged, AsPlace>, IReactToTimer<TriggerTimer>
@@ -53,8 +53,6 @@ internal sealed class TriggerRule(LevelTriggers triggers)
             Speaker = new(Who: null, saved?.Speaker),
             Listener = new(Who: null, saved?.Listener),
             CoolsDownUntilItActs = saved is { State.IsCoolingDown: true, CoolsDownForSeconds: null },
-            On = plan.On,
-            When = plan.When,
         });
         if (saved?.ActsAfterSeconds is { } acts)
         {
@@ -97,22 +95,6 @@ internal sealed class TriggerRule(LevelTriggers triggers)
     }
 
     public void React(RuleContext rule, in NextHasLeft happened) => Note(rule, Happening.Left, happened.Volume, happened.Who, left: happened.Reason);
-
-    public void React(RuleContext rule, in TriggerChanged happened)
-    {
-        TriggerMemory memory = State(rule);
-        if (_triggers.GetPlan(Parameters(rule).Trigger) is not { } plan || plan.Fits(memory))
-        {
-            return;
-        }
-        if (memory.On != plan.On)
-        {
-            memory = memory with { State = memory.State with { Holding = 0, Happened = 0, HasFiredForThis = false } };
-        }
-        memory = memory with { On = plan.On, When = plan.When };
-        SetState(rule, memory);
-        Look(rule, plan, memory);
-    }
 
     public void React(RuleContext rule, in TriggerTurned happened)
     {

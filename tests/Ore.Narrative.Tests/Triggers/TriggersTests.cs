@@ -905,30 +905,6 @@ public sealed class TriggersTests
     }
 
     [TestMethod]
-    public void SaveFollowsWhatHasChangedInTheContent()
-    {
-        Start("""
-            { "id": "gate", "on": [{ "signal": "lever" }, { "died": "captain" }], "do": [{ "command": "say", "text": "opens" }] },
-            { "id": "old", "on": [{ "signal": "lever" }], "do": [{ "command": "say", "text": "old" }] }
-            """);
-        Pull(_hero);
-        AssertTold("old");
-        byte[] save = Save();
-
-        Assert.IsEmpty(Declare("""
-            { "id": "fresh", "on": [{ "signal": "lever" }], "do": [{ "command": "say", "text": "new" }] },
-            { "id": "gate", "on": [{ "signal": "lever" }, { "inside": "plate" }], "do": [{ "command": "say", "text": "opens" }] }
-            """));
-        Take(World.Load(_schema, save));
-        Assert.Contains("'old'", Assert.ContainsSingle(_world.LoadProblems).Message);
-        Put(_hero, 0);
-        Run(2);
-        AssertTold();
-        Pull(_hero);
-        AssertTold("new", "opens");
-    }
-
-    [TestMethod]
     public void ANewWorldGoesOnWithWhatTheTriggersOfASaveRemember()
     {
         Start("""
@@ -1170,7 +1146,6 @@ public sealed class TriggersTests
         _world.Events.Deliver();
         _errors.AddRange(_world.Errors.Select(error => error.ToString()));
         Take(World.Load(_schema, Save(), navigator: CreateNavigator()));
-        Assert.IsEmpty(_world.LoadProblems);
     }
 
     private void AssertTold(params string[] expected)

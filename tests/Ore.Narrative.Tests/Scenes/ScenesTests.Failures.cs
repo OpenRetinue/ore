@@ -229,10 +229,6 @@ public sealed partial class ScenesTests
         AssertTold("seen", "a Finished");
 
         byte[] save = Save();
-        Assert.IsEmpty(Declare("""{ "id": "other", "steps": [{ "wait": 1 }] }"""));
-        Take(Load(save));
-        Run(1);
-        save = Save();
         Assert.IsEmpty(Declare("""{ "id": "a", "times": 1, "steps": [{ "wait": 0.3 }] }"""));
         Take(Load(save));
         Assert.Contains("already", _world.Check(new Attach(_world.Entity, new PlayScene(new("a"))))!.Reason);

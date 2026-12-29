@@ -807,7 +807,6 @@ public sealed class SpawnerTests
                 snapshot.Write(writer);
             }
             Take(World.Load(_schema, json.ToArray(), logger: new Warnings(_warnings)));
-            Assert.IsEmpty(_world.LoadProblems);
         }
     }
 

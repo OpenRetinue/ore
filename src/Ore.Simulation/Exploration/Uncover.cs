@@ -42,9 +42,6 @@ internal sealed class UncoverOperation(ExploredRegions exploration) : Operation<
     {
         WorldSquares squares = WorldSquares.Of(changes.World, _exploration);
         List<ExploredBlock> all = [];
-        changes.World.GetList(outcome.World, _exploration.Blocks, all);
-        // What the content does not have today stays as it is.
-        all.RemoveAll(block => _exploration.Ground.Find(new(block.Region, block.Floor)) >= 0);
         for (int layer = 0; layer < _exploration.Ground.Layers.Length; layer++)
         {
             if (IsMeant(outcome, layer))

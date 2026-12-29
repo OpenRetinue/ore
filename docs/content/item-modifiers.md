@@ -103,4 +103,4 @@ With `foundOnce` in a rarity, tables find each item only once in a game in that 
 - An item with `made` also counts as found when it is created by name, such as a reward. By name it can be created again and again.
 - An item that is raised to such a rarity does not count as found.
 
-What an item was made with stays with it. A modifier that is gone gives nothing after a load. If one now gives other rules, the load of a full save is refused, and after a save at a waypoint the item has the new ones.
+What an item was made with stays with it.

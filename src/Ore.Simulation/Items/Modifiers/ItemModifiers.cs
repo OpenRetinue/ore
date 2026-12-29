@@ -333,35 +333,6 @@ public sealed class ItemModifiers
             : 0;
     }
 
-    internal IEnumerable<ContentProblem> CheckFit(LoadedState loaded)
-    {
-        List<(EntityId Owner, MadeItem Made)> items = loaded.FindRules<MadeItem>();
-        if (items.Count == 0)
-        {
-            return [];
-        }
-        ILookup<EntityId, (EntityId Use, EntityId Owner, DefinitionId Giver, string Rule)> given = loaded.FindGiven().ToLookup(static one => one.Owner);
-        HashSet<DefinitionId> gone = [];
-        foreach ((EntityId item, MadeItem made) in items)
-        {
-            gone.UnionWith(made.Modifiers.Select(static picked => picked.Modifier).Where(id => !Catalog.TryGet(id, out _)));
-            // What one that is gone gave stays with the item and sleeps, since ModifierGivers.IsGiven is false for it.
-            foreach ((EntityId use, _, DefinitionId giver, string rule) in given[item].Where(one => !gone.Contains(one.Giver)))
-            {
-                if (!GiftsOf(made).Any(one => one.Giver == giver && loaded.HasParameters(use, one.Rule)))
-                {
-                    loaded.Refuse($"The item {item} has a rule '{rule}' from the modifier '{giver}', which no longer gives it in that form.");
-                }
-            }
-        }
-        return gone.Select(static id => new ContentProblem
-        {
-            Path = "save",
-            Code = ContentErrors.UnknownDefinition,
-            Message = $"The modifier '{id}' is gone, so the items that have it lose what it gave.",
-        });
-    }
-
     /// <summary>The rules that its modifiers give an item, each with the modifier.</summary>
     internal IEnumerable<(DefinitionId Giver, RuleParameters Rule)> GiftsOf(MadeItem made) =>
         made.Modifiers.SelectMany(picked => Catalog.TryGet(picked.Modifier, out ItemModifier<RuleParameters>? modifier)

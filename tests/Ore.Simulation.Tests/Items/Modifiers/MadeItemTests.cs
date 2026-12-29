@@ -130,25 +130,4 @@ public sealed class MadeItemTests
         Assert.IsTrue(ItemModifiers.TryGetMade(world.View, ring, out MadeItem? made));
         Assert.AreEqual((12, rarity is null ? default : new DefinitionId(rarity)), (made.Level, made.Rarity));
     }
-
-    [TestMethod]
-    public void ASaveWithARuleThatItsModifierNoLongerGivesIsRefused()
-    {
-        (World world, _, _) = Start(Build());
-        Game corrected = Build(Modifiers.Replace("\"add\": \"roll(amount)\"", "\"add\": \"roll(amount) * 2\""));
-
-        Assert.Contains("from the modifier 'of_the_bear'", Assert.ThrowsExactly<InvalidDataException>(() => Reload(world, corrected)).Message);
-    }
-
-    [TestMethod]
-    public void AModifierGoneFromTheContentIsReportedAndWhatItGaveNoLongerCounts()
-    {
-        (World world, EntityId hero, _) = Start(Build());
-        Game without = Build("""[{ "id": "of_beasts", "slot": "suffix", "rolls": { "amount": { "least": 1, "most": 2 } } }]""");
-
-        world = Reload(world, without);
-
-        Assert.Contains("of_the_bear", Assert.ContainsSingle(world.LoadProblems).Message);
-        Assert.AreEqual("100 10", Values(without, world, hero));
-    }
 }

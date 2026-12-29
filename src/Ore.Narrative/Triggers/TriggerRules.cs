@@ -40,7 +40,6 @@ public static class TriggerRules
         rules.AddOperation("narrative:turn-trigger", triggers.Turn);
         rules.AddOperation("narrative:act", triggers.Act);
         rules.AddOperation("narrative:fire-trigger", triggers.Fire);
-        rules.AddOperation("narrative:continue-triggers", triggers.Continue);
         rules.AddOperation("narrative:begin-trigger", triggers.BeginOne);
         rules.AddOperation("narrative:look-again", triggers.LookAgain);
         rules.AddOperation("narrative:find-next", triggers.FindNext);
@@ -49,7 +48,6 @@ public static class TriggerRules
         rules.AddRule(KeepTriggersRule.Name, 1, new KeepTriggersRule(triggers));
         rules.AddRule("narrative:trigger", 1, new TriggerRule(triggers), TriggerForms.Default.TriggerMemory);
         setup.AddLastStep(triggers.Prepare);
-        rules.AddLoadCheck(triggers.FindLost);
         rules.AddToSave("narrative:triggers", TriggerForms.Default.SavedTriggers, triggers.TakeSaved, triggers.GiveSaved);
         return triggers;
     }

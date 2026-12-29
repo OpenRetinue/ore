@@ -240,42 +240,6 @@ public sealed class GameAttributes : IRuleGivers
     internal (double Start, double Gained) GetExperience(WorldView world, EntityId who, AttributeDefinition attribute) =>
         (GetStart(attribute, world, who, isBase: true), GetOwn(world, who, attribute).Experience);
 
-    /// <summary>Takes out of a save what was gained in an attribute that is gone or no longer grows, and what was bought of one that nobody can buy any more.
-    /// The points are free again then, since what is left of them is worked out.</summary>
-    internal IEnumerable<ContentProblem> TakeLost(LoadedState loaded)
-    {
-        HashSet<string> problems = [];
-        List<EntityId> all = [];
-        List<OwnGrowth> entries = [];
-        loaded.FindWith(_own, all);
-        foreach (EntityId who in all)
-        {
-            loaded.GetList(who, _own, entries);
-            OwnGrowth[] kept = [.. entries.Select(Keep).Where(static own => own.Experience > 0 || own.Bought > 0)];
-            if (!kept.SequenceEqual(entries))
-            {
-                loaded.SetList<OwnGrowth>(who, _own, kept);
-            }
-        }
-        return problems.Select(static what => new ContentProblem { Path = "save", Code = ContentErrors.UnknownDefinition, Message = what });
-
-        OwnGrowth Keep(OwnGrowth own)
-        {
-            AttributeDefinition? attribute = Find(own.Attribute);
-            if (own.Experience > 0 && attribute?.Grows is null)
-            {
-                problems.Add($"'{own.Attribute}' no longer grows with experience, so what was gained in it is dropped.");
-                own = own with { Experience = 0 };
-            }
-            if (own.Bought > 0 && attribute?.Buy is null)
-            {
-                problems.Add($"'{own.Attribute}' can no longer be bought, so its ranks are dropped and their points are free.");
-                own = own with { Bought = 0 };
-            }
-            return own;
-        }
-    }
-
     internal double GetRate(WorldView world, EntityId who, AttributeDefinition attribute) =>
         attribute.Grows?.Rate is { } rate ? EvaluateOf(rate, attribute, world, who, isBase: false) : 1;
 

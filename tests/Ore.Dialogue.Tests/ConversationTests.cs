@@ -298,19 +298,6 @@ public sealed partial class ConversationTests
         Assert.IsTrue(Works(_thief));
     }
 
-    [TestMethod]
-    public void TalkWhoseTextHasChangedIsEndedAfterALoad()
-    {
-        EntityId talk = Begin(CreateAt(0, 0), CreateAt(0, 2));
-        Assert.IsEmpty(_conversations.EndChanged(_world));
-        _script.Nodes["start"] = teller => teller.Say("something else");
-
-        Assert.IsFalse(_conversations.TryGetView(_world.View, talk, out _));
-        Assert.AreSequenceEqual(["start"], _conversations.EndChanged(_world));
-        Run(0.1f);
-        AssertTold("Failed: the text has changed");
-    }
-
     private static NavigationPlace At(float x, float z, float y = 0) => new(new(x, y, z));
 
     // A field with a plinth, and an island.

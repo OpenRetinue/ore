@@ -188,7 +188,7 @@ Many of the kinds below also tell a number, an item or a name, such as the secon
 | `dialogue:nothing-to-say` | They have nothing to say. |
 | `dialogue:attacked` | Somebody in it was attacked. |
 | `dialogue:not-now` | The talk does not wait for that. |
-| `dialogue:text-changed` | Its text has changed since the save. |
+| `dialogue:text-changed` | Its text goes on elsewhere than before, such as by a line that is not always there. |
 | `dialogue:has-party` | No save: somebody of the party talks. |
 | `quests:nobody` | The quest names somebody who is nobody. |
 | `ore:replaced` | Another order took the place of that of a scene. |
@@ -205,7 +205,6 @@ Many of the kinds below also tell a number, an item or a name, such as the secon
 | `scenes:not-on` | It is not on. |
 | `scenes:cannot-skip` | It cannot be skipped. |
 | `scenes:gone` | The content no longer has it. |
-| `scenes:content-changed` | Its content has changed while it ran. |
 | `scenes:stopped` | It was stopped. |
 | `scenes:people-missing` | Its people were not found. |
 | `scenes:busy` | Somebody in it is in another scene, or another scene has an actor of the same name. |

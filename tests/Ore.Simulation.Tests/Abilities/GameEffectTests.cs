@@ -557,7 +557,6 @@ public sealed partial class GameEffectTests
                 snapshot.Write(writer);
             }
             _world = World.Load(_schema, json.ToArray(), navigator: new DotRecastNavigator(Floor));
-            Assert.IsEmpty(_world.LoadProblems);
         }
     }
 }

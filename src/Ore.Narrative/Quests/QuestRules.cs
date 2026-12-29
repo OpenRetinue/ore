@@ -49,7 +49,6 @@ public static class QuestRules
         rules.AddRule(KeepQuestsRule.Name, 1, new KeepQuestsRule(log));
         setup.AddLastStep(log.Prepare);
         setup.AddLastStep(() => log.CheckPlaces(setup.Content.FindAll<QuestTask>()));
-        rules.AddLoadCheck(log.TakeLost);
         return log;
     }
 }

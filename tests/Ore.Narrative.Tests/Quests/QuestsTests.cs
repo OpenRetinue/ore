@@ -162,7 +162,7 @@ public sealed class QuestsTests
             """);
         Take(new World(_schema, 10, seed: 1));
         _hero = _world.Create(new NewEntity());
-        _log.Begin(_world);
+        QuestLog.Begin(_world);
         Step();
 
         Set("told", 1);
@@ -182,7 +182,7 @@ public sealed class QuestsTests
             """);
         Take(new World(_schema, 10, seed: 1));
         _hero = _world.Create(new NewEntity());
-        _log.Begin(_world);
+        QuestLog.Begin(_world);
         Step();
 
         Set("told", 1);
@@ -255,7 +255,7 @@ public sealed class QuestsTests
             { "id": "q{{index}}", "startsWhen": "{{(index == 0 ? "told" : $"quest_active(q{index - 1})")}}", "tasks": [], "outcomes": [{ "id": "o", "when": "gone" }] }
             """)));
         Take(new World(_schema, 10, seed: 1));
-        _log.Begin(_world);
+        QuestLog.Begin(_world);
         _world.ThrowsOnRuleError = false;
         _world.SetFact(new SetFact(_names["told"], 1));
         _world.Step();
@@ -312,27 +312,6 @@ public sealed class QuestsTests
         }
 
         Assert.AreEqual("Ended dawn: ", Show());
-    }
-
-    [TestMethod]
-    public void SaveFollowsWhatHasChangedInTheContent()
-    {
-        Start(Cellar + """, { "id": "old", "startsWhen": "told", "tasks": [], "outcomes": [{ "id": "o", "when": "gone" }] }, """
-            + """{ "id": "over", "startsWhen": "told", "tasks": [], "outcomes": [{ "id": "o", "when": "told" }] }""");
-        Set("told", 1);
-        byte[] save = Save();
-
-        Declare("""
-            { "id": "cellar", "startsWhen": "told", "tasks": [{ "id": "new", "when": "flooded" }], "outcomes": [{ "id": "o", "after": ["new"] }] },
-            { "id": "Over", "startsWhen": "told", "tasks": [], "outcomes": [{ "id": "other", "when": "gone" }] }
-            """);
-        _world = World.Load(_schema, save);
-        _log.Begin(_world);
-        _world.Step();
-
-        Assert.HasCount(3, _world.LoadProblems);
-        Assert.AreEqual("Active: new Open", Show());
-        Assert.AreEqual(QuestState.Ended, _log.GetViews(_world.View)[1].State);
     }
 
     [TestMethod]
@@ -436,7 +415,7 @@ public sealed class QuestsTests
     {
         Declare(quests);
         Take(new World(_schema, 10, seed: 1));
-        _log.Begin(_world);
+        QuestLog.Begin(_world);
         Step();
     }
 
@@ -470,7 +449,7 @@ public sealed class QuestsTests
         _world.Step();
         _world.Events.Deliver();
         Take(World.Load(_schema, Save(), logger: new Warnings(_warnings)));
-        _log.Begin(_world);
+        QuestLog.Begin(_world);
     }
 
     private string Show()

@@ -279,6 +279,5 @@ public sealed class StatusTests
             snapshot.Write(writer);
         }
         Take(World.Load(_schema, json.ToArray()));
-        Assert.IsEmpty(_world.LoadProblems);
     }
 }

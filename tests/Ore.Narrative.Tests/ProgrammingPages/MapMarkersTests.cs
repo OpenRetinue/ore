@@ -86,7 +86,7 @@ public sealed class MapMarkersTests : IDisposable
         _party = _world.Create(new NewEntity { IsGroup = true });
         _ana = Create(new(2, 0, 2), isInParty: true, new Sight(20));
         _explored.Begin(_world);
-        _log.Begin(_world);
+        QuestLog.Begin(_world);
     }
 
     public void Dispose() => _regions.Dispose();

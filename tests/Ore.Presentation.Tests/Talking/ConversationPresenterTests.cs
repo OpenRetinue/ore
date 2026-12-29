@@ -200,7 +200,6 @@ public sealed class ConversationPresenterTests
         using ConversationPresenter presenter = Present();
         Begin(presenter);
         _world = Load(_world);
-        _conversations.EndChanged(_world);
         presenter.Attach(_world);
         presenter.Update();
 

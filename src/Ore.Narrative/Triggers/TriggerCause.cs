@@ -133,11 +133,4 @@ public sealed record TriggerCause
     internal IEnumerable<DefinitionId> Things =>
         ((DefinitionReference<PlacedThing>?[])[.. Volumes, Died, Harmed, Struck, Refused, Spawned, SpawnedDied, Cleared, TalkEnded, Taken]).OfType<DefinitionReference<PlacedThing>>().Select(static thing => thing.Id)
             .Concat(Signal is { } signal ? [signal] : Array.Empty<DefinitionId>());
-
-    /// <summary>What it waits for, so that a save shows whether that has changed.</summary>
-    internal string Text => (Inside is not null ? "inside " : Empty is not null ? "empty " : Entered is not null ? "entered " : Left is not null ? "left " : FoundInside is not null ? "foundInside " : Died is not null ? "died "
-            : Harmed is not null ? "harmed " : Struck is not null ? "struck " : Refused is not null ? "refused " : Spawned is not null ? "spawned " : SpawnedDied is not null ? "spawnedDied " : Cleared is not null ? "cleared " : TalkEnded is not null ? "talkEnded " : Taken is not null ? "taken " : "signal ")
-        + string.Join(',', Things.Select(static thing => thing.Value))
-        + (Who is null ? "" : $" for {Who}")
-        + (Reasons is null ? "" : $" by {string.Join(',', Reasons)}");
 }

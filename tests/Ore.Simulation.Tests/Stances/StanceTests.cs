@@ -514,7 +514,6 @@ public sealed class StanceTests
             }
             _world = World.Load(_schema, json.ToArray(), navigator: new DotRecastNavigator(Floor));
             _world.ThrowsOnRuleError = true;
-            Assert.IsEmpty(_world.LoadProblems);
         }
     }
 }

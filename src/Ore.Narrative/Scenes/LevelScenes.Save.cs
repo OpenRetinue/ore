@@ -15,34 +15,6 @@ namespace Ore.Narrative.Scenes;
 /// <content>What a save keeps of the scenes that are on.</content>
 public sealed partial class LevelScenes
 {
-    private static readonly Refusal ContentChanged = new("its content has changed") { Kind = new("scenes:content-changed") };
-
-    /// <summary>Breaks off all scenes whose steps have changed since they were saved. What they do afterwards is done, as the content says now.
-    /// Call it after <see cref="World.Load"/>.</summary>
-    public void EndChanged(World world)
-    {
-        ArgumentNullException.ThrowIfNull(world);
-        List<EntityId> found = [];
-        world.View.FindRules<PlayScene>(found);
-        foreach (EntityId play in found)
-        {
-            if (GetPlan(((PlayScene)world.View.GetParameters(play)).Scene) is not { } plan
-                || (world.View.TryGetState(play, out PlayState state) && state.Run is { } running && world.View.TryResolve(running, out EntityId run)
-                    && ((RunScene)world.View.GetParameters(run)).Form != plan.Form))
-            {
-                world.End(play, EndReason.Failed, ContentChanged);
-            }
-        }
-    }
-
-    internal IEnumerable<ContentProblem> FindLost(LoadedState loaded) =>
-        loaded.GetRules<PlayScene>().Where(play => GetPlan(play.Scene) is null).Select(play => new ContentProblem
-        {
-            Path = "save",
-            Code = ContentErrors.UnknownDefinition,
-            Message = $"The scene '{play.Scene}' is gone.",
-        });
-
     /// <summary>Why a save cannot be taken: a scene has somebody of the party or their camera, or needs somebody of them whom nobody could find again.</summary>
     internal Refusal? CheckSave(SaveScope scope)
     {

@@ -140,7 +140,7 @@ These three triggers keep the fact `sheltered` of everybody true while they are 
 
 ## A trigger that comes again after a load
 
-With `resetsOnLoad`, the load of a save at a waypoint makes the trigger forget how often it has fired, what has happened, and whether it is on. One that waited for its `delay` does not act. A full save keeps all of it. If you change the `on` of a trigger, it forgets what has happened in older saves, and keeps how often it has fired.
+With `resetsOnLoad`, the load of a save at a waypoint makes the trigger forget how often it has fired, what has happened, and whether it is on. One that waited for its `delay` does not act. A full save keeps all of it.
 
 - The facts that it has set stay, unless they have [`resetsOnLoad`](facts.md#a-fact-that-is-new-after-a-load) too. One with `add` is added to again.
 - The dead of the level stay dead. If the `inAll` of a spawner is used up, the trigger starts it and nobody comes.
