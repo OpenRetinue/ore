@@ -330,18 +330,14 @@ public sealed class Riders : IScene
         ? place
         : throw new InvalidOperationException($"The {Plan[deck].Name} is gone.");
 
-    // The level knows only where they stand at first. At the other stop the ground would be built again each time, which would hide all else.
+    // The turntable is no platform of the level, which knows only where its crates stand at first. The first two keys are those of its stops.
     private static Dictionary<ulong, NavigationObstacle> FindCrates(Levels levels)
     {
         Dictionary<ulong, NavigationObstacle> found = new(levels.FindObstacles(Level));
-        // The turntable has the first two for its stops.
         ulong key = 2;
-        foreach (Deck platform in Plan.Where(static platform => platform is { HasCrates: true, To: not null }))
+        foreach (NavigationObstacle crate in CratesOn(MathF.PI / 2))
         {
-            foreach (NavigationObstacle crate in CratesOn(platform.Turns ? MathF.PI / 2 : 0))
-            {
-                found.Add(++key, crate with { Center = crate.Center + platform.To!.Value });
-            }
+            found.Add(++key, crate with { Center = crate.Center + Plan.Single(static platform => platform.Turns).At });
         }
         return found;
     }
