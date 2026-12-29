@@ -252,6 +252,43 @@ public sealed partial class WorldHostTests
         Assert.IsTrue(picker.TryPick(camera, camera.UnprojectPosition(new Vector3(place.X, 1.5f, place.Z)), null, out _));
     });
 
+    [GodotTestMethod]
+    public async Task PointerIsOnAThingWhereItIsDrawnBetweenTwoSteps()
+    {
+        const float MetersPerTick = 4;
+        Camera3D camera = new() { Position = new(0, 0, 100), Far = 1000, PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off };
+        _tree.Root.AddChild(camera);
+        camera.MakeCurrent();
+        EntityId thing = CreateAt(0);
+        Node3D rides = Box(new Vector3(0, 0, 0), Vector3.One);
+        void Ride() => rides.Position += new Vector3(MetersPerTick, 0, 0);
+        _tree.PhysicsFrame += Ride;
+        DrawnPicker picker = new();
+        List<bool> found = [];
+        try
+        {
+            for (int frame = 0; frame < 200 && found.Count < 5; frame++)
+            {
+                await _tree.ToSignal(_tree, SceneTree.SignalName.ProcessFrame);
+                Vector3 drawn = rides.GetChild<Node3D>(0).GetGlobalTransformInterpolated().Origin;
+                if (drawn.DistanceTo(rides.Position) > MetersPerTick / 4)
+                {
+                    camera.Position = drawn with { Z = 100 };
+                    found.Add(picker.TryPick(camera, camera.UnprojectPosition(drawn), [(thing, rides)], 1000, out _, out _, out _));
+                }
+            }
+        }
+        finally
+        {
+            _tree.PhysicsFrame -= Ride;
+            camera.Free();
+            rides.Free();
+            _boxes.Clear();
+        }
+
+        Assert.AreSequenceEqual([true, true, true, true, true], found);
+    }
+
     private void MoveNode(EntityId body, Vector3 position)
     {
         _made[body].Position = position;

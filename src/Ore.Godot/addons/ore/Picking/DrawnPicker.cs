@@ -65,7 +65,7 @@ public sealed class DrawnPicker
                 {
                     continue;
                 }
-                Transform3D toWorld = mesh.GlobalTransform;
+                Transform3D toWorld = mesh.GetGlobalTransformInterpolated();
                 Transform3D toMesh = toWorld.AffineInverse();
                 if (Enter(box, toMesh * from, toMesh.Basis * way) is { } enter)
                 {
