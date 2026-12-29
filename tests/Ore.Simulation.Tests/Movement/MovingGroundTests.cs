@@ -33,6 +33,7 @@ public sealed class MovingGroundTests
     private World _world = null!;
     private EntityId _platform;
     private Vector3 _start;
+    private float? _gallery;
 
     public MovingGroundTests() => SetUp(carriesJumpers: false);
 
@@ -362,7 +363,9 @@ public sealed class MovingGroundTests
     }
 
     [TestMethod]
-    public void WhoeverFallsOntoADeckThatIsRemovedComesDownOnTheFloorBelow()
+    [DataRow(0.02f)]
+    [DataRow(0f, DisplayName = "The floor is less than a step below the deck")]
+    public void WhoeverFallsOntoADeckThatIsRemovedComesDownOnTheFloorBelow(float rise)
     {
         Begin(Vector3.Zero, hasGround: true);
         EntityId rider = CreateOn(2, 0);
@@ -371,7 +374,7 @@ public sealed class MovingGroundTests
         {
             if (step <= 74)
             {
-                _world.MovePlatform(new(_platform, _start + new Vector3(-0.3f * step, 0.02f * step, 0), 0));
+                _world.MovePlatform(new(_platform, _start + new Vector3(-0.3f * step, 0.6f + (rise * step), 0), 0));
             }
             if (step == 70)
             {
@@ -387,6 +390,75 @@ public sealed class MovingGroundTests
         NavigationPlace place = _world.View.GetPlace(rider);
         Assert.AreEqual(0, place.Position.Y, 0.05f, $"{place}");
         Assert.IsTrue(_navigator.CanStand(0, place, 0), $"{place}");
+    }
+
+    [TestMethod]
+    [DataRow(8, 3f, 2f, 2f, DisplayName = "Removed during the rise")]
+    [DataRow(60, 0.05f, 0.8f, 0.85f, DisplayName = "Removed while they are held low")]
+    public void WhoeverIsHeldAboveADeckThatIsRemovedIsHeldAboveTheFloor(int removedAt, float deckAt, float height, float expected)
+    {
+        Begin(Vector3.Zero, hasGround: true);
+        EntityId rider = CreateOn(2, 0);
+        _world.MovePlatform(new(_platform, _start + new Vector3(-20, deckAt, 0), 0));
+        _world.Step();
+        EntityId lift = _world.Attach(rider, new Lift { Height = height, RiseSeconds = 1 });
+        for (int step = 1; step <= 100; step++)
+        {
+            if (step == removedAt)
+            {
+                _world.Remove(_platform);
+            }
+            _world.Step();
+        }
+        Assert.AreEqual(expected, _world.View.GetPlace(rider).Position.Y, 0.1f);
+        Assert.AreEqual(0, _world.View.GetPlaceOnGround(rider).Position.Y, 0.06f);
+
+        _world.End(lift);
+        for (int step = 0; step < 40; step++)
+        {
+            _world.Step();
+        }
+        Assert.AreEqual(0, _world.View.GetPlace(rider).Position.Y, 0.06f);
+    }
+
+    [TestMethod]
+    [DataRow(1.2f)]
+    [DataRow(3.5f, DisplayName = "Above its volume")]
+    public void WhoeverIsHeldWhileADeckComesInBelowThemComesDownOnTheDeck(float height)
+    {
+        Begin(Vector3.Zero, hasGround: true);
+        EntityId held = _world.Create(new NewEntity { States = [_life.WithFull()], Body = new CylinderShape(0.4f, 1.8f), Place = new NavigationPlace(new(-20, 0, 0)) });
+        _world.Step();
+        EntityId lift = _world.Attach(held, new Lift { Height = height });
+        for (int step = 1; step <= 90; step++)
+        {
+            _world.MovePlatform(new(_platform, _start + new Vector3(-20 - (0.01f * step), 0.4f, 0), 0));
+            if (step == 40)
+            {
+                _world.End(lift);
+            }
+            _world.Step();
+        }
+
+        Assert.IsTrue(_world.View.TryGetPlatform(held, out _));
+        Assert.AreEqual(-1, OffsetOf(held).Y, 0.06f);
+    }
+
+    [TestMethod]
+    public void WhoeverIsHeldJustBelowAGalleryComesDownOnTheirFloor()
+    {
+        _gallery = 2.8f;
+        _world = CreateWorld();
+        Begin(Vector3.Zero, hasGround: true);
+        EntityId held = _world.Create(new NewEntity { States = [_life.WithFull()], Body = new CylinderShape(0.4f, 0.6f), Place = new NavigationPlace(new(-40, 0, 0)) });
+        _world.Step();
+        _world.Attach(held, new Lift { Height = 2, Seconds = 2 });
+        for (int step = 0; step < 80; step++)
+        {
+            _world.Step();
+        }
+
+        Assert.AreEqual(0, _world.View.GetPlace(held).Position.Y, 0.06f);
     }
 
     [TestMethod]
@@ -594,15 +666,17 @@ public sealed class MovingGroundTests
     private DotRecastNavigator MakeNavigator()
     {
         _navigator = new(Settings);
-        _navigator.Add(Ground);
+        _navigator.Add(_gallery is { } height
+            ? NavigationMesh.BuildRegions(new Dictionary<string, NavigationGeometry> { ["ground"] = FloorWithAStop(height) }, Settings).Single()
+            : Ground);
         return _navigator;
     }
 
-    private static NavigationGeometry FloorWithAStop() => new()
+    private static NavigationGeometry FloorWithAStop(float? gallery = null) => new()
     {
-        Vertices = Corners(-80, -Half, 20),
-        Triangles = [0, 1, 2, 0, 2, 3],
-        TriangleLayers = [1, 1],
+        Vertices = gallery is { } height ? [.. Corners(-80, -Half, 20), .. Corners(-45, -35, 5).Select(corner => corner with { Y = height })] : Corners(-80, -Half, 20),
+        Triangles = gallery is null ? [0, 1, 2, 0, 2, 3] : [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7],
+        TriangleLayers = gallery is null ? [1, 1] : [1, 1, 1, 1],
         Stops = new Dictionary<ulong, NavigationStop> { [1] = new() { Name = "stop", Position = Vector3.Zero, Vertices = Corners(-Half, Half, Half), Triangles = [0, 1, 2, 0, 2, 3] } },
     };
 

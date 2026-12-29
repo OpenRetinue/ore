@@ -211,7 +211,7 @@ internal sealed partial class RuleRunner
     private FlightMove MoveAloft(EntityId use, EntityId body, Aloft aloft, in Flight flight, in NavigationPlace place, float facing)
     {
         AloftState state = Store.Get(use, _schema.Movement!.Aloft);
-        KeptPlace kept = state.Ground ?? KeepGround(place);
+        KeptPlace kept = state.Ground is { } below ? KeepOn(below, body) : KeepGround(place);
         NavigationPlace ground = WhereNow(kept, body);
         (float rise, bool isStopped) = state.IsStopped ? (0, true) : FindRise(body, aloft, flight, place, ground);
         Vector3 risen = place.Position + (Vector3.UnitY * rise);
@@ -328,9 +328,16 @@ internal sealed partial class RuleRunner
     {
         NavigationPlace place = Store.Get(body, _schema.Place);
         NavigationPlace ground = FindLandingOf(use) ?? place;
-        return OnGround.Navigator is not { } navigator || !OnGround.TryFindAgentType(body, out int agentType) || (!Platforms.IsAny && navigator.CanStand(agentType, ground, 0)) ? ground
-            : navigator.TryFindGroundBelow(agentType, Platforms.AboveDeckOf(body, place.Position), _schema.Movement!.MostMetersToFall, out NavigationPlace below) ? below
-            : FindRoomAtLanding(use, body, ground);
+        if (OnGround.Navigator is not { } navigator || !OnGround.TryFindAgentType(body, out int agentType))
+        {
+            return ground;
+        }
+        bool isStillGround = navigator.CanStand(agentType, ground, 0);
+        NavigationPlace below = default;
+        bool isFound = Platforms.IsAny ? Platforms.TryFindGroundBelow(body, agentType, place.Position, out below)
+            : !isStillGround && navigator.TryFindGroundBelow(agentType, new(place.Position), _schema.Movement!.MostMetersToFall, out below);
+        return isStillGround ? (isFound && below.Position.Y > ground.Position.Y && !PlatformRunner.IsAbove(below, place.Position) ? below : ground)
+            : isFound ? below : FindRoomAtLanding(use, body, ground);
     }
 
     // Ground that a navigator has found, or on which somebody stands, so it is on no deck that only passes there.
@@ -427,9 +434,10 @@ internal sealed partial class RuleRunner
         EntityId use, EntityId body, Jump jump, Flight flight, int agentType, NavigationPlace place)
     {
         JumpState state = Store.Get(use, _schema.Movement!.Jump);
-        NavigationPlace wanted = WhereNow(state.Landing, body);
+        KeptPlace kept = KeepOn(state.Landing, body);
+        NavigationPlace wanted = WhereNow(kept, body);
         NavigationPlace landing = FindLanding(body, agentType, jump, wanted, WhereNow(state.Takeoff, body));
-        KeptPlace kept = landing == wanted ? state.Landing : KeepGround(landing);
+        kept = landing == wanted ? kept : KeepGround(landing);
         long stepsLeft = flight.StepsInTheAir - flight.Steps;
         if (stepsLeft == 1)
         {
@@ -445,8 +453,13 @@ internal sealed partial class RuleRunner
         }
     }
 
-    // Of a platform that is gone nothing is left, and then it is where the body is.
-    private NavigationPlace WhereNow(in KeptPlace kept, EntityId body) => View.TryGetKeptPlace(kept, out NavigationPlace place) ? place : Store.Get(body, _schema.Place);
+    // Of a platform that is gone nothing is left, and then it is the ground below the body, or where the body is if there is none.
+    private NavigationPlace WhereNow(in KeptPlace kept, EntityId body) => View.TryGetKeptPlace(kept, out NavigationPlace place) ? place
+        : Store.Get(body, _schema.Place) is var stands && OnGround.Navigator is not null && OnGround.TryFindAgentType(body, out int agentType)
+            && Platforms.TryFindGroundBelow(body, agentType, stands.Position, out NavigationPlace below) ? below : stands;
+
+    // The same place, or the ground that takes its place once its platform is gone.
+    private KeptPlace KeepOn(in KeptPlace kept, EntityId body) => View.TryGetKeptPlace(kept, out _) ? kept : KeepGround(WhereNow(kept, body));
 
     // Kept as the jump is attached, since a platform can go on before its first step. The ground of a deck can have risen or sunk since somebody asked for it.
     internal void KeepWay(EntityId use, EntityId body, Jump jump)

@@ -18,6 +18,9 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     private const uint RiderLayers = (1u << GroundRunner.BodyLayer) | (1u << GroundRunner.SleeperLayer)
         | (1u << GroundRunner.VolumeLayer) | (1u << GroundRunner.LifelessVolumeLayer) | (1u << GroundRunner.ItemLayer) | (1u << GroundRunner.SleepingThingLayer);
 
+    // Ground of a navigator can lie as much above what somebody stands on.
+    private const float MostMetersAbove = 0.1f;
+
     private readonly RuleRunner _runner = runner;
     private readonly RuleSchema _schema = schema;
 
@@ -52,7 +55,53 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
 
     /// <summary>A point in the air near a body, marked as one on the deck that carries the body if that is below the point, however high the point is.</summary>
     public NavigationPlace AboveDeckOf(EntityId body, Vector3 point) =>
-        TryGetPlatform(body, out EntityId platform) && IsAt(point with { Y = _runner.Volumes.VolumeOf(platform).Position.Y }, platform) ? new(point, KeptPlace.RegionOf(platform)) : new(point);
+        TryGetPlatform(body, out EntityId platform) && IsOver(point, platform) ? new(point, KeptPlace.RegionOf(platform)) : new(point);
+
+    /// <summary>Finds the highest ground that is not above a point where a body is in the air, on the deck that carries the body, or else in the world and on all decks on their way. Ground
+    /// just above the point counts only if there is none below.</summary>
+    public bool TryFindGroundBelow(EntityId body, int agentType, Vector3 point, out NavigationPlace ground)
+    {
+        NavigationPlace start = AboveDeckOf(body, point);
+        bool isFound = TryFindGroundFrom(InWorld(start), agentType, out ground);
+        if (start.Region is not null || !IsAnyOnTheWay)
+        {
+            return isFound;
+        }
+        foreach (EntityId platform in _runner.Store.With(_schema.OnTheWay))
+        {
+            if (IsOver(point, platform)
+                && TryFindGroundFrom(new(point, KeptPlace.RegionOf(platform)), agentType, out NavigationPlace deck)
+                && (!isFound || (!IsAbove(deck, point) && (IsAbove(ground, point) || deck.Position.Y > ground.Position.Y))))
+            {
+                (isFound, ground) = (true, deck);
+            }
+        }
+        return isFound;
+    }
+
+    // A navigator also takes ground about a step above the point, so it is asked again from lower until that is out of its reach.
+    private bool TryFindGroundFrom(NavigationPlace start, int agentType, out NavigationPlace ground)
+    {
+        INavigator navigator = _runner.OnGround.Navigator!;
+        Vector3 point = start.Position;
+        float depth = _schema.Movement!.MostMetersToFall;
+        bool isFound = navigator.TryFindGroundBelow(agentType, start, depth, out ground);
+        NavigationPlace lower = ground;
+        while (isFound && IsAbove(lower, point))
+        {
+            Vector3 next = start.Position with { Y = (2 * start.Position.Y) - lower.Position.Y };
+            depth -= start.Position.Y - next.Y;
+            start = start with { Position = next };
+            if (depth < 0 || !navigator.TryFindGroundBelow(agentType, start, depth, out lower))
+            {
+                return true;
+            }
+        }
+        ground = lower;
+        return isFound;
+    }
+
+    public static bool IsAbove(in NavigationPlace ground, Vector3 point) => ground.Position.Y > point.Y + MostMetersAbove;
 
     /// <summary>The platform on the way on whose deck a point is, or the default.</summary>
     public EntityId FindPlatformAt(Vector3 point)
@@ -64,6 +113,9 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         }
         return found;
     }
+
+    // However high the point is.
+    private bool IsOver(Vector3 point, EntityId platform) => IsAt(point with { Y = _runner.Volumes.VolumeOf(platform).Position.Y }, platform);
 
     private bool IsAt(Vector3 point, EntityId platform) => _runner.Volumes.VolumeOf(platform) is var deck && deck.Shape.Contains(deck.Position, point);
 
