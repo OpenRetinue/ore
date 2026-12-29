@@ -36,7 +36,10 @@ public sealed class SubtreeFreeing
         _budget = [(long)budget.TotalMicroseconds];
         using StreamReader source = new(typeof(SubtreeFreeing).Assembly.GetManifestResourceStream("Ore.Godot.subtree_freeing.gd")!);
         using GDScript script = new() { SourceCode = source.ReadToEnd() };
-        script.Reload();
+        if (script.Reload() is not Error.Ok and var error)
+        {
+            throw new InvalidOperationException($"subtree_freeing.gd does not compile ({error}). The log of Godot names the line.");
+        }
         _walk = script.New(mostNodes).AsGodotObject();
     }
 
@@ -66,9 +69,16 @@ public sealed class SubtreeFreeing
     /// <summary>Disables what is not disabled yet, and then frees nodes, until the budget of this frame is spent. At least one node is freed.</summary>
     public void Step()
     {
-        if (IsPending)
+        if (!IsPending)
         {
-            IsPending = _walk.Call(StepMethod, _budget).AsBool();
+            return;
         }
+        Variant isLeft = _walk.Call(StepMethod, _budget);
+        // An error in GDScript ends the call without a result and does not throw. What is left can still be freed by the next call.
+        if (isLeft.VariantType == Variant.Type.Nil)
+        {
+            throw new InvalidOperationException("A node could not be freed. The log of Godot names the error.");
+        }
+        IsPending = isLeft.AsBool();
     }
 }
