@@ -76,7 +76,7 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
         }
     }
 
-    // While the leader walks on on the deck, nothing changes for those aboard. Otherwise nobody has moved, so all stay where they stand.
+    // While the leader walks on on the deck, nothing changes for those aboard. Otherwise nobody has moved, so whoever is on no walk stays where they stand.
     public void ReactToWatched(RuleContext rule, EntityId watched, in RideBegan happened)
     {
         if (State(rule).Leader.Target != watched)
@@ -102,7 +102,7 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
         {
             Follower follower = followers[index];
             EntityId who = follower.Who.Target;
-            aboard[index] = (walksOn && world.AreOnSameGround(who, watched) && TryKeepLaid(world, follower, happened, out KeptPlace kept))
+            aboard[index] = ((walksOn || KeepPlaceRule.WalksOn(world, who)) && world.AreOnSameGround(who, watched) && TryKeepLaid(world, follower, happened, out KeptPlace kept))
                 || world.TryKeepPlaceOf(who, out kept) ? follower with { Place = kept } : follower;
         }
         SetState(rule, state with

@@ -538,6 +538,29 @@ public sealed class DeckGroundTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true, DisplayName = "Loaded after each step")]
+    public void WhoeverWalksToTheirPlaceFinishesThatAsThePlatformLeavesAndTheOthersStay(bool isLoaded)
+    {
+        (EntityId group, EntityId leader, EntityId[] followers) = CreateParty(new(-2, 0, -2), new(-2, 0, 2), new(2, 0, 2));
+        _world.Request(_face, new FaceFormation(group, MathF.PI));
+        _world.Step();
+        _world.Attach(followers[0], new KeepPlace(3));
+        Step(3);
+        Assert.IsTrue(_world.View.TryGetFormationPlace(followers[0], out NavigationPlace place));
+        Vector3 laid = _world.View.Keep(place, _first).Place.Position + Up;
+        Assert.IsGreaterThan(1, Vector3.Distance(laid, OffsetOf(followers[0], _first)));
+
+        // From then on both are sent wherever their place is.
+        Step(1, rides: true);
+        Follow(RideSteps - 2, followers, isLoaded, rides: true);
+
+        AssertNear(laid, followers[0], _first);
+        AssertNear(new(2, 0, 2), followers[1], _first, within: 1e-3f);
+        AssertNear(new(-2, 0, -2), leader, _first, within: 1e-3f);
+    }
+
+    [TestMethod]
     [DataRow(1, false)]
     [DataRow(1, true, DisplayName = "Loaded after each step")]
     [DataRow(RideSteps - 5, false, DisplayName = "They walk on after the arrival")]

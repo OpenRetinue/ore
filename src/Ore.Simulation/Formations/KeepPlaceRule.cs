@@ -64,10 +64,10 @@ internal sealed class KeepPlaceRule(StackId line, ConditionKind moves, Formation
 
     public void ReactToTimer(RuleContext rule, FormationTimer timer, int times) => Go(rule, isNew: false);
 
-    // Nobody has moved, so nobody forms up, unless the leader walks on on the deck.
+    // Nobody has moved, so whoever stands stays there.
     public void React(RuleContext rule, in RideBegan happened)
     {
-        if (!rule.World.TryGetGroup(rule.Owner, out EntityId group) || !WalksOn(rule.World, rule.Owner) || !WalksOn(rule.World, rule.World.GetLeader(group)))
+        if (!WalksOn(rule.World, rule.Owner))
         {
             rule.End();
         }
