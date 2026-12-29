@@ -563,7 +563,7 @@ internal sealed partial class GroundRunner
         {
             try
             {
-                if (Navigator is not null && _avoidance is not null && !RidesWithoutGround(body) && FindPush(body, secondsLeft - (1f / _runner.TicksPerSecond), mostSpeed) is { } move)
+                if (Navigator is not null && _avoidance is not null && FindPush(body, secondsLeft - (1f / _runner.TicksPerSecond), mostSpeed) is { } move)
                 {
                     _moves.Add(move);
                 }

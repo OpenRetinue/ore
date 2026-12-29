@@ -69,12 +69,17 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
     private bool TryFindDeck(in NavigationPlace start, out Deck deck)
     {
         EntityId platform = KeptPlace.PlatformOf(start.Region);
-        if (platform == default || !_runner.Platforms.IsOnTheWay(platform) || !_runner.Store.TryGet(platform, _schema.DeckOfPlatform, out DeckOfPlatform known))
+        if (platform == default || !_runner.Platforms.IsOnTheWay(platform))
         {
             deck = default;
             return false;
         }
         PlatformFrame volume = _runner.Platforms.FrameOf(platform);
+        if (!_runner.Store.TryGet(platform, _schema.DeckOfPlatform, out DeckOfPlatform known))
+        {
+            deck = new(null, volume, start.Region);
+            return true;
+        }
         INavigator? ground = _decks.TryGetValue(platform, out (ulong Shape, INavigator Ground) made) && made.Shape == known.Shape ? made.Ground : null;
         deck = new(ground, new(volume.ToWorld(known.Frame.Position), volume.Facing + known.Frame.Facing), start.Region);
         return true;
@@ -316,7 +321,7 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
         return CollectionsMarshal.AsSpan(_places);
     }
 
-    /// <param name="Ground">Null while none of the stops with this ground is loaded, and then nobody finds any.</param>
+    /// <param name="Ground">Null if the platform has none, or while none of the stops with it is loaded, and then nobody finds any.</param>
     /// <param name="Frame">Where it is in the world now.</param>
     /// <param name="Region">What marks the places on it.</param>
     private readonly record struct Deck(INavigator? Ground, PlatformFrame Frame, NavigationRegion? Region)

@@ -24,7 +24,7 @@ internal sealed partial class GroundWithDecks
     /// <summary>Notes a box, in world coordinates, that closes the ground of a deck from the next <see cref="ChangeBoxes"/> on. Of several of one owner the first counts.</summary>
     public void NoteBox(EntityId owner, EntityId platform, in NavigationObstacle box)
     {
-        if (_boxesToClose.ContainsKey(owner) || !TryFindDeck(new(default, KeptPlace.RegionOf(platform)), out Deck deck))
+        if (_boxesToClose.ContainsKey(owner) || !_runner.Store.Has(platform, _schema.DeckOfPlatform) || !TryFindDeck(new(default, KeptPlace.RegionOf(platform)), out Deck deck))
         {
             return;
         }

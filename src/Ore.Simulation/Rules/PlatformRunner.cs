@@ -32,9 +32,9 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         return _runner.Store.With(_schema.OnTheWay).Count > 0 && _runner.Store.TryGetTarget(rider, _schema.RidesOn, out platform);
     }
 
-    /// <summary>A place where a body is or comes to, marked as one on the deck if a platform with ground carries the body, and otherwise as one of the world.</summary>
+    /// <summary>A place where a body is or comes to, marked as one on the deck if a platform carries the body, and otherwise as one of the world.</summary>
     public NavigationPlace OnDeckOf(EntityId body, in NavigationPlace place) =>
-        TryGetDeck(body, out EntityId platform) ? place with { Region = KeptPlace.RegionOf(platform) } : KeptPlace.OffDecks(place);
+        TryGetPlatform(body, out EntityId platform) ? place with { Region = KeptPlace.RegionOf(platform) } : KeptPlace.OffDecks(place);
 
     /// <summary>A place that somebody asks about for a body, which lies on the deck that carries the body if it is there. Whoever asks may know only the position, such as of a click.</summary>
     public NavigationPlace WantedFor(EntityId body, in NavigationPlace wanted) => TryGetDeckAt(body, wanted.Position, out EntityId platform, out _) ? wanted with { Region = KeptPlace.RegionOf(platform) } : wanted;
@@ -43,18 +43,13 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     private bool TryGetDeckAt(EntityId body, Vector3 position, out EntityId platform, out Volume deck)
     {
         deck = default;
-        if (!TryGetDeck(body, out platform) || !_runner.Store.Has(body, _schema.Place))
+        if (!TryGetPlatform(body, out platform) || !_runner.Store.Has(body, _schema.Place))
         {
             return false;
         }
         deck = _runner.Volumes.VolumeOf(platform);
         return deck.Shape.Contains(deck.Position, position);
     }
-
-    /// <summary>Whether a platform with ground carries a body.</summary>
-    public bool IsOnDeck(EntityId body) => TryGetDeck(body, out _);
-
-    private bool TryGetDeck(EntityId body, out EntityId platform) => TryGetPlatform(body, out platform) && _runner.Store.Has(platform, _schema.DeckOfPlatform);
 
     /// <summary>A goal of a walker, which goes along with them if they can walk to it on the deck that carries them.</summary>
     public KeptPlace KeepGoal(EntityId walker, in NavigationPlace goal, float range) =>
@@ -63,8 +58,8 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
             ? new(platform, PlatformFrame.Of(deck).ToDeck(goal.Position))
             : new(KeptPlace.OffDecks(goal));
 
-    /// <summary>What marks the places on a platform while it is on the way and has ground, so that questions about them are about the deck.</summary>
-    public NavigationRegion? RegionOf(EntityId platform) => IsOnTheWay(platform) && _runner.Store.Has(platform, _schema.DeckOfPlatform) ? KeptPlace.RegionOf(platform) : null;
+    /// <summary>What marks the places on a platform while it is on the way, so that questions about them are about the deck.</summary>
+    public NavigationRegion? RegionOf(EntityId platform) => IsOnTheWay(platform) ? KeptPlace.RegionOf(platform) : null;
 
     /// <summary>Whether no ride keeps two apart.</summary>
     public bool AreOnSameGround(EntityId one, EntityId other)
@@ -323,12 +318,9 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
             _runner.Store.Link(entity, _schema.RidesOn, to);
         }
         MarkPlace(entity);
-        if (IsOnDeck(entity))
-        {
-            _runner.OnGround.TakeGoalsAlong(entity);
-        }
         if (to != default)
         {
+            _runner.OnGround.TakeGoalsAlong(entity);
             AskToTell(entity, new(to, FrameOf(to), IsOver: false, HasArrived: false));
         }
     }

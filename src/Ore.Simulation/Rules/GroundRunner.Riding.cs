@@ -19,7 +19,7 @@ internal sealed partial class GroundRunner
 
     private readonly List<KeptPlace> _keptCorners = [];
 
-    /// <summary>Lets the walk of somebody who has just come onto a deck with ground go on there, and so the orders to walk that wait for their turn. Each goes to the nearest of its goals that
+    /// <summary>Lets the walk of somebody who has just come onto a deck go on there, and so the orders to walk that wait for their turn. Each goes to the nearest of its goals that
     /// is on the deck. A walk without one waits.</summary>
     public void TakeGoalsAlong(EntityId body)
     {
@@ -118,7 +118,7 @@ internal sealed partial class GroundRunner
     /// <summary>Whether people can walk on the deck of a platform that is on the way.</summary>
     public bool HasGroundOnDeck(EntityId platform) => _decks?.HasGround(platform) == true;
 
-    /// <summary>Whether a way on the deck leads somebody to a goal, or nobody can say while no stop with its ground is loaded. A deck can have a hole or a notch.</summary>
+    /// <summary>Whether a way on the deck leads somebody to a goal, or nobody can walk there. A deck can have a hole or a notch.</summary>
     public bool MayWalkOnDeck(EntityId rider, EntityId platform, in NavigationPlace goal, float range) =>
         !HasGroundOnDeck(platform) || CanWalkTo(rider, goal, range);
 
@@ -134,7 +134,7 @@ internal sealed partial class GroundRunner
         && _runner.Store.Get(use, _schema.Movement!.Walk).Redirect is { } goal
         && goal.Place.Platform is var platform && platform != default
         && HasGroundOnDeck(platform)
-        && _runner.Platforms.IsOnDeck(body);
+        && _runner.Platforms.Rides(body);
 
     private NavigationPlace WhereNow(in KeptPlace kept) => _runner.View.TryGetKeptPlace(kept, out NavigationPlace place) ? place : kept.Place;
 

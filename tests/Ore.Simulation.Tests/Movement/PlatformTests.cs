@@ -164,6 +164,29 @@ public sealed class PlatformTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true, DisplayName = "Loaded after each step")]
+    public void AWalkOnADeckWithoutGroundGoesOnThereAfterTheArrival(bool isLoaded)
+    {
+        EntityId rider = CreateBody(new(1, 0, 0.5f));
+        EntityId order = _world.Attach(rider, new MoveTo(new Walk(new NavigationPlace(new(-1, 0, 0.5f)), 3)));
+        Step();
+
+        for (int step = 1; step <= 40; step++)
+        {
+            Ride(step / 40f, turn: 0, isLoaded);
+            Assert.AreEqual(step < 40, _world.View.TryGetWalk(rider, out CurrentWalk walk) && walk.WaitsFor == WalkWait.Ride);
+        }
+        for (int step = 0; step < 20; step++)
+        {
+            Step();
+        }
+
+        Assert.IsFalse(_world.Exists(order));
+        AssertAt(new(29, 5, 0.5f), rider, within: 0.1f);
+    }
+
+    [TestMethod]
     public void AThrowEndsAtTheEdgeOfTheDeck()
     {
         EntityId rider = CreateBody(new(0, 0, 0));

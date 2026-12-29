@@ -1571,7 +1571,7 @@ internal sealed partial class RuleRunner
         {
             OnGround.TakeGoalOfOrder(use, attach.Asker);
         }
-        if (Platforms.IsOnDeck(attach.Owner))
+        if (Platforms.Rides(attach.Owner))
         {
             OnGround.TakeGoalAlong(attach.Owner, use);
         }
