@@ -5,6 +5,7 @@
 
 using Ore.Content;
 using Ore.Simulation.State;
+using Ore.Simulation.Volumes;
 
 namespace Ore.Narrative.Triggers;
 
@@ -28,6 +29,23 @@ internal readonly record struct TriggerChanged(EntityId Entity);
 
 /// <summary>What happens counts for a trigger from now on. The entity of the trigger is told.</summary>
 internal readonly record struct TriggerBegins(EntityId Entity);
+
+/// <summary>A trigger takes the next of those whom it has found inside a volume, once all that it did for the one before has landed. The entity of the trigger is told.</summary>
+/// <param name="Entity">The entity of the trigger.</param>
+/// <param name="Volume">The name of the volume.</param>
+/// <param name="Who">Who was inside as it looked.</param>
+/// <param name="AllHaveCrossed">Whether nobody crosses any more in this step.</param>
+internal readonly record struct TriggerFinds(EntityId Entity, DefinitionId Volume, EntityId Who, bool AllHaveCrossed);
+
+/// <summary>Everybody who left at once has been told of, so whoever leaves next is the first again. The world is told.</summary>
+internal readonly record struct AllHaveLeft(EntityId World);
+
+/// <summary>The triggers take the next of those who left at once, once all that they did for the one before has landed. The world is told.</summary>
+/// <param name="World">The entity of the world.</param>
+/// <param name="Volume">The name of the volume, which can be gone by now.</param>
+/// <param name="Who">Who has left it.</param>
+/// <param name="Reason">Why.</param>
+internal readonly record struct NextHasLeft(EntityId World, DefinitionId Volume, EntityId Who, LeftVolumeReason Reason);
 
 /// <summary>It is time for a trigger to look whether it fires, once everybody has crossed in the step. The entity of the trigger is told.</summary>
 internal readonly record struct TriggerLooksAgain(EntityId Entity);

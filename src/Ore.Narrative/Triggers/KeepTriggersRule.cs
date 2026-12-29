@@ -21,7 +21,7 @@ namespace Ore.Narrative.Triggers;
 /// rule of the world attaches comes from nobody.</summary>
 [NoAllocation]
 internal sealed class KeepTriggersRule(LevelTriggers triggers)
-    : Rule<KeepTriggers>, IReactTo<TriggerTurned>, IReactTo<TriggerFired>, IReactTo<TriggerActs>, IReactTo<QuestChanged>, IReactTo<TalkEnded>,
+    : Rule<KeepTriggers>, IReactTo<TriggerTurned>, IReactTo<TriggerFired>, IReactTo<TriggerActs>, IReactTo<AllHaveLeft>, IReactTo<NextHasLeft>, IReactTo<QuestChanged>, IReactTo<TalkEnded>,
         IReactInRole<EnteredVolume, AsPlace>, IReactInRole<LeftVolume, AsPlace>, IReactInRole<VolumeChanged, AsPlace>, IReactInRole<VolumeCreated, AsPlace>,
         IReactInRole<VolumeRemoved, AsPlace>, IReactInRole<Died, AsPlace>, IReactInRole<Harmed, AsPlace>,
         IReactInRole<Struck, AsPlace>, IReactInRole<Signal, AsPlace>,
@@ -87,7 +87,32 @@ internal sealed class KeepTriggersRule(LevelTriggers triggers)
 
     public void ReactInRole(RuleContext rule, in EnteredVolume happened, AsPlace role) => PassOn(rule, Happening.Entered, happened.Volume);
 
-    public void ReactInRole(RuleContext rule, in LeftVolume happened, AsPlace role) => PassOn(rule, Happening.Left, happened.Volume);
+    // Of all who leave at once it hears before anything lands. The first is taken now, since somebody who has died can be removed by what lands next.
+    public void ReactInRole(RuleContext rule, in LeftVolume happened, AsPlace role)
+    {
+        if (!rule.World.TryGetName(happened.Volume, out DefinitionId name) || _triggers.Index.FindWaiting(Happening.Left, name) is not { Length: > 0 } waiting)
+        {
+            return;
+        }
+        WorldTriggers present = WorldTriggers.Of(rule.World, _triggers.Index);
+        if (present.FirstToLeave == default)
+        {
+            present.FirstToLeave = happened.Who;
+            rule.Request(_triggers.EndLeaving, new AllHaveLeft(rule.World.Entity));
+        }
+        if (present.FirstToLeave == happened.Who)
+        {
+            PassOn(rule, waiting);
+        }
+        else
+        {
+            rule.Request(_triggers.LeaveNext, new NextHasLeft(rule.World.Entity, name, happened.Who, happened.Reason));
+        }
+    }
+
+    public void React(RuleContext rule, in AllHaveLeft happened) => WorldTriggers.Of(rule.World, _triggers.Index).FirstToLeave = default;
+
+    public void React(RuleContext rule, in NextHasLeft happened) => PassOn(rule, _triggers.Index.FindWaiting(Happening.Left, happened.Volume));
 
     public void ReactInRole(RuleContext rule, in VolumeChanged happened, AsPlace role)
     {
@@ -136,6 +161,8 @@ internal sealed class KeepTriggersRule(LevelTriggers triggers)
     public void Run(RuleContext rule)
     {
         WorldTriggers present = WorldTriggers.Of(rule.World, _triggers.Index);
+        // A step with too many requests drops the one that does this.
+        present.FirstToLeave = default;
         List<int> toLook = present.ToLook;
         toLook.Sort();
 

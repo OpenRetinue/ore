@@ -121,7 +121,7 @@ These three triggers keep the fact `sheltered` of everybody true while they are 
 - Whoever is removed themselves is told of by no `left`. The volume can become `empty` by it, as by any other reason.
 - `foundInside` counts those who sleep there too. It looks once, so whoever is in a volume that is made or turned on after that has `entered` it.
 - `foundInside` happens again after each `turn_on` of a trigger that was off, and after the load of a save at a waypoint, where the world begins anew. After the load of a full save it does not.
-- If several are found or leave at once, the trigger fires for each. With a `delay`, a `cooldown` or `times`, some of them are left out.
+- If several are found or leave at once, the trigger fires for each. They are taken one after another, so whatever it does for the first, such as to turn itself off or to change a fact in its `when`, counts for the next. With a `delay`, a `cooldown` or `times`, some of them are left out.
 
 ## The end of a talk
 

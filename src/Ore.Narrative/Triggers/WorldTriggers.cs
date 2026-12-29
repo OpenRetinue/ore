@@ -27,6 +27,9 @@ internal sealed class WorldTriggers
     /// <summary>For whoever is found inside a volume.</summary>
     public List<EntityId> Found { get; } = [];
 
+    /// <summary>The first of those who leave volumes at once, or the default between two landings.</summary>
+    public EntityId FirstToLeave { get; set; }
+
     /// <summary>For the signals that wait.</summary>
     public List<WaitingSignal> Waiting { get; } = [];
 

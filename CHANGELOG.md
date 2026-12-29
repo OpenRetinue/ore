@@ -30,6 +30,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `Abilities.UseItem` and `ActionBars.Use` turn an ability of an item that repeats to another target during its cooldown.
 - After a skip, whoever a timeline sends to an actor that the scene made, or together with one, stands where that leads.
 - A trigger with `foundInside` and `empty` fires for each who is found.
+- If several are found or leave at once, a trigger with `foundInside` or `left` takes them one after another, so what it does for the first counts for the next.
 - Whoever stands on a platform that moves is drawn standing, without footsteps, and keeps the clips that last.
 - `MapGround` and `MapView` load a picture and the shader again without an error in the log, and a `MapGround` that is freed during a load leaves no picture in memory.
 - `DrawnPicker` and `ScenePicker` find a thing that moves, such as on a platform, where it is drawn.

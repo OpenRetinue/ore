@@ -233,6 +233,34 @@ public sealed class TriggersTests
         }
     }
 
+    // The hero comes before the captain.
+    [TestMethod]
+    [DataRow(""" "foundInside": "plate" """, """ "when": "coins < 1", "sets": [{ "fact": "coins", "add": 1 }], """, """ "command": "say", "text": "x" """)]
+    [DataRow(""" "foundInside": "plate" """, "", """ "command": "kill", "who": "captain" """)]
+    [DataRow(""" "left": "plate", "reasons": "turnedOff" """, """ "when": "coins < 1", "sets": [{ "fact": "coins", "add": 1 }], """, """ "command": "say", "text": "x" """)]
+    [DataRow(""" "left": "plate", "reasons": "removed" """, "", """ "command": "turn_off", "trigger": "a" """)]
+    public void OfSeveralAtOnceTheNextComesAfterAllThatWasDoneForTheOneBefore(string cause, string settings, string action)
+    {
+        _captainStands = 0;
+        Start($$"""{ "id": "a", "on": [{ {{cause}} }], "startsOff": true, {{settings}} "do": [{ "command": "greet", "who": "activator" }, { {{action}} }] }""");
+        Put(_hero, 0);
+        _world.Request(_triggers.Turn, new TriggerTurned(_world.Entity, new("a"), IsOff: false));
+        Step();
+        Assert.IsTrue(_world.View.TryFind(new("plate"), out EntityId plate));
+        if (cause.Contains("removed", StringComparison.Ordinal))
+        {
+            _world.Remove(plate);
+        }
+        else
+        {
+            _world.ChangeVolume(new ChangeVolume(plate) { IsOff = true });
+        }
+        Run(2);
+
+        Assert.AreSequenceEqual(["hello hero"], _told.Where(static told => told != "x"));
+        Assert.IsEmpty(_errors);
+    }
+
     // The second one is turned on in the step in which the far plate gets empty, before it has looked at that itself.
     [TestMethod]
     public void EachWhoIsInsideSetsItOffAlsoIfAnotherPlaceHasToBeEmpty()

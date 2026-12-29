@@ -43,6 +43,9 @@ public static class TriggerRules
         rules.AddOperation("narrative:continue-triggers", triggers.Continue);
         rules.AddOperation("narrative:begin-trigger", triggers.BeginOne);
         rules.AddOperation("narrative:look-again", triggers.LookAgain);
+        rules.AddOperation("narrative:find-next", triggers.FindNext);
+        rules.AddOperation("narrative:end-leaving", triggers.EndLeaving);
+        rules.AddOperation("narrative:leave-next", triggers.LeaveNext);
         rules.AddRule(KeepTriggersRule.Name, 1, new KeepTriggersRule(triggers));
         rules.AddRule("narrative:trigger", 1, new TriggerRule(triggers), TriggerForms.Default.TriggerMemory);
         setup.AddLastStep(triggers.Prepare);

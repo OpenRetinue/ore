@@ -23,7 +23,7 @@ namespace Ore.Narrative.Triggers;
 
 [NoAllocation]
 internal sealed class TriggerRule(LevelTriggers triggers)
-    : Rule<RunTrigger, TriggerMemory>, IReactTo<Attached>, IReactTo<TriggerChanged>, IReactTo<TriggerBegins>, IReactTo<TriggerLooksAgain>, IReactTo<TriggerTurned>, IReactTo<TriggerFired>,
+    : Rule<RunTrigger, TriggerMemory>, IReactTo<Attached>, IReactTo<TriggerChanged>, IReactTo<TriggerBegins>, IReactTo<TriggerLooksAgain>, IReactTo<TriggerFinds>, IReactTo<NextHasLeft>, IReactTo<TriggerTurned>, IReactTo<TriggerFired>,
         IReactTo<QuestChanged>, IReactTo<TalkEnded>, IReactInRole<EnteredVolume, AsPlace>, IReactInRole<LeftVolume, AsPlace>, IReactInRole<VolumeChanged, AsPlace>, IReactInRole<VolumeCreated, AsPlace>, IReactInRole<VolumeRemoved, AsPlace>,
         IReactInRole<Died, AsPlace>, IReactInRole<Harmed, AsPlace>, IReactInRole<Struck, AsPlace>, IReactInRole<Signal, AsPlace>, IReactInRole<UseRefused, AsPlace>, IReactInRole<SpawnedOne, AsPlace>, IReactInRole<SpawnedDied, AsPlace>, IReactInRole<SpawnerCleared, AsPlace>, IReactInRole<ItemMoved, AsPlace>,
         IReactInRole<FactChanged, AsPlace>, IReactToTimer<TriggerTimer>
@@ -77,11 +77,26 @@ internal sealed class TriggerRule(LevelTriggers triggers)
             if (State(rule).HasToFind)
             {
                 SetState(rule, State(rule) with { HasToFind = false });
-                NoteWhoIsInside(rule, plan, allHaveCrossed: true);
+                if (AskToTakeWhoIsInside(rule, plan, allHaveCrossed: true))
+                {
+                    // After them, since what has happened before a load may let it fire for the first of them.
+                    rule.Request(_triggers.LookAgain, happened);
+                    return;
+                }
             }
             Look(rule, plan, State(rule), allHaveCrossed: true);
         }
     }
+
+    public void React(RuleContext rule, in TriggerFinds happened)
+    {
+        if (IsStillInside(rule.World, happened))
+        {
+            Note(rule, Happening.FoundInside, happened.Volume, happened.Who, allHaveCrossed: happened.AllHaveCrossed);
+        }
+    }
+
+    public void React(RuleContext rule, in NextHasLeft happened) => Note(rule, Happening.Left, happened.Volume, happened.Who, left: happened.Reason);
 
     public void React(RuleContext rule, in TriggerChanged happened)
     {
@@ -116,7 +131,7 @@ internal sealed class TriggerRule(LevelTriggers triggers)
                 }
                 else
                 {
-                    NoteWhoIsInside(rule, plan, allHaveCrossed: false);
+                    AskToTakeWhoIsInside(rule, plan, allHaveCrossed: false);
                 }
             }
         }
@@ -272,18 +287,34 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         }
     }
 
-    private void NoteWhoIsInside(RuleContext rule, TriggerPlan plan, bool allHaveCrossed)
+    // Each in a request of their own, so that all that the trigger does for one lands before the next. Returns whether there is anybody.
+    private bool AskToTakeWhoIsInside(RuleContext rule, TriggerPlan plan, bool allHaveCrossed)
     {
+        bool isAnybody = false;
         for (int at = 0; at < plan.FindsInside.Length; at++)
         {
-            // Of its own, since each look uses the shared list.
-            using RentedList<EntityId> found = new();
-            LevelTriggers.TryFindInside(rule.World, plan.FindsInside[at], found.List);
-            for (int index = 0; index < found.List.Count; index++)
+            List<EntityId> found = WorldTriggers.Of(rule.World, _triggers.Index).Found;
+            if (LevelTriggers.TryFindInside(rule.World, plan.FindsInside[at], found))
             {
-                Note(rule, Happening.FoundInside, plan.FindsInside[at].Id, found.List[index], allHaveCrossed: allHaveCrossed);
+                for (int index = 0; index < found.Count; index++)
+                {
+                    rule.Request(_triggers.FindNext, new TriggerFinds(rule.Owner, plan.FindsInside[at].Id, found[index], allHaveCrossed));
+                    isAnybody = true;
+                }
             }
         }
+        return isAnybody;
+    }
+
+    private bool IsStillInside(WorldView world, in TriggerFinds happened)
+    {
+        if (!world.Exists(happened.Who) || !world.TryFind(happened.Volume, out EntityId volume))
+        {
+            return false;
+        }
+        List<EntityId> found = WorldTriggers.Of(world, _triggers.Index).Found;
+        world.FindVolumesOf(happened.Who, found);
+        return found.Contains(volume);
     }
 
     private void NoteSwitched(RuleContext rule, EntityId volume)

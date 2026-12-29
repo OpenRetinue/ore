@@ -59,6 +59,12 @@ public sealed class LevelTriggers
 
     internal TellOperation<TriggerLooksAgain> LookAgain { get; } = new(static looks => looks.Entity);
 
+    internal TellOperation<TriggerFinds> FindNext { get; } = new(static finds => finds.Entity);
+
+    internal TellOperation<AllHaveLeft> EndLeaving { get; } = new(static left => left.World);
+
+    internal TellOperation<NextHasLeft> LeaveNext { get; } = new(static left => left.World);
+
     internal WaitingSignals Waiting { get; }
 
     internal TriggerIndex Index => _index.Value;
