@@ -9,115 +9,77 @@ using Ore.Simulation.State;
 
 namespace Ore.Simulation.Rules;
 
-/// <content>Closes the ground of a deck below the boxes that ride on it.</content>
+/// <content>Closes the ground of the piece on which a box is: the deck of a platform on the way, or the world.</content>
 internal sealed partial class GroundWithDecks
 {
     // A box that lies still is worked out a little differently in each step.
     private const float SameMeters = 0.01f;
     private const float SameRadians = 0.001f;
 
-    private readonly Dictionary<EntityId, BoxOnDeck> _boxes = [];
-    private readonly Dictionary<EntityId, BoxOnDeck> _boxesToClose = [];
+    private readonly Dictionary<ulong, BoxOnGround> _boxesOnDecks = [];
     private long _timesClosed;
     private long _timesOpened;
 
-    /// <summary>Notes a box, in world coordinates, that closes the ground of a deck from the next <see cref="ChangeBoxes"/> on. Of several of one owner the first counts.</summary>
-    public void NoteBox(EntityId owner, EntityId platform, in NavigationObstacle box)
+    /// <summary>Finds which ground a box closes on the deck of the platform that carries its owner, or null if the deck has none. A box that lies still stays the same, also after a load.</summary>
+    /// <param name="owner">Whose box it is.</param>
+    /// <param name="platform">What carries the owner.</param>
+    /// <param name="box">In world coordinates.</param>
+    public BoxOnGround? FindOnDeck(EntityId owner, EntityId platform, in NavigationObstacle box)
     {
-        if (_boxesToClose.ContainsKey(owner) || !_runner.Store.Has(platform, _schema.DeckOfPlatform) || !TryFindDeck(new(default, KeptPlace.RegionOf(platform)), out Deck deck))
+        if (!_runner.Store.Has(platform, _schema.DeckOfPlatform) || !TryGetDeck(platform, out Deck deck))
         {
-            return;
+            return null;
         }
         NavigationObstacle now = new(deck.Frame.ToDeck(box.Center), box.Size, box.YawRadians - deck.Frame.Facing);
         if (_runner.Store.TryGet(owner, _schema.BoxOnDeck, out NavigationObstacle kept) && IsSame(kept, now))
         {
-            now = kept;
+            return new(platform, kept);
         }
-        else
-        {
-            _runner.Store.Set(owner, _schema.BoxOnDeck, now);
-        }
-        _boxesToClose.Add(owner, new(platform, now));
+        _runner.Store.Set(owner, _schema.BoxOnDeck, now);
+        return new(platform, now);
     }
 
-    /// <summary>Changes the ground of the decks where the boxes noted since the last time differ.</summary>
-    public void ChangeBoxes()
+    /// <summary>Closes ground, as <see cref="INavigator.SetObstacle"/> does.</summary>
+    /// <returns>Whether it was prepared. That of a deck counts as prepared, since what comes onto it on the way is not known ahead.</returns>
+    public bool Close(ulong key, in BoxOnGround ground)
     {
-        foreach ((EntityId owner, BoxOnDeck before) in _boxes)
+        if (ground.Platform == default)
         {
-            if (!_boxesToClose.TryGetValue(owner, out BoxOnDeck now))
-            {
-                Open(owner);
-            }
-            else if (before != now)
-            {
-                _boxes.Remove(owner);
-                OpenGround(owner, before);
-            }
+            return _navigator.SetObstacle(key, ground.Box);
         }
-        foreach ((EntityId owner, BoxOnDeck now) in _boxesToClose)
+        _boxesOnDecks[key] = ground;
+        if (_decks.TryGetValue(ground.Platform, out (ulong Shape, INavigator Ground) deck))
         {
-            if (_boxes.TryAdd(owner, now))
-            {
-                Close(owner, now);
-            }
+            deck.Ground.SetObstacle(key, ground.Box);
+            _timesClosed++;
         }
-        _boxesToClose.Clear();
+        return true;
     }
 
-    /// <summary>Opens the ground of a deck below a box at once.</summary>
-    public void Open(EntityId owner)
+    /// <summary>Opens ground that <see cref="Close"/> has closed with the same key.</summary>
+    public void Open(ulong key, in BoxOnGround ground)
     {
-        if (_boxes.Remove(owner, out BoxOnDeck box))
+        if (ground.Platform == default)
         {
-            _runner.Store.Clear(owner, _schema.BoxOnDeck);
-            OpenGround(owner, box);
-        }
-    }
-
-    /// <summary>As <see cref="ClosedWays.SetOwnGround"/>, on a deck.</summary>
-    public void SetOwnGround(EntityId owner, bool closed)
-    {
-        if (!_boxes.TryGetValue(owner, out BoxOnDeck box))
-        {
+            _navigator.RemoveObstacle(key);
             return;
         }
-        if (closed)
+        _boxesOnDecks.Remove(key);
+        if (_decks.TryGetValue(ground.Platform, out (ulong Shape, INavigator Ground) deck))
         {
-            Close(owner, box);
-        }
-        else
-        {
-            OpenGround(owner, box);
-        }
-    }
-
-    private void OpenGround(EntityId owner, in BoxOnDeck box)
-    {
-        if (_decks.TryGetValue(box.Platform, out (ulong Shape, INavigator Ground) deck))
-        {
-            deck.Ground.RemoveObstacle(ClosedWays.KeyOf(owner));
+            deck.Ground.RemoveObstacle(key);
             _timesOpened++;
-        }
-    }
-
-    private void Close(EntityId owner, in BoxOnDeck box)
-    {
-        if (_decks.TryGetValue(box.Platform, out (ulong Shape, INavigator Ground) deck))
-        {
-            deck.Ground.SetObstacle(ClosedWays.KeyOf(owner), box.Box);
-            _timesClosed++;
         }
     }
 
     // Such as after a load, when the boxes are known before the ground is there.
     private void CloseBoxesOn(EntityId platform, INavigator ground)
     {
-        foreach ((EntityId owner, BoxOnDeck box) in _boxes)
+        foreach ((ulong key, BoxOnGround box) in _boxesOnDecks)
         {
             if (box.Platform == platform)
             {
-                ground.SetObstacle(ClosedWays.KeyOf(owner), box.Box);
+                ground.SetObstacle(key, box.Box);
             }
         }
     }
@@ -126,6 +88,9 @@ internal sealed partial class GroundWithDecks
         one.Size == other.Size
         && Vector3.Distance(one.Center, other.Center) <= SameMeters
         && MathF.Abs(MathF.IEEERemainder(one.YawRadians - other.YawRadians, MathF.Tau)) <= SameRadians;
-
-    private readonly record struct BoxOnDeck(EntityId Platform, NavigationObstacle Box);
 }
+
+/// <summary>Ground that a box closes.</summary>
+/// <param name="Platform">The platform on the way whose deck it is, or the default for the world.</param>
+/// <param name="Box">In the frame of that ground.</param>
+internal readonly record struct BoxOnGround(EntityId Platform, NavigationObstacle Box);

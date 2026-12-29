@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
+using Ore.Navigation;
 using Ore.Physics;
 using Ore.Physics.Shapes;
 using Ore.Simulation.Actors;
@@ -84,7 +85,6 @@ internal sealed partial class GroundRunner
         }
         _solidPieces.TakeAwayTheRest();
         EntityId unprepared = _closed.Change(_toClose);
-        _decks?.ChangeBoxes();
         SetDownOnOpenGround();
         if (unprepared != default)
         {
@@ -96,25 +96,21 @@ internal sealed partial class GroundRunner
     // The ground where the owner is: that of the world would be built again in each step of a ride. Sight and shots know only the world, and a body that rides does not close them.
     private void Close(EntityId owner, ClosedWay way)
     {
-        if (_runner.Platforms.TryGetPlatform(owner, out EntityId platform))
+        bool rides = _runner.Platforms.TryGetPlatform(owner, out EntityId platform);
+        if (rides && way.IsBody)
         {
-            if ((way.Blocking & Blocking.Ground) != Blocking.None)
-            {
-                _decks?.NoteBox(owner, platform, new(way.Center, way.Box.Size, way.Facing));
-            }
-            way = way with { Blocking = way.IsBody ? Blocking.None : way.Blocking & ~Blocking.Ground };
+            way = way with { Blocking = way.Blocking & Blocking.Ground };
+        }
+        if ((way.Blocking & Blocking.Ground) != Blocking.None)
+        {
+            NavigationObstacle box = new(way.Center, way.Box.Size, way.Facing);
+            way = way with { Ground = rides ? _decks?.FindOnDeck(owner, platform, box) : new BoxOnGround(default, box) };
         }
         if (way.Blocking != Blocking.None)
         {
             CheckGroundFor(owner, way.Blocking);
             _toClose[owner] = way;
         }
-    }
-
-    private void SetOwnGround(EntityId owner, bool closed)
-    {
-        _closed.SetOwnGround(owner, closed);
-        _decks?.SetOwnGround(owner, closed);
     }
 
     private void CheckGroundFor(EntityId owner, Blocking blocking)
@@ -139,7 +135,6 @@ internal sealed partial class GroundRunner
             }
         }
         _closed.Open(owner);
-        _decks?.Open(owner);
     }
 
     // Not while it walks, or the ground would be built again in each step. What cannot be in the way of others closes nothing either, and sight goes with the ground.

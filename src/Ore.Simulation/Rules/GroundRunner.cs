@@ -29,10 +29,10 @@ internal sealed partial class GroundRunner
         Bodies = new BroadPhase(physics?.SpatialIndexes?.CreateIndex());
         _apart = new BroadPhase(physics?.SpatialIndexes?.CreateIndex());
         StepProfiler profiler = runner.Profiler;
-        _closed = new ClosedWays(navigator, ground as SolidObstacles);
         _solidPieces = new SolidPieces(ground);
         Ground = ground;
         _decks = navigator is null ? null : new GroundWithDecks(navigator, runner, schema);
+        _closed = new ClosedWays(navigator, _decks, ground as SolidObstacles);
         Navigator = _decks is null ? null : new ProfiledNavigator(_decks, profiler);
         _avoidance = avoidance is null ? null : new ProfiledAvoidance(avoidance, profiler);
         _planner = Navigator is null ? null : new LocalPathPlanner(Navigator);

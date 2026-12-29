@@ -23,7 +23,7 @@ internal sealed class ClosedWays
 
     private static readonly ConditionalWeakTable<object, ClosedWays> LastOn = [];
 
-    private readonly INavigator? _navigator;
+    private readonly GroundWithDecks? _ground;
     private readonly SolidObstacles? _solid;
     private readonly Dictionary<EntityId, ClosedWay> _closed = [];
     private readonly HashSet<ulong> _opened = [];
@@ -33,9 +33,9 @@ internal sealed class ClosedWays
     // Made with the first change, since many worlds have none.
     private BoundingBox[]? _sightChanges;
 
-    public ClosedWays(INavigator? navigator, SolidObstacles? solid)
+    public ClosedWays(INavigator? navigator, GroundWithDecks? ground, SolidObstacles? solid)
     {
-        (_navigator, _solid) = (navigator, solid);
+        (_ground, _solid) = (ground, solid);
         TakeOver(navigator);
         TakeOver(solid);
     }
@@ -91,17 +91,17 @@ internal sealed class ClosedWays
     /// <summary>Opens the ground that something has closed, or closes it again, for a question that its own closing must not answer.</summary>
     public void SetOwnGround(EntityId owner, bool closed)
     {
-        if (!_closed.TryGetValue(owner, out ClosedWay way) || (way.Blocking & Blocking.Ground) == Blocking.None)
+        if (!_closed.TryGetValue(owner, out ClosedWay way) || way.Ground is not { } ground)
         {
             return;
         }
         if (closed)
         {
-            _navigator?.SetObstacle(KeyOf(owner), new NavigationObstacle(way.Center, way.Box.Size, way.Facing));
+            _ground?.Close(KeyOf(owner), ground);
         }
         else
         {
-            _navigator?.RemoveObstacle(KeyOf(owner));
+            _ground?.Open(KeyOf(owner), ground);
         }
     }
 
@@ -110,7 +110,7 @@ internal sealed class ClosedWays
     {
         if (_closed.TryGetValue(owner, out ClosedWay way))
         {
-            ClosedWay opened = way with { Blocking = way.IsBody ? Blocking.None : way.Blocking & ~Blocking.Ground };
+            ClosedWay opened = way with { Blocking = way.IsBody ? Blocking.None : way.Blocking & ~Blocking.Ground, Ground = null };
             Change(owner, way, opened);
             _closed[owner] = opened;
         }
@@ -127,14 +127,14 @@ internal sealed class ClosedWays
         {
             if (!toOpen.Contains(key))
             {
-                _navigator?.SetClosed(key, true);
+                _ground?.SetClosed(key, true);
             }
         }
         foreach (ulong key in toOpen)
         {
             if (!_opened.Contains(key))
             {
-                _navigator?.SetClosed(key, false);
+                _ground?.SetClosed(key, false);
             }
         }
         _opened.Clear();
@@ -159,13 +159,16 @@ internal sealed class ClosedWays
     private void Change(EntityId volume, in ClosedWay before, in ClosedWay now)
     {
         ulong key = KeyOf(volume);
-        if ((now.Blocking & Blocking.Ground) != Blocking.None)
+        if (before.Ground != now.Ground)
         {
-            _foundUnprepared |= _navigator?.SetObstacle(key, new NavigationObstacle(now.Center, now.Box.Size, now.Facing)) == false;
-        }
-        else if ((before.Blocking & Blocking.Ground) != Blocking.None)
-        {
-            _navigator?.RemoveObstacle(key);
+            if (before.Ground is { } open)
+            {
+                _ground?.Open(key, open);
+            }
+            if (now.Ground is { } closed)
+            {
+                _foundUnprepared |= _ground?.Close(key, closed) == false;
+            }
         }
         if (SolidOf(now.Blocking) is var stops and not SolidFor.None)
         {
@@ -198,4 +201,8 @@ internal sealed class ClosedWays
         ((blocking & Blocking.Sight) != Blocking.None ? SolidFor.Sight : SolidFor.None) | ((blocking & Blocking.Shots) != Blocking.None ? SolidFor.Shots : SolidFor.None);
 }
 
-internal readonly record struct ClosedWay(Blocking Blocking, BoxShape Box, Vector3 Center, float Facing, bool IsBody);
+internal readonly record struct ClosedWay(Blocking Blocking, BoxShape Box, Vector3 Center, float Facing, bool IsBody)
+{
+    /// <summary>The ground that it closes, or null for none.</summary>
+    public BoxOnGround? Ground { get; init; }
+}

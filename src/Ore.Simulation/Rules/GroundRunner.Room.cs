@@ -408,7 +408,7 @@ internal sealed partial class GroundRunner
         }
         bool isInTheWay = _runner.ConditionOf(body) == LifeCondition.Up && BlockingOnTheGround(body) != BodyBlocking.NotInTheWay;
         bool isGroundKnown = Navigator is not null && GroundOfNavigator == _navigatorSeen;
-        SetOwnGround(body, closed: false);
+        _closed.SetOwnGround(body, closed: false);
         bool hasFound;
         try
         {
@@ -416,7 +416,7 @@ internal sealed partial class GroundRunner
         }
         finally
         {
-            SetOwnGround(body, closed: true);
+            _closed.SetOwnGround(body, closed: true);
             // The ground is as it was, so no walk has to look at its path again.
             if (isGroundKnown)
             {
