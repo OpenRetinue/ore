@@ -237,16 +237,18 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         _runner.ReturnList(arrived);
     }
 
-    private Vector3 GetVelocityOn(EntityId platform, EntityId rider)
+    // Where it last carried them, since they can be elsewhere by now.
+    private Vector3 GetVelocityOn(EntityId platform, EntityId rider, long leastStepsInTheAir = 0)
     {
         // One that was not moved in the last step stands still, and it has not yet moved while others ask early in this one.
-        if (_runner.IsLeftByDeck(rider) || !_runner.Store.TryGet(rider, _schema.Place, out NavigationPlace place)
+        if (_runner.IsLeftByDeck(rider, leastStepsInTheAir) || !_runner.Store.TryGet(rider, _schema.Place, out NavigationPlace place)
             || !_runner.Store.TryGet(platform, _schema.PlatformStep, out PlatformStep last) || last.Tick < _runner.Tick - 1)
         {
             return Vector3.Zero;
         }
-        Vector3 before = last.Before.ToWorld(FrameOf(platform).ToDeck(place.Position));
-        return (place.Position - before) * _runner.TicksPerSecond;
+        PlatformFrame now = FrameOf(platform);
+        Vector3 offset = _runner.Store.TryGet(rider, _schema.PlaceOnDeck, out PlaceOnDeck kept) ? kept.Offset : now.ToDeck(place.Position);
+        return (now.ToWorld(offset) - last.Before.ToWorld(offset)) * _runner.TicksPerSecond;
     }
 
     public void FindRiders(EntityId platform, List<EntityId> found)
@@ -288,7 +290,6 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
             _runner.Volumes.NoteAtRest(moved.Platform);
             foreach (EntityId rider in riders)
             {
-                Vector3 velocity = GetVelocityOn(moved.Platform, rider);
                 ChangeGround(rider, default, hasArrived: true);
                 if (_runner.Store.Has(rider, _schema.Volume))
                 {
@@ -305,10 +306,6 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
                     _runner.Volumes.NotePutForVolumes(rider);
                 }
                 _runner.OnGround.LetBeParted(rider);
-                if (velocity != Vector3.Zero)
-                {
-                    _runner.Store.Set(rider, _schema.VelocityAtArrival, velocity);
-                }
             }
             _runner.Store.Clear(moved.Platform, _schema.PlatformStep);
         }
@@ -453,8 +450,14 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         if (from != default)
         {
             PlatformFrame deck = FrameOf(from);
+            // Whoever jumps off was still carried until their first step in the air.
+            Vector3 velocity = GetVelocityOn(from, entity, leastStepsInTheAir: 2);
+            if (hasArrived && velocity != Vector3.Zero)
+            {
+                _runner.Store.Set(entity, _schema.VelocityAtArrival, velocity);
+            }
             _runner.OnGround.ForgetPath(entity);
-            AskToTell(entity, new(from, deck, IsOver: true, hasArrived));
+            AskToTell(entity, new(from, deck, IsOver: true, hasArrived, velocity));
             _runner.Store.Clear(entity, _schema.RidesOn);
             _runner.Store.Clear(entity, _schema.PlaceOnDeck);
             _runner.Store.Clear(entity, _schema.BoxOnDeck);
@@ -467,7 +470,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         if (to != default)
         {
             _runner.OnGround.TakeGoalsAlong(entity);
-            AskToTell(entity, new(to, FrameOf(to), IsOver: false, HasArrived: false));
+            AskToTell(entity, new(to, FrameOf(to), IsOver: false, HasArrived: false, Vector3.Zero));
         }
     }
 
@@ -500,7 +503,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         _runner.Landing.AddTarget(body);
         if (news.IsOver)
         {
-            _runner.TellWhoeverTakesPart(body, new RideEnded(body, news.Platform, news.Frame, news.HasArrived));
+            _runner.TellWhoeverTakesPart(body, new RideEnded(body, news.Platform, news.Frame, news.HasArrived, news.Velocity));
         }
         else
         {
@@ -536,7 +539,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     internal static VolumeShape Turned(in VolumeShape shape, float facing) =>
         shape.Kind == VolumeShapeKind.Box ? VolumeShape.Box(shape.Size, Turning.Normalize(facing)) : shape;
 
-    private readonly record struct RideNews(EntityId Platform, PlatformFrame Frame, bool IsOver, bool HasArrived);
+    private readonly record struct RideNews(EntityId Platform, PlatformFrame Frame, bool IsOver, bool HasArrived, Vector3 Velocity);
 
     /// <param name="From">A point before.</param>
     /// <param name="To">Where that point is after.</param>

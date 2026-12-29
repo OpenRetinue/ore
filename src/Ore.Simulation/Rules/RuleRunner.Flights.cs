@@ -681,7 +681,8 @@ internal sealed partial class RuleRunner
     }
 
     /// <summary>Whether the deck below somebody goes on without them, since they jump or fall.</summary>
-    internal bool IsLeftByDeck(EntityId body) => TryFindFlight(body, out EntityId flight) && IsJump(flight) && FlightOf(flight).IsInTheAir && !_schema.Movement!.CarriesJumpers;
+    internal bool IsLeftByDeck(EntityId body, long leastSteps = 0) =>
+        TryFindFlight(body, out EntityId flight) && IsJump(flight) && FlightOf(flight) is { IsInTheAir: true, Steps: var steps } && steps >= leastSteps && !_schema.Movement!.CarriesJumpers;
 
     internal bool IsInTheAir(EntityId body) => TryFindFlight(body, out EntityId flight) && FlightOf(flight).IsInTheAir;
 

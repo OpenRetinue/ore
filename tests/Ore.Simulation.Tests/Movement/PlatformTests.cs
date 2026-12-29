@@ -31,6 +31,7 @@ public sealed class PlatformTests
     private readonly RuleSchema _schema;
     private readonly Life _life;
     private readonly List<string> _crossed = [];
+    private readonly List<RideEnded> _ended = [];
     private World _world;
     private EntityId _platform;
 
@@ -107,6 +108,45 @@ public sealed class PlatformTests
         Assert.AreEqual(0, Vector3.Distance(new(12, 2, -Turn * TicksPerSecond), _world.View.GetPlatformVelocity(rider)), 5e-3f, "it has moved them in the step in which it arrives");
         _world.Step();
         Assert.AreEqual(Vector3.Zero, _world.View.GetPlatformVelocity(rider));
+    }
+
+    // 0.6 m aside and 0.1 m up in a step of 0.05 s, and at 1 m from the middle 0.01 m by the turn.
+    [TestMethod]
+    [DataRow("arrives")]
+    [DataRow("jumps off")]
+    [DataRow("is put elsewhere")]
+    [DataRow("loses the platform")]
+    public void TheEndOfARideTellsHowFastThePlatformCarriedThem(string how)
+    {
+        const float Turn = 0.01f;
+        EntityId rider = CreateBody(new(1, 0, 0));
+        _world.Step();
+        Ride(0.96f);
+        Ride(0.98f, Turn, isLoaded: true);
+        Assert.IsEmpty(_ended);
+
+        switch (how)
+        {
+            case "arrives":
+                Ride(1, 2 * Turn);
+                break;
+            case "jumps off":
+                _world.Attach(rider, new Jump(new NavigationPlace(new(36, 5, 0)), seconds: 0.5f, height: 1));
+                Step();
+                break;
+            case "is put elsewhere":
+                _world.PutBodies([new(rider, new NavigationPlace(new(-8, 0, 4)))]);
+                Step();
+                break;
+            default:
+                _world.Remove(_platform);
+                Step();
+                break;
+        }
+
+        RideEnded ended = Assert.ContainsSingle(_ended);
+        Assert.AreEqual(how == "arrives", ended.HasArrived);
+        Assert.AreEqual(0, Vector3.Distance(new(12, 2, -Turn * TicksPerSecond), ended.Velocity), 5e-3f, $"{ended.Velocity}");
     }
 
     // Out there the turn of one step is less than a place can say.
@@ -323,6 +363,7 @@ public sealed class PlatformTests
         world.ThrowsOnRuleError = true;
         world.Events.Listen<EnteredVolume>(told => _crossed.Add($"in {told.Event.Volume}"));
         world.Events.Listen<LeftVolume>(told => _crossed.Add($"out {told.Event.Volume}"));
+        world.Events.Listen<RideEnded>(told => _ended.Add(told.Event));
         return world;
     }
 

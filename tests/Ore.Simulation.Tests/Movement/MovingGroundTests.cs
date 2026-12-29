@@ -416,6 +416,25 @@ public sealed class MovingGroundTests
     }
 
     [TestMethod]
+    public void ThePlatformThatIsRemovedBelowAJumperHadNotCarriedThem()
+    {
+        Begin(Vector3.Zero, hasGround: true);
+        EntityId rider = CreateOn(2, 0);
+        List<RideEnded> ended = [];
+        _world.Events.Listen<RideEnded>(told => ended.Add(told.Event));
+        Move(1, isTurning: true);
+        _world.Attach(rider, new Jump(new NavigationPlace(At(2, 1)), 0.6f, 1));
+        Move(2, isTurning: true);
+        Move(3, isTurning: true);
+
+        _world.Remove(_platform);
+        _world.Step();
+        _world.Events.Deliver();
+
+        Assert.AreEqual(Vector3.Zero, Assert.ContainsSingle(ended).Velocity);
+    }
+
+    [TestMethod]
     [DataRow(8, 3f, 2f, 2f, DisplayName = "Removed during the rise")]
     [DataRow(60, 0.05f, 0.8f, 0.85f, DisplayName = "Removed while they are held low")]
     public void WhoeverIsHeldAboveADeckThatIsRemovedIsHeldAboveTheFloor(int removedAt, float deckAt, float height, float expected)
