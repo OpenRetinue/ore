@@ -29,9 +29,7 @@ public static class QuestRules
         QuestLog? log = null;
         DefinitionCatalog<T> quests = setup.Content.AddDefinitions<T>(options.Folder, check: quest => log!.Check(quest));
         RuleSchemaBuilder rules = setup.Rules;
-        ListKind<QuestEntry> entries = rules.States.AddList(
-            KeepQuestsRule.Name, 1, QuestForms.Default.QuestEntry, isLasting: true,
-            comesBackAs: entries => quests.WithCurrentIds(entries, static entry => entry.Quest, static (entry, id) => entry with { Quest = id }));
+        ListKind<QuestEntry> entries = rules.States.AddList(KeepQuestsRule.Name, 1, QuestForms.Default.QuestEntry, isLasting: true);
         log = new QuestLog(options, () => quests.All, setup.Facts, entries, setup.Commands)
         {
             Changes = rules.ChangeAspects.Add("narrative:quests"),

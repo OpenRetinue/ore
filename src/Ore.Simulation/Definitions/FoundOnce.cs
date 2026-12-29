@@ -38,11 +38,10 @@ internal sealed class NoteFoundOperation(ListKind<DefinitionId> found) : Operati
 }
 
 /// <summary>Which items of <see cref="ItemRarity.FoundOnce"/> and <see cref="ItemLoot.FoundOnce"/> a world has found.</summary>
-internal sealed class FoundOnce(ListKind<DefinitionId> found, NoteFoundOperation note, Func<DefinitionId, DefinitionId> getCurrentId)
+internal sealed class FoundOnce(ListKind<DefinitionId> found, NoteFoundOperation note)
 {
     private readonly ListKind<DefinitionId> _found = found;
     private readonly NoteFoundOperation _note = note;
-    private readonly Func<DefinitionId, DefinitionId> _getCurrentId = getCurrentId;
 
     /// <summary>What a draw may not give again. Give it to <see cref="Keep"/> once all is drawn.</summary>
     public Limit Begin(WorldView world) => new(this, world);
@@ -69,7 +68,7 @@ internal sealed class FoundOnce(ListKind<DefinitionId> found, NoteFoundOperation
             _world = world;
             List<DefinitionId> found = [];
             world.GetList(world.Entity, items._found, found);
-            _gone = [.. found.Select(items._getCurrentId), .. world.PerWorld<JustDrawn>()];
+            _gone = [.. found, .. world.PerWorld<JustDrawn>()];
         }
 
         public List<DefinitionId> Drawn { get; } = [];

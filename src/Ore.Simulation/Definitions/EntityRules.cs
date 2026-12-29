@@ -55,12 +55,11 @@ public static class EntityRules
         definitions.GetAmounts = () => setup.Amounts;
         definitions.GetEquipment = () => setup.Equipment;
         definitions.GetAll = () => catalog.All;
-        definitions.GetCurrentId = catalog.CurrentIdOf;
         definitions.GetParents = catalog.ParentsOf;
         ListKind<DefinitionId> found = rules.States.AddList("items:found-once", 1, RuleForms.Default.DefinitionId, isLasting: true);
         NoteFoundOperation noteFound = new(found);
         rules.AddOperation("items:note-found", noteFound);
-        definitions.Found = new FoundOnce(found, noteFound, catalog.CurrentIdOf);
+        definitions.Found = new FoundOnce(found, noteFound);
         TellLootOperation tellLoot = new();
         rules.AddOperation("entities:tell-loot", tellLoot);
         DrawnItems drawn = new(definitions);

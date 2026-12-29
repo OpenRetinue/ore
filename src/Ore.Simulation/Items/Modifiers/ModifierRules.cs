@@ -25,11 +25,7 @@ public static class ModifierRules
         DefinitionCatalog<ItemRarity> rarities = setup.Content.AddDefinitions<ItemRarity>(options.RarityFolder, optional: true, check: ItemModifiers.Check);
         DefinitionCatalog<ItemModifier<RuleParameters>> modifiers =
             setup.Content.AddDefinitions<ItemModifier<RuleParameters>>(options.Folder, optional: true, check: ItemModifiers.Check);
-        ItemModifiers found = new(() => rarities.All, () => modifiers.All, () => setup.Entities)
-        {
-            GetCurrentRarity = rarities.CurrentIdOf,
-            BringBack = picked => modifiers.WithCurrentIds(picked, static one => one.Modifier, static (one, id) => one with { Modifier = id }),
-        };
+        ItemModifiers found = new(() => rarities.All, () => modifiers.All, () => setup.Entities);
         setup.Rules.AddRule(MadeItemRule.Name, 1, new MadeItemRule());
         setup.Rules.AddRule("items:make", 1, new MakeItemRule(found, () => setup.Entities));
         setup.Rules.AddOperation("items:change-made", found.Change);

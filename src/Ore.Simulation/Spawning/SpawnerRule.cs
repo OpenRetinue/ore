@@ -358,7 +358,7 @@ internal sealed class SpawnerRule(SpawnerOptions options, Spawners spawners, Spa
     private void Create(RuleContext rule, Spawner spawner, SpawnWave wave, SpawnerState state)
     {
         ReturningOne? returning = state.Returning?[0];
-        EntityDefinition? first = returning is { } former ? _options.Entities.FindFormer(former.What) : null;
+        EntityDefinition? first = returning is { } former ? _options.Entities.Find(former.What) : null;
         if (returning is not null && first is null)
         {
             SetState(rule, Wait(rule, state.WithoutFirst(), 0));

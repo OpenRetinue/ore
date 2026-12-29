@@ -76,9 +76,6 @@ public sealed class LoadedState
         return found;
     }
 
-    /// <inheritdoc cref="SavedState.Gone"/>
-    internal IReadOnlyList<string> Gone => _store.Gone;
-
     /// <summary>Whether a rule has these parameters, as the save writes them.</summary>
     internal bool HasParameters(EntityId use, RuleParameters parameters)
     {

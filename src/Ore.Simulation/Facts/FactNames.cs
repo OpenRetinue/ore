@@ -55,9 +55,6 @@ public sealed class FactNames
     /// wears the item. Only a formula that has an owner can read such a name.</summary>
     public const string Owner = "owner";
 
-    /// <summary>Gives facts from a record the names that they have today, if they come from content.</summary>
-    internal Func<IReadOnlyList<FactEntry>, IReadOnlyList<FactEntry>>? BringBack { get; private set; }
-
     /// <summary>Names to be filled in, for <see cref="Setup.GameSetup"/>.</summary>
     internal FactNames()
     {
@@ -114,14 +111,6 @@ public sealed class FactNames
         _facts.Add(fact);
         _known?.UnionWith(NamesOf(fact).Select(static name => name.ToString()));
         return fact;
-    }
-
-    /// <summary>Lets facts from a record come back under the names that they have today, where the content lists their former ids.</summary>
-    /// <param name="facts">The content that has the facts. It is asked when something is made from a record.</param>
-    public void UseFormerIds(DefinitionCatalog<FactDefinition> facts)
-    {
-        ArgumentNullException.ThrowIfNull(facts);
-        BringBack = entries => facts.WithCurrentIds(entries, static entry => new(entry.Name), static (entry, id) => entry with { Name = id.Value });
     }
 
     /// <summary>Adds somebody whose facts a condition can read, such as <c>speaker</c> in <c>speaker.mood</c>. Several parts of a game may

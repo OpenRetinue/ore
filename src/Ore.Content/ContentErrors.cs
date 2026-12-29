@@ -20,7 +20,7 @@ public static class ContentErrors
     /// <summary>The file is there but cannot be read.</summary>
     public static readonly ContentErrorCode Unreadable = new("CONTENT-UNREADABLE");
 
-    /// <summary>Two definitions of one kind have the same id, or the same former id.</summary>
+    /// <summary>Two definitions of one kind have the same id.</summary>
     public static readonly ContentErrorCode Duplicate = new("CONTENT-DUPLICATE");
 
     /// <summary>A definition inherits from an id that no definition has.</summary>

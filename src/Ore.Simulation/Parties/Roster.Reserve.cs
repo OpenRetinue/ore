@@ -187,7 +187,7 @@ public sealed partial class Roster
             return Refusal.Mistake("{About} in the world has the name '{Of}'", about: other, of: asked.Name);
         }
         DefinitionId what = entry.Record.Read().Definition;
-        return Setup.Entities?.FindFormer(what) is null ? Refusal.Mistake("there is no definition '{Of}' any more", of: what)
+        return Setup.Entities?.Find(what) is null ? Refusal.Mistake("there is no definition '{Of}' any more", of: what)
             : CheckLimit(world, asked.Group) ?? _options.Needs(world, new RosterMove(asked.Group, default, Joins: true) { Name = asked.Name });
     }
 

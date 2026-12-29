@@ -74,11 +74,6 @@ public sealed partial class EntityDefinitions
     /// <summary>The definition with an id, or null if there is none.</summary>
     public EntityDefinition? Find(DefinitionId id) => _find(id);
 
-    internal Func<DefinitionId, DefinitionId> GetCurrentId { get; set; } = static id => id;
-
-    /// <summary>The definition with an id from a record, which may be a former one, or null if there is none.</summary>
-    public EntityDefinition? FindFormer(DefinitionId id) => _find(GetCurrentId(id));
-
     /// <summary>An entity to create. Whatever is different for this one, such as its name or its group, is changed with <c>with</c> before
     /// that.</summary>
     /// <param name="id">The definition.</param>

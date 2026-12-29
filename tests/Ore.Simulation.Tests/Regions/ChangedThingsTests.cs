@@ -197,23 +197,6 @@ public sealed class ChangedThingsTests : IDisposable
     }
 
     [TestMethod]
-    public void WhatHasChangedIsFoundUnderItsIdOfTodayAfterAWaypoint()
-    {
-        Start();
-        _world.Request(_mechanisms.Move, new(Find("north_door"), "open"));
-        Run(5);
-        GoAway(isLoaded: false);
-        byte[] save = WorldRecord.Take(_world, []).ToJson();
-
-        _files["levels/west.json"] = West.Replace("\"id\": \"north_door\"", "\"id\": \"gate\", \"formerIds\": [\"north_door\"]", StringComparison.Ordinal);
-        Build();
-        UseWorld(WorldRecord.FromJson(save).CreateWorld(_schema));
-        ComeBack();
-
-        Assert.AreEqual("open", PositionOf("gate"));
-    }
-
-    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public void WhateverTheGameFailsToSayNobodyIsLost(bool hasNoDelay)

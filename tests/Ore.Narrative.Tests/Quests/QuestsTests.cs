@@ -136,19 +136,6 @@ public sealed class QuestsTests
     }
 
     [TestMethod]
-    public void AQuestOfARecordComesBackUnderItsIdOfToday()
-    {
-        Start(Cellar.Replace("\"id\": \"cellar\"", "\"id\": \"cellar\", \"formerIds\": [\"rat_hunt\"]"));
-        JsonElement saved = JsonElement.Parse("""[{ "Quest": "rat_hunt", "Task": "key", "IsDone": true, "Outcome": null, "HasFailed": false }]""");
-
-        EntityId keeper = _world.Create(new NewEntity { Record = new EntityRecord { States = new Dictionary<string, RecordedValue> { ["narrative:quests"] = new(saved) } } });
-        _world.Step();
-
-        JsonElement now = _world.View.TakeRecord(keeper, new NewEntity())!.States["narrative:quests"].Value;
-        Assert.AreEqual("cellar key", $"{now[0].GetProperty("Quest")} {now[0].GetProperty("Task")}");
-    }
-
-    [TestMethod]
     public void TheQuestLogCountsAsChangedWhenAQuestDoes()
     {
         Start(Cellar);

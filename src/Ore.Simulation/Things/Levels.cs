@@ -96,9 +96,6 @@ public sealed class Levels
     public NewEntity MakeProp(DefinitionId name, EntityDefinition what) =>
         (_entities ?? throw new InvalidOperationException("These levels have no entities.")).MakeProp(what) with { Name = name };
 
-    /// <summary>The id of today for a name from a save, as <see cref="DefinitionCatalog{T}.CurrentIdOf"/> gives it.</summary>
-    public DefinitionId CurrentIdOf(DefinitionId saved) => _things.CurrentIdOf(saved);
-
     /// <summary>Whether a thing has life, so that it can be harmed and die. A volume of the level itself never has.</summary>
     public bool HasLife(PlacedThing thing)
     {
@@ -319,8 +316,8 @@ public sealed class Levels
         _entities is not null && _entities.TryGet(world, who, out EntityDefinition? definition) && EntityDefinitions.FindSpot(world, who, definition) is { } spot
             ? (_entities.TakeRecord(world, who, withAmounts), spot.At, spot.Facing) : null;
 
-    /// <summary>The definition of something that was taken down, or null if the content of today has none.</summary>
-    internal EntityDefinition? FindDefinition(ThingRecord record) => _entities?.FindFormer(record.Definition);
+    /// <summary>The definition of something that was taken down, or null if the content has none.</summary>
+    internal EntityDefinition? FindDefinition(ThingRecord record) => _entities?.Find(record.Definition);
 
     internal NewEntity Make(ThingRecord record, Vector3 at, float facing, double secondsSince) => _entities!.Make(record, new NavigationPlace(at), facing, secondsSince);
 
@@ -329,7 +326,7 @@ public sealed class Levels
 
     /// <summary>What a level places, as the item that it was made with if there is one.</summary>
     internal NewEntity Make(PlacedThing thing, MadeItem? made) => made is not null && thing.What is not null && _entities?.Modifiers is { } modifiers
-        ? AsPlaced(modifiers.Make(_entities, DefinitionOf(thing), modifiers.WithCurrentIds(made), new NavigationPlace(thing.At)), thing)
+        ? AsPlaced(modifiers.Make(_entities, DefinitionOf(thing), made, new NavigationPlace(thing.At)), thing)
         : Make(thing);
 
     internal NewEntity Make(PlacedThing thing) => thing.Volume is { } volume

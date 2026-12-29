@@ -63,30 +63,6 @@ internal sealed record ContentEntry(string Path, string JsonPath, ReadOnlyMemory
         }
     }
 
-    /// <summary>The entry without a member of its object. There is space in its place, so everything else stays where it was.</summary>
-    public ContentEntry Without(string member)
-    {
-        Utf8JsonReader reader = new(Text.Span, ContentReader.TextOptions);
-        reader.Read();
-        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
-        {
-            int start = (int)reader.TokenStartIndex;
-            bool isFound = reader.ValueTextEquals(member);
-            reader.Skip();
-            if (isFound)
-            {
-                reader.Read();
-                byte[] text = Text.ToArray();
-                foreach (ref byte one in text.AsSpan(start..(int)reader.TokenStartIndex))
-                {
-                    one = one == (byte)'\n' ? one : (byte)' ';
-                }
-                return this with { Text = text };
-            }
-        }
-        return this;
-    }
-
     // Moves from an object or a list to the value in it that leads to the path.
     private static string? StepInto(ref Utf8JsonReader reader, string here, string path, ref MergeMarks? marks)
     {

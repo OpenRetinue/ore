@@ -34,17 +34,6 @@ public sealed class ItemModifiers
 
     internal Formula? Luck { get; set; }
 
-    internal Func<DefinitionId, DefinitionId> GetCurrentRarity { get; init; } = static id => id;
-
-    internal Func<IReadOnlyList<PickedModifier>, IReadOnlyList<PickedModifier>> BringBack { get; init; } = static picked => picked;
-
-    /// <summary>What an item from a record was made with, under the ids of today.</summary>
-    public MadeItem WithCurrentIds(MadeItem made)
-    {
-        ArgumentNullException.ThrowIfNull(made);
-        return made with { Rarity = GetCurrentRarity(made.Rarity), Modifiers = BringBack(made.Modifiers) };
-    }
-
     /// <summary>Gives an item that exists another rarity and other modifiers. A rule asks for it with <see cref="RuleContext.Request{TRequest, TOutcome}"/>, and the game with
     /// <see cref="World.Request{TRequest, TOutcome}"/>.</summary>
     public Operation<ChangeMadeItem, MadeItemChanged> Change { get; }

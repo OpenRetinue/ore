@@ -51,9 +51,7 @@ public static class SceneRules
         ConditionKind camera = rules.AddClaim("narrative:camera", new ClaimOptions { IsExclusive = true });
         LevelScenes scenes = new(
             definitions, shots, lights, options, setup, holds, camera,
-            rules.States.AddList(
-                "narrative:scene-counts", 1, SceneForms.Default.SceneCount, isLasting: true,
-                comesBackAs: entries => definitions.WithCurrentIds(entries, static count => new(count.Scene), static (count, id) => count with { Scene = id.Value })),
+            rules.States.AddList("narrative:scene-counts", 1, SceneForms.Default.SceneCount, isLasting: true),
             rules.States.AddList("narrative:stage-entries", 1, SceneForms.Default.StageEntry),
             rules.States.AddList("narrative:shown-steps", 1, SceneForms.Default.ShownStep));
         setup.AddTransient();

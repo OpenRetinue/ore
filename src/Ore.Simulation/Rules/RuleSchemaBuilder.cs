@@ -38,8 +38,6 @@ public sealed class RuleSchemaBuilder
     // To look at a long path again takes about 0.1 ms.
     private const int PathChecksPerStep = 25;
 
-    internal const string FellAtPrefix = "ore:fell-at:";
-    internal const string BeatsFromPrefix = "ore:beats-from:";
 
     /// <summary>The life of actors, once it is declared.</summary>
     internal Life? Life => _amounts.OfType<Life>().SingleOrDefault();
@@ -291,8 +289,8 @@ public sealed class RuleSchemaBuilder
             pauseSeconds,
             mayPause,
             beatSeconds,
-            States.AddState($"{FellAtPrefix}{amount}", 1, RuleForms.Default.Int64),
-            States.AddState($"{BeatsFromPrefix}{amount}", 1, RuleForms.Default.Int64));
+            States.AddState($"ore:fell-at:{amount}", 1, RuleForms.Default.Int64),
+            States.AddState($"ore:beats-from:{amount}", 1, RuleForms.Default.Int64));
     }
 
     /// <summary>Declares a kind of claim without a value, such as being stunned.</summary>

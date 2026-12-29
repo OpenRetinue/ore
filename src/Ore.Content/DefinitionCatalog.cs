@@ -23,7 +23,6 @@ public sealed class DefinitionCatalog<T> : ICatalogEntry, IDefinitionSet
     private readonly Dictionary<DefinitionId, string> _paths = [];
     private Dictionary<DefinitionId, DefinitionSource> _sources = [];
     private readonly HashSet<DefinitionId> _declared = [];
-    private readonly Dictionary<DefinitionId, DefinitionId> _former = [];
     private readonly List<(string Folder, string Parent, string Member)> _layers = [];
     private List<(T Definition, DefinitionSource Source)> _read = [];
     private IReadOnlyList<T>? _all;
@@ -64,45 +63,6 @@ public sealed class DefinitionCatalog<T> : ICatalogEntry, IDefinitionSet
     /// <exception cref="InvalidOperationException">The catalog is not loaded.</exception>
     public bool TryGet(DefinitionId id, [NotNullWhen(true)] out T? definition) =>
         _all is null ? throw NotLoaded() : _byId.TryGetValue(id, out definition);
-
-    /// <summary>The id of today for one from a save: that of the definition which has it among its former ids, or else the same id. An id that a
-    /// definition has today stays as it is.</summary>
-    /// <exception cref="InvalidOperationException">The catalog is not loaded.</exception>
-    public DefinitionId CurrentIdOf(DefinitionId saved) => !TryGet(saved, out _) && _former.TryGetValue(saved, out DefinitionId current) ? current : saved;
-
-    /// <summary>Entries from a save, each under the id of today as in <see cref="CurrentIdOf"/>. If entries under several ids become those of one
-    /// definition, only those under its present id are kept, or without any those under the former id that comes first.</summary>
-    /// <param name="entries">The entries. Several may have the same id.</param>
-    /// <param name="idOf">The id of an entry.</param>
-    /// <param name="withId">An entry under another id.</param>
-    /// <exception cref="InvalidOperationException">The catalog is not loaded.</exception>
-    public IReadOnlyList<TEntry> WithCurrentIds<TEntry>(
-        IReadOnlyList<TEntry> entries, Func<TEntry, DefinitionId> idOf, Func<TEntry, DefinitionId, TEntry> withId)
-    {
-        ArgumentNullException.ThrowIfNull(entries);
-        ArgumentNullException.ThrowIfNull(idOf);
-        ArgumentNullException.ThrowIfNull(withId);
-        Dictionary<DefinitionId, DefinitionId> kept = [];
-        foreach (DefinitionId saved in entries.Select(idOf))
-        {
-            DefinitionId current = CurrentIdOf(saved);
-            if (current == saved || !kept.ContainsKey(current))
-            {
-                kept[current] = saved;
-            }
-        }
-        List<TEntry> all = [];
-        foreach (TEntry entry in entries)
-        {
-            DefinitionId saved = idOf(entry);
-            DefinitionId current = CurrentIdOf(saved);
-            if (kept[current] == saved)
-            {
-                all.Add(current == saved ? entry : withId(entry, current));
-            }
-        }
-        return all;
-    }
 
     /// <summary>The ids of the definitions that a definition names as its parents, in their order.</summary>
     /// <exception cref="KeyNotFoundException">No definition has the id.</exception>
@@ -145,7 +105,6 @@ public sealed class DefinitionCatalog<T> : ICatalogEntry, IDefinitionSet
         _paths.Clear();
         _sources.Clear();
         _declared.Clear();
-        _former.Clear();
         int before = problems.Count;
         IReadOnlyList<ContentEntry> entries = _catalog.ReadEntries(_folder, _optional, problems);
         _isComplete = problems.Count == before;
@@ -162,11 +121,6 @@ public sealed class DefinitionCatalog<T> : ICatalogEntry, IDefinitionSet
             _paths.Add(id, source.Entry.Path);
             _sources.Add(id, source);
             _parents.Add(id, source.Parents.Select(static parent => parent.Id!.Value).ToArray());
-            foreach (DefinitionId former in source.FormerIds.Where(former => !_former.TryAdd(former, id)))
-            {
-                problems.Add(source.Entry.Problem(
-                    ContentErrors.Duplicate, $"The former id '{former}' is already one of '{_former[former]}'.", $"$.{DefinitionInheritance.FormerIdsMember}"));
-            }
         }
         HashSet<DefinitionId> changed = [.. layers.Select(static layer => layer.Id)];
         _all = [.. _byId.Values.Where(definition => !changed.Contains(definition.Id)).OrderBy(definition => definition.Id.Value, StringComparer.OrdinalIgnoreCase)];
@@ -209,8 +163,6 @@ public sealed class DefinitionCatalog<T> : ICatalogEntry, IDefinitionSet
         definition = own;
         return found;
     }
-
-    bool IDefinitionSet.TryGetSaved(DefinitionId id, [NotNullWhen(true)] out IDefinition? definition) => ((IDefinitionSet)this).TryGet(CurrentIdOf(id), out definition);
 
     bool IDefinitionSet.IsExplained(DefinitionId id) => !_isComplete || _declared.Contains(id);
 
@@ -325,10 +277,9 @@ public sealed class DefinitionCatalog<T> : ICatalogEntry, IDefinitionSet
 
     private MergeMarks FindMarks(ContentReader reader)
     {
-        if (!reader.HasMember(typeof(T), DefinitionInheritance.IdMember) || reader.HasMember(typeof(T), DefinitionInheritance.ParentMember)
-            || reader.HasMember(typeof(T), DefinitionInheritance.FormerIdsMember))
+        if (!reader.HasMember(typeof(T), DefinitionInheritance.IdMember) || reader.HasMember(typeof(T), DefinitionInheritance.ParentMember))
         {
-            throw new InvalidOperationException($"{typeof(T).Name} needs a member 'id' and may have none called 'inherits' or 'formerIds'.");
+            throw new InvalidOperationException($"{typeof(T).Name} needs a member 'id' and may have none called 'inherits'.");
         }
         MergeMarks marks = new();
         reader.AddMarks(marks, typeof(T));

@@ -38,11 +38,6 @@ public static class AmountRules
             FormulaType.Number,
             (world, who, amount) => world.FindWhoHas(who, amounts[amount.Id]) is var owner && owner != default ? (float)world.Get(owner, amounts[amount.Id]) : 0,
             isSteady: false));
-        setup.Rules.States.LetGo(GameAmounts.Prefix, name =>
-            DefinitionId.TryCreate(name[GameAmounts.Prefix.Length..], out DefinitionId id) ? $"{GameAmounts.Prefix}{catalog.CurrentIdOf(id)}" : name);
-        setup.Rules.States.LetGo(RuleSchemaBuilder.FellAtPrefix + GameAmounts.Prefix);
-        setup.Rules.States.LetGo(RuleSchemaBuilder.BeatsFromPrefix + GameAmounts.Prefix);
-        setup.Rules.AddLoadCheck(GameAmounts.FindLost);
         FillRule fill = new(amounts, () => setup.Rules.Life);
         setup.Rules.AddRule("amounts:fill", 1, fill);
         setup.Rules.AddOperation("amounts:fill-amount", fill.Operation);

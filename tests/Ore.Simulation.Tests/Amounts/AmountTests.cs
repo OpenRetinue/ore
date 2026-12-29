@@ -433,24 +433,6 @@ public sealed class AmountTests
     }
 
     [TestMethod]
-    public void SaveDropsAnAmountThatIsGone()
-    {
-        Assert.IsEmpty(Load());
-        EntityId hero = Create("hero");
-        _world.ChangeAmount(new ChangeAmount(hero, _amounts[new("mana")], -7));
-        _world.Step();
-        byte[] save = Save();
-
-        Assert.IsEmpty(Load(
-            """[{ "id": "fury", "most": 100 }]""", Entities.Replace("\"mana\", ", "", StringComparison.Ordinal).Replace("""{ "rule": "amounts:fill", "amount": "mana" }, """, "", StringComparison.Ordinal)));
-        _world = World.Load(_schema, save);
-
-        Assert.Contains("mana", Assert.ContainsSingle(_world.LoadProblems).Message);
-        Assert.AreEqual(50, Get(hero, "fury"));
-        Save();
-    }
-
-    [TestMethod]
     [DataRow(1, "")]
     [DataRow(4, " There are 3 more.")]
     public void SaveOfSomebodyWithoutAnAmountOfTheirDefinitionIsRefusedOnceForAll(int heroes, string more)

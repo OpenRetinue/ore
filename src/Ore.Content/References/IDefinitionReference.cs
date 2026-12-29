@@ -17,9 +17,6 @@ internal interface IDefinitionReference
 
     void Resolve(IDefinition definition);
 
-    /// <summary>Gives it the definition and the id of that, for a reference that was written under a former id.</summary>
-    void Rename(IDefinition definition);
-
     /// <summary>What is wrong with the definition that it points to, for what the reference is used for, or null. It is asked once it is resolved.</summary>
     bool HasCheck { get; }
 

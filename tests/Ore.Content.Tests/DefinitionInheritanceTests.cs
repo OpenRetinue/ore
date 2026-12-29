@@ -673,55 +673,6 @@ public sealed class DefinitionInheritanceTests
         }
     }
 
-    [TestMethod]
-    public void AFormerIdLeadsToTheIdOfTodayAndIsNoMemberOfTheRecord()
-    {
-        _files["units/a.json"] = $$"""
-            [ {{Base}},
-              { "formerIds": ["dog", "hound"], // and before, that
-                "id": "wolf", "inherits": "unit", "armor": 1 },
-              { "id": "cub", "inherits": "wolf", "formerIds": ["unit", "pup"] } ]
-            """;
-
-        (DefinitionCatalog<Unit> units, string[] problems) = Load();
-
-        Assert.IsEmpty(problems);
-        Assert.AreEqual("wolf wolf unit cub cat", string.Join(' ', ((string[])["dog", "Hound", "unit", "pup", "cat"]).Select(id => units.CurrentIdOf(new(id)))));
-        Assert.IsFalse(units.TryGet(new("dog"), out _));
-        Assert.AreEqual("wolf3 wolf4 cub5 cat6", Bring("dog1", "hound2", "wolf3", "wolf4", "pup5", "cat6"));
-        Assert.AreEqual("wolf2 wolf3", Bring("hound2", "hound3", "dog1"));
-
-        string Bring(params string[] entries) =>
-            string.Join(' ', units.WithCurrentIds(entries, static entry => new(entry[..^1]), static (entry, id) => id.Value + entry[^1]));
-    }
-
-    [TestMethod]
-    public void WrongFormerIdsAreAProblemAndOtherFaultsKeepTheirPlace()
-    {
-        _files["units/a.json"] = $$"""
-            [ {{Base}},
-              { "id": "one", "inherits": "unit", "formerIds": ["old", "older"] },
-              { "id": "two", "inherits": "unit",
-                "formerIds": ["Old"] },
-              { "id": "text", "inherits": "unit", "formerIds": "ancient" },
-              { "id": "twice", "inherits": "unit", "formerIds": ["a", "a"] } ]
-            """;
-        _files["units/b.json"] = """
-            [ { "formerIds": ["b"], "id": "whole", "body": { "health": "x", "speed": 1 }, "tags": [], "skills": {}, "orders": {} } ]
-            """;
-
-        (_, string[] problems) = Load();
-
-        Assert.AreSequenceEqual(
-            [
-                "units/a.json 7 $[2].formerIds CONTENT-DUPLICATE",
-                "units/a.json 8 $[3].formerIds CONTENT-INVALID",
-                "units/a.json 9 $[4].formerIds CONTENT-INVALID",
-                "units/b.json 1 $[0].body.health CONTENT-INVALID",
-            ],
-            problems);
-    }
-
     private static JsonObject Merge(JsonObject inherited, JsonObject own)
     {
         JsonObject merged = inherited.DeepClone().AsObject();

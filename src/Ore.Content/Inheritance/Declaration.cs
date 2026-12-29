@@ -23,9 +23,6 @@ internal sealed class Declaration(DefinitionSource source, JsonElement body, IRe
 
     public JsonElement Body { get; } = body;
 
-    /// <summary>The entry as the record is read from it, without what no record has.</summary>
-    public ContentEntry Written { get; init; } = source.Entry;
-
     public IReadOnlyList<DefinitionId> ParentIds { get; } = parentIds;
 
     public List<Declaration> Parents { get; } = [];

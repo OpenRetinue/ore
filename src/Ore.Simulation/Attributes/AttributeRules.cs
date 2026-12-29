@@ -32,8 +32,7 @@ public static class AttributeRules
         DefinitionCatalog<AttributeDefinition>? catalog = null;
         catalog = setup.Content.AddDefinitions<AttributeDefinition>(folder, optional: true, check: FindFaults);
         ListKind<OwnGrowth> own = setup.Rules.States.AddList(
-            "growth:own", 1, GrowthForms.Default.OwnGrowth, isLasting: true,
-            comesBackAs: entries => catalog.WithCurrentIds(entries, static own => own.Attribute, static (own, id) => own with { Attribute = id }));
+            "growth:own", 1, GrowthForms.Default.OwnGrowth, isLasting: true);
         own.ChangesValues = true;
         GameAttributes attributes = new(names, Find, () => catalog!.All, () => setup.Entities, own);
         setup.Attributes = attributes;

@@ -20,7 +20,6 @@ An entity has at most one of `body`, `volume`, `projectile`, `isItem` and `isGro
 |---|---|---|---|
 | `id` | id | required | The name. |
 | `inherits` | id or list of ids | none | [Its parents](format.md). |
-| `formerIds` | list of ids | none | [Ids that it had before](format.md#former-ids). |
 | `marks` | list of ids | none | [What it is](#marks). |
 | `body` | `{ "radius": r, "height": h }` | none | [The space it takes up](entity-bodies.md#body), in metres. |
 | `hitbox` | object | its `body` | [Where shots and areas reach it](entity-bodies.md#hitbox). |

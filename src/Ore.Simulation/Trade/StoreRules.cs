@@ -32,8 +32,7 @@ public static class StoreRules
         ListKind<DefinitionId> drawn = setup.Rules.States.AddList("items:drawn-groups", 1, RuleForms.Default.DefinitionId, isLasting: true);
         StateKind<DrawnFor> group = setup.Rules.States.AddState("items:group-of-store", 2, TradeForms.Default.DrawnFor, isLasting: true, endsWithHolder: true);
         ListKind<TradedPart> traded = setup.Rules.States.AddList(
-            "items:traded-for", 1, TradeForms.Default.TradedPart, isLasting: true, memory: new TradeMemory(),
-            comesBackAs: parts => setup.Amounts?.Definitions.WithCurrentIds(parts, static part => new(part.Amount), static (part, id) => part with { Amount = id.Value }) ?? parts);
+            "items:traded-for", 1, TradeForms.Default.TradedPart, isLasting: true, memory: new TradeMemory());
         Stores stores = new(names, entities, () => setup.Amounts, drawn, group, traded);
         names.AddRole(StoreRule.Item);
         names.AddRole(StoreRule.OfStore);

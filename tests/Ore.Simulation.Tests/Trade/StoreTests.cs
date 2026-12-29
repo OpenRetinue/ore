@@ -69,19 +69,15 @@ public sealed class StoreTests
     private GameAttributes _attributes = null!;
     private World _world = null!;
 
-    private string[] Load(string entities = Entities, string loot = Loot, string? luck = null, string? renamed = null)
+    private string[] Load(string entities = Entities, string loot = Loot, string? luck = null)
     {
-        string Name(string json) => renamed is null ? json
-            : json.Replace($"\"{renamed}\"", $"\"new_{renamed}\"", StringComparison.Ordinal).Replace($"({renamed})", $"(new_{renamed})", StringComparison.Ordinal)
-                .Replace($"\"id\": \"new_{renamed}\"", $"\"id\": \"new_{renamed}\", \"formerIds\": [\"{renamed}\"]", StringComparison.Ordinal);
-
         GameSetup setup = new(new MemoryContentFiles
         {
-            ["attributes/a.json"] = Name("""[{ "id": "charm", "is": 0 }, { "id": "paid", "is": "traded_for_in(gold)" }]"""),
-            ["amounts/a.json"] = Name("""[{ "id": "gold", "most": 100, "starts": 97 }, { "id": "iron", "most": 100, "starts": 3 }]"""),
-            ["rarities/a.json"] = Name("""[{ "id": "rare", "rank": 2 }]"""),
-            ["loot/a.json"] = Name(loot),
-            ["entities/a.json"] = Name(entities),
+            ["attributes/a.json"] = """[{ "id": "charm", "is": 0 }, { "id": "paid", "is": "traded_for_in(gold)" }]""",
+            ["amounts/a.json"] = """[{ "id": "gold", "most": 100, "starts": 97 }, { "id": "iron", "most": 100, "starts": 3 }]""",
+            ["rarities/a.json"] = """[{ "id": "rare", "rank": 2 }]""",
+            ["loot/a.json"] = loot,
+            ["entities/a.json"] = entities,
         });
         _entities = setup.AddEntities();
         _attributes = setup.AddAttributes();
@@ -395,9 +391,7 @@ public sealed class StoreTests
     }
 
     [TestMethod]
-    [DataRow("sword", "1 new_sword")]
-    [DataRow("rare", "1 sword")]
-    public void WhatIsEndlessStaysSoUnderItsIdOfToday(string renamed, string goods)
+    public void WhatIsEndlessStaysSoInAStoreOfARecord()
     {
         string entities = Entities.Replace("10 + 4 * item_level + 100 * rarity_rank", "10 + item_level", StringComparison.Ordinal);
         const string Endless = """[{ "id": "blades", "pools": [{ "entries": [{ "item": "sword", "level": 3, "endless": true }] }] }, { "id": "nails", "pools": [] }]""";
@@ -407,16 +401,16 @@ public sealed class StoreTests
         Look(smith, "blades", smith);
         ThingRecord record = _entities.TakeRecord(_world.View, smith);
 
-        Assert.IsEmpty(Load(entities, Endless, renamed: renamed));
+        Assert.IsEmpty(Load(entities, Endless));
         EntityId hero = Make("hero");
         smith = _world.Create(_entities.Make(record, new NavigationPlace(default)));
         _world.Step();
-        Assert.AreEqual(goods, Goods(smith, "blades"));
+        Assert.AreEqual("1 sword", Goods(smith, "blades"));
 
         List<EntityId> held = [];
         _stores.GetGoods(_world.View, smith, new("blades"), held);
         Trade(hero, smith, new ItemMove(held[0], smith, hero));
-        Assert.AreEqual((true, goods), (Holds(hero, held[0]), Goods(smith, "blades")));
+        Assert.AreEqual((true, "1 sword"), (Holds(hero, held[0]), Goods(smith, "blades")));
     }
 
     [TestMethod]
@@ -524,7 +518,7 @@ public sealed class StoreTests
     }
 
     [TestMethod]
-    public void WhatWasPaidIsKnownUnderTheIdThatTheAmountHasToday()
+    public void WhatWasPaidIsKnownInAnotherWorld()
     {
         Assert.IsEmpty(Load());
         (EntityId hero, EntityId smith, EntityId sword) = (Make("hero"), Make("smith"), Make("sword"));
@@ -535,12 +529,12 @@ public sealed class StoreTests
         Assert.AreEqual(11, _stores.GetTradedFor(_world.View, sword, "gold"));
         ThingRecord record = _entities.TakeRecord(_world.View, hero);
 
-        Assert.IsEmpty(Load(renamed: "gold"));
+        Assert.IsEmpty(Load());
         hero = _world.Create(_entities.Make(record, new NavigationPlace(default)));
         _world.Step();
         List<EntityId> held = [];
         _world.View.FindHeld(hero, held);
-        Assert.AreEqual(11, _stores.GetTradedFor(_world.View, Assert.ContainsSingle(held), "new_gold"));
+        Assert.AreEqual(11, _stores.GetTradedFor(_world.View, Assert.ContainsSingle(held), "gold"));
     }
 
     [TestMethod]

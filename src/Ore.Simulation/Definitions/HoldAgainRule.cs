@@ -113,7 +113,7 @@ internal sealed class HoldAgainRule(EntityDefinitions definitions, TellOperation
         foreach (int index in items)
         {
             HeldRecord held = Parameters(rule).Held[index];
-            if (_definitions.FindFormer(held.Definition) is null)
+            if (_definitions.Find(held.Definition) is null)
             {
                 rule.ReportError($"There is no entity definition '{held.Definition}' any more, so {rule.Owner} has lost what was made from it.");
             }

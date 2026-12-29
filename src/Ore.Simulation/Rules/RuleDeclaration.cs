@@ -154,10 +154,6 @@ internal abstract class RuleDeclaration(string name, int version, Rule rule, Sta
     /// <summary>Gives the references in parameters from a save their definitions.</summary>
     public abstract void Resolve(ContentCatalog content, RuleParameters parameters, List<ContentProblem> problems);
 
-    /// <summary>Reads parameters from a record, in which a definition may have a former id, and gives their references their definitions.</summary>
-    /// <exception cref="JsonException">The parameters do not fit, or are of a version that cannot be read.</exception>
-    public abstract RuleParameters ReadRecorded(JsonElement saved, int version, ContentCatalog content, List<ContentProblem> problems);
-
     /// <summary>Whether parameters refer to a definition.</summary>
     public abstract bool HasReference(RuleParameters parameters);
 }

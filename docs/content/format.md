@@ -37,19 +37,6 @@ How the JSON files of a game are read. This holds for every folder. The pages of
 - One `:` may stand in it, as in `my_mod:sword`. The part before it is the mod. Ids without it belong to the game.
 - An id that formulas read as a name, such as a fact or an attribute, has only letters, digits and underscores, and does not begin with a digit.
 
-### Former ids
-
-A definition that gets a new id lists the old ones, so that saves still find it.
-
-```json
-{ "id": "steel_sword", "formerIds": ["old_sword"] }
-```
-
-- Only saves use former ids. Content, formulas and commands use the present one.
-- If a save has something under both, the present id counts.
-- Two definitions of a folder cannot have the same former id. `formerIds` is not inherited, and has no effect in `triggers`.
-- Regions, tasks and outcomes of quests, values of choices and nodes of talks have no former ids.
-
 ## Inheritance
 
 A definition names a parent of the same folder in `inherits` and writes only what is different.
@@ -61,7 +48,7 @@ A definition names a parent of the same folder in `inherits` and writes only wha
 | `null` | It removes the field or the entry of a table. The field then has its default. Under a name that the parent does not have it does nothing, so a slip is not reported. |
 | A field left out | The value of the parent stays. |
 
-- `id`, `inherits` and `formerIds` are not inherited.
+- `id` and `inherits` are not inherited.
 - `inherits` can be a list. A later parent goes over an earlier one, and the definition over all of them.
 - If two parents have different values for a field, the definition has to write that field.
 - Names are written in the same case as in the parent.
@@ -102,7 +89,7 @@ The line gives the file, the line, the column, the kind of problem, and what is 
 | `CONTENT-UNKNOWN-DEFINITION` | No definition has this id. Look for a slip, or for a folder that the game does not read. |
 | `CONTENT-MISSING` | A file or folder that the game needs is not there. |
 | `CONTENT-UNREADABLE` | A file is there and cannot be read. |
-| `CONTENT-DUPLICATE` | Two definitions of a folder have the same id or former id. |
+| `CONTENT-DUPLICATE` | Two definitions of a folder have the same id. |
 | `CONTENT-UNKNOWN-PARENT` | No definition of the folder has the id in `inherits`. |
 | `CONTENT-CYCLE` | A definition inherits from itself through its parents. |
 | `CONTENT-CONFLICT` | Two parents disagree about a field that the definition does not write. |

@@ -18,7 +18,6 @@ internal sealed class DefinitionInheritance(ContentReader reader, MergeMarks mar
 {
     public const string IdMember = "id";
     public const string ParentMember = "inherits";
-    public const string FormerIdsMember = "formerIds";
 
     private readonly ArrayBufferWriter<byte> _written = new();
 
@@ -194,7 +193,7 @@ internal sealed class DefinitionInheritance(ContentReader reader, MergeMarks mar
             if (declaration.IsWholeEntry)
             {
                 List<ContentProblem> problems = [];
-                T? record = reader.ReadEntry<T>(declaration.Written, problems);
+                T? record = reader.ReadEntry<T>(declaration.Source.Entry, problems);
                 return new(record, problems.SingleOrDefault(), null);
             }
             Declaration? first = declaration.Parents.FirstOrDefault();
@@ -299,9 +298,9 @@ internal sealed class DefinitionInheritance(ContentReader reader, MergeMarks mar
             using JsonDocument document = JsonDocument.Parse(entry.Text, ContentReader.DocumentOptions);
             JsonElement root = document.RootElement;
             bool isObject = root.ValueKind == JsonValueKind.Object;
-            bool hasMore = isObject && (root.TryGetProperty(ParentMember, out _) || root.TryGetProperty(FormerIdsMember, out _));
-            // Reading the record gives the place of the member, but a record refuses `inherits` and `formerIds` first.
-            if (hasMore || reader.ReadEntry<T>(entry, problems) is not null)
+            bool inherits = isObject && root.TryGetProperty(ParentMember, out _);
+            // Reading the record gives the place of the member, but a record refuses `inherits` first.
+            if (inherits || reader.ReadEntry<T>(entry, problems) is not null)
             {
                 problems.Add(entry.Problem(ContentErrors.Invalid, repeated.Message));
             }
@@ -322,20 +321,7 @@ internal sealed class DefinitionInheritance(ContentReader reader, MergeMarks mar
             reader.ReadEntry<T>(entry, problems);
             return null;
         }
-        ContentEntry record = entry;
-        List<DefinitionId>? formerIds = [];
-        if (body.TryGetProperty(FormerIdsMember, out JsonElement former))
-        {
-            formerIds = former.ValueKind == JsonValueKind.Array ? IdsIn(former) : null;
-            if (formerIds is null)
-            {
-                problems.Add(entry.Problem(ContentErrors.Invalid, "The former ids are a list of different ids.", $"$.{FormerIdsMember}"));
-            }
-            record = entry.Without(FormerIdsMember);
-            body = ContentReader.BodyOf(record);
-            written = null;
-        }
-        DefinitionSource source = new(entry, IdIn(body, IdMember)) { FormerIds = formerIds ?? [], Marks = marks };
+        DefinitionSource source = new(entry, IdIn(body, IdMember)) { Marks = marks };
         IReadOnlyList<DefinitionId>? parents = ParentsOf(body);
         if (parents is null)
         {
@@ -345,7 +331,6 @@ internal sealed class DefinitionInheritance(ContentReader reader, MergeMarks mar
         return new Declaration(source, written ?? marks.WriteOut(body, _written), parents ?? [])
         {
             State = parents is null ? DeclarationState.Broken : DeclarationState.Waiting,
-            Written = record,
         };
     }
 

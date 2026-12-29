@@ -145,12 +145,12 @@ public sealed partial class EntityDefinitions
     public NewEntity Make(ThingRecord record, NavigationPlace? place = null, float facing = 0, double secondsSince = 0)
     {
         ArgumentNullException.ThrowIfNull(record);
-        EntityDefinition definition = FindFormer(record.Definition) ?? throw new ArgumentException($"There is no entity definition '{record.Definition}'.", nameof(record));
+        EntityDefinition definition = Find(record.Definition) ?? throw new ArgumentException($"There is no entity definition '{record.Definition}'.", nameof(record));
         if (record.Made is not { } made || Modifiers is not { } modifiers)
         {
             return LayOver(Make(definition, place, facing), record, secondsSince);
         }
-        NewEntity item = modifiers.Make(this, definition, modifiers.WithCurrentIds(made), place);
+        NewEntity item = modifiers.Make(this, definition, made, place);
         return LayOver(item.Item is { } lies ? item with { Item = lies with { Facing = facing } } : item, record, secondsSince);
     }
 

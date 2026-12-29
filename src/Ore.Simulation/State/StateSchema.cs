@@ -14,12 +14,9 @@ public sealed class StateSchema
     private readonly StateKind[] _kinds;
     private readonly Dictionary<string, StateKind> _kindsByName;
 
-    private readonly (string Prefix, Func<string, string>? CurrentNameOf)[] _losable;
-
-    internal StateSchema(StateKind[] kinds, (string Prefix, Func<string, string>? CurrentNameOf)[] losable)
+    internal StateSchema(StateKind[] kinds)
     {
         _kinds = kinds;
-        _losable = losable;
         // An amount of the content is a kind by its id, and an id is the same in any case.
         _kindsByName = kinds.ToDictionary(kind => kind.Name, StringComparer.OrdinalIgnoreCase);
         Lasting = [.. kinds.Where(static kind => kind.IsLasting)];
@@ -30,12 +27,6 @@ public sealed class StateSchema
 
     /// <summary>Those that last.</summary>
     internal StateKind[] Lasting { get; }
-
-    internal bool MayBeGone(string name) => Array.Exists(_losable, one => name.StartsWith(one.Prefix, StringComparison.Ordinal));
-
-    /// <summary>The name of today for a kind in a record, which the content may have named otherwise.</summary>
-    internal string CurrentNameOf(string name) =>
-        Array.Find(_losable, one => name.StartsWith(one.Prefix, StringComparison.Ordinal)).CurrentNameOf is { } find ? find(name) : name;
 
     internal bool TryGetKind(string name, [NotNullWhen(true)] out StateKind? kind) =>
         _kindsByName.TryGetValue(name, out kind);

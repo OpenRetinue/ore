@@ -16,9 +16,6 @@ internal sealed class DefinitionSource(ContentEntry entry, DefinitionId? id)
 
     public DefinitionId? Id { get; } = id;
 
-    /// <summary>The ids that it had before, by which a save may know it.</summary>
-    public IReadOnlyList<DefinitionId> FormerIds { get; init; } = [];
-
     public IReadOnlyList<DefinitionSource> Parents { get; set; } = [];
 
     /// <summary>All that it inherits from, the nearest last.</summary>

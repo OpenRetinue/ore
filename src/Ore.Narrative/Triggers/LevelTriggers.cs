@@ -39,7 +39,7 @@ public sealed class LevelTriggers
         Levels levels = options.Levels;
         _kinds = options.Kinds;
         (_triggers, _levels, Names, _commands, Signals) = (triggers, levels, setup.Facts, setup.Commands, setup.Signals);
-        Waiting = new(setup.Rules, levels);
+        Waiting = new(setup.Rules);
         _index = new Lazy<TriggerIndex>(() => new TriggerIndex([.. triggers.All.Select((trigger, place) => new TriggerPlan(trigger, place, Names, _commands, levels))]));
     }
 

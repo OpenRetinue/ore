@@ -31,7 +31,7 @@ public sealed class DefinitionReference<T> : IDefinitionReference, IEquatable<De
     internal DefinitionReference(DefinitionId id, Func<T, string?>? check = null) => (Id, _check) = (id, check);
 
     /// <summary>The id of the definition that is referred to.</summary>
-    public DefinitionId Id { get; private set; }
+    public DefinitionId Id { get; }
 
     /// <summary>The definition.</summary>
     /// <exception cref="InvalidOperationException">There is none: the catalog reported a problem, or no catalog read the
@@ -47,8 +47,6 @@ public sealed class DefinitionReference<T> : IDefinitionReference, IEquatable<De
     public bool TryGet([NotNullWhen(true)] out T? definition) => (definition = _definition) is not null;
 
     void IDefinitionReference.Resolve(IDefinition definition) => _definition = (T)definition;
-
-    void IDefinitionReference.Rename(IDefinition definition) => (Id, _definition) = (definition.Id, (T)definition);
 
     bool IDefinitionReference.HasCheck => _check is not null;
 

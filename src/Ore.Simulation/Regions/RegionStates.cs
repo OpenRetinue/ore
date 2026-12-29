@@ -38,13 +38,7 @@ internal sealed class RegionStates
         Fights = states.AddList("regions:fights", 1, RegionForms.Default.SavedFight);
         In = states.AddState("regions:in", 1, RegionForms.Default.SavedIn);
         Followed = states.AddFlag("regions:followed");
-        setup.Rules.AddToSave("regions", RegionForms.Default.RegionRecords, WorldRegions.TakeRecords, (world, records) => WorldRegions.GiveRecords(world, this, records with
-        {
-            Gone = WithCurrentIds(records.Gone, static name => name, static (_, id) => id),
-            Changed = WithCurrentIds(records.Changed, static change => change.Name, static (change, id) => change with { Name = id }),
-            Freed = WithCurrentIds(records.Freed, static name => name, static (_, id) => id),
-            Lost = WithCurrentIds(records.Lost ?? [], static name => name, static (_, id) => id),
-        }));
+        setup.Rules.AddToSave("regions", RegionForms.Default.RegionRecords, WorldRegions.TakeRecords, (world, records) => WorldRegions.GiveRecords(world, this, records));
         setup.Rules.AddSaveCheck(WorldRegions.CheckSaveOf);
         setup.Rules.AddOperation("regions:take-down", TakeDown);
         setup.Rules.AddOperation("regions:keep-taken-down", KeepTakenDown);
@@ -52,8 +46,6 @@ internal sealed class RegionStates
         setup.Rules.AddOperation("regions:draw-respawn", DrawRespawn);
         setup.Rules.AddOperation(FreeFromLevelsOperation.Name, FreeFromLevels);
         setup.Rules.AddOperation("regions:send-home", SendHome);
-
-        IReadOnlyList<T> WithCurrentIds<T>(IReadOnlyList<T> entries, Func<T, DefinitionId> idOf, Func<T, DefinitionId, T> withId) => setup.PlacedThings?.WithCurrentIds(entries, idOf, withId) ?? entries;
     }
 
     /// <summary>The life of the game, or null if nothing has any. It may be added after the regions.</summary>

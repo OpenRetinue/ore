@@ -19,9 +19,8 @@ internal sealed class SavedState
 
     private static readonly JsonDocumentOptions Options = new() { AllowDuplicateProperties = false };
 
-    private SavedState(uint lastSerial, EntityId[] entities, List<(StateKind Kind, JsonElement Saved)> states, string[] gone)
+    private SavedState(uint lastSerial, EntityId[] entities, List<(StateKind Kind, JsonElement Saved)> states)
     {
-        Gone = gone;
         LastSerial = lastSerial;
         Entities = entities;
         States = states;
@@ -32,9 +31,6 @@ internal sealed class SavedState
     public EntityId[] Entities { get; }
 
     public List<(StateKind Kind, JsonElement Saved)> States { get; }
-
-    /// <summary>The names of states that were left out, since nothing declares them any more.</summary>
-    public string[] Gone { get; }
 
     /// <exception cref="InvalidDataException">The text is not a save, a kind is not declared, or a version cannot be
     /// read.</exception>
@@ -51,7 +47,6 @@ internal sealed class SavedState
             uint lastSerial = root.GetProperty(LastSerialName).GetUInt32();
             EntityId[] entities = [.. root.GetProperty(EntitiesName).EnumerateArray().Select(entity => new EntityId(entity.GetUInt64()))];
             List<(StateKind Kind, JsonElement Saved)> states = new(schema.Kinds.Length);
-            List<string> gone = [];
             foreach (JsonProperty state in root.GetProperty(StatesName).EnumerateObject())
             {
                 // Each read of the name makes a new string.
@@ -61,16 +56,12 @@ internal sealed class SavedState
                     ThrowIfOtherVersion(kind, state.Value);
                     states.Add((kind, state.Value));
                 }
-                else if (schema.MayBeGone(name))
-                {
-                    gone.Add(name);
-                }
                 else
                 {
                     throw new InvalidDataException($"The save has '{name}', which is not declared.");
                 }
             }
-            return new SavedState(lastSerial, entities, states, [.. gone]);
+            return new SavedState(lastSerial, entities, states);
         }
         catch (Exception error) when (error is not InvalidDataException)
         {

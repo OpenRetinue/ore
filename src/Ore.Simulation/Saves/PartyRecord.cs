@@ -77,7 +77,7 @@ public sealed class PartyRecord
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(definitions);
         ThingRecord[] all = [.. Group is null ? [] : (ReadOnlySpan<ThingRecord>)[Group], .. Members, .. Things];
-        DefinitionId[] missing = [.. all.SelectMany(WithHeld).Select(static one => one.Definition).Where(id => definitions.FindFormer(id) is null).Distinct()];
+        DefinitionId[] missing = [.. all.SelectMany(WithHeld).Select(static one => one.Definition).Where(id => definitions.Find(id) is null).Distinct()];
         if (missing.Length > 0)
         {
             throw new InvalidDataException($"The content no longer has these definitions, which the party needs: {string.Join(", ", missing)}.");

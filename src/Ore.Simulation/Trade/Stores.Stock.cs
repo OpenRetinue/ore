@@ -141,16 +141,15 @@ public sealed partial class Stores
         List<EntityId> held = FindDrawn(world, store, kept.Group);
         foreach (IGrouping<(DefinitionId What, MadeItem? Made), EndlessGood> alike in kept.Endless.GroupBy(static good => (good.What, good.Made)))
         {
-            if (_entities.FindFormer(alike.Key.What) is not { } what)
+            if (_entities.Find(alike.Key.What) is not { } what)
             {
                 continue;
             }
-            MadeItem? made = alike.Key.Made is { } saved && _entities.Modifiers is { } modifiers ? modifiers.WithCurrentIds(saved) : alike.Key.Made;
             int present = held.Where(item => IsEndless(world, item) && _entities.TryGet(world, item, out EntityDefinition? kind) && kind.Id == what.Id
-                && Equals(world.FindParameters<MadeItem>(item), made)).Sum(world.GetCount);
+                && Equals(world.FindParameters<MadeItem>(item), alike.Key.Made)).Sum(world.GetCount);
             for (int left = alike.Sum(static good => good.Count) - present; left > 0; left -= what.Stack)
             {
-                NewEntity good = MakeGood(new(what, Math.Min(left, what.Stack), default, made) { IsEndless = true }, store, kept.Group);
+                NewEntity good = MakeGood(new(what, Math.Min(left, what.Stack), default, alike.Key.Made) { IsEndless = true }, store, kept.Group);
                 missing.Add(good with { Item = good.Item!.Value with { Joins = true } });
             }
         }

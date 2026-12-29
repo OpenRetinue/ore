@@ -23,15 +23,13 @@ internal sealed class WaitingSignals
 {
     private readonly ListKind<WaitingSignal> _kept;
 
-    public WaitingSignals(RuleSchemaBuilder rules, Levels levels)
+    public WaitingSignals(RuleSchemaBuilder rules)
     {
-        _kept = rules.States.AddList("narrative:waiting-signals", 1, TriggerForms.Default.WaitingSignal, isLasting: true, comesBackAs: ComeBack);
+        _kept = rules.States.AddList(
+            "narrative:waiting-signals", 1, TriggerForms.Default.WaitingSignal, isLasting: true, comesBackAs: static saved => [.. saved.Where(static one => !one.ComesAgain)]);
         (Keep, Deliver) = (new(_kept), new(_kept));
         rules.AddOperation("narrative:keep-signal", Keep);
         rules.AddOperation("narrative:deliver-signals", Deliver);
-
-        IReadOnlyList<WaitingSignal> ComeBack(IReadOnlyList<WaitingSignal> saved) =>
-            [.. saved.Where(static one => !one.ComesAgain).Select(one => one with { Thing = levels.CurrentIdOf(one.Thing), By = one.By == default ? default : levels.CurrentIdOf(one.By) })];
     }
 
     public KeepSignalOperation Keep { get; }

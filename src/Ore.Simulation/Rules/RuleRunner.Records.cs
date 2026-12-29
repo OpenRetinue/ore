@@ -358,13 +358,10 @@ internal sealed partial class RuleRunner
         }
     }
 
-    // One under the name of today comes first, and then a former name of the same kind counts no more.
     private StateValue[] ReadLastingStates(EntityRecord record) =>
     [
-        .. record.States.Select(state => (Name: _schema.States.CurrentNameOf(state.Key), Saved: state)).OrderBy(static one => one.Name != one.Saved.Key)
-            .DistinctBy(static one => one.Name, StringComparer.OrdinalIgnoreCase)
-            .Where(one => _schema.States.TryGetKind(one.Name, out StateKind? kind) && kind.IsLasting)
-            .Select(one => ReadState(one.Name, one.Saved.Value)).OfType<StateValue>(),
+        .. record.States.Where(one => _schema.States.TryGetKind(one.Key, out StateKind? kind) && kind.IsLasting)
+            .Select(one => ReadState(one.Key, one.Value)).OfType<StateValue>(),
     ];
 
     /// <summary>Finds for each rule that lasted the one that content gives in its place, or adds it.</summary>
@@ -431,13 +428,13 @@ internal sealed partial class RuleRunner
         }
         try
         {
+            RuleParameters parameters = declaration.ReadParameters(rule.Parameters.Value, rule.Parameters.Version);
             if (_schema.Content is { } content)
             {
                 List<ContentProblem> problems = [];
-                RuleParameters resolved = declaration.ReadRecorded(rule.Parameters.Value, rule.Parameters.Version, content, problems);
-                return problems.Count == 0 ? resolved : throw new InvalidDataException(string.Join(Environment.NewLine, problems));
+                declaration.Resolve(content, parameters, problems);
+                return problems.Count == 0 ? parameters : throw new InvalidDataException(string.Join(Environment.NewLine, problems));
             }
-            RuleParameters parameters = declaration.ReadParameters(rule.Parameters.Value, rule.Parameters.Version);
             return !declaration.HasReference(parameters) ? parameters
                 : throw new InvalidDataException($"The rule '{rule.Name}' refers to a definition, so it needs the content.");
         }

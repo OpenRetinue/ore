@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Text;
-using System.Text.RegularExpressions;
 using Ore.Characters.Inventories;
 using Ore.Content;
 using Ore.Content.Tests;
@@ -98,24 +97,21 @@ public sealed class ThingRecordTests
         }
     }
 
-    private static Game Start(int grid = 3, string items = Items, string layout = """{ "id": "human", "slots": { "hand": "hand", "finger": "finger" } }""", bool isRenamed = false)
+    private static Game Start(int grid = 3, string items = Items, string layout = """{ "id": "human", "slots": { "hand": "hand", "finger": "finger" } }""")
     {
-        string Name(string json) => !isRenamed ? json
-            : Regex.Replace(Regex.Replace(json, "\"(hero|sword|ring|bag|arrow|magic|of_the_bear|strength|wins|mana)\"", "\"new_$1\""), "\"id\": \"new_(\\w+)\"", "$0, \"formerIds\": [\"$1\"]");
-
         GameSetup setup = new(new MemoryContentFiles
         {
-            ["attributes/all.json"] = Name("""[{ "id": "strength", "is": 1, "grows": { "experience": [0, 10, 20] } }]"""),
-            ["amounts/all.json"] = Name("""[{ "id": "mana", "most": 50, "starts": 20 }]"""),
-            ["facts/all.json"] = Name("""[{ "id": "wins", "type": "number", "of": "actor" }]"""),
-            ["entities/all.json"] = Name($"[{Hero}, {Chest}, {items}]"),
+            ["attributes/all.json"] = """[{ "id": "strength", "is": 1, "grows": { "experience": [0, 10, 20] } }]""",
+            ["amounts/all.json"] = """[{ "id": "mana", "most": 50, "starts": 20 }]""",
+            ["facts/all.json"] = """[{ "id": "wins", "type": "number", "of": "actor" }]""",
+            ["entities/all.json"] = $"[{Hero}, {Chest}, {items}]",
             ["equipment/all.json"] = $"[{layout}]",
-            ["loot/all.json"] = Name("""[{ "id": "few", "pools": [{ "entries": [{ "item": "arrow", "amount": { "least": 7 } }] }] }]"""),
-            ["rarities/all.json"] = Name("""[{ "id": "magic", "rank": 1 }]"""),
-            ["modifiers/all.json"] = Name("""
+            ["loot/all.json"] = """[{ "id": "few", "pools": [{ "entries": [{ "item": "arrow", "amount": { "least": 7 } }] }] }]""",
+            ["rarities/all.json"] = """[{ "id": "magic", "rank": 1 }]""",
+            ["modifiers/all.json"] = """
                 [{ "id": "of_the_bear", "slot": "suffix", "fits": [["ring"]], "rolls": { "amount": { "least": 1, "most": 9, "whole": true } },
                    "gives": { "strength": { "rule": "attributes:change", "of": "strength", "add": "roll(amount)" } } }]
-                """),
+                """,
         });
         setup.Rules.AddItems(new ItemOptions { RoomOf = (_, _) => grid > 0 ? new Grid(grid) : null });
         Life life = setup.Rules.AddLife(new Hundred());
@@ -173,7 +169,7 @@ public sealed class ThingRecordTests
     }
 
     [TestMethod]
-    public void WhatHasAnotherIdTodayComesBackUnderIt()
+    public void WhatSomebodyIsAndHasLearnedComesBackInAnotherWorld()
     {
         (Game before, EntityId hero) = StartWithThings();
         before.World.SetFact(new SetFact(before.Facts["wins"], 3, hero));
@@ -182,22 +178,13 @@ public sealed class ThingRecordTests
         before.World.Attach(new Attach(hero, new Hunts(new Dictionary<DefinitionReference<EntityDefinition>, int> { [new(before.Entities.Find(new("sword"))!)] = 2 })));
         before.World.Step();
 
-        Game after = Start(isRenamed: true);
-        string record = before.Take(hero);
-        EntityId again = after.MakeAgain(record);
+        Game after = Start();
+        EntityId again = after.MakeAgain(before.Take(hero));
 
-        Assert.AreEqual("new_bag(0,0)[30xnew_arrow(2,0)] new_ring(finger) new_sword(2,2)", after.Held(again));
-        Assert.IsTrue(after.View.TryFind(new("heirloom"), out EntityId ring));
-        Assert.IsTrue(ItemModifiers.TryGetMade(after.View, ring, out MadeItem? made));
-        Assert.AreEqual("new_magic new_of_the_bear", $"{made.Rarity} {Assert.ContainsSingle(made.Modifiers).Modifier}");
-        Assert.AreEqual(3, after.View.GetFact(after.Facts["new_wins"], again));
-        Assert.AreEqual(12, after.Attributes.GetProgress(after.View, again, after.Attributes[new("new_strength")]).Experience);
-        Assert.AreEqual(2, after.View.FindParameters<Hunts>(again)!.With[new(after.Entities.Find(new("new_sword"))!)]);
-        Assert.AreEqual(13, after.View.Get(again, after.Amounts[new("new_mana")]));
-        Assert.DoesNotContain("\"sword\"", after.Take(again));
-
-        EntityId both = after.MakeAgain(record.Replace("\"heirloom\"", "\"second\"").Replace("\"amounts:mana\":", "\"amounts:mana\":{\"value\":1},\"amounts:new_mana\":"));
-        Assert.AreEqual(13, after.View.Get(both, after.Amounts[new("new_mana")]));
+        Assert.AreEqual(3, after.View.GetFact(after.Facts["wins"], again));
+        Assert.AreEqual(12, after.Attributes.GetProgress(after.View, again, after.Attributes[new("strength")]).Experience);
+        Assert.AreEqual(2, after.View.FindParameters<Hunts>(again)!.With[new(after.Entities.Find(new("sword"))!)]);
+        Assert.AreEqual(13, after.View.Get(again, after.Amounts[new("mana")]));
     }
 
     [TestMethod]

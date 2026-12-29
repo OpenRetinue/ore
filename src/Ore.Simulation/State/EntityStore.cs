@@ -54,9 +54,6 @@ internal sealed class EntityStore
 
     public int Count => _entities.Count;
 
-    /// <inheritdoc cref="SavedState.Gone"/>
-    public IReadOnlyList<string> Gone { get; private init; } = [];
-
     /// <summary>Reads what <see cref="StateSnapshot.Write"/> wrote for a whole simulation. Kinds that were declared
     /// since are empty.</summary>
     /// <exception cref="InvalidDataException">The save contradicts itself, or has a kind or a version that the schema
@@ -64,7 +61,7 @@ internal sealed class EntityStore
     public static EntityStore Load(StateSchema schema, ReadOnlySpan<byte> json)
     {
         SavedState saved = SavedState.Parse(schema, json);
-        EntityStore store = new(schema, new EntityTable(saved.LastSerial, saved.Entities)) { Gone = saved.Gone };
+        EntityStore store = new(schema, new EntityTable(saved.LastSerial, saved.Entities));
         store.Read(saved);
         return store;
     }

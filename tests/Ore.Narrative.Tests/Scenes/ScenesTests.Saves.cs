@@ -82,19 +82,6 @@ public sealed partial class ScenesTests
     }
 
     [TestMethod]
-    public void TheCountOfASceneInARecordComesBackUnderItsIdOfToday()
-    {
-        Start("""{ "id": "gate_opens", "formerIds": ["gate"], "steps": [{ "wait": 0.3 }] }""");
-        JsonElement saved = JsonElement.Parse("""[{ "Scene": "gate", "Times": 2 }]""");
-
-        EntityId keeper = _world.Create(new NewEntity { Record = new EntityRecord { States = new Dictionary<string, RecordedValue> { ["narrative:scene-counts"] = new(saved) } } });
-        _world.Step();
-
-        JsonElement now = _world.View.TakeRecord(keeper, new NewEntity())!.States["narrative:scene-counts"].Value;
-        Assert.AreEqual("gate_opens 2", $"{now[0].GetProperty("Scene")} {now[0].GetProperty("Times")}");
-    }
-
-    [TestMethod]
     public void SceneThatWaitsForAnotherSignalThanAtTheSaveIsBrokenOff()
     {
         const string Scene = """{ "id": "a", "steps": [{ "signal": "lever" }, { "command": "say", "text": "x" }] }""";

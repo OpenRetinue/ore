@@ -191,7 +191,7 @@ public sealed class ContentCatalog
     /// a missing definition is kept, with a problem for each such reference. Loading again drops what was loaded before.
     /// To keep the current content until a new version has no problems, load that into a second catalog.</remarks>
     /// <param name="progress">Is told of each folder and record that is done, on the thread that loads.</param>
-    /// <exception cref="InvalidOperationException">A record can refer to a kind of definition that is registered for several folders. A definition has no member <c>id</c>, or has one called <c>inherits</c> or <c>formerIds</c>, or lacks one that is to be replaced
+    /// <exception cref="InvalidOperationException">A record can refer to a kind of definition that is registered for several folders. A definition has no member <c>id</c>, or has one called <c>inherits</c>, or lacks one that is to be replaced
     /// whole.</exception>
     public IReadOnlyList<ContentProblem> Load(IProgress<LoadProgress>? progress = null) => LoadWith(progress is null ? null : new LoadReport(progress));
 
@@ -287,39 +287,16 @@ public sealed class ContentCatalog
     /// <exception cref="InvalidOperationException">It refers to a kind of definition that is registered for no folder, or
     /// for several.</exception>
     public void Resolve<T>(T record, string path, ICollection<ContentProblem> problems)
-        where T : class =>
-        Resolve(record, path, problems, isSaved: false);
-
-    /// <summary>Does what <see cref="Resolve{T}(T, string, ICollection{ContentProblem})"/> does for a record from a save, in which a definition may
-    /// have a former id. Such a reference gets the id of today.</summary>
-    /// <inheritdoc cref="Resolve{T}(T, string, ICollection{ContentProblem})" path="/param"/>
-    /// <returns>Whether a reference got another id. The keys of a table then have to be written and read again, since it holds them by their
-    /// former ids.</returns>
-    /// <inheritdoc cref="Resolve{T}(T, string, ICollection{ContentProblem})" path="/exception"/>
-    public bool ResolveSaved<T>(T record, string path, ICollection<ContentProblem> problems)
-        where T : class =>
-        Resolve(record, path, problems, isSaved: true);
-
-    private bool Resolve<T>(T record, string path, ICollection<ContentProblem> problems, bool isSaved)
         where T : class
     {
         ArgumentNullException.ThrowIfNull(record);
         ArgumentNullException.ThrowIfNull(problems);
-        bool isRenamed = false;
         Reader.References.Visit(record, typeof(T), (reference, pathOf) =>
         {
             IDefinitionSet set = SetOf(reference.Kind);
-            if (isSaved ? set.TryGetSaved(reference.Id, out IDefinition? definition) : set.TryGet(reference.Id, out definition))
+            if (set.TryGet(reference.Id, out IDefinition? definition))
             {
-                if (reference.Id == definition.Id)
-                {
-                    reference.Resolve(definition);
-                }
-                else
-                {
-                    reference.Rename(definition);
-                    isRenamed = true;
-                }
+                reference.Resolve(definition);
                 if (reference.FindFault() is { } fault)
                 {
                     problems.Add(new ContentProblem { Path = path, Code = ContentErrors.Invalid, Message = fault, JsonPath = pathOf() });
@@ -334,7 +311,6 @@ public sealed class ContentCatalog
                 JsonPath = pathOf(),
             });
         });
-        return isRenamed;
     }
 
     /// <summary>The ids in a folder of definitions, before anything is loaded, such as for names that formulas can use. What is wrong there is not

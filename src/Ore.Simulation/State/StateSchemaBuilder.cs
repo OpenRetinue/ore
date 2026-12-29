@@ -21,7 +21,6 @@ public sealed class StateSchemaBuilder
 {
     private readonly List<StateKind> _kinds = [];
     private readonly HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<(string Prefix, Func<string, string>? CurrentNameOf)> _losable = [];
     private bool _built;
 
     /// <summary>Declares a state with one value for each entity that has it.</summary>
@@ -80,8 +79,7 @@ public sealed class StateSchemaBuilder
     /// <param name="savedForm"><inheritdoc cref="AddState" path="/param[@name='savedForm']/node()"/></param>
     /// <param name="dueTick"><inheritdoc cref="AddState" path="/param[@name='dueTick']/node()"/></param>
     /// <param name="isLasting"><inheritdoc cref="AddState" path="/param[@name='isLasting']/node()"/></param>
-    /// <param name="comesBackAs">What the entries that lasted come back as, such as with the ids that their definitions have today, from
-    /// <see cref="Content.DefinitionCatalog{T}.WithCurrentIds"/>. Without it, they come back as they were.</param>
+    /// <param name="comesBackAs">What the entries that lasted come back as, such as without those that are given again. Without it, they come back as they were.</param>
     /// <param name="endsWithHolder"><inheritdoc cref="AddState" path="/param[@name='endsWithHolder']/node()"/></param>
     /// <param name="memory">What becomes of it as an item moves and joins a pile, in place of <paramref name="endsWithHolder"/>. Without it, piles whose lists differ do not join.</param>
     /// <param name="withoutResets">An entry without the facts that a load resets, for a list that keeps a <see cref="Definitions.ThingRecord"/>, from
@@ -122,17 +120,12 @@ public sealed class StateSchemaBuilder
         return Add(new LinkKind(name, _kinds.Count, onTargetRemoved, refuseLoops));
     }
 
-    /// <summary>Lets a save have states that are no longer declared, such as those that the content names. They are left out when it is loaded.</summary>
-    /// <param name="prefix">How their names begin.</param>
-    /// <param name="currentNameOf">The name of today for one that begins so in a record, or null if they keep their names.</param>
-    internal void LetGo(string prefix, Func<string, string>? currentNameOf = null) => _losable.Add((prefix, currentNameOf));
-
     /// <summary>Finishes the schema. Nothing can be declared after it.</summary>
     public StateSchema Build()
     {
         ThrowIfBuilt();
         _built = true;
-        return new StateSchema([.. _kinds], [.. _losable]);
+        return new StateSchema([.. _kinds]);
     }
 
     private void Claim<T>(string name, int version, JsonTypeInfo<T> savedForm)

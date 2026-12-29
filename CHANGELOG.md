@@ -4,8 +4,19 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+### Upgrade notes
+
+- Remove `formerIds` from the content.
+- Call `EntityDefinitions.Find` in place of `FindFormer`, and take the calls listed under "Removed" out of your code.
+
+### Removed
+
+- `formerIds` of definitions. Content that has it is refused.
+- `DefinitionCatalog.CurrentIdOf` and `WithCurrentIds`, `ContentCatalog.ResolveSaved`, `EntityDefinitions.FindFormer`, `FactNames.UseFormerIds`, `ItemModifiers.WithCurrentIds` and `Levels.CurrentIdOf`.
+
 ### Changed
 
+- A full save with an amount that the content no longer has is refused.
 - With `takesPlace`, whoever is nearer to the target than their range strikes from where they stand and no longer walks out to it first.
 - After `SubtreeFreeing.Add`, and after `RegionLoader` has let a region go, the scripts and bodies of a large scene go on for some frames. The scene is hidden at once as before.
 - `RegionLoader.Update` lets go of at most one region.

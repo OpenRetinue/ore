@@ -127,21 +127,6 @@ public sealed class WorldRegionsTests : IDisposable
     }
 
     [TestMethod]
-    public void WhatIsGoneStaysGoneUnderItsIdOfToday()
-    {
-        _files["levels/west.json"] = $$"""[{ "id": "bench", "formerIds": ["seat"], {{Plate}}, "at": [2, 0, 2] }]""";
-        RegionOptions options = new() { Awake = ReachShape.Round(3), Regions = Reach(2) };
-        Build(options);
-        string save = Encoding.UTF8.GetString(WorldRecord.Take(_world, []).ToJson());
-        Assert.Contains("\"Gone\":[]", save);
-
-        World world = WorldRecord.FromJson(Encoding.UTF8.GetBytes(save.Replace("\"Gone\":[]", "\"Gone\":[\"well\",\"seat\"]", StringComparison.Ordinal))).CreateWorld(_schema);
-        using WorldRegions regions = new(world, _map, _levels, options);
-
-        Assert.AreEqual("bench well", string.Join(' ', regions.Gone.Select(static name => name.Value).Order()));
-    }
-
-    [TestMethod]
     public void AddingAKnownSourceAndASteadyUpdateAllocateNothing()
     {
         Build(new RegionOptions { Awake = ReachShape.Round(3), Regions = Reach(2) });

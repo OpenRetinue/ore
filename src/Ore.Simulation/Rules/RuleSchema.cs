@@ -175,7 +175,7 @@ public sealed class RuleSchema
         Name = states.AddState("ore:name", 1, RuleForms.Default.DefinitionId);
         GivenNames = states.AddList("ore:given-names", 1, RuleForms.Default.DefinitionId, isLasting: true);
         GiveName = new GiveNameOperation(Name);
-        Facts = states.AddList("ore:facts", 1, RuleForms.Default.FactEntry, isLasting: true, comesBackAs: facts?.BringBack);
+        Facts = states.AddList("ore:facts", 1, RuleForms.Default.FactEntry, isLasting: true);
         SetFact = new SetFactOperation();
         Dictionary<string, Operation> all = new(operations)
         {

@@ -108,16 +108,5 @@ internal class RuleDeclaration<TParameters>(
     public override void Resolve(ContentCatalog content, RuleParameters parameters, List<ContentProblem> problems) =>
         content.Resolve((TParameters)parameters, SavePath, problems);
 
-    public override RuleParameters ReadRecorded(JsonElement saved, int version, ContentCatalog content, List<ContentProblem> problems)
-    {
-        RuleParameters parameters = ReadParameters(saved, version);
-        if (content.ResolveSaved((TParameters)parameters, SavePath, problems) && problems.Count == 0)
-        {
-            parameters = ReadParameters(WriteParameters(parameters), Version);
-            content.ResolveSaved((TParameters)parameters, SavePath, problems);
-        }
-        return parameters;
-    }
-
     public override bool HasReference(RuleParameters parameters) => reader().HasReference((TParameters)parameters);
 }

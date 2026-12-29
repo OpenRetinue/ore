@@ -44,14 +44,6 @@ public sealed class GameAmounts
 
     internal StateValue Begin(DefinitionId id) => Definitions[id].Starts is { } starts ? this[id].WithValue(starts) : this[id].WithFull();
 
-    internal static IEnumerable<ContentProblem> FindLost(LoadedState loaded) =>
-        loaded.Gone.Where(static name => name.StartsWith(Prefix, StringComparison.Ordinal)).Select(static name => new ContentProblem
-        {
-            Path = "save",
-            Code = ContentErrors.UnknownDefinition,
-            Message = $"The amount '{name[Prefix.Length..]}' is gone.",
-        });
-
     private sealed class Maximum(FactNames names, Lazy<AmountDefinition> definition) : Value<AmountMaximum>
     {
         private readonly FactNames _names = names;

@@ -45,7 +45,6 @@ public sealed class GameSetup
         Content.AddConverter(new QuaternionJsonConverter());
         _factContent = new ContentCatalog(files);
         _facts = _factContent.AddDefinitions<FactDefinition>(factFolder, optional: true, check: Facts.FindFaults);
-        Facts.UseFormerIds(_facts);
         Files = files;
         Commands = new GameCommands(Facts);
         FactCommands.AddSetFact(Commands, Facts);

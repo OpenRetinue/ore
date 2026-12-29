@@ -45,10 +45,8 @@ public sealed class MechanismTests
             "Facts.ActorFunction: Of",
             "Facts.FactNames: AddFunction, IsTaken",
             "Facts.FactScope: Rent",
-            "Rules.LoadedState: Gone",
             "Rules.Refusal: Mistake, With",
             "Rules.RuleSchemaBuilder: AddEngineRule, AddRegaining, Life",
-            "State.StateSchemaBuilder: LetGo",
         ],
         ["Attributes"] =
         [
