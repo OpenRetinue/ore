@@ -25,6 +25,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A mood of a worn item hears of `friendDied` and `friendMood`, counts among the moods of its `kind`, and is found by `GameMoods.Find`.
 - With `ai:abilities`, an actor attacks others if none of its abilities could be used on its forced target.
 - A reaction to `filled` or `emptied` has as its target whoever attached `amounts:fill` or paid with `GameAmounts.Pay`.
+- `Abilities.UseItem` and `ActionBars.Use` turn an ability of an item that repeats to another target during its cooldown.
 
 ## 0.3.0 - 2026-12-28
 

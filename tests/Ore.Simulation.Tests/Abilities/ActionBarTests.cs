@@ -71,7 +71,8 @@ public sealed class ActionBarTests
                  { "id": "book", "isItem": true, "equipment": "spell_book", "takes": { "book": 1 } },
                  { "id": "bag", "isItem": true },
                  { "id": "rune", "isItem": true, "takes": { "ability": 1 }, "rules": { "known": { "rule": "abilities:known", "abilities": ["mend"] } } },
-                 { "id": "potion", "isItem": true, "stack": 5, "use": { "ability": "drink", "uses": 2 } }]
+                 { "id": "potion", "isItem": true, "stack": 5, "use": { "ability": "drink", "uses": 2 } },
+                 { "id": "wand", "isItem": true, "use": { "ability": "jab", "uses": 9 } }]
                 """,
         });
         RuleSchemaBuilder rules = setup.Rules;
@@ -257,14 +258,16 @@ public sealed class ActionBarTests
     [DataRow("jab", "abilities:cooling_down", false)]
     [DataRow("jab", "abilities:cooling_down", true)]
     [DataRow("hex", "abilities:too_expensive", false)]
+    [DataRow("wand", "abilities:cooling_down", true)]
     public void WhoeverWaitsToRepeatAnAbilityTurnsToAnotherTargetByThePlaceOfTheBar(string ability, string refusal, bool isCall)
     {
         Give("sword", _hero, "main_hand");
+        Give("wand", _hero);
         (EntityId first, EntityId second) = (Make(1), Make(-1));
         Step();
         PlayerOrders orders = new();
         orders.Begin(_world);
-        BarAction action = BarAction.OfAbility(new(ability));
+        BarAction action = ability == "wand" ? BarAction.OfItem(new(ability)) : BarAction.OfAbility(new(ability));
         Assert.IsNull(Use(first));
         for (int step = 0; step < 20; step++)
         {

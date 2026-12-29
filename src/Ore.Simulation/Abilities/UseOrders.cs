@@ -41,11 +41,17 @@ internal sealed class UseOrders(Abilities abilities)
     /// <inheritdoc cref="Abilities.UseItem"/>
     public Refusal? UseItem(World world, EntityId user, EntityId item, AbilityTarget target, bool isOnce)
     {
-        if (_abilities.CheckItem(world.View, user, item, target) is { } refusal)
+        Refusal? why = _abilities.CheckItem(world.View, user, item, target);
+        if (why is not null && why.Kind != AbilityReasons.CoolingDown)
+        {
+            return why;
+        }
+        UseAbility order = Abilities.MakeOrder(_abilities.FindUse(world.View, item)!.Ability.Definition, target, isOnce, item);
+        if (UnlessItWaits(world.View, user, order, why) is { } refusal)
         {
             return refusal;
         }
-        world.Attach(Place(world.View, user, Abilities.MakeOrder(_abilities.FindUse(world.View, item)!.Ability.Definition, target, isOnce, item)));
+        world.Attach(Place(world.View, user, order));
         return null;
     }
 
