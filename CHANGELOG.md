@@ -106,6 +106,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `TalkGaze` and the cameras of scenes no longer keep the world before a load in memory.
 - A platform that leaves while nobody is near takes along the items and volumes that sleep on it.
 - A body with `things:blocks` that loses the ground of a platform, or of a floor that goes, comes to the nearest open ground.
+- `WorldView.AsIf` counts what modifiers give an item that nobody has worn yet.
 
 ## 0.3.0 - 2026-12-28
 

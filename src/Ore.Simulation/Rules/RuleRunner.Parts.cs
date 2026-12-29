@@ -595,6 +595,15 @@ internal sealed partial class RuleRunner
         {
             if (all.IndexOf(all[index]) == index && Exists(all[index]))
             {
+                // What is given to an item has not counted yet if nobody has worn it so far.
+                foreach (EntityId item in ItemsInUse(all[index]))
+                {
+                    if (HasAnyPart(item))
+                    {
+                        parts.List.Clear();
+                        Judge(item, parts.List);
+                    }
+                }
                 parts.List.Clear();
                 Judge(all[index], parts.List);
             }

@@ -92,6 +92,19 @@ public sealed class MadeItemTests
         Assert.AreEqual("117 11", Values(game, world, hero));
     }
 
+    [TestMethod]
+    public void WhatAnItemWasMadeWithCountsAsIfItWasWornForTheFirstTime()
+    {
+        Game game = Build();
+        (World world, EntityId hero, _) = Start(game);
+        EntityId other = world.Create(game.Modifiers.Make(game.Entities, game.Entities.Find(new("ring"))!, Made) with { Item = new NewItem(hero) });
+        world.Step();
+        ItemMove[] moves = [new(other, hero, hero) { Slots = SlotSet.Of(2) }];
+
+        Assert.AreEqual("134 12", world.View.AsIf(new AsIf { Moves = moves }, _ => Values(game, world, hero)));
+        Assert.AreEqual("117 11", Values(game, world, hero));
+    }
+
     // Without a layout, slots go by their numbers.
     [TestMethod]
     public void WhatAnItemWasMadeWithCountsAgainFromARecord()
