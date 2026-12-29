@@ -387,33 +387,6 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
             && bounds.Max.Z - bounds.Min.Z <= deck.Shape.Size.Z;
     }
 
-    /// <summary>Where a rider comes to who is thrown along the deck. The edge of its volume ends the way.</summary>
-    public NavigationPlace MoveAlong(EntityId rider, EntityId platform, NavigationPlace place, Vector3 way)
-    {
-        Volume deck = _runner.Volumes.VolumeOf(platform);
-        float radius = _runner.Store.Get(rider, _schema.Body).Radius;
-        var frame = PlatformFrame.Of(deck);
-        Vector3 before = frame.ToDeck(place.Position);
-        Vector3 after = frame.ToDeck(place.Position + way);
-        Vector2 most = Vector2.Max(new Vector2(deck.Shape.Size.X / 2, deck.Shape.Size.Z / 2) - new Vector2(radius), Vector2.Zero);
-        // Whoever stands nearer to the edge already is not drawn back from it.
-        if (deck.Shape.Kind == VolumeShapeKind.Box)
-        {
-            most = Vector2.Max(most, new(MathF.Abs(before.X), MathF.Abs(before.Z)));
-            (after.X, after.Z) = (Math.Clamp(after.X, -most.X, most.X), Math.Clamp(after.Z, -most.Y, most.Y));
-        }
-        else
-        {
-            float farthest = Math.Max(most.X, new Vector2(before.X, before.Z).Length());
-            float distance = new Vector2(after.X, after.Z).Length();
-            if (distance > farthest)
-            {
-                (after.X, after.Z) = (after.X * farthest / distance, after.Z * farthest / distance);
-            }
-        }
-        return new(frame.ToWorld(after), place.Region);
-    }
-
     internal static VolumeShape Turned(in VolumeShape shape, float facing) =>
         shape.Kind == VolumeShapeKind.Box ? VolumeShape.Box(shape.Size, Turning.Normalize(facing)) : shape;
 

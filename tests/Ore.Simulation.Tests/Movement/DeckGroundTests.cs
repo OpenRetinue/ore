@@ -385,6 +385,22 @@ public sealed class DeckGroundTests
     }
 
     [TestMethod]
+    [DataRow(1, 2.5f, DisplayName = "At the edge")]
+    [DataRow(-1, 1.5f, DisplayName = "At the hole")]
+    public void AThrowEndsWhereTheGroundOfTheDeckDoes(int side, float end)
+    {
+        EntityId rider = CreateOn(_first, new(2, 0, 0));
+        _world.Step();
+        Ride();
+        Vector3 way = At(_first, new(side, 0, 0)) - At(_first, Vector3.Zero);
+        _world.Attach(rider, new Fling(MathF.Atan2(way.X, way.Z), distance: 4, seconds: 0.2f));
+
+        Step(10, rides: true);
+
+        AssertNear(new(end, 0, 0), rider, _first, within: 0.15f);
+    }
+
+    [TestMethod]
     public void AnOrderThatEndsBesideItsPlaceOnTheDeckHasArrivedIfThatIsNearEnough()
     {
         Vector3 taken = new(-2, 0, 2);

@@ -443,13 +443,13 @@ internal sealed partial class FallRunner : IBodyMechanism
     private void FollowRoot(EntityId body, Vector3 root)
     {
         NavigationPlace before = _runner.Store.Get(body, _schema.Place);
-        NavigationPlace place;
-        if (_runner.Platforms.TryGetPlatform(body, out EntityId platform))
+        if (!_runner.OnGround.TryMoveAlong(body, root, out NavigationPlace place))
         {
-            place = _runner.Platforms.MoveAlong(body, platform, before, new(root.X - before.Position.X, 0, root.Z - before.Position.Z));
-        }
-        else if (!_runner.OnGround.TryMoveAlong(body, root, out place))
-        {
+            // The ground of the world below a deck is not theirs.
+            if (_runner.Platforms.Rides(body))
+            {
+                return;
+            }
             float height = _fallGround is not null && _fallGround.TryFindGround(root, GroundReach, out GroundHit ground) ? ground.Height : before.Position.Y;
             place = new(new Vector3(root.X, height, root.Z));
         }

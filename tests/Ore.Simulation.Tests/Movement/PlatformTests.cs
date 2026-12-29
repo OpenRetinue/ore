@@ -117,7 +117,7 @@ public sealed class PlatformTests
         Vector3 from = new(8000, 0, 0);
         _platform = CreateVolume(VolumeShape.Box(new Vector3(3, DeckHeight + 0.2f, 3)), from + Middle);
         EntityId rider = CreateBody(from + new Vector3(1, 0, 1));
-        EntityId thrown = CreateBody(from + new Vector3(-1, 0, -1));
+        EntityId moved = CreateBody(from + new Vector3(-1, 0, -1));
         Vector3 landed = default;
         _world.Step();
 
@@ -127,15 +127,15 @@ public sealed class PlatformTests
             _world.MovePlatform(new(_platform, from + Middle + new Vector3(200 * share, 0, 0), MathF.PI / 2 * share));
             if (step == 100)
             {
-                _world.Attach(thrown, new Fling(direction: MathF.PI / 2, distance: 1, seconds: 0.5f));
+                _world.PutBodies([new(moved, new NavigationPlace(_world.View.GetPlace(moved).Position + new Vector3(1.5f, 0, 0)))]);
             }
             _world.Step();
-            landed = step == 120 ? GetPlaceOnDeck(thrown) : landed;
+            landed = step == 100 ? GetPlaceOnDeck(moved) : landed;
         }
 
         AssertAt(from + new Vector3(201, 0, -1), rider);
         Assert.IsGreaterThan(0.9f, Vector3.Distance(new(-1, -Middle.Y, -1), landed));
-        Assert.AreEqual(0, Vector3.Distance(landed, GetPlaceOnDeck(thrown)), 2e-3f);
+        Assert.AreEqual(0, Vector3.Distance(landed, GetPlaceOnDeck(moved)), 2e-3f);
     }
 
     [TestMethod]
@@ -187,19 +187,20 @@ public sealed class PlatformTests
     }
 
     [TestMethod]
-    public void AThrowEndsAtTheEdgeOfTheDeck()
+    public void NobodyIsThrownAlongADeckWithoutGround()
     {
         EntityId rider = CreateBody(new(0, 0, 0));
         _world.Step();
-        Ride(0.01f);
-        _world.Attach(rider, new Fling(direction: MathF.PI / 2, distance: 6, seconds: 0.5f));
+        Ride(0.12f);
+        // To the landing, which is 0.6 m lower there.
+        _world.Attach(rider, new Fling(direction: -MathF.PI / 2, distance: 6, seconds: 0.5f) { FallsOverEdges = true });
 
-        for (int step = 2; step <= 40; step++)
+        for (int step = 13; step <= 40; step++)
         {
             Ride(step / 100f);
         }
 
-        AssertAt(new(12 + 1.1f, 2, 0), rider);
+        AssertAt(new(12, 2, 0), rider);
     }
 
     [TestMethod]

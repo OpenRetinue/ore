@@ -153,7 +153,7 @@ internal sealed partial class RuleRunner
         float wanted = way.Length();
         Vector3 heading = new(MathF.Sin(fling.Direction), 0, MathF.Cos(fling.Direction));
         float come = Vector3.Dot(reached.Position - place.Position, heading);
-        if (OnGround.Navigator is null || come > wanted * MostShareAtBorder || wanted - come < LeastLackAtBorder)
+        if (OnGround.Navigator is null || OnGround.RidesWithoutGround(body) || come > wanted * MostShareAtBorder || wanted - come < LeastLackAtBorder)
         {
             return null;
         }
@@ -415,9 +415,9 @@ internal sealed partial class RuleRunner
         }
     }
 
+    // Whoever was lifted before the ride hangs above a place that is not marked as one on the deck.
     private NavigationPlace MoveAlong(EntityId body, int agentType, NavigationPlace place, Vector3 way) =>
-        Platforms.TryGetPlatform(body, out EntityId platform) ? Platforms.MoveAlong(body, platform, place, way) :
-        OnGround.Navigator?.MoveAlong(agentType, place, place.Position + way) ?? new(place.Position + way);
+        OnGround.Navigator?.MoveAlong(agentType, Platforms.OnDeckOf(body, place), place.Position + way) ?? new(place.Position + way);
 
     private float TurnInTheAir(EntityId body, float facing, float? toFace, Vector3 otherwise)
     {
