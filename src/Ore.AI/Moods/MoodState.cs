@@ -16,7 +16,8 @@ namespace Ore.AI.Moods;
 /// <param name="HeldFactor">What <paramref name="Share"/> is multiplied by when the stage ends.</param>
 /// <param name="Share">How much rises count.</param>
 /// <param name="CalmSince">When the last stage ended.</param>
-internal readonly record struct MoodState(double Level, long SinceTick, double Rate, int Stage, WeakId Status, WeakId Source, double HeldFactor, double Share, long CalmSince)
+/// <param name="Feeler">Who feels the stage that holds, also once they no longer wear the item with the rule.</param>
+internal readonly record struct MoodState(double Level, long SinceTick, double Rate, int Stage, WeakId Status, WeakId Source, double HeldFactor, double Share, long CalmSince, WeakId Feeler)
 {
     public double LevelAt(long tick, float ticksPerSecond, double most) => Rate == 0 ? Level : Math.Clamp(Level + (Rate * (tick - SinceTick) / ticksPerSecond), 0, most);
 

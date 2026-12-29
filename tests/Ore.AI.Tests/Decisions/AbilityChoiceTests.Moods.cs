@@ -5,11 +5,13 @@
 using System.Numerics;
 using Ore.AI.Decisions;
 using Ore.AI.Moods;
+using Ore.Characters.Equipment;
 using Ore.Content;
 using Ore.Navigation;
 using Ore.Simulation.Abilities;
 using Ore.Simulation.Actors;
 using Ore.Simulation.Combat;
+using Ore.Simulation.Items;
 using Ore.Simulation.Movement;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
@@ -280,6 +282,37 @@ public sealed partial class AbilityChoiceTests
         }
 
         string Has(string status) => GameStatuses.Has(_world.View, user, new(status)) ? status : "";
+    }
+
+    [TestMethod]
+    public void AMoodOfAWornItemHearsOfFriendsAndGoesBeforeALowerOneOfItsWearer()
+    {
+        _moreFiles.Add(("statuses/more.json", """[{ "id": "scared" }]"""));
+        StartWithMood("""
+            { "id": "fear", "kind": "temper", "raisedBy": [{ "on": "friendDied", "to": 100 }], "stages": [{ "at": 50, "status": "scared" }] },
+            { "id": "rage", "kind": "temper", "rank": 1, "raisedBy": [{ "on": "friendDied", "to": 100 }], "stages": [{ "at": 50, "status": "wild" }] }
+            """);
+        EntityId user = Create(0, 0, [Feels("fear")]);
+        EntityId bare = Create(1, 0, []);
+        EntityId friend = Create(2, 0, []);
+        EntityId helm = _world.Create(new NewEntity { Item = new NewItem(user, SlotSet.Of(0)), Rules = [Feels("rage")] });
+        _world.Create(new NewEntity { Item = new NewItem(bare, SlotSet.Of(0)), Rules = [Feels("rage")] });
+        Join([user, bare, friend]);
+        Run(0.1f);
+        _world.Request(_life.Kill, new Kill(friend));
+        Run(0.3f);
+
+        Assert.AreEqual((true, false), (Has(user, "wild"), Has(user, "scared")));
+        Assert.IsTrue(Has(bare, "wild"));
+        List<PresentMood> found = [];
+        GameMoods.Find(_world.View, user, found);
+        Assert.AreSequenceEqual([("fear", 0), ("rage", 1)], found.Select(static mood => (mood.Definition.Id.ToString(), mood.Stage)));
+
+        _world.MoveItems(new MoveItems([new ItemMove(helm, user, user)]));
+        Run(0.3f);
+        Assert.AreEqual((false, true), (Has(user, "wild"), Has(user, "scared")));
+
+        bool Has(EntityId who, string status) => GameStatuses.Has(_world.View, who, new(status));
     }
 
     [TestMethod]

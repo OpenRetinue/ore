@@ -58,14 +58,37 @@ public sealed class GameMoods
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(found);
         found.Clear();
-        using RentedList<EntityId> rules = new();
-        world.FindRules(who, rules.List);
-        foreach (EntityId rule in rules.List)
+        using RentedList<(EntityId Rule, FeelsMood Feels)> rules = new();
+        FindRules(world, who, rules.List);
+        foreach ((EntityId rule, FeelsMood feels) in rules.List)
         {
-            if (world.GetParameters(rule) is FeelsMood feels && world.TryGetState(rule, out MoodState state))
+            if (world.TryGetState(rule, out MoodState state))
             {
                 MoodDefinition mood = feels.Mood.Definition;
                 found.Add(new(mood, state.LevelAt(world.Tick, world.TicksPerSecond, mood.Most), state.Stage, world.TryResolve(state.Source, out EntityId source) ? source : default));
+            }
+        }
+    }
+
+    // Their own, also those that sleep, and of what they wear those that act for them.
+    private static void FindRules(WorldView world, EntityId who, List<(EntityId Rule, FeelsMood Feels)> found)
+    {
+        using RentedList<EntityId> own = new();
+        world.FindRules(who, own.List);
+        foreach (EntityId rule in own.List)
+        {
+            if (world.GetParameters(rule) is FeelsMood feels)
+            {
+                found.Add((rule, feels));
+            }
+        }
+        using RentedList<(EntityId Rule, EntityId Owner, FeelsMood Parameters)> acting = new();
+        world.FindActing(who, acting.List);
+        foreach ((EntityId rule, EntityId owner, FeelsMood feels) in acting.List)
+        {
+            if (owner != who)
+            {
+                found.Add((rule, feels));
             }
         }
     }
@@ -105,11 +128,11 @@ public sealed class GameMoods
 
     private bool IsRaisedBy(WorldView world, EntityId who, MoodEvent on, DefinitionId mood)
     {
-        using RentedList<EntityId> rules = new();
-        world.FindRules(who, rules.List);
-        foreach (EntityId rule in rules.List)
+        using RentedList<(EntityId Rule, FeelsMood Feels)> rules = new();
+        FindRules(world, who, rules.List);
+        foreach ((EntityId rule, FeelsMood feels) in rules.List)
         {
-            if (world.GetParameters(rule) is FeelsMood feels && !world.IsIdle(rule) && PlanOf(feels.Mood.Definition).IsRaisedBy(on, mood))
+            if (!world.IsIdle(rule) && PlanOf(feels.Mood.Definition).IsRaisedBy(on, mood))
             {
                 return true;
             }
@@ -129,11 +152,11 @@ public sealed class GameMoods
         {
             return false;
         }
-        using RentedList<EntityId> rules = new();
-        world.FindRules(who, rules.List);
-        foreach (EntityId rule in rules.List)
+        using RentedList<(EntityId Rule, FeelsMood Feels)> rules = new();
+        FindRules(world, who, rules.List);
+        foreach ((EntityId rule, FeelsMood feels) in rules.List)
         {
-            if (world.GetParameters(rule) is FeelsMood { Mood.Definition: var other } && other != mood && other.Kind == kind
+            if (feels.Mood.Definition is var other && other != mood && other.Kind == kind
                 && (other.Rank > mood.Rank || (other.Rank == mood.Rank && !holds))
                 && !world.IsIdle(rule) && world.TryGetState(rule, out MoodState state) && state.Stage > 0)
             {

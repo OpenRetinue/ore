@@ -21,6 +21,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 ### Fixed
 
 - A wait for a step of somebody else no longer fails when that step uses an ability with `isImmediate`.
+- A mood of a worn item hears of `friendDied` and `friendMood`, counts among the moods of its `kind`, and is found by `GameMoods.Find`.
 
 ## 0.3.0 - 2026-12-28
 

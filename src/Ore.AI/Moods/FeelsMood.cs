@@ -90,7 +90,10 @@ internal sealed class FeelsMoodRule(GameMoods moods)
     public void React(RuleContext rule, in FellAsleep happened)
     {
         SetState(rule, Now(rule) with { Rate = 0 });
-        TellKindIfHeld(rule);
+        if (State(rule).Stage > 0 && rule.World.TryResolve(State(rule).Feeler, out EntityId feeler))
+        {
+            TellKind(rule, feeler);
+        }
     }
 
     public void React(RuleContext rule, in Ended happened) => TellKindIfHeld(rule);
@@ -99,7 +102,7 @@ internal sealed class FeelsMoodRule(GameMoods moods)
     public void React(RuleContext rule, in Awoke happened)
     {
         MoodState state = State(rule);
-        SetState(rule, state with { SinceTick = rule.Tick, CalmSince = state.CalmSince + (rule.Tick - state.SinceTick) });
+        SetState(rule, state with { SinceTick = rule.Tick, CalmSince = state.CalmSince + (rule.Tick - state.SinceTick), Feeler = new WeakId(rule.Wearer) });
         if ((happened.Reasons & SleepReasons.OwnerDead) != SleepReasons.None || (state.Status != default && !rule.World.TryResolve(state.Status, out _)))
         {
             CalmDown(rule);
@@ -292,23 +295,23 @@ internal sealed class FeelsMoodRule(GameMoods moods)
     {
         SetState(rule, state with { Stage = 0, Status = default, Share = state.ShareAfterStage, CalmSince = rule.Tick });
         EndStatus(rule, state.Status);
-        TellKind(rule);
+        TellKind(rule, rule.Wearer);
     }
 
     private void TellKindIfHeld(RuleContext rule)
     {
         if (State(rule).Stage > 0)
         {
-            TellKind(rule);
+            TellKind(rule, rule.Wearer);
         }
     }
 
-    private void TellKind(RuleContext rule)
+    private void TellKind(RuleContext rule, EntityId who)
     {
         MoodDefinition mood = Parameters(rule).Mood.Definition;
         if (mood.Kind is { } kind)
         {
-            rule.Request(_moods.KindChanged, new MoodOfKindChanged(rule.Wearer, kind, mood.Id)).MayBeRefused();
+            rule.Request(_moods.KindChanged, new MoodOfKindChanged(who, kind, mood.Id)).MayBeRefused();
         }
     }
 
@@ -317,7 +320,7 @@ internal sealed class FeelsMoodRule(GameMoods moods)
     {
         if (before == 0)
         {
-            TellKind(rule);
+            TellKind(rule, rule.Wearer);
         }
         if (plan.IsToldToFriends)
         {
@@ -334,6 +337,7 @@ internal sealed class FeelsMoodRule(GameMoods moods)
             Stage = stage,
             Status = default,
             Source = WeakOf(cause.Source),
+            Feeler = new WeakId(rule.Wearer),
             Share = cause.IsAnew ? state.ShareAfterStage : state.Share,
             HeldFactor = cause.Factor ?? (state.Stage > 0 && !cause.IsAnew ? state.HeldFactor : plan.Definition.Diminishes?.Factor ?? 1),
         };
@@ -393,7 +397,7 @@ internal sealed class FeelsMoodRule(GameMoods moods)
         SetState(rule, state with { Stage = before.Stage, Status = before.Status, Source = before.Source, HeldFactor = before.HeldFactor, Share = before.Share });
         if (before.Stage == 0)
         {
-            TellKind(rule);
+            TellKind(rule, rule.Wearer);
         }
         if (before.Status != default && !rule.World.TryResolve(before.Status, out _))
         {
