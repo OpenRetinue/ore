@@ -34,7 +34,7 @@ Walks to the nearest of some places. A new walk takes the place of the one befor
 
 ## `ore:steer`
 
-Goes in a direction until the rule ends, as with a stick. It slides along walls and goes around nobody. Of a walk and a steer the newer one counts. It goes on after something held the body, but a throw ends it.
+Goes in a direction until the rule ends, as with a stick. It slides along walls and goes around nobody. Of a walk and a steer the newer one counts. It goes on after something held the body, but a throw ends it. On a [platform](thing-platforms.md) that is on the way it stops at the edge of the deck, and its direction does not turn with it.
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|

@@ -80,7 +80,7 @@ internal sealed partial class GroundRunner
     {
         foreach ((EntityId body, EntityId use) in rules.Uses)
         {
-            if (_runner.IsAwake(use) && (!_runner.Platforms.Rides(body) || WalksOnDeck(use, body)))
+            if (_runner.IsAwake(use) && !WaitsForRide(use, body))
             {
                 var mover = (IMover)_runner.Store.Get(use, _schema.Rule).Parameters;
                 if (TryGetPrecedence(use, body, mover.Precedence, out int precedence))
@@ -563,7 +563,7 @@ internal sealed partial class GroundRunner
         {
             try
             {
-                if (Navigator is not null && _avoidance is not null && !_runner.Platforms.Rides(body) && FindPush(body, secondsLeft - (1f / _runner.TicksPerSecond), mostSpeed) is { } move)
+                if (Navigator is not null && _avoidance is not null && !RidesWithoutGround(body) && FindPush(body, secondsLeft - (1f / _runner.TicksPerSecond), mostSpeed) is { } move)
                 {
                     _moves.Add(move);
                 }

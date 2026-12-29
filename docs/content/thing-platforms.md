@@ -28,7 +28,7 @@ It carries whoever and whatever is on it, in a straight line from one position t
 | `easing` | `linear`, `in`, `out` or `inOut` | `linear` | Where it is slow: nowhere, at the start, at the end, or at both. |
 | `carries` | boolean | true | Whether it has a deck. See [below](#a-platform-that-carries-nobody). |
 
-- On the way people can walk about on the deck, but nobody walks off it. The deck needs ground at one of its stops for that, and is plain ground then. What rides along and has [`things:blocks`](things.md#thingsblocks), such as a crate, closes the ground below it.
+- On the way people can walk about on the deck, be steered and push each other aside, but nobody walks off it. The deck needs ground at one of its stops for that, and is plain ground then. Without it everybody stays in their place, unless they are thrown. What rides along and has [`things:blocks`](things.md#thingsblocks), such as a crate, closes the ground below it.
 - No path leads over a ride: nobody walks to the other side by themselves.
 - Its deck joins ground that is up to 10 cm away and up to 0.4 metres higher or lower.
 - Ground below a stop is free only if it is at least 2.1 metres lower. While the platform is elsewhere, ground up to 2 metres above the stop is closed too.

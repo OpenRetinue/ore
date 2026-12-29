@@ -641,7 +641,7 @@ internal sealed partial class GroundRunner
         }
         walk = new CurrentWalk(use, goal, speed)
         {
-            WaitsFor = _runner.Platforms.Rides(body) && !WalksOnDeck(use, body) ? WalkWait.Ride : WalkWait.Nothing,
+            WaitsFor = WaitsForRide(use, body) ? WalkWait.Ride : WalkWait.Nothing,
         };
         return true;
     }

@@ -596,7 +596,7 @@ internal sealed partial class RuleRunner
         int self = OnGround.NeighborOf(move.Body);
         bool hasToLeave = CollectStandingAround(self)
             && OnGround.Navigator is not null
-            && !Platforms.Rides(move.Body)
+            && !OnGround.RidesWithoutGround(move.Body)
             && ConditionOf(move.Body) == LifeCondition.Up
             && !Falls.IsRagdoll(move.Body)
             && OnGround.InTheWay[self].Blocking != BodyBlocking.NotInTheWay;

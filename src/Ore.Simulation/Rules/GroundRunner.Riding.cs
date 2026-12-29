@@ -122,6 +122,12 @@ internal sealed partial class GroundRunner
     public bool MayWalkOnDeck(EntityId rider, EntityId platform, in NavigationPlace goal, float range) =>
         !HasGroundOnDeck(platform) || CanWalkTo(rider, goal, range);
 
+    /// <summary>Whether a platform carries somebody on whose deck nobody can walk, so that they stay in their place there. The ground of the world below is not theirs.</summary>
+    public bool RidesWithoutGround(EntityId body) => _runner.Platforms.TryGetPlatform(body, out EntityId platform) && !HasGroundOnDeck(platform);
+
+    // Whoever is steered needs ground alone, and a walk also a goal on the deck.
+    private bool WaitsForRide(EntityId use, EntityId body) => _runner.Platforms.Rides(body) && (IsWalk(use) ? !WalksOnDeck(use, body) : RidesWithoutGround(body));
+
     // A walk that leads off the deck waits, and so does everybody while no stop with the ground of the deck is loaded.
     private bool WalksOnDeck(EntityId use, EntityId body) =>
         IsWalk(use)
