@@ -87,6 +87,7 @@ public sealed partial class OrderedWalkTests
         rules.AddRule("giver", 1, new GiverRule(_told));
         rules.AddRule("stun", 1, new StunRule(_stunned));
         rules.AddRule("fickle", 1, new FickleRule());
+        rules.AddRule("leader", 1, new LeaderRule());
         rules.AddRule("make-way", 1, new MakeWayRule(_movement.Blocking));
         Assert.IsTrue(setup.TryBuild(out _schema!, out _));
         (_navigator, _world) = CreateWorld([]);
@@ -385,7 +386,8 @@ public sealed partial class OrderedWalkTests
         _swings.Clear();
         Run(1, isLoaded: true);
         Assert.HasCount(4, _swings);
-        Assert.IsTrue(attackers.All(body => Math.Abs(Vector3.Distance(PositionOf(body), PositionOf(target)) - Reach) < 0.25f));
+        // Whoever the target walked up to strikes from nearer than the others.
+        Assert.IsTrue(attackers.All(body => Vector3.Distance(PositionOf(body), PositionOf(target)) is > 0.78f and < Reach + 0.25f));
         Assert.AreEqual(searches, _navigator.Searches);
     }
 

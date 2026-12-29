@@ -21,6 +21,8 @@ namespace Ore.Simulation.Orders;
 /// <para>Whoever takes a place stands where nobody else does, as <see cref="ActorOrders.Places"/> has it, and moves along with the target. They claim it once they are near, see <see cref="OrderOptions.ClaimDistance"/>. If
 /// no place is free, or as many attack as <see cref="OrderOptions.AttackLimit"/> allows, they wait where they are until there is room.
 /// In reach they keep their place, so that others walk around them. It does not turn them, which <see cref="Face"/> does.</para>
+/// <para>Whoever is nearer than <see cref="Distance"/> as it begins, or because the target comes to them, takes their place where they stand and is in reach
+/// at once. They still go to the distance if they stand in the target or in somebody who has a place, or if the target walks away from them.</para>
 /// </remarks>
 /// <param name="Target">Whom to approach, or the default with a <see cref="Point"/>.</param>
 /// <param name="Distance">How far the middle of one body is from that of the other in the end, along the ground and in metres.</param>
@@ -57,6 +59,10 @@ public sealed record Approach(EntityId Target, float Distance, float Speed) : Ru
     /// </summary>
     public bool NeedsSight { get; init; }
 
+    /// <summary>How near they may be to strike from where they stand, from middle to middle, along the ground and in metres. Whoever is nearer goes out to their place first, such as for a blow
+    /// that cannot begin so near. It counts only with <see cref="TakesPlace"/>.</summary>
+    public float LeastDistance { get; init; }
+
     /// <summary>With <see cref="NeedsSight"/>: from where on their body it is asked, such as from the tip of the staff that shoots, or null for their eyes. Whoever gives it asks for
     /// it again when that can have changed, such as with another weapon.</summary>
     public ShotStart? SeenFrom { get; init; }
@@ -85,7 +91,8 @@ public sealed record Approach(EntityId Target, float Distance, float Speed) : Ru
     public float LandsWithin { get; init; }
 
     /// <summary>How long somebody who is within the distance tries to get on to their place when others are in the way, in seconds. Then they
-    /// stay where they stand and are in reach, until the target has left. With 0 they stop as soon as they are within the distance, null if they never do. It counts only with <see cref="TakesPlace"/>.
+    /// stay where they stand and are in reach, until the target has left. With 0 they stop as soon as they are within the distance. With null they
+    /// never do, and whoever is nearer than the distance goes out to it. It counts only with <see cref="TakesPlace"/>.
     /// </summary>
     public float? SettleSeconds { get; init; } = 2;
 

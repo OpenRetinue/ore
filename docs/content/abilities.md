@@ -38,7 +38,7 @@ More: [effects](ability-effects.md), [shots](ability-shots.md), [reactions](abil
 | `paysAt` | `effect`, `start` | `effect` | When it is paid for. With `effect` a use that is broken off before costs nothing. With `start` nothing is given back. |
 | `windUp`, `recovery` | formula, seconds | 0 | [Times](#times) before the effect, and after it. |
 | `lasts` | formula, seconds | 0 | How long the user goes on after the effect, such as with a beam. Goes with `action` in an `until`. |
-| `takesPlace` | flag | false | The user takes a place of their own around the target, as for a blow. |
+| `takesPlace` | flag | false | The user takes a place of their own around the target, as for a blow. Whoever is nearer than `range.most` already strikes from where they stand, if they [stand free](order-rules.md#oreapproach). |
 | `standsStill` | flag | false | With `takesPlace`, the user follows a target that walks on, also during the use. With this flag they stay where they are from the wind-up to the end of the recovery, so they may [come nearer before the wind-up begins](#standing-still-for-a-blow). Without `takesPlace` they stand still anyway, and the flag changes nothing. |
 | `attackWeight` | formula | 1 | What it counts in the [limit of attackers](#how-many-attack-at-once). |
 | `runsIn` | object | none | A run before the wind-up: `speed` in metres per second, and `to`, how many metres from the target it ends. Both are required. |

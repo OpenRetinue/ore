@@ -33,6 +33,89 @@ public sealed partial class OrderedWalkTests
     }
 
     [TestMethod]
+    [DataRow(0.7f * Reach, 0f, DisplayName = "as the order begins")]
+    [DataRow(Reach, 0.5f, DisplayName = "since the target has come to them")]
+    public void WhoeverIsNearerThanTheirPlaceStrikesWithoutAStep(float away, float comes)
+    {
+        EntityId target = CreateAt(0, 0);
+        EntityId body = CreateAt(-away, 0);
+        _world.Attach(body, new AttackOrder(target));
+        Run(comes > 0 ? 1 : 0, isLoaded: true);
+        Vector3 before = PositionOf(body);
+        int swings = _swings.GetValueOrDefault(body);
+        _world.PutBodies([new(target, At(-comes, 0))]);
+        for (int step = 0; step < 2 * TicksPerSecond; step++)
+        {
+            Run(1f / TicksPerSecond, isLoaded: true);
+            Assert.IsFalse(_world.View.TryGetWalk(body, out _), $"Step {step}");
+        }
+
+        Assert.AreEqual(before, PositionOf(body));
+        Assert.IsGreaterThanOrEqualTo(swings + 3, _swings[body]);
+    }
+
+    [TestMethod]
+    public void WhoeverWaitsForRoomStrikesAsSoonAsTheTargetHasComeToThem()
+    {
+        (_navigator, _world) = CreateWorld([(-10, 0.8f, 10, 1.1f), (-10, -1.1f, 10, -0.8f), (1, -1, 1.3f, 1)]);
+        EntityId target = CreateAt(0, 0);
+        _world.Attach(CreateAt(-Reach, 0), new AttackOrder(target));
+        Run(1);
+        EntityId waits = CreateAt(-4, 0);
+        _world.Attach(waits, new AttackOrder(target));
+        Run(5);
+        Vector3 before = PositionOf(waits);
+        _world.PutBodies([new(target, At(before.X - 1.1f, 0))]);
+        Run(0.3f);
+
+        Assert.IsTrue(ActorOrders.TryGetApproach(_world.View, waits, out CurrentApproach approach) && approach.IsInReach);
+        Assert.AreEqual(before, PositionOf(waits));
+    }
+
+    [TestMethod]
+    public void OfTwoWhoStandInOneSpotNearTheTargetOneMakesRoom()
+    {
+        EntityId target = CreateAt(0, 0);
+        EntityId[] both = [CreateAt(-1.1f, 0), CreateAt(-1.1f, 0.05f)];
+        Vector3[] before = [.. both.Select(PositionOf)];
+        _world.Attach(target, new Leader(both[0], both[1]));
+        Run(4, isLoaded: true);
+
+        Assert.HasCount(2, _swings);
+        Assert.ContainsSingle(both.Where((body, index) => PositionOf(body) == before[index]));
+        AssertThatNobodyOverlaps(both);
+    }
+
+    [TestMethod]
+    [DataRow(6f, DisplayName = "from afar")]
+    [DataRow(0.3f, DisplayName = "from inside the target")]
+    public void WhoeverIsNotFreeBesideTheTargetYetGoesToTheirPlace(float away)
+    {
+        EntityId target = CreateAt(0, 0);
+        EntityId body = CreateAt(-away, 0);
+        _world.Attach(body, new AttackOrder(target));
+        Run(4, isLoaded: true);
+
+        Assert.IsTrue(_swings.ContainsKey(body));
+        Assert.AreEqual(Reach, Vector3.Distance(PositionOf(body), PositionOf(target)), 0.1f);
+    }
+
+    [TestMethod]
+    public void WhoeverIsStillOnAnotherWalkBesideTheTargetStopsThereToStrike()
+    {
+        EntityId target = CreateAt(0, 0);
+        EntityId body = CreateAt(-1.1f, -1);
+        _world.Attach(body, new Walk(At(-1.1f, 8), 3));
+        Run(0.3f);
+        Vector3 before = PositionOf(body);
+        _world.Attach(body, new Approach(target, Reach, 3));
+        Run(1);
+
+        Assert.IsTrue(ActorOrders.TryGetApproach(_world.View, body, out CurrentApproach approach) && approach.IsInReach);
+        Assert.IsLessThan(0.3f, Vector3.Distance(before, PositionOf(body)));
+    }
+
+    [TestMethod]
     public void AttackerTakesTheNearestPlaceWhereNobodyStands()
     {
         EntityId target = CreateAt(0, 0);

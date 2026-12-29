@@ -330,6 +330,14 @@ internal sealed class ApproachPlaces(ClaimKind<PlaceAround> places, ClaimKind<Pl
         return new(sum, who.World.GroundAdditions);
     }
 
+    // From middle to middle. Nearer than that they stand in the target, or their blow cannot begin.
+    public static float LeastToStand(in Approacher who)
+    {
+        who.World.TryGetBody(who.Owner, out CylinderShape own);
+        who.World.TryGetBody(who.Approach.Target, out CylinderShape other);
+        return MathF.Max(own.Radius + other.Radius - Touch, who.Approach.LeastDistance);
+    }
+
     // Two who are jammed into each other would both stay so once they keep their places. Of two who still walk, whoever has their place for
     // longer goes first, or neither would.
     public bool StandsFree(in Approacher who, Vector3 position)

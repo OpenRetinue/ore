@@ -103,6 +103,7 @@ How its owner comes up to a target and stands there. It is no order. It stands i
 Gets its owner into reach of a target and keeps them there. It is the part of an attack that walks. Content does not write it, but its behaviour explains what a crowd does:
 
 - Attackers stand around a target side by side, each in a place as wide as their body. Each takes the free place nearest to where they come from.
+- Whoever is nearer to the target than those places, from the beginning or because it comes to them, strikes from where they stand. They still go out to a place if they stand in the target or in another attacker, or if the target walks away from them.
 - Whoever stands there steps aside a little if one more would fit.
 - Whoever cannot get on to their place for 2 seconds but is in reach stays where they are and strikes.
 - Whoever finds no place waits near by until one is open.
@@ -114,6 +115,7 @@ An ability sets its fields:
 | `target`, `point` | required, none | Whom to approach, or a point in their place. |
 | `distance`, `speed` | required | How near, from middle to middle, and how fast. |
 | `takesPlace` | true | Whether they stand in a place of their own. Otherwise they stop as soon as they are in reach. |
+| `leastDistance` | 0 | With `takesPlace`: whoever is nearer than this, from middle to middle, goes out to their place before they strike. |
 | `needsSight`, `needsReach` | false | Whether nothing solid may be between, or nothing that stops shots. |
 | `seenFrom`, `seesHitbox` | none, false | From where a shot leaves, and whether it has to see the [hitbox](entity-bodies.md#hitbox). |
 | `maxHeight` | 2 | How much higher or lower than the target they may stand. |

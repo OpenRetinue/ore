@@ -823,7 +823,7 @@ public sealed partial class AbilityTests
             },
             AgentTypes = [new() { Radius = 0.4f, Height = 1.8f, StandingLayers = 1, PathLayers = 1 }],
         });
-        ActorOrders orders = rules.AddOrders(_orderOptions with { AttackLimit = (_, _) => Call("attack limit", _attackLimit) });
+        ActorOrders orders = rules.AddOrders(_orderOptions with { AttackLimit = (_, _) => Call("attack limit", _attackLimit, share: 0.1) });
         if (_hasClocks)
         {
             setup.AddClocks();

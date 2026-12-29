@@ -164,7 +164,7 @@ public sealed partial class AbilityTests
     public void ClickStrikesOnceAndAHeldButtonUntilItIsLetGoOrAWalkIsOrdered()
     {
         int CountUsed() => _told.Count(told => told == "used blow");
-        Start(enemyAt: 1.5f, Blow);
+        Start(enemyAt: 1.5f, Blow.Replace("\"least\": 10", "\"least\": 5", StringComparison.Ordinal));
         Use("blow", isOnce: true);
         Run(30);
         Assert.AreEqual(1, CountUsed());

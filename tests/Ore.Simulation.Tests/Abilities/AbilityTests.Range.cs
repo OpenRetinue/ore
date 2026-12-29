@@ -118,6 +118,20 @@ public sealed partial class AbilityTests
         Assert.AreEqual(why, UseInPlaceFrom(enemyAt)?.Kind.Value);
     }
 
+    // The bodies touch at 0.8 m.
+    [TestMethod]
+    public void WhoeverIsTooNearForTheNextBlowGoesOutToTheirPlaceFirst()
+    {
+        Start(enemyAt: 1.6f, Blow.Replace("\"most\": 1", "\"least\": 0.5, \"most\": 1", StringComparison.Ordinal));
+        Assert.IsNull(Use("blow"));
+        RunUntil("started blow");
+        Assert.AreEqual(1.6f, MetersToEnemy, 0.001f);
+        PutEnemy(1.1f);
+        Run(20);
+
+        Assert.IsGreaterThan(2, _told.Count(static told => told == "used blow"), string.Join(", ", _told));
+    }
+
     private float MetersToEnemy => Vector3.Distance(View.GetPlace(_user).Position, View.GetPlace(_enemy).Position);
 
     private EntityId CreateWide(float x, float radius) => _world.Create(new NewEntity

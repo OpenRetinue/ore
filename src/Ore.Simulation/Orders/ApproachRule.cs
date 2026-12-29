@@ -89,6 +89,7 @@ internal sealed class ApproachRule(
     private Action<RuleContext, Refusal>? _chooseAfterRefusal;
     private Action<RuleContext, Claimed>? _overlapAfterClaim;
     private Action<RuleContext, Claimed>? _followAfterClaim;
+    private Action<RuleContext, Claimed>? _standAfterClaim;
     private Action<RuleContext, Refusal>? _walkRefused;
     private Action<RuleContext, Claimed>? _giveRoomAfterClaim;
     private Action<RuleContext, Refusal>? _stayAfterRefusal;
@@ -105,6 +106,7 @@ internal sealed class ApproachRule(
     protected internal override Refusal? Check(Approach parameters, EntityId owner, WorldView world) =>
         !(parameters.Distance > 0 && float.IsFinite(parameters.Distance)) || !(parameters.Speed > 0 && float.IsFinite(parameters.Speed))
             || !(parameters.Spare >= 0 && float.IsFinite(parameters.Spare))
+            || !(parameters.LeastDistance >= 0 && float.IsFinite(parameters.LeastDistance))
             || !(parameters.LandsAfterSeconds >= 0 && float.IsFinite(parameters.LandsAfterSeconds)) || !(parameters.LandsWithin >= 0 && float.IsFinite(parameters.LandsWithin))
             || !(parameters.AttackWeight >= 0 && double.IsFinite(parameters.AttackWeight))
             || parameters.SettleSeconds is { } seconds && !(seconds >= 0 && float.IsFinite(seconds))
@@ -190,6 +192,9 @@ internal sealed class ApproachRule(
         {
             case ApproachTimer.Look when State(rule).Step == ApproachStep.Follows:
                 Follow(rule);
+                break;
+            case ApproachTimer.Look when State(rule).Step == ApproachStep.Waits && HasTargetComeNear(rule):
+                Begin(rule);
                 break;
             case ApproachTimer.Sooner when StandsStill(rule, rule.World.FindAction(rule.Owner)):
                 rule.StartTimer(ApproachTimer.Sooner, 0);
@@ -441,6 +446,7 @@ internal sealed class ApproachRule(
             Choose(rule);
             return;
         }
+        SetState(rule, State(rule) with { Middle = MiddleOf(rule) });
         // Those who wait push each other a little apart, and would walk up again each time.
         if (!hasTurn && IsBeyondClaim(rule, State(rule).Stance == ApproachStance.CameNear ? ClaimMargin : 0))
         {
@@ -461,23 +467,85 @@ internal sealed class ApproachRule(
                 Wait(rule);
                 return;
             }
-            using RentedList<PlaceAround> rented = new();
-            _around.FindFree(Of(rule), rented.List);
-            if (rented.List.Count == 0)
+            if (!CanStandNearer(rule) && !HasPlaceToTry(rule))
             {
-                WaitForRoom(rule);
-                return;
-            }
-            if (State(rule).Tried > 0
-                && ApproachPlaces.IsInVain(Of(rule), State(rule), ApproachPlaces.LeaveOutTaken(Of(rule), MiddleOf(rule), rented.List), rented.List.Count))
-            {
-                WaitOrOverlap(rule);
                 return;
             }
         }
         SetState(rule, State(rule) with { ClaimedAt = MiddleOf(rule) });
         rule.Claim(_attackers.On(target, Parameters(rule).AttackWeight))
             .Then(_chooseAfterClaim ??= ChooseAfterClaim())
+            .IfRefused(_waitAfterRefusal ??= WaitAfterRefusal());
+    }
+
+    // Whoever has none waits.
+    private bool HasPlaceToTry(RuleContext rule)
+    {
+        using RentedList<PlaceAround> rented = new();
+        _around.FindFree(Of(rule), rented.List);
+        if (rented.List.Count == 0)
+        {
+            WaitForRoom(rule);
+            return false;
+        }
+        if (State(rule).Tried > 0
+            && ApproachPlaces.IsInVain(Of(rule), State(rule), ApproachPlaces.LeaveOutTaken(Of(rule), MiddleOf(rule), rented.List), rented.List.Count))
+        {
+            WaitOrOverlap(rule);
+            return false;
+        }
+        return true;
+    }
+
+    // Whether they are nearer than the places around the target and in nobody's way, so that they strike from there. With a target that walks away from them they go along.
+    private bool CanStandNearer(RuleContext rule)
+    {
+        Approach approach = Parameters(rule);
+        if (approach.SettleSeconds is null || !TakesPlace(rule))
+        {
+            return false;
+        }
+        Approacher who = Of(rule);
+        Vector3 middle = who.Middle;
+        NavigationPlace place = rule.World.GetPlace(rule.Owner);
+        Vector3 position = place.Position;
+        float distance = GroundRunner.LengthAlongGround(position - middle);
+        return distance < approach.Distance - AtPlace
+            && distance >= ApproachPlaces.LeastToStand(who)
+            && Vector3.Dot(rule.World.GetVelocity(approach.Target), position - middle) >= 0
+            && IsNear(who, State(rule), middle)
+            && (WillLand(who, middle) || IsAsNearAsBodies(who, middle))
+            && BodyHolders.Find(rule.World, rule.Owner, _moves, State(rule).Walk.Target) == BodyHolder.None
+            && _around.StandsFree(who, position)
+            // The target can be behind a thin wall.
+            && rule.World.TryStandNear(rule.Owner, who.Goal, ref place);
+    }
+
+    // For somebody who waits.
+    private bool HasTargetComeNear(RuleContext rule)
+    {
+        Vector3 before = State(rule).Middle;
+        Vector3 middle = MiddleOf(rule);
+        if (!TakesPlace(rule) || Vector3.Distance(middle, before) <= ApproachPlaces.LeastMove)
+        {
+            return false;
+        }
+        SetState(rule, State(rule) with { Middle = middle });
+        return IsNearer(middle, before, rule.World.GetPlace(rule.Owner).Position) && CanStandNearer(rule);
+    }
+
+    private static bool IsNearer(Vector3 middle, Vector3 before, Vector3 position) =>
+        GroundRunner.LengthAlongGround(middle - position) < GroundRunner.LengthAlongGround(before - position);
+
+    private void StandNearer(RuleContext rule)
+    {
+        Vector3 middle = MiddleOf(rule);
+        Vector3 position = rule.World.GetPlace(rule.Owner).Position;
+        PlaceAround place = PlaceWhereTheyStand(rule, middle, position);
+        Enter(rule, ApproachStep.Follows, place);
+        SetState(rule, State(rule) with { Middle = middle, Stance = ApproachStance.Settled });
+        rule.Claim(_places.On(Parameters(rule).Target, place))
+            .Then(_standAfterClaim ??= StandAfterClaim())
             .IfRefused(_waitAfterRefusal ??= WaitAfterRefusal());
     }
 
@@ -586,6 +654,11 @@ internal sealed class ApproachRule(
         {
             Enter(rule, ApproachStep.Follows, place: null);
             Follow(rule, isNew: true);
+            return;
+        }
+        if (CanStandNearer(rule))
+        {
+            StandNearer(rule);
             return;
         }
         NavigationPlace middle = rule.World.GetPlaceOnGround(approach.Target);
@@ -742,16 +815,20 @@ internal sealed class ApproachRule(
     // Somebody else can have the place that they did not get to. Only a place that is free now wakes those who wait.
     private PlaceAround ClaimWhereTheyStand(RuleContext rule, Vector3 middle, Vector3 before, Vector3 position)
     {
-        Approach approach = Parameters(rule);
-        rule.World.TryGetBody(rule.Owner, out CylinderShape body);
-        float room = body.Radius + ApproachPlaces.SpareRoom;
-        PlaceAround place = PlaceAround.Toward(middle, position, approach.Distance, room) with { StandsThere = true };
-        if (GroundRunner.LengthAlongGround(place.GetPosition(middle) - before) >= 2 * room)
+        EntityId target = Parameters(rule).Target;
+        PlaceAround place = PlaceWhereTheyStand(rule, middle, position);
+        if (GroundRunner.LengthAlongGround(place.GetPosition(middle) - before) >= 2 * place.Radius)
         {
-            rule.Release(_places, approach.Target);
+            rule.Release(_places, target);
         }
-        rule.Claim(_places.On(approach.Target, place)).MayBeRefused();
+        rule.Claim(_places.On(target, place)).MayBeRefused();
         return place;
+    }
+
+    private static PlaceAround PlaceWhereTheyStand(RuleContext rule, Vector3 middle, Vector3 position)
+    {
+        rule.World.TryGetBody(rule.Owner, out CylinderShape body);
+        return PlaceAround.Toward(middle, position, Parameters(rule).Distance, body.Radius + ApproachPlaces.SpareRoom) with { StandsThere = true };
     }
 
     // Whoever stands there may leave gaps on both sides that are too narrow, where one more would fit if they stood elsewhere.
@@ -851,6 +928,8 @@ internal sealed class ApproachRule(
             return;
         }
         bool hasMoved = Vector3.Distance(middle, state.Middle) > ApproachPlaces.LeastMove;
+        bool hasComeNear = hasMoved && IsNearer(middle, state.Middle, position);
+        bool isTooNear = hasMoved && GroundRunner.LengthAlongGround(middle - position) < ApproachPlaces.LeastToStand(Of(rule));
         if (hasMoved)
         {
             state = state with { Middle = middle, Ring = null };
@@ -870,7 +949,11 @@ internal sealed class ApproachRule(
         if (state is { Place: not null, Stance: not ApproachStance.Overlaps })
         {
             bool wasSettled = state.Stance == ApproachStance.Settled;
-            state = NoteStay(rule, state, isStuck: isNear && isWalking && wayLeft > ApproachPlaces.NearPlace, isNear, position);
+            state = NoteStay(rule, state, isStuck: isNear && isWalking && wayLeft > ApproachPlaces.NearPlace, staysSettled: isNear && !isTooNear, position);
+            if (hasComeNear && state.Stance == ApproachStance.AtPlace && !comesNearer && CanStandNearer(rule))
+            {
+                state = state with { Stance = ApproachStance.Settled };
+            }
             bool isSettled = state.Stance == ApproachStance.Settled;
             if (isSettled && !wasSettled)
             {
@@ -910,10 +993,12 @@ internal sealed class ApproachRule(
         // Around a target that walks on nobody is ever at their place.
         bool goesOn = approach.LandsAfterSeconds > 0 && rule.World.GetVelocity(approach.Target) != default;
         bool isInReach = isNear && !comesNearer && (state.IsInReach || state.Place is null || wayLeft <= ApproachPlaces.NearPlace || hasMoved || state.Stance == ApproachStance.Settled || goesOn);
-        bool isThere = !comesNearer && (state.Place is null ? isInReach : state.Stance == ApproachStance.Settled || wayLeft <= (isWalking ? AtPlace : ApproachPlaces.NearPlace));
-        bool cutsOff = !comesNearer && !isThere && approach.FollowsStyle && approach.Point is null && rule.World.GetVelocity(approach.Target) != default
+        // Whoever has settled and could come no nearer strikes, and runs on after the target until then.
+        bool goesAfter = comesNearer || state is { Stance: ApproachStance.Settled, Gap: not null };
+        bool isThere = !goesAfter && (state.Place is null ? isInReach : state.Stance == ApproachStance.Settled || wayLeft <= (isWalking ? AtPlace : ApproachPlaces.NearPlace));
+        bool cutsOff = !goesAfter && !isThere && approach.FollowsStyle && approach.Point is null && rule.World.GetVelocity(approach.Target) != default
             && ApproachStyleRule.Find(rule.World, rule.Owner) is { CutsOff: true };
-        Vector3 lead = isThere ? default : comesNearer ? FindLeadToLand(rule, goal, middle, position) : FindLead(rule, goal - position, cutsOff);
+        Vector3 lead = isThere ? default : goesAfter ? FindLeadToLand(rule, goal, middle, position) : FindLead(rule, goal - position, cutsOff);
         bool startsToRun = !isThere && StartRun(rule);
         if (isThere)
         {
@@ -942,7 +1027,7 @@ internal sealed class ApproachRule(
             || walk.Walk != state.Walk.Target
             || walk.Goal is not { } present
             || startsToRun
-            || LeadsElsewhere(present.Position, goal, lead, comesNearer || cutsOff, Math.Max(LeastMetersToNewPath, ShareOfWayToNewPath * wayLeft)))
+            || LeadsElsewhere(present.Position, goal, lead, goesAfter || cutsOff, Math.Max(LeastMetersToNewPath, ShareOfWayToNewPath * wayLeft)))
         {
             rule.World.TryGetBody(rule.Owner, out CylinderShape body);
             CylinderShape other = default;
@@ -1174,9 +1259,9 @@ internal sealed class ApproachRule(
                 && IsClearFrom(world, who, place, approach, box.Middle));
 
     // Others who stand at their places can shut somebody in beside the target, whose own place is then out of their reach and the target is not.
-    private ApproachState NoteStay(RuleContext rule, in ApproachState state, bool isStuck, bool isNear, Vector3 position)
+    private ApproachState NoteStay(RuleContext rule, in ApproachState state, bool isStuck, bool staysSettled, Vector3 position)
     {
-        if (state.Stance == ApproachStance.Settled && isNear)
+        if (state.Stance == ApproachStance.Settled && staysSettled)
         {
             return state;
         }
@@ -1254,9 +1339,19 @@ internal sealed class ApproachRule(
     [IgnoreAllocation]
     private Action<RuleContext, Claimed> FollowAfterClaim() => (rule, _) =>
     {
+        // Another walk, which theirs has taken the body from, can have kept them from it before.
+        if (CanStandNearer(rule))
+        {
+            StandNearer(rule);
+            return;
+        }
         Enter(rule, ApproachStep.Follows, _around.ClaimedPlace(Of(rule)));
         Follow(rule);
     };
+
+    // Each handler is made once for each rule, and kept.
+    [IgnoreAllocation]
+    private Action<RuleContext, Claimed> StandAfterClaim() => (rule, _) => Follow(rule);
 
     // Each handler is made once for each rule, and kept.
     [IgnoreAllocation]

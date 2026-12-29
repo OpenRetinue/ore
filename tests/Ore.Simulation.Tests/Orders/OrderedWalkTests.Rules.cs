@@ -65,6 +65,18 @@ public sealed partial class OrderedWalkTests
                 .Then(static (rule, outcome) => rule.End(outcome.Use));
     }
 
+    /// <summary>Lets two attack its owner in the same call.</summary>
+    private sealed record Leader(EntityId One, EntityId Other) : RuleParameters;
+
+    private sealed class LeaderRule : Rule<Leader>, IReactTo<Attached>
+    {
+        public void React(RuleContext rule, in Attached happened)
+        {
+            rule.Attach(Parameters(rule).One, new AttackOrder(rule.Owner), Lasts.ByItself);
+            rule.Attach(Parameters(rule).Other, new AttackOrder(rule.Owner), Lasts.ByItself);
+        }
+    }
+
     private sealed class StunRule(ConditionKind stunned) : Rule<Stun>
     {
         private readonly ConditionKind _stunned = stunned;

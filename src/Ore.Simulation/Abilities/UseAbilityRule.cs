@@ -571,8 +571,9 @@ internal sealed partial class UseAbilityRule : Rule<UseAbility, AbilityOrderStat
         // Whoever goes along with the target during the blow has no need to look ahead.
         float landsAfter = takesPlace && ability.StandsStill && _abilities.GetSettlesAt(ability) is > 0 and var settlesAt
             ? settlesAt * _abilities.GetTimes(rule.World, rule.Owner, ability, target.Who, swing: null).WindUp : 0;
+        float leastDistance = takesPlace && least is { } from ? _abilities.FromBodyToBody(rule.World, rule.Owner, ability, target, from, isLeast: true) + AbilityReach.WidthOf(rule.World, rule.Owner, target) : 0;
         float landsWithin = landsAfter > 0 ? _abilities.FromBodyToBody(rule.World, rule.Owner, ability, target, most) + AbilityReach.WidthOf(rule.World, rule.Owner, target) + _abilities.GetSpareRange(rule.World, rule.Owner, ability, most) : 0;
-        EntityId id = rule.Attach(rule.Owner, ApproachOf(rule, target, distance, spare, speed, takesPlace, needsSight, seenFrom, most, followsStyle, _abilities.GetAttackWeight(rule.World, rule.Owner, ability), needsSight && _abilities.SeesHitbox(ability), landsAfter, landsWithin), Lasts.WhileAwake);
+        EntityId id = rule.Attach(rule.Owner, ApproachOf(rule, target, distance, leastDistance, spare, speed, takesPlace, needsSight, seenFrom, most, followsStyle, _abilities.GetAttackWeight(rule.World, rule.Owner, ability), needsSight && _abilities.SeesHitbox(ability), landsAfter, landsWithin), Lasts.WhileAwake);
         SetState(rule, State(rule) with { Approach = new WeakId(id), IsInReach = false });
     }
 
@@ -585,17 +586,17 @@ internal sealed partial class UseAbilityRule : Rule<UseAbility, AbilityOrderStat
         return (within + AbilityReach.WidthOf(world, owner, target) - nearer, Orders.Approach.UsualSpare - (lacks - nearer));
     }
 
-    private static Approach ApproachOf(RuleContext rule, AbilityTarget target, float distance, float spare, float speed, bool takesPlace, bool needsSight, ShotStart? seenFrom, float most, bool followsStyle, double attackWeight, bool seesHitbox, float landsAfter, float landsWithin) =>
-        rule.World.PerWorld<SharedParameters<ApproachValues, Approach>>().Get(new(target, distance, spare, speed, takesPlace, needsSight, seenFrom, most, followsStyle, attackWeight, seesHitbox, landsAfter, landsWithin));
+    private static Approach ApproachOf(RuleContext rule, AbilityTarget target, float distance, float leastDistance, float spare, float speed, bool takesPlace, bool needsSight, ShotStart? seenFrom, float most, bool followsStyle, double attackWeight, bool seesHitbox, float landsAfter, float landsWithin) =>
+        rule.World.PerWorld<SharedParameters<ApproachValues, Approach>>().Get(new(target, distance, leastDistance, spare, speed, takesPlace, needsSight, seenFrom, most, followsStyle, attackWeight, seesHitbox, landsAfter, landsWithin));
 
-    private readonly record struct ApproachValues(AbilityTarget Target, float Distance, float Spare, float Speed, bool TakesPlace, bool NeedsSight, ShotStart? SeenFrom, float Most, bool FollowsStyle, double AttackWeight, bool SeesHitbox, float LandsAfter, float LandsWithin) : IMakesParameters<Approach>
+    private readonly record struct ApproachValues(AbilityTarget Target, float Distance, float LeastDistance, float Spare, float Speed, bool TakesPlace, bool NeedsSight, ShotStart? SeenFrom, float Most, bool FollowsStyle, double AttackWeight, bool SeesHitbox, float LandsAfter, float LandsWithin) : IMakesParameters<Approach>
     {
         public Approach Make()
         {
             float height = AbilityReach.HeightFor(Most);
             return Target.Point is { } point
                 ? new(point, Distance, Speed) { Spare = Spare, NeedsSight = NeedsSight, SeenFrom = SeenFrom, MaxHeight = height, FollowsStyle = FollowsStyle }
-                : new(Target.Who, Distance, Speed) { Spare = Spare, TakesPlace = TakesPlace, NeedsSight = NeedsSight, SeenFrom = SeenFrom, SeesHitbox = SeesHitbox, MaxHeight = height, FollowsStyle = FollowsStyle, AttackWeight = AttackWeight, LandsAfterSeconds = LandsAfter, LandsWithin = LandsWithin };
+                : new(Target.Who, Distance, Speed) { LeastDistance = LeastDistance, Spare = Spare, TakesPlace = TakesPlace, NeedsSight = NeedsSight, SeenFrom = SeenFrom, SeesHitbox = SeesHitbox, MaxHeight = height, FollowsStyle = FollowsStyle, AttackWeight = AttackWeight, LandsAfterSeconds = LandsAfter, LandsWithin = LandsWithin };
         }
     }
 

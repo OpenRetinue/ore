@@ -6,6 +6,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Changed
 
+- With `takesPlace`, whoever is nearer to the target than their range strikes from where they stand and no longer walks out to it first.
 - After `SubtreeFreeing.Add`, and after `RegionLoader` has let a region go, the scripts and bodies of a large scene go on for some frames. The scene is hidden at once as before.
 - `RegionLoader.Update` lets go of at most one region.
 - `RegionLoader.Begin` takes the scenes of the world before out of the tree.
@@ -13,6 +14,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Added
 
+- `leastDistance` of `ore:approach` says how near somebody may be to strike from where they stand.
 - `range.from` of an ability measures its range between the `edges` of the bodies, as before, or between their `middles`.
 - `AbilityOptions.GetHalfWidth` gives the width that somebody takes up for a range from the edges.
 - `Abilities.GetRange` with a target tells the range from body to body, whichever way it is measured.
