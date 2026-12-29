@@ -184,6 +184,46 @@ public sealed class MovingGroundTests
         Assert.IsLessThan(1.5f, OffsetOf(thrown).X);
     }
 
+    // They stand at the edge of the landing, nearer to it than the ground of a walker goes.
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void WhoeverIsThrownAsAPlatformLeavesGoesOntoTheGroundAfterwards(int thrownAt)
+    {
+        Begin(Vector3.Zero, hasGround: true);
+        EntityId thrown = CreateOn(-6.05f, 0);
+        _world.Step();
+        for (int step = 1; step <= 30; step++)
+        {
+            if (step == thrownAt)
+            {
+                _world.Attach(thrown, new Fling(0, distance: 1, seconds: 0.3f));
+            }
+            _world.MovePlatform(new(_platform, _start + (new Vector3(0, 0.15f, 0) * step), 0));
+            _world.Step();
+        }
+
+        Assert.IsTrue(_navigator.CanStand(0, _world.View.GetPlace(thrown), 0), $"{_world.View.GetPlace(thrown)}");
+    }
+
+    [TestMethod]
+    public void WhoeverGoesOntoTheGroundOfTheLandingDoesNotStandInAnother()
+    {
+        Begin(Vector3.Zero, hasGround: true);
+        EntityId queues = CreateOn(-6.85f, 0);
+        EntityId loses = CreateOn(-6.05f, 0);
+        _world.Step();
+        for (int step = 1; step <= 30; step++)
+        {
+            _world.MovePlatform(new(_platform, _start + (new Vector3(0, 0.15f, 0) * step), 0));
+            _world.Step();
+        }
+
+        NavigationPlace place = _world.View.GetPlace(loses);
+        Assert.IsTrue(_navigator.CanStand(0, place, 0), $"{place}");
+        Assert.IsGreaterThan(0.79f, Vector3.Distance(place.Position, _world.View.GetPlace(queues).Position));
+    }
+
     // All directions are those of the deck. Gives where everybody is on it in the end.
     private Vector3[] Play(bool moves, bool isLoaded)
     {

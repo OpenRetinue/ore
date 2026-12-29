@@ -103,7 +103,7 @@ internal sealed partial class GroundRunner
             {
                 try
                 {
-                    if (!_runner.Platforms.Rides(entity) && !_runner.TryFindFlight(entity, out _) && HasGround(entity))
+                    if (!_runner.Platforms.Rides(entity) && HasGround(entity))
                     {
                         _toSetDown.Add((entity, within));
                     }
@@ -143,7 +143,7 @@ internal sealed partial class GroundRunner
                 EntityId entity = new(hit.Key);
                 Vector3 at = _runner.Store.Get(entity, _schema.Place).Position;
                 // Whoever closes the ground is no walker, and may stand at the edge.
-                if (!_toClose.ContainsKey(entity) && Vector3.Distance(Vector3.Clamp(at, stop.Min, stop.Max), at) <= MetersOfEdge && !_runner.Platforms.Rides(entity) && !_runner.TryFindFlight(entity, out _))
+                if (!_toClose.ContainsKey(entity) && Vector3.Distance(Vector3.Clamp(at, stop.Min, stop.Max), at) <= MetersOfEdge && !_runner.Platforms.Rides(entity))
                 {
                     _toSetDown.Add((entity, HalfAcross(stop)));
                 }
@@ -219,7 +219,8 @@ internal sealed partial class GroundRunner
             return true;
         }
         NavigationPlace stands = _runner.Store.Get(entity, _schema.Place);
-        if (IsBesideGround(entity, stands))
+        // A flight is not cut short, and may lead back to the ground.
+        if (_runner.TryFindFlight(entity, out _) || IsBesideGround(entity, stands))
         {
             _runner.Store.Set(entity, _schema.BesideGround);
             return true;
@@ -271,17 +272,27 @@ internal sealed partial class GroundRunner
 
     private void StepOntoGround(EntityId body)
     {
+        if (_runner.TryFindFlight(body, out _))
+        {
+            return;
+        }
         NavigationPlace stands = _runner.Store.Get(body, _schema.Place);
-        if (Navigator is null || _runner.Platforms.Rides(body) || _runner.TryFindFlight(body, out _) || !TryFindAgentType(body, out int agentType) || Navigator.CanStand(agentType, stands, 0)
-            || !Navigator.TryFindNearestGround(agentType, stands, MetersBesideStop, out NavigationPlace nearest))
+        NavigationPlace to = stands;
+        if (Navigator is not null && !_runner.Platforms.Rides(body) && TryFindAgentType(body, out int agentType)
+            && !(WalkingBodies.ContainsKey(body) && Navigator.CanStand(agentType, stands, 0))
+            && Navigator.TryFindNearestGround(agentType, stands, MetersBesideStop, out NavigationPlace nearest))
+        {
+            to = TryFindRoom(body, nearest, MetersBesideStop, out NavigationPlace free) ? free : nearest;
+        }
+        Vector3 way = to.Position - stands.Position;
+        if (LengthAlongGround(way) < LeastMissed)
         {
             _runner.Store.Clear(body, _schema.BesideGround);
             LetBeParted(body);
             return;
         }
-        Vector3 way = nearest.Position - stands.Position;
         float share = Math.Min(1, SpeedOntoGround / (_runner.TicksPerSecond * LengthAlongGround(way)));
-        NavigationPlace next = share == 1 ? nearest : new(stands.Position + (way * share));
+        NavigationPlace next = share == 1 ? to : new(stands.Position + (way * share));
         _moves.Add(new(body, next, _runner.Store.Get(body, _schema.Facing), way * share * _runner.TicksPerSecond, Vector3.Zero, IsPushed: true));
         _runner.Falls.Carry(body, new(stands.Position, next.Position, 0));
     }
