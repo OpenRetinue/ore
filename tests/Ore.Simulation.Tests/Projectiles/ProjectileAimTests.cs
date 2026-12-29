@@ -70,16 +70,18 @@ public sealed class ProjectileAimTests
     }
 
     [TestMethod]
-    public void AheadOfSomebodyWhoWalksAroundACornerItMeetsThemThere()
+    [DataRow(0f, 0f)]
+    [DataRow(-5f, 1f, DisplayName = "On a platform that carries them back and up")]
+    public void AheadOfSomebodyWhoWalksAroundACornerItMeetsThemThere(float x, float y)
     {
         NavigationPlace[] way = [new(new(20, 0, 0)), new(new(20, 0, 2)), new(new(30, 0, 2))];
         Vector3 chest = new(0, 1.2f, 0);
         Vector3 from = new(0, 1.5f, 0);
 
-        Assert.IsTrue(ProjectileAim.TryFindAhead(from, way, 5, chest, Speed, Gravity, out Vector3 velocity, out float seconds));
+        Assert.IsTrue(ProjectileAim.TryFindAhead(from, way, 5, new(x, y, 0), chest, Speed, Gravity, out Vector3 velocity, out float seconds));
 
         Assert.IsGreaterThan(2f, seconds * 5);
-        Vector3 walked = new(20 + (seconds * 5) - 2, 0, 2);
+        Vector3 walked = new Vector3(20 + (seconds * 5) - 2, 0, 2) + (new Vector3(x, y, 0) * seconds);
         Assert.AreEqual(0, Vector3.Distance(walked + chest, Fly(from, velocity, Gravity, seconds)), 0.02f);
     }
 
@@ -88,7 +90,7 @@ public sealed class ProjectileAimTests
     {
         NavigationPlace[] way = [new(new(20, 0, 0)), new(new(20, 0, 1))];
 
-        Assert.IsTrue(ProjectileAim.TryFindAhead(default, way, 5, default, Speed, 0, out Vector3 velocity, out float seconds));
+        Assert.IsTrue(ProjectileAim.TryFindAhead(default, way, 5, Vector3.Zero, default, Speed, 0, out Vector3 velocity, out float seconds));
 
         Assert.AreEqual(0, Vector3.Distance(way[1].Position, velocity * seconds), 0.001f);
     }
@@ -98,7 +100,7 @@ public sealed class ProjectileAimTests
     {
         NavigationPlace[] way = [new(new(20, 0, 0)), new(new(100_000, 0, 0))];
 
-        Assert.IsFalse(ProjectileAim.TryFindAhead(default, way, Speed + 1, default, Speed, 0, out _, out _));
+        Assert.IsFalse(ProjectileAim.TryFindAhead(default, way, Speed + 1, Vector3.Zero, default, Speed, 0, out _, out _));
     }
 
     private static Vector3 Fly(Vector3 from, Vector3 velocity, float gravity, float seconds) =>

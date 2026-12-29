@@ -55,6 +55,7 @@ An [attachment point](entity-bodies.md#attachment-points), such as `"attachmentP
 ## Shots that lead
 
 - It follows the path of whoever walks. A target who turns after the shot has left is missed.
+- On a [platform](thing-platforms.md) that is on the way it also counts with how fast that goes now. If the platform brakes, stops or turns far during the flight, the shot can miss.
 - It is aimed at where they are if they stand, jump, are thrown or are too fast.
 - `range` and `needsSight` are asked for where the target is, so a shot that leads round a corner can strike the wall.
 - It counts with the `speed` and `gravity` of the `projectile`, not with an `acceleration`.

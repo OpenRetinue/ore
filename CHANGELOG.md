@@ -25,6 +25,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Changed
 
+- `ProjectileAim.TryFindAhead` takes how fast a platform carries the target, from `WorldView.GetPlatformVelocity`.
 - An entry with `fits` and `levels` finds its item first, and the level of that item decides which rarity it can have.
 - A rarity that such an entry lists gives an item that names it also if the drawn level is below its `leastItemLevel`.
 - A rarity whose `leastItemLevel` is too high for an item gives way to its `else`.
@@ -67,6 +68,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Fixed
 
+- A shot with `leads` meets whoever stands or walks on a platform that is on the way.
 - `Levels.FindObstacles` also gives the boxes of what stands on a platform at each of its other stops, so the ground there is no longer built again as a crate arrives or leaves.
 - On the deck of a platform that is on the way, `ore:steer` moves its owner, those who overlap part, others make way, and whoever is thrown into somebody comes out of them, if the deck has ground.
 - A walk to a place on a deck without ground goes on to that place after the arrival, wherever the platform has gone.

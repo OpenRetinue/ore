@@ -82,7 +82,8 @@ public sealed partial class WorldView
     }
 
     /// <summary>How somebody goes on if they do as now: along the path of their walk, or for whoever has none, such as with a <see cref="Steer"/>, on in the direction in which they go. It
-    /// goes by how far they came in the last step, so whoever is held up or goes slowly uphill is not taken to be faster.</summary>
+    /// goes by how far they came in the last step, so whoever is held up or goes slowly uphill is not taken to be faster. It is their way on the ground where they are. If that is a platform on
+    /// the way, <see cref="GetPlatformVelocity"/> comes on top.</summary>
     /// <param name="body">The body.</param>
     /// <param name="seconds">How far to look ahead for somebody without a path.</param>
     /// <param name="corners">Gets where they are, and after it the corners that they come to, in place of what it has. For whoever stands or is moved by something else it is the one

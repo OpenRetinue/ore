@@ -46,11 +46,12 @@ public static class ProjectileAim
     }
 
     /// <summary>
-    /// Finds the arc that meets somebody who walks on at the same speed. They stop at the end of their way.
+    /// Finds the arc that meets somebody who walks on at the same speed. They stop at the end of their way, and a platform on which they ride carries them on.
     /// </summary>
     /// <param name="from">Where it leaves.</param>
     /// <param name="way">The corners of their way from where they are now, as <see cref="WorldView.GetCourse"/> tells them.</param>
     /// <param name="walkingSpeed">Theirs, in metres per second.</param>
+    /// <param name="platformVelocity">How fast a platform carries them, as <see cref="WorldView.GetPlatformVelocity"/>, or zero.</param>
     /// <param name="aim">From their place to the point to hit, such as the middle of the body.</param>
     /// <param name="speed">In metres per second, above 0.</param>
     /// <param name="gravity">In metres per second squared, or 0 for a straight line.</param>
@@ -61,6 +62,7 @@ public static class ProjectileAim
         Vector3 from,
         ReadOnlySpan<NavigationPlace> way,
         float walkingSpeed,
+        Vector3 platformVelocity,
         Vector3 aim,
         float speed,
         float gravity,
@@ -75,7 +77,7 @@ public static class ProjectileAim
         float guess = 0;
         for (int step = 0; step < MaxSteps; step++)
         {
-            if (!TryFind(from, GetPointAhead(way, walkingSpeed * guess) + aim, speed, gravity, out velocity, out seconds))
+            if (!TryFind(from, GetPointAhead(way, walkingSpeed * guess) + (platformVelocity * guess) + aim, speed, gravity, out velocity, out seconds))
             {
                 return false;
             }

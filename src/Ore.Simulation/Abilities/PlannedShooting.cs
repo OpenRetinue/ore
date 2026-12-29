@@ -342,19 +342,20 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
         }
         using RentedList<NavigationPlace> course = new();
         float speed = aim.Target == default ? 0 : world.GetCourse(aim.Target, after + flight.Seconds, course.List);
-        Vector3 own = _abilities.FindShotStart(world, _ability, this, aim.User, aim.ShootsWith, default, FindAhead(aim.Point, course.List, speed * after));
+        Vector3 drift = GetDrift(world, aim.Target);
+        Vector3 own = _abilities.FindShotStart(world, _ability, this, aim.User, aim.ShootsWith, default, FindAhead(aim.Point, course.List, speed, drift, after));
         float seconds = 0;
         // Each look aims at where the target is when the shot of the one before arrives.
         const int Looks = 4;
         for (int look = 0; look < Looks; look++)
         {
-            Vector3 landing = FindAhead(aim.Point, course.List, speed * (after + (_shoot.Leads ? seconds : 0)));
+            Vector3 landing = FindAhead(aim.Point, course.List, speed, drift, after + (_shoot.Leads ? seconds : 0));
             Vector3 from = FindStart(world, aim.User, own, aim.Target, landing);
             if (!ProjectileAim.TryFind(from, landing, flight.Speed, flight.Gravity, out Vector3 velocity, out seconds))
             {
                 return null;
             }
-            if (look == Looks - 1 || speed == 0)
+            if (look == Looks - 1 || (speed == 0 && drift == Vector3.Zero))
             {
                 float touches = Radius + (world.TryGetBody(aim.Target, out CylinderShape body) ? body.Radius : 0);
                 return Math.Max(0, seconds - (touches / Math.Max(velocity.Length(), flight.Speed)));
@@ -363,9 +364,12 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
         return seconds;
     }
 
-    // Where a point of somebody is once they have gone so far.
-    private static Vector3 FindAhead(Vector3 point, List<NavigationPlace> course, float meters) =>
-        meters > 0 ? point - course[0].Position + ProjectileAim.GetPointAhead(CollectionsMarshal.AsSpan(course), meters) : point;
+    // A platform that has arrived in this step carries nobody on.
+    private static Vector3 GetDrift(WorldView world, EntityId target) => world.TryGetPlatform(target, out _) ? world.GetPlatformVelocity(target) : Vector3.Zero;
+
+    // Where a point of somebody is after some seconds.
+    private static Vector3 FindAhead(Vector3 point, List<NavigationPlace> course, float speed, Vector3 drift, float seconds) =>
+        (speed * seconds > 0 ? point - course[0].Position + ProjectileAim.GetPointAhead(CollectionsMarshal.AsSpan(course), speed * seconds) : point) + (drift * seconds);
 
     private Vector3 AimAt(WorldView world, EntityId user, Vector3 from, EntityId target, Vector3 point, EntityProjectile flight)
     {
@@ -390,10 +394,11 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
         }
         using RentedList<NavigationPlace> course = new();
         float speed = world.GetCourse(target, flight.Seconds, course.List);
+        Vector3 drift = GetDrift(world, target);
         Vector3 landing = point;
-        for (int look = 0; look < Looks && speed > 0 && ProjectileAim.TryFind(FindStart(world, user, own, target, landing), landing, flight.Speed, flight.Gravity, out _, out float seconds); look++)
+        for (int look = 0; look < Looks && (speed > 0 || drift != Vector3.Zero) && ProjectileAim.TryFind(FindStart(world, user, own, target, landing), landing, flight.Speed, flight.Gravity, out _, out float seconds); look++)
         {
-            landing = point + ProjectileAim.GetPointAhead(CollectionsMarshal.AsSpan(course.List), speed * seconds) - course.List[0].Position;
+            landing = point + ProjectileAim.GetPointAhead(CollectionsMarshal.AsSpan(course.List), speed * seconds) - course.List[0].Position + (drift * seconds);
         }
         return landing;
     }
@@ -410,8 +415,9 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
         }
         using RentedList<NavigationPlace> course = new();
         float speed = world.GetCourse(target, flight.Seconds, course.List);
-        return speed > 0
-            && ProjectileAim.TryFindAhead(from, CollectionsMarshal.AsSpan(course.List), speed, point - course.List[0].Position, flight.Speed, flight.Gravity, out velocity, out _);
+        Vector3 drift = GetDrift(world, target);
+        return (speed > 0 || drift != Vector3.Zero)
+            && ProjectileAim.TryFindAhead(from, CollectionsMarshal.AsSpan(course.List), speed, drift, point - course.List[0].Position, flight.Speed, flight.Gravity, out velocity, out _);
     }
 
     // The target first, whatever is before it.
