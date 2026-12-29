@@ -87,6 +87,19 @@ public sealed class ModifierPickerTests
     }
 
     [TestMethod]
+    public void TheSlotThatComesFirstIsFilledUpBeforeTheOther()
+    {
+        ModifierCatalog<string> catalog = new([Prefix("a"), Suffix("b"), Suffix("c"), Prefix("d")]);
+
+        for (int item = 0; item < 50; item++)
+        {
+            _picked.Clear();
+            Assert.AreEqual(3, Pick(catalog, Request(3) with { FillsFirst = ModifierSlot.Suffix }));
+            Assert.IsTrue(_picked[0].Modifier.Value is "b" or "c" && _picked[1].Modifier.Value is "b" or "c", Listed());
+        }
+    }
+
+    [TestMethod]
     public void AFixedModifierCountsForFamiliesAndOneGoneFromTheContentIsPassedOver()
     {
         ModifierCatalog<string> catalog = new([Prefix("strong") with { Family = "life" }, Suffix("of_life") with { Family = "life" }, Suffix("swift")]);

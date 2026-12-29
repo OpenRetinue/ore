@@ -32,6 +32,7 @@ First a rarity is drawn among those that the level allows, then a number from it
 | `counts` | list of `{ "count": n, "weight": w }` | no modifiers | How many modifiers it gives, each number with its weight. |
 | `luckScale` | number | 0 | By how much each point of luck raises the weights of the counts above 0, such as 0.01. |
 | `mostPrefixes`, `mostSuffixes` | whole number | 1 | How many modifiers of each slot it can have. |
+| `fillsFirst` | `prefix`, `suffix` | no order | The slot that its modifiers go into as long as one fits there and it has room. Only then do they go into the other, if that has room. |
 
 - At level 0 the `counts` of a rarity give no modifiers.
 - Luck is what the formula of the game gives, such as `killer.luck`. It is 0 without one, and where nobody is the killer, as in a store.

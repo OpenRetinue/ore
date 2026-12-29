@@ -42,6 +42,9 @@ public sealed record ItemRarity(DefinitionId Id, int Rank) : IDefinition
     /// <summary>How many of its modifiers can be a <see cref="ModifierSlot.Suffix"/>, whatever <see cref="Counts"/> draws.</summary>
     public int MostSuffixes { get; init; } = 1;
 
+    /// <summary>The slot that its modifiers go into as long as one fits there and it has room. Only then do they go into the other. Null for no order.</summary>
+    public ModifierSlot? FillsFirst { get; init; }
+
     /// <summary>The number of modifiers for an item of <paramref name="itemLevel"/>. An item of level 0 has none.</summary>
     public int DrawCount(int itemLevel, double luck, RandomNumbers random) => DrawCount(itemLevel, luck, random, above: -1);
 

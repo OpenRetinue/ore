@@ -5,7 +5,8 @@
 namespace Ore.Simulation.Items.Modifiers;
 
 /// <summary>Picks the modifiers of an item one at a time, by their weights, among those that fit it, its level and rarity, that
-/// have room in their slot, and whose family neither meets nor is kept away by those it has.</summary>
+/// have room in their slot, and whose family neither meets nor is kept away by those it has.
+/// If the request fills a slot first, the other slot counts only when nothing fits the first.</summary>
 internal sealed class ModifierPicker<TGift>(ModifierCatalog<TGift> catalog)
 {
     private readonly ModifierCatalog<TGift> _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
@@ -31,10 +32,18 @@ internal sealed class ModifierPicker<TGift>(ModifierCatalog<TGift> catalog)
     {
         _candidates.Clear();
         double all = 0;
+        bool onlyFirst = false;
         foreach (ItemModifier<TGift> modifier in _catalog.All)
         {
-            if (modifier.Weight > 0 && Fits(modifier, request, picked))
+            bool isFirst = modifier.Slot == request.FillsFirst;
+            if (modifier.Weight > 0 && (isFirst || !onlyFirst) && Fits(modifier, request, picked))
             {
+                if (isFirst && !onlyFirst)
+                {
+                    onlyFirst = true;
+                    _candidates.Clear();
+                    all = 0;
+                }
                 _candidates.Add(modifier);
                 all += modifier.Weight;
             }

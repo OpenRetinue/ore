@@ -30,13 +30,13 @@ public sealed class ModifierContentTests
            "gives": { "strength": { "rule": "attributes:change", "of": "strength", "add": 1 } } }]
         """;
 
-    private static (ItemModifiers Modifiers, IReadOnlyList<ContentProblem> Problems) Load(string modifiers = Modifiers, string loot = "[]")
+    private static (ItemModifiers Modifiers, IReadOnlyList<ContentProblem> Problems) Load(string modifiers = Modifiers, string loot = "[]", string rarities = Rarities)
     {
         GameSetup setup = new(new MemoryContentFiles
         {
             ["attributes/all.json"] = """[{ "id": "max_life", "is": 100 }, { "id": "strength", "is": 10 }]""",
             ["entities/all.json"] = """[{ "id": "ring", "isItem": true, "marks": ["ring"] }, { "id": "plate", "isItem": true, "marks": ["armour"] }]""",
-            ["rarities/all.json"] = Rarities,
+            ["rarities/all.json"] = rarities,
             ["modifiers/all.json"] = modifiers,
             ["loot/all.json"] = loot,
         });
@@ -74,6 +74,27 @@ public sealed class ModifierContentTests
             PickedModifier picked = Assert.ContainsSingle(made.Modifiers);
             Assert.AreEqual(new DefinitionId("magic"), made.Rarity);
             Assert.IsTrue(picked.Values["amount"] is >= 10 and <= 25 && picked.Values["amount"] % 1 == 0);
+        }
+    }
+
+    [TestMethod]
+    public void ARarityGivesTheOtherSlotOnlyWhereNothingFitsTheFirst()
+    {
+        (ItemModifiers modifiers, IReadOnlyList<ContentProblem> problems) = Load(
+            """
+            [{ "id": "a_suffix", "slot": "suffix", "fits": [["ring", "armour"]] },
+             { "id": "prefix", "slot": "prefix", "fits": [["ring"]] },
+             { "id": "suffix", "slot": "suffix", "fits": [["ring", "armour"]] }]
+            """,
+            rarities: """[{ "id": "magic", "rank": 0, "fillsFirst": "prefix", "counts": [{ "count": 1, "weight": 1 }] }]""");
+        Assert.IsEmpty(problems, string.Join('\n', problems));
+        RandomNumbers random = new(1);
+
+        for (int item = 0; item < 50; item++)
+        {
+            Assert.AreEqual("prefix", Assert.ContainsSingle(modifiers.Roll([new("ring")], 1, null, 0, random).Modifiers).Modifier.Value);
+            Assert.EndsWith("suffix", Assert.ContainsSingle(modifiers.Roll([new("armour")], 1, null, 0, random).Modifiers).Modifier.Value);
+            Assert.IsEmpty(modifiers.Roll([], 1, null, 0, random).Modifiers);
         }
     }
 
