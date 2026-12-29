@@ -21,7 +21,7 @@ public sealed class TalkGaze(Conversations conversations, Func<WorldView, Entity
     private const int LeastToSweep = 16;
 
     private readonly Dictionary<EntityId, Talk> _talks = [];
-    private WorldView? _world;
+    private long _generation;
     private int _sweepAt = LeastToSweep;
 
     /// <inheritdoc />
@@ -42,10 +42,10 @@ public sealed class TalkGaze(Conversations conversations, Func<WorldView, Entity
     // The text is gone through once for each pause.
     private Talk? Read(WorldView world, EntityId id)
     {
-        if (_world != world)
+        if (_generation != world.Generation)
         {
             _talks.Clear();
-            _world = world;
+            _generation = world.Generation;
         }
         if (Conversations.FindPause(world, id) is not { } pause)
         {

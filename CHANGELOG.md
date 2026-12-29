@@ -32,6 +32,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `MapGround` and `MapView` load a picture and the shader again without an error in the log, and a `MapGround` that is freed during a load leaves no picture in memory.
 - `DrawnPicker` and `ScenePicker` find a thing that moves, such as on a platform, where it is drawn.
 - A body that falls again in the frame in which it stood up is no longer turned twice in that frame.
+- `TalkGaze` and the cameras of scenes no longer keep the world before a load in memory.
 
 ## 0.3.0 - 2026-12-28
 

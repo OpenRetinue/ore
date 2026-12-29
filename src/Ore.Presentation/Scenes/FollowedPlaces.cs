@@ -24,7 +24,7 @@ internal sealed class FollowedPlaces
     private const float MostSecondsBetween = 0.5f;
 
     private readonly List<FollowedPlace> _places = [];
-    private WorldView? _world;
+    private long _generation;
     private long _call;
 
     /// <summary>Begins a picture. A place that has no part in it is forgotten with the next one.</summary>
@@ -33,10 +33,10 @@ internal sealed class FollowedPlaces
     public void Begin(WorldView world, float fraction)
     {
         double now = world.Tick - 1 + fraction;
-        if (_world != world || now < Now - 1 || now - Now > MostSecondsBetween * world.TicksPerSecond)
+        if (_generation != world.Generation || now < Now - 1 || now - Now > MostSecondsBetween * world.TicksPerSecond)
         {
             _places.ForEach(static place => place.Key = null);
-            (_world, Now) = (world, now);
+            (_generation, Now) = (world.Generation, now);
         }
         // The fraction can fall a little while the world stands still.
         Now = Math.Max(Now, now);
