@@ -151,7 +151,7 @@ public sealed class MechanismTests
         ["Saves"] =
         [
             "Facts.FactResets: LeaveOut",
-            "RandomNumbers: .ctor, State",
+            "RandomNumbers: State",
             "Rules.RuleForms: Default, WorldState",
             "Rules.RuleSchema: FactResets, Operations, SaveChecks, SaveParts, SetLeaderLink",
             "Rules.SavePart: Give, Name, Take",

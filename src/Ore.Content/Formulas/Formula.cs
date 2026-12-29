@@ -128,6 +128,19 @@ public sealed class Formula : IHoldsReferences
         return Run(scope);
     }
 
+    /// <summary>Asks a scope for everything that the formula can read, also in a branch that would not be taken, such as to find what the scope lacks.</summary>
+    public void ReadAll(IFormulaScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        foreach (FormulaStep step in _steps)
+        {
+            if (step.Operation is FormulaOperation.Variable or FormulaOperation.Base or FormulaOperation.Call)
+            {
+                Read(step, scope);
+            }
+        }
+    }
+
     /// <summary>The text it was read from.</summary>
     public override string ToString() => _text;
 

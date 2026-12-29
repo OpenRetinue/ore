@@ -29,6 +29,9 @@ public sealed partial class EntityDefinitions
         return drops.Count > 0 ? drops[0].Item : null;
     }
 
+    /// <summary>The loot table with an id, or null if there is none.</summary>
+    internal Func<DefinitionId, LootTable<EntityDefinition>?> FindTable { get; set; } = static _ => null;
+
     /// <summary>What loot tables have found that they find only once.</summary>
     internal FoundOnce Found { get; set; } = null!;
 
@@ -226,7 +229,7 @@ public sealed partial class EntityDefinitions
         : [];
 
     // A table and all that it draws from, each once. One that leads in a circle is reported where somebody has it.
-    private static List<LootTable<EntityDefinition>> TablesIn(LootTable<EntityDefinition> first)
+    internal static List<LootTable<EntityDefinition>> TablesIn(LootTable<EntityDefinition> first)
     {
         List<LootTable<EntityDefinition>> found = [first];
         for (int index = 0; index < found.Count; index++)

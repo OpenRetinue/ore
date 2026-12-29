@@ -58,6 +58,7 @@ Names without a role are those of whoever holds the table, such as `level` for t
 - A `when` is asked at each draw. What a chest holds stays when the condition changes.
 - A table sets no fact. For something that drops only once, let a trigger set the fact that its `when` reads.
 - Tables cannot lead back to themselves.
+- To see how often a table gives what, let the game [draw from it many times](../programming/setup.md#the-odds-of-a-loot-table).
 
 ## Items by what they are
 

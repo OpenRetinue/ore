@@ -169,3 +169,26 @@ Abilities = _setup.AddAbilities(new AbilityOptions
 | `Amounts` | Amounts that the game declares in code. Those of the folder `amounts` are known already. |
 | `Conditions` | The claims that `stoppedBy` can name, such as a silence. |
 | `GetWeapon` | The weapon in hand, for a blow without `harm` of its own. |
+
+## The odds of a loot table
+
+`LootOdds.Draw` draws from a [loot table](../content/loot.md) as the game does when somebody drops it, as often as you say, and counts what came. It needs no world, so call it after `TryBuild` in a test, or in a command of your own that prints the result:
+
+```csharp
+LootOdds odds = LootOdds.Draw(entities, new("bandit"), new LootOddsOptions
+{
+    Rolls = 100_000,
+    Values = new Dictionary<string, float> { ["level"] = 5 },
+});
+Console.WriteLine(odds.ToText());
+
+LootShare swords = odds.OfItem(new("sword")).Rolls;
+Assert.AreEqual(0.15, swords.Share, 4 * swords.StandardError);
+```
+
+- **`Values`** has what the formulas and conditions of the table read, and the luck of `ModifierOptions`, each name as they write it: `level`, `killer.luck`, `base(level)`, `killer.holds(rusty_key)`. What is missing is named in an error. For a chest or a fall, `killer.luck` is 0.
+- **`Seed`** gives the same result each time.
+- **`KeepsFound`** lets [items that are found once](../content/item-modifiers.md#items-that-are-found-once) come only once in all rolls, as in a whole game. Otherwise each roll can give them. With it the rolls depend on each other, so the standard errors of these items do not count.
+- **`StandardError`** is how far a share typically is from the true one by chance. For what never came in `n` rolls the true share can still be up to about `3 / n`.
+- **The mean, least and most** of an item count only the rolls that gave it.
+- **`Never`** lists what the table names, or finds by its marks, and never gave. With `levels` in an entry that includes items of other levels.

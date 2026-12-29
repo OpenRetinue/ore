@@ -15,6 +15,9 @@ internal sealed class FittingItems(IReadOnlyList<EntityDefinition> items, ItemMo
     private readonly EntityDefinition[] _items = [.. items];
     private readonly ItemModifiers? _modifiers = modifiers;
 
+    /// <summary>All that have the marks.</summary>
+    public IReadOnlyList<EntityDefinition> Items => _items;
+
     /// <summary>What an entry can give that asks for no level.</summary>
     public IEnumerable<EntityDefinition> WithoutLevel => _items.Where(static item => item.OnlyRarity is null);
 

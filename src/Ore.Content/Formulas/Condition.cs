@@ -45,6 +45,9 @@ public sealed class Condition : IHoldsReferences
     /// <summary>Whether it holds for a scope. It does not if one of its functions has no answer.</summary>
     public bool Holds(IFormulaScope scope) => _formula.Evaluate(scope) is not (0 or float.NaN);
 
+    /// <inheritdoc cref="Formula.ReadAll"/>
+    public void ReadAll(IFormulaScope scope) => _formula.ReadAll(scope);
+
     /// <summary>The text it was read from.</summary>
     public override string ToString() => _formula.ToString();
 }

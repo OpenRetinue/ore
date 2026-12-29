@@ -55,6 +55,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Added
 
+- `LootOdds.Draw` draws from a loot table many times and gives the shares of what came, for a test or as a text in columns.
 - `"else": { "drawn": true }` of a rarity draws the one that takes its place.
 - `leastDistance` of `ore:approach` says how near somebody may be to strike from where they stand.
 - `range.from` of an ability measures its range between the `edges` of the bodies, as before, or between their `middles`.

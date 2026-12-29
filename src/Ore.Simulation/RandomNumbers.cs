@@ -19,7 +19,8 @@ public sealed class RandomNumbers
     private ulong _c;
     private ulong _d;
 
-    internal RandomNumbers(ulong seed) =>
+    /// <summary>Random numbers beside those of a world, such as for a tool. The same seed gives the same ones.</summary>
+    public RandomNumbers(ulong seed) =>
         (_a, _b, _c, _d) = (Mix(ref seed), Mix(ref seed), Mix(ref seed), Mix(ref seed));
 
     internal RandomNumbers(RandomState state) => (_a, _b, _c, _d) = state;

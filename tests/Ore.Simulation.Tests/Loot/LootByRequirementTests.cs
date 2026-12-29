@@ -180,6 +180,45 @@ public sealed class LootByRequirementTests
     }
 
     [TestMethod]
+    [DataRow(false, 100, 0)]
+    [DataRow(true, 2, 98)]
+    public void TheOddsForgetWhatIsFoundOnceAfterEachRollOrKeepItThroughAll(bool keepsFound, int unique, int small)
+    {
+        Assert.AreEqual("", Load(
+            """{ "fits": [["gem"]], "levels": { "least": 5 }, "rarity": { "unique": 1 } }""",
+            """[{ "id": "small", "rank": 0 }, { "id": "unique", "rank": 1, "foundOnce": true }]""",
+            items: """{ "id": "ruby", "isItem": true, "marks": ["gem"], "loot": {} }, { "id": "opal", "isItem": true, "marks": ["gem"], "loot": {} },"""));
+
+        LootOdds odds = LootOdds.Draw(_entities, new("found"), new LootOddsOptions { Rolls = 100, KeepsFound = keepsFound, Values = new Dictionary<string, float> { ["killer.luck"] = 0 } });
+
+        Assert.AreEqual((unique, small), (odds.Rarities.GetValueOrDefault(new("unique")).Count, odds.Rarities.GetValueOrDefault(new("small")).Count));
+        Assert.AreEqual((100, new LootLevels(5, 5, 5)), (odds.ModifierCounts[0].Count, odds.Levels));
+    }
+
+    [TestMethod]
+    public void ItemsOfOneRollThatAreAlikeDoNotMakeTheOddsMoreExact()
+    {
+        Assert.AreEqual("", Load("""{ "fits": [["melee"]], "levels": { "least": 14 }, "amount": { "least": 2 } }"""));
+
+        LootShare rare = LootOdds.Draw(_entities, new("found"), new LootOddsOptions { Rolls = 10_000, Values = new Dictionary<string, float> { ["killer.luck"] = 0 } }).Rarities[new("rare")];
+
+        Assert.AreEqual(20_000, rare.Of);
+        Assert.AreEqual(0.5, rare.Share, 0.02);
+        Assert.AreEqual(0.005, rare.StandardError, 0.0001);
+    }
+
+    [TestMethod]
+    public void TheOddsNameAllThatIsReadAndHasNoValue()
+    {
+        Assert.AreEqual("", Load("""{ "item": "sword", "level": "3 + luck", "weight": "holds(bow) ? 2 : 1", "when": "luck > 0 or base(luck) > 1" }"""));
+
+        ArgumentException missing = Assert.ThrowsExactly<ArgumentException>(
+            () => LootOdds.Draw(_entities, new("found"), new LootOddsOptions { Values = new Dictionary<string, float> { ["luck"] = 1 } }));
+
+        Assert.Contains("'base(luck)', 'holds(bow)', 'killer.luck'.", missing.Message);
+    }
+
+    [TestMethod]
     [DataRow("staff")]
     [DataRow("wand")]
     public void AnItemOfItsOwnComesInAListedRarityAlsoBesideAPlainOneOfALowerLevelAndWithoutOne(string mark)

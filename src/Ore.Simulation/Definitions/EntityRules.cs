@@ -56,6 +56,7 @@ public static class EntityRules
         definitions.GetEquipment = () => setup.Equipment;
         definitions.GetAll = () => catalog.All;
         definitions.GetParents = catalog.ParentsOf;
+        definitions.FindTable = FindTable;
         ListKind<DefinitionId> found = rules.States.AddList("items:found-once", 1, RuleForms.Default.DefinitionId, isLasting: true);
         NoteFoundOperation noteFound = new(found);
         rules.AddOperation("items:note-found", noteFound);
