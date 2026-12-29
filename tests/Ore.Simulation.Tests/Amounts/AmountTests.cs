@@ -176,6 +176,23 @@ public sealed class AmountTests
         Assert.AreEqual((20, 1), (Get(hero, "mana"), filled));
     }
 
+    [TestMethod]
+    public void WhoeverHasAnAmountFilledOrPaysTheLastOfItIsNamed()
+    {
+        Assert.IsEmpty(Load());
+        (EntityId hero, EntityId other) = (Create("hero"), Create("hero"));
+        List<(string, EntityId)> told = [];
+        _world.Events.Listen<AmountFilled>(one => told.Add(($"{one.Event.Amount} full", one.Event.Source)));
+        _world.Events.Listen<AmountEmptied>(one => told.Add(($"{one.Event.Amount} empty", one.Event.Source)));
+
+        _world.Attach(new Attach(hero, new Fill("fury")) { Source = other });
+        Assert.IsTrue(_world.TryRequest(_amounts.Pay, new PayAmounts(hero, _amounts[new("mana")], 20), out _, out _));
+        _world.Step();
+        _world.Events.Deliver();
+
+        Assert.AreSequenceEqual([("amounts:fury full", other), ("amounts:mana empty", hero)], told);
+    }
+
     // Mana is twice the intellect of 10.
     [TestMethod]
     public void AMaximumThatFallsEmptiesOnlyAtZeroAndFillsNothing()

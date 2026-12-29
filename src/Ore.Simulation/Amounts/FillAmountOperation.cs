@@ -8,7 +8,7 @@ using Ore.Simulation.State;
 
 namespace Ore.Simulation.Amounts;
 
-internal readonly record struct FillAmount(EntityId Who, Amount Amount);
+internal readonly record struct FillAmount(EntityId Who, Amount Amount, EntityId Source);
 
 /// <summary>Makes an amount other than life full. No rule is asked, as none is when life is set.</summary>
 internal sealed class FillAmountOperation : Operation<FillAmount, double>
@@ -16,6 +16,7 @@ internal sealed class FillAmountOperation : Operation<FillAmount, double>
     protected internal override void Describe(in FillAmount request, OperationScope scope)
     {
         scope.AddTarget(request.Who);
+        scope.SetSource(request.Source);
         scope.AllowChange(request.Who, request.Amount);
     }
 

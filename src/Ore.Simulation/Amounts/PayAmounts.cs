@@ -36,6 +36,7 @@ internal sealed class PayAmountsOperation : Operation<PayAmounts, PayAmounts>
     protected internal override void Describe(in PayAmounts request, OperationScope scope)
     {
         scope.AddTarget(request.Who);
+        scope.SetSource(request.Who);
         for (int index = 0; index < request.Costs.Count; index++)
         {
             scope.AllowChange(request.Who, request.Costs[index].Amount);

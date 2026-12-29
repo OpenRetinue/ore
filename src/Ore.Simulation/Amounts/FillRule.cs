@@ -42,7 +42,7 @@ internal sealed class FillRule(GameAmounts amounts, Func<Life?> life) : Rule<Fil
         }
         else
         {
-            rule.Request(Operation, new FillAmount(rule.Owner, amount)).MayBeRefused();
+            rule.Request(Operation, new FillAmount(rule.Owner, amount, rule.Source)).MayBeRefused();
         }
         rule.End();
     }
