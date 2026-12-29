@@ -1108,7 +1108,7 @@ internal sealed partial class RuleRunner
                 LandWake(request);
                 break;
             case RuleRequestKind.TellThatItGoesOn when IsAwake(request.Entity) && !_waking.ContainsKey(request.Entity):
-                TellRule(request.Entity, new Awoke(SleepReasons.OwnerAway));
+                TellAwake(request.Entity, SleepReasons.OwnerAway);
                 break;
             case RuleRequestKind.OverdueTimer:
                 LandOverdueTimer(request);

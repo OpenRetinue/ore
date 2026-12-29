@@ -291,6 +291,7 @@ internal sealed partial class RuleRunner
         }
         AddState(states, _schema.Lasting, use);
         AddState(states, _schema.Lifetime, use);
+        AddState(states, _schema.NeverAwake, use);
         if (Store.TryGet(use, _schema.Duration, out RuleDuration duration))
         {
             duration = duration.StoppedAt is null ? duration with { StoppedAt = Tick, CountsOn = DurationCountsWhileAsleep(use) } : duration;
@@ -487,8 +488,11 @@ internal sealed partial class RuleRunner
                 Store.Replace(use, _schema.Timers, key, timer.Shift(takenAt));
             }
         }
-        // It has been awake before, so when it wakes it is not told that it was attached.
-        Store.Clear(use, _schema.NeverAwake);
+        // One that was awake before is not told again that it was attached.
+        if (!rule.States.ContainsKey(_schema.NeverAwake.Name))
+        {
+            Store.Clear(use, _schema.NeverAwake);
+        }
         SleepReasons reasons = SleepReasonsOf(use);
         if (reasons != SleepReasons.None)
         {

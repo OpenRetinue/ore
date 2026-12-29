@@ -408,6 +408,23 @@ public sealed partial class EntityRecordTests
     }
 
     [TestMethod]
+    public void ARuleOfAnItemThatWasNeverWornBeginsOnceItIs()
+    {
+        EntityId wearer = _world.Create(new NewEntity());
+        EntityId carried = _world.Create(new NewEntity { Item = new NewItem(wearer), Rules = [new Pulse("glow", 3, Lasts: true)] });
+        Step(1);
+
+        EntityRecord record = Take(carried, new NewEntity());
+        EntityId again = _world.Create(new NewEntity { Item = new NewItem(wearer), Record = record });
+        Step(1);
+        _world.MoveItems(new MoveItems([new ItemMove(again, wearer, wearer) { Slots = SlotSet.Of(0) }]));
+        long start = _world.Tick;
+        Step(11);
+
+        Assert.AreSequenceEqual(["glow begins", $"{start + 11} glow 1"], _told);
+    }
+
+    [TestMethod]
     [DataRow(false, 0, 25)]
     [DataRow(true, 0, 25)]
     [DataRow(true, 2, 5)]

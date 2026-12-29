@@ -896,19 +896,25 @@ internal sealed partial class RuleRunner
                 continue;
             }
             TellMissedEnds(use);
-            if (Store.Clear(use, _schema.NeverAwake))
-            {
-                Events.Note(OwnerOf(use), use, new Awoke(reasons));
-                Call(use, new EventCall<Attached>(default));
-            }
-            else if (reasons != SleepReasons.None)
-            {
-                TellRule(use, new Awoke(reasons));
-            }
+            TellAwake(use, reasons);
             TellLosses(use);
         }
         ReturnList(request.Woken!);
         TellCuts();
+    }
+
+    // One that is awake for the first time hears that it was attached.
+    private void TellAwake(EntityId use, SleepReasons before)
+    {
+        if (Store.Clear(use, _schema.NeverAwake))
+        {
+            Events.Note(OwnerOf(use), use, new Awoke(before));
+            Call(use, new EventCall<Attached>(default));
+        }
+        else if (before != SleepReasons.None)
+        {
+            TellRule(use, new Awoke(before));
+        }
     }
 
     private void LandOverdueTimer(in RuleRequest request)

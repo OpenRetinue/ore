@@ -82,6 +82,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Fixed
 
+- A lasting rule of an item that was never worn hears `Attached` once the item is worn in a world that took it over with a record.
 - A shot with `leads` meets whoever stands or walks on a platform that is on the way.
 - Attackers on a platform that turns keep their places on the deck and no longer walk around their target.
 - `Levels.FindObstacles` also gives the boxes of what stands on a platform at each of its other stops, so the ground there is no longer built again as a crate arrives or leaves.
