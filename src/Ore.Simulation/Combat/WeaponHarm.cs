@@ -38,10 +38,12 @@ internal sealed class WeaponHarmRule(FactNames names) : Rule<WeaponHarm>, IAddHa
 
     protected internal override string? FindFault(WeaponHarm parameters) =>
         !(parameters.Chance is >= 0 and <= 1) ? "its 'chance' is from 0 to 1"
-            : ReadsOthers(parameters.Least) || (parameters.Most is { } most && ReadsOthers(most)) ? "its formulas read only whoever strikes, without a role"
-            : null;
+            : FindFaultOfReader(_names, parameters.Least) ?? (parameters.Most is { } most ? FindFaultOfReader(_names, most) : null);
 
-    private bool ReadsOthers(Formula formula) => _names.RolesIn(formula).Any(static role => role != FactNames.Owner);
+    // Asked when content loads and when an item gets the rule.
+    [IgnoreAllocation]
+    internal static string? FindFaultOfReader(FactNames names, Formula formula) =>
+        names.RolesIn(formula).Any(static role => role != FactNames.Owner) ? $"'{formula}' reads somebody else than whoever strikes, who is read without a role" : null;
 
     public void AddHarm(RuleAnswer rule, in HarmContext context, Role role, HarmAdditions additions)
     {

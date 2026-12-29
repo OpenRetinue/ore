@@ -69,8 +69,10 @@ public sealed class WeaponNumbersTests
             ["attributes/all.json"] = """[{ "id": "max_life", "is": 100 }, { "id": "strength", "is": 4 }, { "id": "haste", "is": 0 }, { "id": "heat", "is": 0 }]""",
             ["harm/kinds.json"] = """[{ "id": "steel" }, { "id": "fire", "dealt": "heat" }]""",
             ["equipment/all.json"] = """[{ "id": "human", "slots": { "main": "hand", "off": "hand", "ring": "finger" } }, { "id": "socketed", "slots": { "socket": "gem" } }]""",
+            ["rarities/all.json"] = """[{ "id": "plain", "rank": 1 }]""",
             ["modifiers/all.json"] = """
-                [{ "id": "fiery", "slot": "prefix", "rolls": { "amount": 3 }, "gives": { "burns": { "rule": "ore:weapon-harm", "kind": "fire", "least": "roll(amount)", "most": "roll(amount) + strength" } } }]
+                [{ "id": "fiery", "slot": "prefix", "rolls": { "amount": 3 }, "gives": { "burns": { "rule": "ore:weapon-harm", "kind": "fire", "least": "roll(amount)", "most": "roll(amount) + strength" } } },
+                 { "id": "bleeding", "slot": "suffix", "rolls": { "amount": 3 }, "gives": { "bleeds": { "rule": "ore:weapon-number", "of": "bleed", "add": "roll(amount)" } } }]
                 """,
             ["items/hands.json"] = """{ "hands": "hand", "grips": ["blade"], "strikes": ["blade"], "fallback": "none" }""",
             ["entities/all.json"] = $$"""
@@ -125,6 +127,7 @@ public sealed class WeaponNumbersTests
             Orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } }),
             Entities = _entities,
             Actions = new StackId("actions") { IsLine = true },
+            Amounts = new Dictionary<string, Amount> { ["life"] = _life },
             GetSpeed = static (_, _) => 3,
             TargetKinds = new Dictionary<string, Func<WorldView, EntityId, EntityId, bool>> { ["enemy"] = static (_, one, other) => one != other },
         });
@@ -375,15 +378,7 @@ public sealed class WeaponNumbersTests
             Interfere(_world.Tick - used);
             _world.Land();
             _world.Events.Deliver();
-            using MemoryStream json = new();
-            using (Utf8JsonWriter writer = new(json))
-            {
-                StateSnapshot snapshot = _world.CreateSnapshot();
-                _world.CopyTo(snapshot);
-                snapshot.Write(writer);
-            }
-            _world = World.Load(_schema, json.ToArray(), navigator: new DotRecastNavigator(Ground));
-            _world.ThrowsOnRuleError = true;
+            Reload();
             Listen();
         }
         Assert.AreEqual(expected, string.Join("; ", told));
@@ -485,11 +480,19 @@ public sealed class WeaponNumbersTests
 
     // The brand has a modifier and a gem, and lies in the bag of the one who only thinks of wearing it.
     private const string Brand = """
-        , { "id": "duelist", "body": { "radius": 0.4, "height": 1.8 }, "equipment": "human", "attributes": { "heat": 0.5 }, "holds": [{ "item": "brand", "worn": true }, { "item": "knife", "worn": true }] },
+        , { "id": "duelist", "body": { "radius": 0.4, "height": 1.8 }, "equipment": "human", "attributes": { "heat": 0.5 }, "holds": [{ "item": "brand", "worn": true }, { "item": "knife", "worn": true }],
+            "rules": { "answers": { "rule": "abilities:known", "abilities": ["mend"] } } },
           { "id": "owner", "body": { "radius": 0.4, "height": 1.8 }, "equipment": "human", "attributes": { "heat": 0.5 }, "holds": [{ "item": "brand" }] },
           { "id": "brand", "isItem": true, "marks": ["blade"], "takes": { "hand": 1 }, "equipment": "socketed", "holds": [{ "item": "ember", "worn": true }],
-            "made": { "modifiers": { "fiery": {} } }, "weapon": { "harm": [{ "kind": "steel", "least": 10 }, { "kind": "fire", "least": 1 }] } },
-          { "id": "ember", "isItem": true, "takes": { "gem": 1 }, "rules": { "burns": { "rule": "ore:weapon-harm", "kind": "fire", "least": 2 } } }
+            "made": { "rarity": "plain", "modifiers": { "fiery": {}, "bleeding": {} } }, "weapon": { "harm": [{ "kind": "steel", "least": 10 }, { "kind": "fire", "least": 1 }], "numbers": { "bleed": 1 } } },
+          { "id": "ember", "isItem": true, "takes": { "gem": 1 }, "rules": { "burns": { "rule": "ore:weapon-harm", "kind": "fire", "least": 2 },
+             "stings": { "rule": "ore:weapon-number", "of": "sting", "add": 2 }, "reaches": { "rule": "ore:weapon-number", "of": "range", "add": "strength / 4" } } }
+        """;
+
+    // No weapon lists the number sting, which the gem gives to the brand.
+    private const string Mend = """
+        , { "id": "mend", "on": "strikes", "targets": "enemy", "range": { "most": 20 }, "do": [{ "gives": { "life": "harm.weapon(bleed) + harm.weapon(sting)" }, "to": "target" }] },
+          { "id": "spark", "targets": "enemy", "range": { "most": 2 }, "do": [{ "strike": { "harm": [{ "least": 7 }] } }] }
         """;
 
     // Fire from 1 + 3 + 2 to 1 + 3 + 4 + 2, and half as much again by what the wearer deals of it.
@@ -498,7 +501,7 @@ public sealed class WeaponNumbersTests
     [TestMethod]
     public void WhatAnItemAddsToItsHarmIsInItsOwnBlowsAlone()
     {
-        Assert.AreEqual("", string.Join('\n', Load(more: Brand, abilities: """, { "id": "spark", "targets": "enemy", "range": { "most": 2 }, "do": [{ "strike": { "harm": [{ "least": 7 }] } }] }""")));
+        Assert.AreEqual("", string.Join('\n', Load(more: Brand, abilities: Mend)));
         (EntityId duelist, EntityId wolf, EntityId owner) = (Create("duelist", 0), Create("wolf", 1.5f), Create("owner", 9));
         List<EntityId> held = [];
         _world.View.FindHeld(owner, held);
@@ -511,6 +514,8 @@ public sealed class WeaponNumbersTests
         Assert.AreEqual(BrandDeals, _world.View.AsIf(new AsIf { Moves = moves }, world => Show(FindBlows(world, owner, "blow"))));
         List<WeaponBlow> weapons = [];
         _world.View.AsIf(new AsIf { Moves = moves }, world => { _abilities.FindWeapons(world, owner, weapons); return 0; });
+        AbilityDefinition thrust = _abilities.Find(new("thrust"))!;
+        Assert.AreEqual(1.2f, _world.View.AsIf(new AsIf { Moves = moves }, world => _abilities.GetRange(world, owner, thrust)));
         Assert.AreEqual(BrandDeals, Show([.. weapons.Select(static one => new AbilityBlow(one.Weapon, one.Numbers))]));
 
         List<(EntityId Means, double Fire)> struck = [];
@@ -531,20 +536,57 @@ public sealed class WeaponNumbersTests
         }));
     }
 
+    // The brand has 1 + 3 of the one number and 2 of the other. The knife has neither, and the last blow of a use is answered first.
+    [TestMethod]
+    [DataRow("blow", "0 6")]
+    [DataRow("spark", "0")]
+    [DataRow("throw", "6", "the brand is gone")]
+    [DataRow("throw", "6", "the user is gone")]
+    public void AReactionReadsTheNumbersOfTheWeaponThatStruck(string ability, string expected, string meanwhile = "")
+    {
+        Assert.AreEqual("", string.Join('\n', Load(more: Brand, abilities: Mend)));
+        (EntityId duelist, EntityId wolf) = (Create("duelist", 0), Create("wolf", meanwhile.Length > 0 ? 8 : 1.5f));
+        List<EntityId> held = [];
+        _world.View.FindHeld(duelist, held);
+        List<double> given = [];
+        Listen();
+
+        Strike(duelist, wolf, ability, steps: 3);
+        if (meanwhile.Length > 0)
+        {
+            Assert.IsEmpty(given);
+            _world.Remove(meanwhile == "the user is gone" ? duelist : held[0]);
+            _world.Step();
+            Reload();
+            Listen();
+        }
+        for (int step = 0; step < 10; step++)
+        {
+            _world.Step();
+            _world.Events.Deliver();
+        }
+
+        Assert.AreEqual(expected, string.Join(' ', given));
+
+        void Listen() => _world.Events.Listen<Healed>(told => given.Add(told.Event.Outcome.Amount));
+    }
+
     [TestMethod]
     public void WhatHasNoRoomInABlowIsLeftOutAndStopsNothing()
     {
         string parts = string.Join(", ", Enumerable.Repeat("""{ "kind": "steel", "least": 1, "chance": 0.5 }""", 8));
-        Assert.AreEqual("", string.Join('\n', Load(more: Brand.Replace("""{ "kind": "steel", "least": 10 }, { "kind": "fire", "least": 1 }""", parts, StringComparison.Ordinal))));
+        Assert.AreEqual("", string.Join('\n', Load(more: Brand.Replace("""{ "kind": "steel", "least": 10 }, { "kind": "fire", "least": 1 }""", parts, StringComparison.Ordinal), abilities: Mend)));
 
         Assert.AreEqual(8, FindBlows(_world.View, Create("duelist", 0), "blow")[0].Numbers!.Value.Parts.Count);
     }
 
     [TestMethod]
-    [DataRow("target.strength", "read only whoever strikes")]
-    [DataRow("1", "Only an item gives")]
-    public void AWrongAdditionToTheHarmOfAWeaponIsAProblem(string least, string problem) =>
-        Assert.Contains(problem, string.Join('\n', Load(more: $$""", { "id": "imp", "body": { "radius": 0.4, "height": 1.8 }, "rules": { "burns": { "rule": "ore:weapon-harm", "least": "{{least}}" } } }""")));
+    [DataRow(""" "rule": "ore:weapon-harm", "least": "target.strength" """, "reads somebody else than whoever strikes")]
+    [DataRow(""" "rule": "ore:weapon-harm", "least": 1 """, "Only an item gives")]
+    [DataRow(""" "rule": "ore:weapon-number", "of": "bleed", "add": "user.weapon(bleed)" """, "reads somebody else than whoever strikes")]
+    [DataRow(""" "rule": "ore:weapon-number", "of": "bleed", "add": 1 """, "Only an item gives")]
+    public void AWrongAdditionToAWeaponIsAProblem(string rule, string problem) =>
+        Assert.Contains(problem, string.Join('\n', Load(more: $$""", { "id": "imp", "body": { "radius": 0.4, "height": 1.8 }, "rules": { "adds": {{{rule}}} } }""")));
 
     private List<AbilityBlow> FindBlows(WorldView world, EntityId user, string ability)
     {
@@ -716,6 +758,19 @@ public sealed class WeaponNumbersTests
             parts.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{part.Left}"));
         }
         return parts;
+    }
+
+    private void Reload()
+    {
+        using MemoryStream json = new();
+        using (Utf8JsonWriter writer = new(json))
+        {
+            StateSnapshot snapshot = _world.CreateSnapshot();
+            _world.CopyTo(snapshot);
+            snapshot.Write(writer);
+        }
+        _world = World.Load(_schema, json.ToArray(), navigator: new DotRecastNavigator(Ground));
+        _world.ThrowsOnRuleError = true;
     }
 
     private EntityId Create(string what, float x)

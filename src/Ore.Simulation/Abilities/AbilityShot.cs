@@ -60,6 +60,9 @@ internal sealed record AbilityShot(
     /// <summary>The harm that the reaction answers whose shot, area or chain it is, or null. What reads it is not among the numbers.</summary>
     public AnsweredHarm? Harm { get; init; }
 
+    /// <summary>The numbers of <see cref="Weapon"/> that reactions read, by their names, or null if none reads any or no weapon strikes.</summary>
+    public IReadOnlyDictionary<string, float>? WeaponNumbers { get; init; }
+
     /// <summary>Who shot it, if it is the shot of somebody else by now, or null for <see cref="User"/>. They may be gone.</summary>
     public EntityId? FirstUser { get; init; }
 
@@ -77,7 +80,7 @@ internal sealed record AbilityShot(
     /// <summary>The same with its numbers, as that of somebody else. The weapon stays with whoever shot it.</summary>
     // Once for each that ends as the shot of somebody else.
     [IgnoreAllocation]
-    public AbilityShot For(EntityId owner) => owner == User ? this : this with { User = owner, FirstUser = FormulaUser, Weapon = default };
+    public AbilityShot For(EntityId owner) => owner == User ? this : this with { User = owner, FirstUser = FormulaUser, Weapon = default, WeaponNumbers = null };
 
     /// <summary>The same for the reaction to some harm, since what reads that harm is worked out later.</summary>
     [IgnoreAllocation]

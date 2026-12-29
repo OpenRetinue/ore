@@ -126,6 +126,31 @@ public sealed partial class Abilities
     private static readonly Func<WorldView, EntityId, int> AlwaysFirst = static (_, _) => 0;
     private static readonly Func<WorldView, EntityId, int> AlwaysSecond = static (_, _) => 1;
 
+    /// <summary>The numbers of a weapon that reactions of the content read of its blows, or null if they read none.</summary>
+    // One for each blow or shot with a weapon, in a game that reads them.
+    [IgnoreAllocation]
+    internal IReadOnlyDictionary<string, float>? FindAnsweredNumbers(WorldView world, EntityId user, EntityId weapon)
+    {
+        _numbersOfHarm ??= [.. GetAll().SelectMany(ability => PlanOf(ability).NumbersOfHarm).Distinct()];
+        if (_numbersOfHarm.Length == 0)
+        {
+            return null;
+        }
+        Dictionary<string, float> numbers = [];
+        foreach (string name in _numbersOfHarm)
+        {
+            float number = Weapons.Read(world, user, name, weapon, null);
+            // A save can hold no other.
+            numbers.Add(name, float.IsFinite(number) ? number : 0);
+        }
+        return numbers;
+    }
+
+    private string[]? _numbersOfHarm;
+
+    /// <summary>All abilities of the content.</summary>
+    internal Func<IEnumerable<AbilityDefinition>> GetAll { get; init; } = static () => [];
+
     /// <summary>What the times of a use are read about for which a swing was drawn, in place of the ability alone.</summary>
     private sealed record UseWithSwing(AbilityDefinition Ability, WeaponSwing Swing);
 

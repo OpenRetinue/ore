@@ -74,7 +74,7 @@ They count for an ability whose `strike` has no `harm` of its own.
 - Harm below 0 counts as 0.
 - Which hands strike is said in [`items/hands.json`](#itemshandsjson). An item without `weapon` in such a hand strikes too, and does no harm.
 - Somebody with a body can have a `weapon` too, such as a bite. It counts while they hold no weapon that strikes.
-- With `"numbers": { "range": 2.2 }` an ability reads `user.weapon(range)`, such as for its own range, so that a spear reaches farther than a dagger. The names are your own, but one has to be there in some weapon. A weapon without it gives 0.
+- With `"numbers": { "range": 2.2 }` an ability reads `user.weapon(range)`, such as for its own range, so that a spear reaches farther than a dagger. The names are your own, but one has to be there in some weapon or in an [`ore:weapon-number`](#the-rule-oreweapon-number). A weapon without it gives 0.
 - With several weapons it is the number of the first, or with `"weapons": "alternate"` of the one whose turn it is. With `"weapons": "all"` the shortest `range` counts.
 
 ### The rule ore:weapon-harm
@@ -99,6 +99,30 @@ An item with it adds a part to the harm of the blows that are struck with that v
 - A `strike` with `harm` of its own gets nothing, and neither does the bite of a body.
 - A blow has at most 8 parts. A further one is left out.
 - On an item that neither strikes nor is worn in one that does, it does nothing.
+
+### The rule ore:weapon-number
+
+An item with it adds to one of the `numbers` of that very item. This modifier gives a weapon life for each blow, and the reaction pays it:
+
+```json
+{ "id": "of_leeches", "slot": "suffix", "fits": [["weapon"]], "rolls": { "amount": { "least": 1, "most": 3, "whole": true } },
+  "gives": { "leeches": { "rule": "ore:weapon-number", "of": "life_for_blow", "add": "roll(amount)" } } }
+```
+
+```json
+{ "id": "leech", "on": "strikes", "targets": "enemy", "range": { "most": 30 },
+  "do": [{ "gives": { "life": "user.life_for_blow + harm.weapon(life_for_blow)" }, "to": "user" }] }
+```
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `of` | id | required | The number. The weapon does not need to have it in its `numbers`. |
+| `add` | formula | required | What is added. Below 0 it takes away. |
+
+- `user.weapon(name)` and [`harm.weapon(name)`](ability-reactions.md#the-harm-that-it-answers) give the number with all that is added. With a swing that has its own number, it is added to that one.
+- In the example `user.life_for_blow` is an [attribute](attributes.md), which rings and armour raise with `attributes:change`.
+- Who gives it, and whom the formula reads, is as for `ore:weapon-harm`.
+- Nothing checks that something reads the number in `of`.
 
 ### Swings
 

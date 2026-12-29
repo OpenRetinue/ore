@@ -151,6 +151,11 @@ internal sealed class PlannedEffect : IActionGiver
     public IEnumerable<string> RolesOfNext =>
         [.. _effect.Chain?.When is { } when ? _abilities.RolesIn(when) : Enumerable.Empty<string>(), .. Prefers.SelectMany(_abilities.RolesIn)];
 
+    /// <summary>The functions that its formulas ask, without those of <see cref="Inner"/>.</summary>
+    public IEnumerable<(int Function, DefinitionId Argument)> Calls =>
+        new[] { _effect.When, _effect.Chain?.When }.OfType<Condition>().SelectMany(static condition => condition.Calls)
+            .Concat(Formulas.Concat(Prefers).Concat(_action?.Command?.Formulas ?? []).Append(_effect.Chance).OfType<Formula>().SelectMany(static formula => formula.Calls));
+
     private IReadOnlyList<Formula> Prefers => Chain?.Prefers ?? Shooting?.Prefers ?? [];
 
     private string[] WhenRoles => _whenRoles ??=
@@ -559,6 +564,9 @@ internal sealed class PlannedEffect : IActionGiver
             Push = push == 0 ? Vector3.Zero : push * aim.Share * Away(rule.World, aim),
             Ability = _ability.Id,
             IsReaction = aim.IsUnanswered,
+            WeaponNumbers = _effect.Strike!.Harm is not null || aim.IsUnanswered ? null
+                : aim.Shot is { } shot ? shot.WeaponNumbers
+                : _abilities.FindAnsweredNumbers(rule.World, aim.User, blow.Weapon),
         };
 
     private const int MostWeapons = SlotNames.Most;
@@ -576,6 +584,7 @@ internal sealed class PlannedEffect : IActionGiver
         KeptBlow[]? blows = null;
         AreaSize[]? areas = null;
         EntityId weapon = default;
+        IReadOnlyDictionary<string, float>? weaponNumbers = null;
         IReadOnlyDictionary<string, float?>[]? numbers = null;
         KeptChain?[]? chains = null;
         KeptDelay?[]? delays = null;
@@ -636,8 +645,12 @@ internal sealed class PlannedEffect : IActionGiver
                 areas[index] = area.GetSize(scope.World, user, scope);
             }
             weapon = weapon == default ? effect.KeepWeapon(scope) : weapon;
+            if (!isReaction && effect._effect.Strike is { Harm: null })
+            {
+                weaponNumbers ??= effect._abilities.FindAnsweredNumbers(scope.World, user, weapon);
+            }
         }
-        return new(plan.Reference, user, isReaction, blows, areas ?? plan.NoAreasOf(effects), weapon, from) { Maker = scope.Has(AbilityPlan.Maker) ? scope[AbilityPlan.Maker] : null, Numbers = numbers, Chains = chains, Delays = delays, Shots = shots, Gifts = gifts, Counts = counts, Within = within };
+        return new(plan.Reference, user, isReaction, blows, areas ?? plan.NoAreasOf(effects), weapon, from) { Maker = scope.Has(AbilityPlan.Maker) ? scope[AbilityPlan.Maker] : null, Numbers = numbers, Chains = chains, Delays = delays, Shots = shots, Gifts = gifts, Counts = counts, Within = within, WeaponNumbers = weaponNumbers };
     }
 
     // Once for all turns if nothing in them reads which it is.

@@ -43,4 +43,7 @@ public readonly record struct HarmContext
     /// <summary>Whether it was passed on, as with <see cref="SharesHarm"/>: the target takes it in place of another, or gets back what that one could not take. It is not
     /// passed on again, and no reaction of the target answers it.</summary>
     public bool IsPassedOn { get; init; }
+
+    /// <inheritdoc cref="Strike.WeaponNumbers"/>
+    public IReadOnlyDictionary<string, float>? WeaponNumbers { get; init; }
 }

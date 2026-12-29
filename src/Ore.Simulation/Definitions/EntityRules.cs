@@ -46,7 +46,14 @@ public static class EntityRules
         setup.Facts.AddFunction(ActorFunction.Of<ItemName>("wears", FormulaType.Flag, (world, who, item) => definitions!.Wears(world, who, item.Id) ? 1 : 0));
         setup.Facts.AddFunction(ActorFunction.Of<ItemName>("holds", FormulaType.Flag, (world, who, item) => definitions!.Holds(world, who, item.Id) ? 1 : 0));
         setup.Content.AddNamesOf(
-            catalog, static definition => definition.Weapon?.Numbers.Keys.Select(static name => new DefinitionId(name)) ?? [], static id => new WeaponNumberName(id), static id => $"No weapon has a number '{id}'.");
+            catalog, static definition => definition.Weapon?.Numbers.Keys.Select(static name => new DefinitionId(name)) ?? [], static id => new WeaponNumberName(id), static id => $"No weapon has a number '{id}', and no '{WeaponNumberBonusRule.Name}' adds to one.",
+            others: () => setup.Content.FindAll<WeaponNumberBonus>(nested: true).Select(static one => one.Value.Of));
+        // A formula of a command can ask for a name later, when what was found is let go.
+        setup.AddLastStep(() =>
+        {
+            setup.Content.Find(typeof(WeaponNumberName), new("range"));
+            return [];
+        });
         RuleSchemaBuilder rules = setup.Rules;
         definitions = new EntityDefinitions(
             options, Find, catalog.AddLayers, setup.Facts, rules, rules.States.AddState("entities:definition", 1, RuleForms.Default.DefinitionId));
@@ -90,7 +97,7 @@ public static class EntityRules
             return whole.Where(static one => one.Value is { Weapon: not null, IsItem: false, Body: null })
                 .Select(static one => one.Problem("Only an item or somebody with a body strikes.", ".weapon"))
                 .Concat(whole.Where(static one => !one.Value.IsItem).SelectMany(
-                    static one => one.Value.Rules.Where(static rule => rule.Value is WeaponHarm),
+                    static one => one.Value.Rules.Where(static rule => rule.Value is WeaponHarm or WeaponNumberBonus),
                     static (one, rule) => one.Problem("Only an item gives something to the blows that are struck with it.", $".rules.{rule.Key}")))
                 .Concat(whole.Where(static one => !one.Value.IsGroup).SelectMany(
                     static one => one.Value.Rules.Where(static rule => rule.Value is Formation or OffersStances or ChoosesStance or CanBeDefeated),

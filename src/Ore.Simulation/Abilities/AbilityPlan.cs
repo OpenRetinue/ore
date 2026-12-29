@@ -118,6 +118,13 @@ internal sealed class AbilityPlan
     /// <summary>Whether anything of it reads the harm that it answers.</summary>
     public bool ReadsHarm { get; }
 
+    /// <summary>The numbers that it reads of the weapon that struck, with <c>harm.weapon(name)</c>.</summary>
+    public IEnumerable<string> NumbersOfHarm => !ReadsHarm ? [] : Needs.SelectMany(static need => need.Need.If.Calls)
+        .Concat(Ability.Chance?.Calls ?? [])
+        .Concat(_all.Concat(_kept).SelectMany(static effect => effect.Calls))
+        .Where(call => _abilities.Names.Functions[call.Function].Name == AnsweredHarm.WeaponName)
+        .Select(static call => call.Argument.Value);
+
     /// <summary>Whether its <see cref="AbilityDefinition.Chance"/> reads that harm.</summary>
     public bool HasChanceOfHarm { get; }
 
@@ -707,6 +714,6 @@ internal sealed class AbilityPlan
         : role == ItemInUse.RoleName ? $"The '{role}' can be read only in 'do', by an ability that is ordered and pays at the effect."
         : role == ChainTurn.RoleName ? $"'{ChainTurn.Name}' can be read only within a 'chain' or a 'delayed'."
         : role == AnsweredHarm.RoleName
-            ? $"'harm.done', 'harm.life_lost', 'harm.kept_off' and 'harm.critical' can be read only in 'do', 'onHit', 'needs' and 'chance', by an ability with 'on' of '{AbilityEventNames.Struck}', '{AbilityEventNames.Harmed}', '{AbilityEventNames.Strikes}' or '{AbilityEventNames.Kills}'."
+            ? $"'harm.done', 'harm.life_lost', 'harm.kept_off', 'harm.critical' and '{AnsweredHarm.WeaponName}' can be read only in 'do', 'onHit', 'needs' and 'chance', by an ability with 'on' of '{AbilityEventNames.Struck}', '{AbilityEventNames.Harmed}', '{AbilityEventNames.Strikes}' or '{AbilityEventNames.Kills}'."
         : $"An ability has nobody with the role '{role}'{(reader is null ? "" : $", which {reader} reads")}, only the '{User}' and the '{Target}'.";
 }

@@ -194,6 +194,9 @@ internal sealed class RuleQuestions(RuleRunner runner, RuleSchema schema, OwnerR
     /// <summary>The uses of <see cref="IAddHarm"/>. Without any, nobody is asked.</summary>
     internal StepRules HarmAdders { get; } = new();
 
+    /// <summary>The uses of rules that add to the numbers of a weapon. Without any, nobody is asked.</summary>
+    internal StepRules WeaponNumberAdders { get; } = new();
+
     /// <summary>The parts of a blow, with those that the rules of its source and weapon add.</summary>
     public HarmList<HarmRange> AddHarm(in HarmContext context, HarmList<HarmRange> parts)
     {

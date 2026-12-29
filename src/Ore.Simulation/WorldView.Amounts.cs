@@ -152,6 +152,13 @@ public sealed partial class WorldView
     internal HarmList<HarmRange> AddHarm(in HarmContext context, in HarmList<HarmRange> parts) =>
         _runner.Questions.AddHarm(context, parts);
 
+    /// <summary>What <see cref="WeaponNumberBonus"/> adds to one of the <see cref="WeaponNumbers.Numbers"/> of a weapon, or 0 for the default.</summary>
+    /// <param name="weapon">The weapon.</param>
+    /// <param name="user">Who strikes with it.</param>
+    /// <param name="number">The name of the number.</param>
+    public double GetAddedToWeapon(EntityId weapon, EntityId user, string number) =>
+        _runner.Questions.WeaponNumberAdders.Uses.Count == 0 || weapon == default ? 0 : Get(AddedToWeaponValue.Instance, new AddedToWeapon(weapon, user, number));
+
     /// <summary>Who has an amount for somebody, such as to pay for them: themselves, their group, or whoever carries them. The default if nobody does.</summary>
     public EntityId FindWhoHas(EntityId who, Amount amount)
     {

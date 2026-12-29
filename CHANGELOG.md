@@ -77,6 +77,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `WorldView.Keep(place)` keeps a place on the platform where it lies, or else in the world.
 - `IPlatform` marks the parameters of a rule of your own that makes its owner a platform.
 - The rule `ore:weapon-harm` on an item, such as from a modifier, adds a part to the harm of the blows struck with that very item.
+- The rule `ore:weapon-number` on an item adds to a number of that very weapon, which `user.weapon(name)` counts.
+- `harm.weapon(name)` in a reaction reads a number of the weapon that struck. A game that asks for a blow itself gives them with `Strike.WeaponNumbers`.
 
 ### Fixed
 

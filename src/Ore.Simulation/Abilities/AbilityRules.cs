@@ -80,6 +80,7 @@ public static class AbilityRules
             GetAmounts = () => setup.Amounts,
             HasCooldowns = () => setup.Rules.HasRule("things:cooldown"),
             IsAnswered = name => catalog.All.Any(ability => ability.On.Contains(name)),
+            GetAll = () => catalog.All,
             CanGiveOverTime = () => setup.Rules.HasRule(HealOverTimeRule.Name),
             Weapons = new ContentWeapons(options.Entities, setup.Facts, () => setup.Hands),
         };
@@ -127,6 +128,9 @@ public static class AbilityRules
         AddNumberOfHarm("critical", static harm => harm.Critical);
         setup.Facts.AddFunction(GameFunction.Of<WeaponNumberName>(
             $"{AbilityPlan.User}.weapon", FormulaType.Number, (scope, number) => abilities.GetWeaponNumber(scope, scope[AbilityPlan.User], number.Id.Value)));
+        setup.Facts.AddFunction(GameFunction.Of<WeaponNumberName>(
+            AnsweredHarm.WeaponName, FormulaType.Number, static (scope, number) => scope.AlsoLent is AnsweredHarm { WeaponNumbers: { } numbers } ? numbers.GetValueOrDefault(number.Id.Value) : 0,
+            needs: AnsweredHarm.RoleName));
         setup.Facts.AddFunction(ActorFunction.Of<AbilityDefinition>(
             "circling", FormulaType.Number, static (world, who, ability) => PlannedShooting.CountOrbiting(world, who, ability),
             static ability => PlannedShooting.HasOrbits(ability) ? null : $"'{ability.Id}' is no ability whose shots have 'orbits', so nothing of it circles.", isSteady: false));

@@ -51,6 +51,7 @@ All but `dies`, `emptied` and `filled` can read these in `do`, `onHit`, `needs` 
 | `harm.life_lost` | The life that was lost by it. |
 | `harm.kept_off` | What a blow of which nothing landed would have done. Otherwise 0. |
 | `harm.critical` | By what a critical blow was multiplied, such as 2. Otherwise 1. |
+| `harm.weapon(name)` | [A number of the weapon](items.md#the-numbers-of-a-weapon) that struck, as it was at the blow or as the shot left. 0 for a weapon without it, and for harm that no weapon did, such as by a `strike` with `harm` of its own. |
 
 - `{ "gives": { "life": "harm.life_lost * 0.05" }, "to": "user" }` on `strikes` heals by a share of the blow.
 - `(harm.done + harm.kept_off) / harm.critical` is the blow without its luck.

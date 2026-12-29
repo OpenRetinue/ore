@@ -133,10 +133,14 @@ internal sealed class ContentWeapons(EntityDefinitions entities, FactNames names
         return float.IsFinite(least) ? least : 0;
     }
 
-    private float Read(WorldView world, EntityId user, string name, EntityId? weapon, WeaponSwing? swing)
+    /// <summary>A number of one weapon with what rules add to it, or 0 without a weapon.</summary>
+    public float Read(WorldView world, EntityId user, string name, EntityId? weapon, WeaponSwing? swing) =>
+        weapon is { } found ? ReadOwn(world, user, name, found, swing) + (float)world.GetAddedToWeapon(found, user, name) : 0;
+
+    private float ReadOwn(WorldView world, EntityId user, string name, EntityId weapon, WeaponSwing? swing)
     {
         Formula? number = null;
-        if (weapon is not { } found || FindNumbers(world, user, found) is not { } numbers
+        if (FindNumbers(world, user, weapon) is not { } numbers
             || !(swing?.Numbers.TryGetValue(name, out number) == true || numbers.Numbers.TryGetValue(name, out number)))
         {
             return 0;

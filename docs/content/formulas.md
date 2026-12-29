@@ -114,6 +114,7 @@ The word in parentheses is an id, or a mark or name as the table says. An id tha
 | `has_status_from(status, giver)` | any | Flag: as `has_status`, for one that the giver gave, who is a role or a thing. |
 | `status_seconds(status)` | any | Until it ends: 0 without one, infinity without an end, and of several the longest. |
 | `user.weapon(number)` | | [A number of the weapon](items.md#the-numbers-of-a-weapon) of the user of an ability. |
+| `harm.weapon(number)` | | That number of the weapon that struck, in a [reaction](ability-reactions.md#the-harm-that-it-answers). |
 | `quest_active(quest)`, `quest_done(quest)`, `quest_failed(quest)` | | Flags: a [quest](quests.md) runs, has ended well, has failed. |
 | `has_played(scene)` | | Flag: the [scene](scenes.md) has played to its end, or was broken off, unless `countsIfBrokenOff` is false. |
 | `moment(name)` | | Flag: a step of the same scene has said the moment. |

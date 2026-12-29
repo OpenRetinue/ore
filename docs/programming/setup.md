@@ -23,7 +23,7 @@ A claim, as in the tables below, is what a rule holds on an entity under a name,
 | `AddHarmKinds`, for `AddLife` | `harm` | |
 | `AddBlowSteps`, for `AddLife` | `combat/blows.json` | |
 | `AddFallHarm` | `combat/falls.json` | |
-| `AddHarmBonuses` | | `ore:harm-bonus`, `ore:weapon-harm` |
+| `AddHarmBonuses` | | `ore:harm-bonus`, `ore:weapon-harm`, `ore:weapon-number` |
 | `AddHolds`, with claims of `Rules.AddClaim` | | `ore:hold` |
 | `AddStatuses` | `statuses` | `statuses:active`, `give_status`, `end_status` |
 | `AddAbilities` | `abilities` | those that begin with `abilities:`, `use` |

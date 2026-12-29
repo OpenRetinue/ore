@@ -51,6 +51,10 @@ public readonly record struct Strike(EntityId Target, EntityId Source, BlowNumbe
     /// <summary>Whether it belongs to a reaction, to which no other reaction answers.</summary>
     public bool IsReaction { get; init; }
 
+    /// <summary>The numbers of the weapon that struck, by their names, from the moment of the blow or in which the shot left, or null for none. Reactions of abilities read them as
+    /// <c>harm.weapon(name)</c>, and an ability gives only those that the content reads.</summary>
+    public IReadOnlyDictionary<string, float>? WeaponNumbers { get; init; }
+
     internal HarmContext Context => new()
     {
         Target = Target,
@@ -61,5 +65,6 @@ public readonly record struct Strike(EntityId Target, EntityId Source, BlowNumbe
         LeftFrom = LeftFrom,
         Ability = Ability,
         IsReaction = IsReaction,
+        WeaponNumbers = WeaponNumbers,
     };
 }
