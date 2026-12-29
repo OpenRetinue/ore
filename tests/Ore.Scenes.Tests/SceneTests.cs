@@ -82,6 +82,18 @@ public sealed class SceneTests
     }
 
     [TestMethod]
+    public void TheRidersWalkAndFightWhileTheirPlatformsMove()
+    {
+        using Riders riders = Riders.Create(120);
+        for (int step = 0; step < 400; step++)
+        {
+            riders.World.StepWithoutErrors();
+            riders.Replenish();
+        }
+        Assert.IsEmpty(riders.Outcomes.Where(static outcome => outcome.Value == 0).Select(static outcome => outcome.Key), string.Join(", ", riders.Outcomes));
+    }
+
+    [TestMethod]
     public void EveryWayOfAShotComesAboutInTheSpells()
     {
         using Spells spells = Spells.Create(40);

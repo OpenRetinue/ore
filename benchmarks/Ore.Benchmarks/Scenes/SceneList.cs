@@ -50,6 +50,11 @@ public static class SceneList
             Rules = ["ore:steer", "ore:fling", "ore:jump", "ore:move-to", "movers:ferry"],
             Operations = ["ore:put-bodies", "ore:leave", "ore:return", "ore:move-platform"],
         },
+        new("Riders", 120, static (people, seed) => Riders.Create(people, seed), StepBudget: 620, StepCalls: 645, LargestStepCalls: 1580)
+        {
+            Rules = ["things:platform", "things:ride", "riders:turntable", "ore:move-to", "ore:keep-place", "ore:formation", "ai:brain"],
+            Operations = ["ore:move-platform", "things:move", "things:arrive", "ore:strike"],
+        },
         new("Story", 24, static (people, seed) => Story.Create(people, seed), StepBudget: 740, StepCalls: 230, LargestStepCalls: 3100)
         {
             Rules = ["narrative:quests", "narrative:trigger", "narrative:scene-line", "narrative:play-scene", "dialogue:conversation", "ore:move-to"],
