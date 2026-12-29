@@ -26,8 +26,8 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     private readonly List<(EntityId Platform, Volume Deck)> _near = [];
     private int _untold;
 
-    /// <summary>Whether a platform has arrived since what blocks was last compared, so that the ground of its stop is still closed.</summary>
-    public bool HasArrived { get; set; }
+    /// <summary>Whether a platform has left or arrived since what blocks was last compared, so that the ground of its stop and of its deck is still that of before.</summary>
+    public bool HasLeftOrArrived { get; set; }
 
     /// <summary>Whether there is a platform at all, also one at rest.</summary>
     public bool IsAny => _runner.Store.With(_schema.Platform).Count > 0;
@@ -208,6 +208,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     [NoAllocation]
     public void Move(in PlatformMoved moved)
     {
+        HasLeftOrArrived |= moved.HasLeft || moved.HasArrived;
         if (moved.HasLeft)
         {
             _runner.Store.Set(moved.Platform, _schema.OnTheWay);
@@ -231,7 +232,6 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         }
         if (moved.HasArrived)
         {
-            HasArrived = true;
             _runner.Store.Clear(moved.Platform, _schema.OnTheWay);
             _runner.Volumes.NoteAtRest(moved.Platform);
             foreach (EntityId rider in riders)

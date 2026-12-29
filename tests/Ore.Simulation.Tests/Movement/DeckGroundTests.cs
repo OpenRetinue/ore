@@ -342,6 +342,21 @@ public sealed class DeckGroundTests
     }
 
     [TestMethod]
+    public void NobodyWalksIntoABoxInTheStepInWhichThePlatformLeaves()
+    {
+        _world.Attach(_first, new Moves());
+        EntityId rider = CreateOn(_first, new(-2, 0, -1.05f));
+        CreateBox(new(-2, 0, 0), facing: 0, isVolume: true);
+        _world.Step();
+        Walk(rider, _first, new(-2, 0, 2), speed: 5);
+
+        _isMovedByRule = true;
+        Step(1, rides: true);
+
+        Assert.IsLessThan(-0.9f, OffsetOf(rider, _first).Z);
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true, DisplayName = "Loaded after each step")]
     public void ABoxAtRestOnADeckBuildsNoGroundOnTheWay(bool isLoaded)
