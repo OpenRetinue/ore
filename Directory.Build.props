@@ -14,7 +14,7 @@
     <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
     <!-- Godot exports a game in this configuration, which the .NET SDK would build without optimization. -->
     <Optimize Condition="'$(Configuration)' == 'ExportRelease'">true</Optimize>
-    <VersionPrefix>0.3.0</VersionPrefix>
+    <VersionPrefix>0.4.0</VersionPrefix>
     <PackageLicenseExpression>MPL-2.0</PackageLicenseExpression>
     <Authors>ORE team and contributors</Authors>
     <Copyright>Copyright 2026 ORE team and contributors</Copyright>

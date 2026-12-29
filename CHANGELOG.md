@@ -4,6 +4,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-29
+
 ### Upgrade notes
 
 - Catch the `InvalidDataException` of `World.Load`, `WorldRecord.CreateWorld` and `PartyRecord.CreateIn`.
