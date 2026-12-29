@@ -477,7 +477,10 @@ public sealed class PlatformStopTests : IDisposable
         Send("lift", "up");
         Step(RideSteps - 1);
         AssertAt(_world.View.GetVolume(Find("lift")).Position + new Vector3(x - 1.85f, -0.95f, 0), rider);
-        Step(isLoaded: true);
+        for (int step = 0; step < 6; step++)
+        {
+            Step(isLoaded: true);
+        }
 
         NavigationPlace place = _world.View.GetPlace(rider);
         Assert.IsTrue(_navigator.CanStand(0, place, 0), $"{place}");
@@ -516,7 +519,10 @@ public sealed class PlatformStopTests : IDisposable
         {
             _world.End(FindRule(lift, parameters => how == "platform" ? parameters is Platform : parameters is Mechanism));
         }
-        Step(isLoaded: true);
+        for (int step = 0; step < 6; step++)
+        {
+            Step(isLoaded: true);
+        }
 
         AssertWays(deckIsBelow: false, deckIsAbove: false);
         foreach (EntityId body in others.Append(between))

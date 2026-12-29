@@ -260,10 +260,16 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
         {
             return deck.ToWorld(ground.MoveAlong(agentType, place, to));
         }
-        // No farther than they would go, so that they walk onto the ground and are not put there.
-        Vector3 back = from.Position - place.Position;
-        float share = Vector3.Dot((to - place.Position) with { Y = 0 }, back) / (back with { Y = 0 }).LengthSquared();
-        return share <= 0 ? start : deck.ToWorld(share >= 1 ? from : new(place.Position + (back * share)));
+        // Towards where the way leads on the ground from the nearest point of it, and no farther than they would go, so that they walk onto the ground and are not put there. What leads
+        // away from the ground is lost.
+        Vector3 way = to - place.Position;
+        Vector3 back = (from.Position - place.Position) with { Y = 0 };
+        float towards = back == Vector3.Zero ? 0 : Vector3.Dot(way, Vector3.Normalize(back));
+        NavigationPlace end = ground.TryFindNearestGround(agentType, new(to), MostMetersBeside, out NavigationPlace nearest) ? ground.MoveAlong(agentType, from, nearest.Position) : from;
+        float most = Math.Min(GroundRunner.LengthAlongGround(way), GroundRunner.LengthAlongGround(end.Position - from.Position) + Math.Max(0, towards));
+        Vector3 toEnd = end.Position - place.Position;
+        float left = GroundRunner.LengthAlongGround(toEnd);
+        return most == 0 ? start : deck.ToWorld(left <= most ? end : new(place.Position + (toEnd * (most / left))));
     }
 
     public int FindEdges(int agentType, NavigationPlace place, float radius, Span<GroundEdge> edges)
@@ -272,7 +278,13 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
         {
             return _navigator.FindEdges(agentType, KeptPlace.OffDecks(place), radius, edges);
         }
-        int count = deck.Ground?.FindEdges(agentType, deck.ToDeck(place), radius, edges) ?? 0;
+        NavigationPlace onDeck = deck.ToDeck(place);
+        // A navigator measures from the ground nearest to a place, and that can be farther away.
+        if (deck.Ground is not { } ground || !TryFindStart(ground, agentType, onDeck, out NavigationPlace from, out _) || GroundRunner.LengthAlongGround(from.Position - onDeck.Position) > radius)
+        {
+            return 0;
+        }
+        int count = ground.FindEdges(agentType, onDeck, radius, edges);
         foreach (ref GroundEdge edge in edges[..count])
         {
             edge = new(deck.Frame.ToWorld(edge.Start), deck.Frame.ToWorld(edge.End));

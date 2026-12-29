@@ -41,6 +41,7 @@ public sealed partial class LastingAnswersTests
         "ore:attached-by",
         "ore:away",
         "ore:beats-from:",
+        "ore:beside-ground",
         "ore:body",
         "ore:bounding-radius",
         "ore:carried-to",

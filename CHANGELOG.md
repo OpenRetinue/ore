@@ -47,6 +47,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - On the deck of a platform that is on the way, `ore:steer` moves its owner, those who overlap part, others make way, and whoever is thrown into somebody comes out of them, if the deck has ground.
 - A walk to a place on a deck without ground goes on to that place after the arrival, wherever the platform has gone.
 - If a rule moves a platform in `StepPhase.RunningOrders`, whoever rides has the ground of the stop below them in the step in which it arrives.
+- Whoever stands at the edge of a stop as the platform leaves or arrives goes onto the nearest ground at walking pace and is no longer put there in one step.
+- Whoever stands at the edge of a deck that is on the way, beside its ground, can be steered and pushed along the edge.
 - `Abilities.TryGetProgress` counts the time of shots that leave one after the other in `Lasts` in every stage, so a body no longer plays the clip of such an ability twice.
 - A wait for a step of somebody else no longer fails when that step uses an ability with `isImmediate`.
 - A mood of a worn item hears of `friendDied` and `friendMood`, counts among the moods of its `kind`, and is found by `GameMoods.Find`.

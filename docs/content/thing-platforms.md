@@ -37,6 +37,7 @@ It carries whoever and whatever is on it, in a straight line from one position t
 - Followers who ride with their leader keep the [formation](groups.md#oreformation) on the deck, if it has ground. As it leaves they stop where they stand, unless their leader walks on on the deck, and they form up when the leader walks. Whoever it parts from their leader stays where they are until the leader walks on after the arrival.
 - Other walks go on if they lead to a place on the deck, and wait for the arrival if they do not.
 - It also rides while nobody is near, with those who sleep on it.
+- Whoever loses the ground at the edge of the deck as it leaves or arrives goes to the nearest ground at walking pace, if that is less than a metre away.
 - If it is removed or breaks, whoever is on it comes to the nearest ground.
 - Sent elsewhere on the way, it arrives first.
 - Its stops can lie in different regions, and it joins them like a [link](pieces.md#fields). It does not wait for a region that is not there yet: whoever rides stays on the deck until the ground comes.

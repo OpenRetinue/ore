@@ -20,6 +20,8 @@ internal sealed partial class GroundRunner
     private const float MetersToLanding = 3;
     // Whoever stands on the edge itself can be beside the volume by a rounding.
     private const float MetersOfEdge = 0.01f;
+    // In metres per second, as somebody steps aside.
+    private const float SpeedOntoGround = 2;
 
     private readonly GroundWithDecks? _decks;
     private readonly Dictionary<ulong, (EntityId Owner, BoundingBox Bounds)> _stopsOpened = [];
@@ -217,6 +219,11 @@ internal sealed partial class GroundRunner
             return true;
         }
         NavigationPlace stands = _runner.Store.Get(entity, _schema.Place);
+        if (IsBesideGround(entity, stands))
+        {
+            _runner.Store.Set(entity, _schema.BesideGround);
+            return true;
+        }
         if (!TryFindRoom(entity, stands, within, out NavigationPlace room))
         {
             return false;
@@ -224,6 +231,59 @@ internal sealed partial class GroundRunner
         SetDown(entity, room, facing: null);
         _runner.Falls.Carry(entity, new(stands.Position, room.Position, 0));
         return true;
+    }
+
+    // Whoever closes the ground is no walker. On closed ground a wall can be between, and beyond the edge of a deck there is none.
+    private bool IsBesideGround(EntityId body, in NavigationPlace stands) =>
+        !_toClose.ContainsKey(body)
+        && TryFindAgentType(body, out int agentType)
+        && Navigator!.TryFindNearestGround(agentType, stands, MetersBesideStop, out NavigationPlace nearest)
+        && (!Navigator.TryLocate(agentType, stands, out _) || LengthAlongGround(Navigator.MoveAlong(agentType, stands, nearest.Position).Position - nearest.Position) < LeastPush);
+
+    // Whatever else moves those who have lost their ground, for some steps they go to the nearest of it.
+    private void StepOntoGround()
+    {
+        if (_runner.Store.With(_schema.BesideGround).Count == 0)
+        {
+            return;
+        }
+        List<EntityId> beside = _runner.RentList();
+        foreach (EntityId body in _runner.Store.With(_schema.BesideGround))
+        {
+            beside.Add(body);
+        }
+        foreach (EntityId body in beside)
+        {
+            try
+            {
+                if (!_runner.IsAway(body))
+                {
+                    StepOntoGround(body);
+                }
+            }
+            catch (Exception error)
+            {
+                ReportFailedMove(error);
+            }
+        }
+        _runner.ReturnList(beside);
+    }
+
+    private void StepOntoGround(EntityId body)
+    {
+        NavigationPlace stands = _runner.Store.Get(body, _schema.Place);
+        if (Navigator is null || _runner.Platforms.Rides(body) || _runner.TryFindFlight(body, out _) || !TryFindAgentType(body, out int agentType) || Navigator.CanStand(agentType, stands, 0)
+            || !Navigator.TryFindNearestGround(agentType, stands, MetersBesideStop, out NavigationPlace nearest))
+        {
+            _runner.Store.Clear(body, _schema.BesideGround);
+            LetBeParted(body);
+            return;
+        }
+        Vector3 way = nearest.Position - stands.Position;
+        float share = Math.Min(1, SpeedOntoGround / (_runner.TicksPerSecond * LengthAlongGround(way)));
+        NavigationPlace next = share == 1 ? nearest : new(stands.Position + (way * share));
+        _moves.Add(new(body, next, _runner.Store.Get(body, _schema.Facing), way * share * _runner.TicksPerSecond, Vector3.Zero, IsPushed: true));
+        _runner.Falls.Carry(body, new(stands.Position, next.Position, 0));
     }
 
     private int AgentTypeOfItems => _schema.Movement?.FindSmallestAgentType(0, 0) is >= 0 and int smallest ? AgentTypes[smallest] : -1;

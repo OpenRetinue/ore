@@ -136,6 +136,7 @@ public sealed class RuleSchema
         Facing = states.AddState("ore:facing", 1, RuleForms.Default.Single);
         Velocity = states.AddState("ore:velocity", 1, RuleForms.Default.Vector3);
         PushSeconds = states.AddState("ore:push-seconds", 1, RuleForms.Default.Single);
+        BesideGround = states.AddFlag("ore:beside-ground");
         PutBodies = new PutBodiesOperation(Place, Facing);
         Volume = states.AddState("ore:volume", 2, RuleForms.Default.VolumeState);
         VolumeOff = states.AddFlag("ore:volume-off", isLasting: true);
@@ -250,6 +251,9 @@ public sealed class RuleSchema
 
     /// <summary>How long a body that stands can still be pushed aside, since it or somebody who pushes it has come there.</summary>
     internal StateKind<float> PushSeconds { get; }
+
+    /// <summary>Of a body whose ground has closed below it, until it has come onto the nearest.</summary>
+    internal FlagKind BesideGround { get; }
 
     /// <summary>How bodies move, or null for a game in which none moves by itself.</summary>
     internal BodyMovement? Movement { get; }

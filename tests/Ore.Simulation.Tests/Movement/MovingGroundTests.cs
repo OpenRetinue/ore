@@ -29,6 +29,7 @@ public sealed class MovingGroundTests
     private readonly HashSet<EntityId> _movable = [];
     private readonly RuleSchema _schema;
     private readonly Life _life;
+    private DotRecastNavigator _navigator = null!;
     private World _world;
     private EntityId _platform;
     private Vector3 _start;
@@ -94,6 +95,69 @@ public sealed class MovingGroundTests
         {
             Assert.AreEqual(0, Vector3.Distance(before[who], OffsetOf(all[who])), 1e-3f, $"{who}");
         }
+    }
+
+    // It comes back turned by half, so that whoever left at the landing arrives at the open edge. Four stand on the landing.
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false, DisplayName = "Steered along the edge")]
+    [DataRow(true, true, DisplayName = "Steered along the edge, loaded after each step")]
+    public void NobodyIsStuckOrJumpsAtTheEdgeOfADeckThatLeavesAndArrives(bool isSteered, bool isLoaded)
+    {
+        const int Steps = 40;
+        const int OnTheLanding = 4;
+        Begin(Vector3.Zero, hasGround: true);
+        EntityId[] all = [CreateOn(-6.5f, -5), CreateOn(-6.4f, -3), CreateOn(-6.2f, -1), CreateOn(-6.02f, 1), CreateOn(-5.98f, 3), CreateOn(-5.8f, 0.5f), CreateOn(-5.6f, -4), CreateOn(5.4f, -4), CreateOn(5.6f, -2), CreateOn(5.75f, 0), CreateOn(5.79f, 2)];
+        _world.Step();
+        Vector3[] began = [.. all.Select(OffsetOf)];
+
+        for (int step = 1; step <= Steps + 10; step++)
+        {
+            Vector3[] before = [.. all.Select((body, index) => index < OnTheLanding ? _world.View.GetPlace(body).Position : OffsetOf(body))];
+            foreach (EntityId body in isSteered && step < Steps ? all : [])
+            {
+                _world.Attach(body, new Steer(FacingOfDeck, 2));
+            }
+            if (step <= Steps)
+            {
+                float share = 1 - MathF.Abs(1 - (2f * step / Steps));
+                _world.MovePlatform(new(_platform, _start + (new Vector3(6, 3, 0) * share), step * MathF.PI / Steps) { HasArrived = step == Steps });
+            }
+            _world.Step();
+            if (isLoaded)
+            {
+                Load();
+            }
+            for (int who = 0; who < all.Length; who++)
+            {
+                Vector3 now = who < OnTheLanding ? _world.View.GetPlace(all[who]).Position : OffsetOf(all[who]);
+                float most = isSteered || step >= Steps || who < OnTheLanding ? 0.15f : 1e-3f;
+                Assert.IsLessThan(most, GroundRunner.LengthAlongGround(now - before[who]), $"{who} at {step}");
+                Assert.IsTrue(!isSteered || step != Steps / 2 || who < OnTheLanding || now.Z - began[who].Z > 1.5f, $"{who} has come to {now}");
+            }
+        }
+
+        foreach (EntityId body in all)
+        {
+            NavigationPlace place = _world.View.GetPlace(body);
+            Assert.IsTrue(_navigator.CanStand(0, place, 0), $"{place}");
+        }
+    }
+
+    [TestMethod]
+    public void ThoseWhoOverlapAtTheEdgeOfADeckPart()
+    {
+        Begin(Vector3.Zero, hasGround: true);
+        Move(1, isTurning: true);
+        EntityId one = CreateOn(5.8f, 0, isMovable: true);
+        EntityId other = CreateOn(5.8f, 0.3f, isMovable: true);
+
+        for (int step = 2; step < 20; step++)
+        {
+            Move(step, isTurning: true);
+        }
+
+        Assert.IsGreaterThan(0.79f, Vector3.Distance(OffsetOf(one), OffsetOf(other)));
     }
 
     // All directions are those of the deck. Gives where everybody is on it in the end.
@@ -189,16 +253,16 @@ public sealed class MovingGroundTests
         _world.ThrowsOnRuleError = true;
     }
 
-    private static DotRecastNavigator MakeNavigator()
+    private DotRecastNavigator MakeNavigator()
     {
-        DotRecastNavigator navigator = new(Settings);
-        navigator.Add(Ground);
-        return navigator;
+        _navigator = new(Settings);
+        _navigator.Add(Ground);
+        return _navigator;
     }
 
     private static NavigationGeometry FloorWithAStop() => new()
     {
-        Vertices = Corners(-80, -10, 20),
+        Vertices = Corners(-80, -Half, 20),
         Triangles = [0, 1, 2, 0, 2, 3],
         TriangleLayers = [1, 1],
         Stops = new Dictionary<ulong, NavigationStop> { [1] = new() { Name = "stop", Position = Vector3.Zero, Vertices = Corners(-Half, Half, Half), Triangles = [0, 1, 2, 0, 2, 3] } },

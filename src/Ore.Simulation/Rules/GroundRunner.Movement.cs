@@ -70,6 +70,7 @@ internal sealed partial class GroundRunner
         SearchPaths();
         MoveWalkers();
         PushBodies();
+        StepOntoGround();
         foreach (BodyMove move in _moves)
         {
             SetPlace(move.Body, move.Place, move.Facing);
