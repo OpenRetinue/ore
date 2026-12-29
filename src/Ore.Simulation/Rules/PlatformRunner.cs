@@ -15,7 +15,7 @@ namespace Ore.Simulation.Rules;
 internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
 {
     private const uint RiderLayers = (1u << GroundRunner.BodyLayer) | (1u << GroundRunner.SleeperLayer)
-        | (1u << GroundRunner.VolumeLayer) | (1u << GroundRunner.LifelessVolumeLayer) | (1u << GroundRunner.ItemLayer);
+        | (1u << GroundRunner.VolumeLayer) | (1u << GroundRunner.LifelessVolumeLayer) | (1u << GroundRunner.ItemLayer) | (1u << GroundRunner.SleepingThingLayer);
 
     private readonly RuleRunner _runner = runner;
     private readonly RuleSchema _schema = schema;

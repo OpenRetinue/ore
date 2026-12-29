@@ -9,6 +9,7 @@ using Ore.Content.Tests;
 using Ore.Navigation;
 using Ore.Navigation.DotRecast;
 using Ore.Simulation.Definitions;
+using Ore.Simulation.Items;
 using Ore.Simulation.Movement;
 using Ore.Simulation.Regions;
 using Ore.Simulation.Rules;
@@ -95,6 +96,8 @@ public sealed class PlatformBetweenRegionsTests : IDisposable
     {
         Assert.IsEmpty(Build(top: 4));
         EntityId rider = _world.Create(new NewEntity { Body = new(0.4f, 1.8f), Place = new(new(1.85f, 0, 0)) });
+        EntityId item = _world.Create(new NewEntity { Item = new NewItem(new NavigationPlace(new(2.5f, 0, 1))) });
+        EntityId fire = _world.Create(new NewEntity { Volume = new Volume(VolumeShape.Box(Vector3.One), new Vector3(1, 0.5f, 1)) });
         _regions!.SetSource("party", new(1.85f, 0, -6));
         Run(1);
         Assert.IsTrue(_world.View.TryFind(new("lift"), out EntityId lift));
@@ -118,6 +121,11 @@ public sealed class PlatformBetweenRegionsTests : IDisposable
         Run(2);
         Assert.IsFalse(_world.View.IsAway(lift));
         Assert.IsFalse(_world.View.IsAway(rider));
+        Assert.IsFalse(_world.View.IsAway(item));
+        Assert.IsFalse(_world.View.IsAway(fire));
+        List<EntityId> found = [];
+        _world.View.FindItemsNear(new(2.5f, 6, 5), 0.1f, found);
+        Assert.AreSequenceEqual([item], found);
     }
 
     [TestMethod]
@@ -190,6 +198,7 @@ public sealed class PlatformBetweenRegionsTests : IDisposable
             """;
         GameSetup setup = new(_files);
         setup.Rules.AddVolumes(new VolumeOptions());
+        setup.Rules.AddItems(new ItemOptions());
         setup.Rules.AddMovement(new MovementOptions
         {
             Walks = new WalkSettings

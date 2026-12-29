@@ -22,9 +22,11 @@ internal sealed partial class GroundRunner
     internal const int VolumeLayer = 2;
     internal const int LifelessVolumeLayer = 3;
     internal const int SleeperLayer = 4;
+    internal const int SleepingThingLayer = 5;
 
     // The bodies that exist, are not away and have a place, and in their own layers the items on the ground, the volumes with life and the
-    // others that nobody carries. The key is the identifier.
+    // others that nobody carries. Those who sleep where they are have a layer for the bodies, and one for items and volumes, which only platforms look in.
+    // The key is the identifier.
     internal BroadPhase Bodies { get; }
 
     // The hitboxes that stand apart from their owners, who exist and are not away, with room for each to turn around its owner. They are few and can be far away, so no search among
@@ -147,9 +149,10 @@ internal sealed partial class GroundRunner
             if (_runner.Volumes.TryGetBounds(entity, out BoundingBox reach))
             {
                 Bodies.Remove(entity.Value);
-                if (_runner.Exists(entity) && !_runner.IsAway(entity))
+                bool isAsleep = _runner.IsAway(entity);
+                if (_runner.Exists(entity) && (!isAsleep || _runner.StaysInVolumes(entity)))
                 {
-                    Bodies.Add(entity.Value, reach, _runner.Volumes.IsTarget(entity) ? VolumeLayer : LifelessVolumeLayer);
+                    Bodies.Add(entity.Value, reach, isAsleep ? SleepingThingLayer : _runner.Volumes.IsTarget(entity) ? VolumeLayer : LifelessVolumeLayer);
                 }
                 return;
             }

@@ -334,14 +334,18 @@ public sealed class PlatformStopTests : IDisposable
     {
         EntityId lift = Find("lift");
         EntityId rider = CreateBody(new(1, 0, 0));
+        EntityId fire = _world.Create(new NewEntity { Volume = new Volume(VolumeShape.Box(Vector3.One), new Vector3(1.85f, 0.5f, 1)) });
+        EntityId item = _world.Create(new NewEntity { Item = new NewItem(new NavigationPlace(new(2.5f, 0, -1))) });
         _world.Step();
         if (!isSentAsleep)
         {
             Send("lift", "up");
             Step(10);
         }
-        _world.Leave(lift, staysInVolumes: true);
-        _world.Leave(rider, staysInVolumes: true);
+        foreach (EntityId sleeper in new[] { lift, rider, fire, item })
+        {
+            _world.Leave(sleeper, staysInVolumes: true);
+        }
         _world.Step();
         if (isSentAsleep)
         {
@@ -352,6 +356,9 @@ public sealed class PlatformStopTests : IDisposable
         Assert.IsTrue(_world.View.IsAway(lift));
         Assert.AreEqual(new Vector3(1.85f, 6.95f, 4), _world.View.GetVolume(lift).Position);
         AssertAt(new(1, 6, 4), rider);
+        Assert.AreEqual(0, Vector3.Distance(new(1.85f, 6.5f, 5), _world.View.GetVolume(fire).Position), 1e-3f, $"{_world.View.GetVolume(fire).Position}");
+        Assert.IsTrue(_world.View.TryGetGround(item, out NavigationPlace lies));
+        Assert.AreEqual(0, Vector3.Distance(new(2.5f, 6, 3), lies.Position), 1e-3f, $"{lies}");
         AssertWays(deckIsBelow: false, deckIsAbove: true);
 
         _world.Return(lift);

@@ -502,9 +502,10 @@ internal sealed partial class RuleRunner
         {
             _groundNews.TryAdd(item, default);
             OnGround.Bodies.Remove(item.Value);
-            if (Exists(item) && !IsAway(item) && Store.TryGet(item, _schema.Ground, out NavigationPlace place))
+            bool isAsleep = IsAway(item);
+            if (Exists(item) && (!isAsleep || StaysInVolumes(item)) && Store.TryGet(item, _schema.Ground, out NavigationPlace place))
             {
-                OnGround.Bodies.Add(item.Value, new(place.Position, place.Position), GroundRunner.ItemLayer);
+                OnGround.Bodies.Add(item.Value, new(place.Position, place.Position), isAsleep ? GroundRunner.SleepingThingLayer : GroundRunner.ItemLayer);
             }
         }
     }

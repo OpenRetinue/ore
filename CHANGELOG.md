@@ -35,6 +35,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `DrawnPicker` and `ScenePicker` find a thing that moves, such as on a platform, where it is drawn.
 - A body that falls again in the frame in which it stood up is no longer turned twice in that frame.
 - `TalkGaze` and the cameras of scenes no longer keep the world before a load in memory.
+- A platform that leaves while nobody is near takes along the items and volumes that sleep on it.
 
 ## 0.3.0 - 2026-12-28
 
