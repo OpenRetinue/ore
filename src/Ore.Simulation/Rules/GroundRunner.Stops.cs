@@ -25,6 +25,9 @@ internal sealed partial class GroundRunner
     private readonly Dictionary<ulong, (EntityId Owner, BoundingBox Bounds)> _stopsOpened = [];
     private readonly List<BoundingBox> _stopsArrivedAt = [];
     private readonly List<(EntityId Entity, float Within)> _toSetDown = [];
+    private readonly List<(EntityId Entity, float Within)> _nearClosing = [];
+    // Of those near a stop that closes, whoever closes the ground below itself.
+    private readonly List<EntityId> _closersNearStops = [];
     // After a load the stops are only found again.
     private bool _knowsStops;
 
@@ -65,6 +68,8 @@ internal sealed partial class GroundRunner
     private void FindOnClosingGround()
     {
         _knowsStops = true;
+        _nearClosing.Clear();
+        _closersNearStops.Clear();
         foreach ((ulong key, (_, BoundingBox stop)) in _stopsOpened)
         {
             if (_toOpen.Contains(key))
@@ -82,6 +87,18 @@ internal sealed partial class GroundRunner
                 new(stop.Min - beside, stop.Max + beside), Vector3.Zero, (1u << BodyLayer) | (1u << ItemLayer), BroadPhaseOrder.None))
             {
                 EntityId entity = new(hit.Key);
+                _nearClosing.Add((entity, within));
+                if (_toClose.ContainsKey(entity))
+                {
+                    _closersNearStops.Add(entity);
+                }
+            }
+        }
+        SetGroundOfClosers(closed: false);
+        try
+        {
+            foreach ((EntityId entity, float within) in _nearClosing)
+            {
                 try
                 {
                     if (!_runner.Platforms.Rides(entity) && !_runner.TryFindFlight(entity, out _) && HasGround(entity))
@@ -94,6 +111,19 @@ internal sealed partial class GroundRunner
                     ReportFailedMove(error);
                 }
             }
+        }
+        finally
+        {
+            SetGroundOfClosers(closed: true);
+        }
+    }
+
+    // Two that stand close together close the ground below each other too, so all of them are opened for the question who has ground.
+    private void SetGroundOfClosers(bool closed)
+    {
+        foreach (EntityId closer in _closersNearStops)
+        {
+            _closed.SetOwnGround(closer, closed);
         }
     }
 
@@ -110,7 +140,8 @@ internal sealed partial class GroundRunner
             {
                 EntityId entity = new(hit.Key);
                 Vector3 at = _runner.Store.Get(entity, _schema.Place).Position;
-                if (Vector3.Distance(Vector3.Clamp(at, stop.Min, stop.Max), at) <= MetersOfEdge && !_runner.Platforms.Rides(entity) && !_runner.TryFindFlight(entity, out _))
+                // Whoever closes the ground is no walker, and may stand at the edge.
+                if (!_toClose.ContainsKey(entity) && Vector3.Distance(Vector3.Clamp(at, stop.Min, stop.Max), at) <= MetersOfEdge && !_runner.Platforms.Rides(entity) && !_runner.TryFindFlight(entity, out _))
                 {
                     _toSetDown.Add((entity, HalfAcross(stop)));
                 }
@@ -124,13 +155,18 @@ internal sealed partial class GroundRunner
     private void SetDownOnOpenGround()
     {
         FindBesideOpenedGround();
+        KeepThoseWithoutGround();
         // Whoever is near two stops is in it twice.
         _toSetDown.Sort(static (left, right) => (left.Entity.Serial, left.Within).CompareTo((right.Entity.Serial, right.Within)));
+        EntityId last = default;
         foreach ((EntityId entity, float within) in _toSetDown)
         {
             try
             {
-                SetDownOnOpenGround(entity, within);
+                if (entity != last && TrySetDownOnOpenGround(entity, within))
+                {
+                    last = entity;
+                }
             }
             catch (Exception error)
             {
@@ -140,38 +176,60 @@ internal sealed partial class GroundRunner
         _toSetDown.Clear();
     }
 
-    private void SetDownOnOpenGround(EntityId entity, float within)
+    private void KeepThoseWithoutGround()
     {
-        if (HasGround(entity))
+        SetGroundOfClosers(closed: false);
+        try
         {
-            return;
+            int kept = 0;
+            for (int index = 0; index < _toSetDown.Count; index++)
+            {
+                try
+                {
+                    if (!HasGround(_toSetDown[index].Entity))
+                    {
+                        _toSetDown[kept++] = _toSetDown[index];
+                    }
+                }
+                catch (Exception error)
+                {
+                    ReportFailedMove(error);
+                }
+            }
+            _toSetDown.RemoveRange(kept, _toSetDown.Count - kept);
         }
+        finally
+        {
+            SetGroundOfClosers(closed: true);
+        }
+    }
+
+    private bool TrySetDownOnOpenGround(EntityId entity, float within)
+    {
         if (_runner.Store.TryGet(entity, _schema.Ground, out NavigationPlace lies))
         {
-            if (TryFindOpenGround(AgentTypeOfItems, null, lies, within, out NavigationPlace open))
+            if (!TryFindOpenGround(AgentTypeOfItems, null, lies, within, out NavigationPlace open))
             {
-                _runner.Store.Set(entity, _schema.Ground, open);
-                _runner.UpdateItemIndex(entity);
+                return false;
             }
-            return;
+            _runner.Store.Set(entity, _schema.Ground, open);
+            _runner.UpdateItemIndex(entity);
+            return true;
         }
         NavigationPlace stands = _runner.Store.Get(entity, _schema.Place);
-        if (TryFindRoom(entity, stands, within, out NavigationPlace room))
+        if (!TryFindRoom(entity, stands, within, out NavigationPlace room))
         {
-            SetDown(entity, room, facing: null);
-            _runner.Falls.Carry(entity, new(stands.Position, room.Position, 0));
+            return false;
         }
+        SetDown(entity, room, facing: null);
+        _runner.Falls.Carry(entity, new(stands.Position, room.Position, 0));
+        return true;
     }
 
     private int AgentTypeOfItems => _schema.Movement?.FindSmallestAgentType(0, 0) is >= 0 and int smallest ? AgentTypes[smallest] : -1;
 
     private bool HasGround(EntityId entity)
     {
-        // Whoever closes the ground stands on it.
-        if (_toClose.ContainsKey(entity))
-        {
-            return true;
-        }
         int agentType;
         if (_runner.Store.TryGet(entity, _schema.Place, out NavigationPlace place))
         {

@@ -534,6 +534,47 @@ public sealed class PlatformStopTests : IDisposable
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true, DisplayName = "Loaded after each step")]
+    public void CratesThatLoseTheGroundAtAStopComeToTheLandingAndThoseBesideItStay(bool isLoaded)
+    {
+        EntityId[] onTheDeck = [CreateCrate(new(1.2f, 0, 0)), CreateCrate(new(1.8f, 0, 0.6f))];
+        EntityId walker = CreateBody(new(0.6f, 0, -0.6f));
+        EntityId[] onTheLanding = [CreateCrate(new(-0.5f, 0, 0)), CreateCrate(new(-1.1f, 0, 0.6f))];
+        Step(isLoaded);
+        Step(isLoaded);
+        Assert.IsFalse(_navigator.CanStand(0, _world.View.GetPlace(onTheDeck[0]), 0), "it closes the ground below it");
+
+        _world.Remove(Find("lift"));
+        Step(isLoaded);
+
+        foreach (EntityId body in onTheDeck.Append(walker))
+        {
+            Assert.IsLessThan(0, _world.View.GetPlace(body).Position.X, $"{_world.View.GetPlace(body)}");
+        }
+        AssertAt(new(-0.5f, 0, 0), onTheLanding[0]);
+        AssertAt(new(-1.1f, 0, 0.6f), onTheLanding[1]);
+        Step(isLoaded);
+        Assert.IsFalse(_navigator.CanStand(0, _world.View.GetPlace(onTheDeck[0]), 0), "it closes the ground where it stands now");
+        Assert.IsTrue(_navigator.CanReach(0, Below, new(new(-8, 0, 0)), 0.1f));
+    }
+
+    [TestMethod]
+    public void ACrateWithNoOpenGroundNearStaysWhereItIs()
+    {
+        EntityId crate = CreateCrate(new(1.85f, 6, -3));
+        Send("plate", "open");
+        Step(RideSteps + 1);
+        AssertAt(new(-2, 6, -3), crate);
+
+        _world.Remove(Find("plate"));
+        Step(2);
+
+        AssertAt(new(-2, 6, -3), crate);
+        Assert.IsEmpty(_world.Errors);
+    }
+
+    [TestMethod]
     public void AnotherMechanismOnTheWayGoesOnWithTheRide()
     {
         EntityId rider = CreateBody(new(1, 0, 0));
@@ -645,6 +686,9 @@ public sealed class PlatformStopTests : IDisposable
 
     private EntityId CreateBody(Vector3 at) =>
         _world.Create(new NewEntity { States = [_life.WithFull()], Body = new CylinderShape(0.4f, 1.8f), Place = new NavigationPlace(at) });
+
+    private EntityId CreateCrate(Vector3 at) =>
+        _world.Create(new NewEntity { Body = new CylinderShape(0.4f, 1), Place = new NavigationPlace(at), Rules = [new Blocks { Sight = false }] });
 
     private static NavigationMesh MakeGround(IReadOnlyDictionary<ulong, NavigationStop> stops) => NavigationMesh.Build(
         new NavigationGeometry
