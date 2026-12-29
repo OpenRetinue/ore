@@ -23,7 +23,7 @@ internal readonly record struct WalkRedirect(EntityId Body, EntityId Walk, Navig
 /// <param name="Goal">Where to.</param>
 public readonly record struct WalkRedirected(EntityId Body, EntityId Walk, NavigationPlace Goal);
 
-internal sealed class RedirectWalkOperation(StateKind<WalkState> walk)
+internal sealed class RedirectWalkOperation(StateKind<WalkState> walk, FlagKind leadsOffDeck)
     : Operation<WalkRedirect, WalkRedirect>
 {
     public const string Name = "ore:redirect-walk";
@@ -31,12 +31,14 @@ internal sealed class RedirectWalkOperation(StateKind<WalkState> walk)
     private static readonly Refusal NoGoal = new("a walk needs a finite goal and range and a speed") { IsMistake = true };
 
     private readonly StateKind<WalkState> _walk = walk;
+    private readonly FlagKind _leadsOffDeck = leadsOffDeck;
 
     protected internal override void Describe(in WalkRedirect request, OperationScope scope)
     {
         scope.AddTarget(request.Body);
         scope.AddTarget(request.Walk);
         scope.AllowChange(request.Walk, _walk);
+        scope.AllowChange(request.Walk, _leadsOffDeck);
     }
 
     protected internal override Refusal? Check(in WalkRedirect request, WorldView world) =>
@@ -50,14 +52,25 @@ internal sealed class RedirectWalkOperation(StateKind<WalkState> walk)
     protected internal override bool CanBeReplaced(in WalkRedirect outcome) => false;
 
     // The progress stays, or somebody whose target walks on would forget how long they have been stuck.
-    protected internal override void Apply(in WalkRedirect request, in WalkRedirect outcome, OperationChanges changes) =>
+    protected internal override void Apply(in WalkRedirect request, in WalkRedirect outcome, OperationChanges changes)
+    {
+        KeptPlace goal = changes.World.KeepGoal(request.Body, request.Goal);
         changes.Set(request.Walk, _walk, changes.World.Get(request.Walk, _walk) with
         {
             Goal = null,
             Result = null,
             IsPartial = false,
-            Redirect = new WalkGoal(changes.World.KeepGoal(request.Body, request.Goal, request.Range), request.Range, request.Speed),
+            Redirect = new WalkGoal(goal, request.Range, request.Speed),
         });
+        if (changes.World.LeadsOffDeck(request.Body, goal, request.Range))
+        {
+            changes.Set(request.Walk, _leadsOffDeck);
+        }
+        else
+        {
+            changes.Clear(request.Walk, _leadsOffDeck);
+        }
+    }
 
     protected internal override void Tell(in WalkRedirect request, in WalkRedirect outcome, OperationEvents events) =>
         events.Tell(new WalkRedirected(request.Body, request.Walk, request.Goal));

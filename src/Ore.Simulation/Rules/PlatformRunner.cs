@@ -65,6 +65,9 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     public KeptPlace Keep(in NavigationPlace place) =>
         IsAny && FindPlatformBelow(place) is var platform && platform != default ? new(platform, FrameOf(platform).ToDeck(place.Position)) : new(place);
 
+    /// <summary>Keeps a goal of a walker. For a rider the position alone counts, since the goal can be from before the ride.</summary>
+    public KeptPlace KeepGoal(EntityId walker, in NavigationPlace goal) => Keep(Rides(walker) ? goal with { Region = null } : goal);
+
     // A place that is known not to be on a deck on the way can still be on one at rest, whose ground is part of the world.
     private EntityId FindPlatformBelow(in NavigationPlace place)
     {
@@ -84,14 +87,6 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     /// <summary>Keeps a place on the deck where it is marked to be, or else in the world, for whoever is in the air. A platform that leaves does not take them along.</summary>
     public KeptPlace KeepMarked(in NavigationPlace place) =>
         KeptPlace.PlatformOf(place.Region) is var platform && platform != default && IsOnTheWay(platform) ? new(platform, FrameOf(platform).ToDeck(place.Position)) : new(place);
-
-    /// <summary>A goal of a walker, which goes along with them if they can walk to it on the deck that carries them.</summary>
-    public KeptPlace KeepGoal(EntityId walker, in NavigationPlace goal, float range) =>
-        TryGetPlatform(walker, out EntityId platform)
-        && IsAt(goal.Position, platform)
-        && _runner.OnGround.MayWalkOnDeck(walker, platform, goal with { Region = KeptPlace.RegionOf(platform) }, range)
-            ? new(platform, FrameOf(platform).ToDeck(goal.Position))
-            : new(goal);
 
     /// <summary>What marks the places on a platform while it is on the way, so that questions about them are about the deck.</summary>
     public NavigationRegion? RegionOf(EntityId platform) => IsOnTheWay(platform) ? KeptPlace.RegionOf(platform) : null;
@@ -347,7 +342,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         if (from != default)
         {
             PlatformFrame deck = FrameOf(from);
-            _runner.OnGround.LetGoalsLeave(entity, deck);
+            _runner.OnGround.ForgetPath(entity);
             AskToTell(entity, new(from, deck, IsOver: true, hasArrived));
             _runner.Store.Clear(entity, _schema.RidesOn);
             _runner.Store.Clear(entity, _schema.PlaceOnDeck);

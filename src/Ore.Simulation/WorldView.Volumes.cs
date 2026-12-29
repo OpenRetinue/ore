@@ -117,14 +117,12 @@ public sealed partial class WorldView
         return isThere;
     }
 
-    /// <summary>Finds where an <see cref="Orders.MoveTo"/> leads now whose goal has gone along with a deck.</summary>
-    internal bool TryGetMovedGoal(EntityId order, out NavigationPlace goal)
-    {
-        goal = default;
-        return _runner.Store.TryGet(order, _runner.Schema.MovedGoal, out KeptPlace moved) && TryGetKeptPlace(moved, out goal);
-    }
+    /// <summary>Finds where the goals of a <see cref="Walk"/> or an <see cref="Orders.MoveTo"/> are now, since those on a platform go along with it.</summary>
+    internal void FindGoals(EntityId use, Walk walk, List<NavigationPlace> found) => _runner.OnGround.FindGoals(use, walk, redirect: null, found);
 
-    internal KeptPlace KeepGoal(EntityId walker, in NavigationPlace goal, float range) => _runner.Platforms.KeepGoal(walker, goal, range);
+    internal KeptPlace KeepGoal(EntityId walker, in NavigationPlace goal) => _runner.Platforms.KeepGoal(walker, goal);
+
+    internal bool LeadsOffDeck(EntityId walker, in KeptPlace goal, float range) => _runner.OnGround.LeadsOffDeck(walker, goal, range);
 
     /// <summary>Whether a platform is on the way (<see cref="Movement.MovePlatform"/>).</summary>
     public bool IsOnTheWay(EntityId platform) => _runner.Platforms.IsOnTheWay(platform);

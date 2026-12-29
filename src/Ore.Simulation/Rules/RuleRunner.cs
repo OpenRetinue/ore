@@ -1580,13 +1580,10 @@ internal sealed partial class RuleRunner
         {
             Store.Set(attach.Owner, _schema.Platform);
         }
-        if (attach.Asker != default)
-        {
-            OnGround.TakeGoalOfOrder(use, attach.Asker);
-        }
+        OnGround.KeepGoals(use, attach.Asker);
         if (Platforms.Rides(attach.Owner))
         {
-            OnGround.TakeGoalAlong(attach.Owner, use);
+            OnGround.TakeGoalsAlong(attach.Owner, use);
         }
         if (isJudged)
         {

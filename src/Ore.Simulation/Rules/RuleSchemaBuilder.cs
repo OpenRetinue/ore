@@ -426,6 +426,7 @@ public sealed class RuleSchemaBuilder
             States.AddState("ore:walk-waits", 1, RuleForms.Default.Int64),
             States.AddState("ore:walk-shared-search", 1, RuleForms.Default.SharedSearchSeen),
             States.AddState("ore:walk-around-movable", 1, RuleForms.Default.LocalPathProgress),
+            States.AddFlag("ore:walk-leads-off-deck"),
             steer,
             fling,
             jump,

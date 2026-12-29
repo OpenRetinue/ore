@@ -35,6 +35,7 @@ public sealed class BodyMovement
         StateKind<long> waitsForPath,
         StateKind<SharedSearchSeen> sharedSearch,
         StateKind<LocalPathProgress> aroundMovable,
+        FlagKind leadsOffDeck,
         StateKind<SteerState> steer,
         StateKind<FlingState> fling,
         StateKind<JumpState> jump,
@@ -54,8 +55,9 @@ public sealed class BodyMovement
         WaitsForPath = waitsForPath;
         SharedSearch = sharedSearch;
         AroundMovable = aroundMovable;
+        LeadsOffDeck = leadsOffDeck;
         PathNodesPerStep = options.PathNodesPerStep;
-        Redirect = new RedirectWalkOperation(walk);
+        Redirect = new RedirectWalkOperation(walk, leadsOffDeck);
         Steer = steer;
         Fling = fling;
         Jump = jump;
@@ -123,6 +125,9 @@ public sealed class BodyMovement
 
     /// <summary>What a walk remembers of ways around those who may be moved. It has it only once it has looked for one.</summary>
     internal StateKind<LocalPathProgress> AroundMovable { get; }
+
+    /// <summary>Of a walk on a platform on the way, that no way on the deck leads to a goal. It has it only while it waits for the arrival.</summary>
+    internal FlagKind LeadsOffDeck { get; }
 
     internal int? PathNodesPerStep { get; }
 

@@ -450,10 +450,7 @@ internal sealed partial class GroundRunner
         ref bool isPartial)
     {
         using RentedList<NavigationPlace> places = new();
-        for (int index = 0; index < (redirect is null ? goals.Goals.Count : 1); index++)
-        {
-            places.List.Add(redirect is { } elsewhere ? WhereNow(elsewhere.Place) : _runner.Platforms.InWorld(goals.Goals[index]));
-        }
+        FindGoals(walk, goals, redirect, places.List);
         PathRequest request = new()
         {
             AgentType = agentType,
@@ -508,11 +505,13 @@ internal sealed partial class GroundRunner
         ref int? goal,
         ref bool isPartial)
     {
+        using RentedList<NavigationPlace> places = new();
+        FindGoals(walk, goals, redirect, places.List);
         int nearest = 0;
-        NavigationPlace end = redirect is { } elsewhere ? WhereNow(elsewhere.Place) : goals.Goals[0];
-        for (int index = 1; index < (redirect is null ? goals.Goals.Count : 1); index++)
+        NavigationPlace end = places.List[0];
+        for (int index = 1; index < places.List.Count; index++)
         {
-            NavigationPlace candidate = goals.Goals[index];
+            NavigationPlace candidate = places.List[index];
             if (Vector3.DistanceSquared(place.Position, candidate.Position) < Vector3.DistanceSquared(place.Position, end.Position))
             {
                 (nearest, end) = (index, candidate);
@@ -625,9 +624,8 @@ internal sealed partial class GroundRunner
         }
         var goals = (Walk)_runner.Store.Get(use, _schema.Rule).Parameters;
         WalkState state = _runner.Store.Get(use, movement.Walk);
-        NavigationPlace? goal = state.Redirect is { } redirect ? WhereNow(redirect.Place)
-            : goals.Goals.Count == 1 ? goals.Goals[0]
-            : state.Goal is { } index ? goals.Goals[index]
+        NavigationPlace? goal = state.Redirect is not null || goals.Goals.Count == 1 ? GoalOf(use, goals, state.Redirect, 0)
+            : state.Goal is { } index ? GoalOf(use, goals, null, index)
             : null;
         float speed = GetMoveSpeed(use, state.Redirect?.Speed ?? goals.Speed, body);
         if (goals.ArrivesAt is { } arrivesAt && state is { MostSpeed: > 0 and var mostSpeed, Redirect: null, Progress.NextCorner: > 0 } && speed > 0 && _runner.Store.TryGet(body, _schema.Place, out NavigationPlace place))
@@ -788,8 +786,8 @@ internal sealed partial class GroundRunner
         return default;
     }
 
-    // Because it was carried off its path, or stands on other ground now.
-    private void ForgetPath(EntityId body)
+    /// <summary>Lets a walk look for its way anew, because its body was carried off the path or stands on other ground now.</summary>
+    public void ForgetPath(EntityId body)
     {
         if (_schema.Movement is not { } movement || FindWalk(body, except: default) is var walk && walk == default)
         {
@@ -797,6 +795,7 @@ internal sealed partial class GroundRunner
         }
         _runner.Store.ReplaceAll(walk, movement.Corners, []);
         _runner.Store.Clear(walk, movement.AroundMovable);
+        _runner.Store.Clear(walk, movement.LeadsOffDeck);
         WalkState state = _runner.Store.Get(walk, movement.Walk);
         _runner.Store.Set(walk, movement.Walk, new WalkState(default, default, Goal: null, state.Result, IsPartial: false, state.MostSpeed, state.Redirect));
     }

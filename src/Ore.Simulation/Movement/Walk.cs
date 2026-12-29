@@ -10,9 +10,8 @@ namespace Ore.Simulation.Movement;
 
 /// <summary>Lets a body walk to the nearest of some places, until <see cref="WalkEnded"/> tells how it went. It takes the place of the
 /// walk before it. It stands still while its body is held, and ends when that goes down, dies or leaves.</summary>
-/// <remarks>On a platform that is on the way it goes on if a way on the deck leads to one of its goals, and waits for the arrival if none does (<see cref="WalkWait.Ride"/>). As the ride begins, or the walk
-/// on the way, it keeps only the nearest of them, in a straight line, which then goes along with the platform. It goes there with <see cref="Speed"/>, also after the arrival, and no
-/// longer looks at <see cref="ArrivesAt"/>.</remarks>
+/// <remarks>On a platform that is on the way it goes on if a way on the deck leads to one of its goals, and waits for the arrival if none does (<see cref="WalkWait.Ride"/>). A goal that lies on a
+/// platform goes along with it, and so do the others with theirs. After the arrival all of them count again.</remarks>
 public sealed record Walk : RuleParameters, IMover
 {
     /// <param name="goal">Where to.</param>

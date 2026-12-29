@@ -383,7 +383,6 @@ internal sealed partial class GroundRunner
     {
         CylinderShape shape = _runner.Store.Get(body, _schema.Body);
         WalkGoal? redirect = _runner.Store.Get(walk, _schema.Movement!.Walk).Redirect;
-        NavigationPlace? elsewhere = redirect is { } sent ? WhereNow(sent.Place) : null;
         return new()
         {
             AgentType = agentType,
@@ -391,9 +390,9 @@ internal sealed partial class GroundRunner
             Radius = shape.Radius,
             Height = shape.Height,
             // The first of several goals stands for all, or a walker that changes between them would never give up.
-            Goal = (elsewhere ?? goals.Goals[0]).Position,
+            Goal = GoalOf(walk, goals, redirect, 0).Position,
             Range = redirect?.Range ?? goals.Range,
-            RangeCenter = (elsewhere ?? goals.Goals[goal ?? 0]).Position,
+            RangeCenter = GoalOf(walk, goals, redirect, goal ?? 0).Position,
             NextCorner = progress.NextCorner,
             StepSeconds = 1f / _runner.TicksPerSecond,
         };

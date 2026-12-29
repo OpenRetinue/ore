@@ -152,7 +152,7 @@ public sealed class RuleSchema
         VelocityAtArrival = states.AddState("ore:velocity-at-arrival", 1, RuleForms.Default.Vector3);
         DeckOfPlatform = states.AddState("ore:deck-of-platform", 1, RuleForms.Default.DeckOfPlatform);
         BoxOnDeck = states.AddState("ore:box-on-deck", 1, RuleForms.Default.NavigationObstacle);
-        MovedGoal = states.AddState("ore:moved-goal", 1, RuleForms.Default.KeptPlace);
+        KeptGoals = states.AddList("ore:kept-goals", 1, RuleForms.Default.KeptPlace);
         MovePlatform = new MovePlatformOperation(Volume, OnTheWay);
         Projectile = states.AddState("ore:projectile", 2, RuleForms.Default.ProjectileState);
         Struck = states.AddList("ore:struck", 1, RuleForms.Default.StruckBody);
@@ -319,8 +319,8 @@ public sealed class RuleSchema
     /// <summary>Of a rider that closes the ground of the deck, the box that it closes in the frame of that ground. Worked out anew in each step it would be another one by a rounding.</summary>
     internal StateKind<NavigationObstacle> BoxOnDeck { get; }
 
-    /// <summary>Of an <see cref="Orders.MoveTo"/> whose goal has gone along with a deck, where that is. It counts in place of the goals of the order, also after the ride.</summary>
-    internal StateKind<KeptPlace> MovedGoal { get; }
+    /// <summary>Of a <see cref="Walk"/> or an <see cref="Orders.MoveTo"/> with a goal on a platform, all of its goals. They count in place of those that it was given.</summary>
+    internal ListKind<KeptPlace> KeptGoals { get; }
 
     internal MovePlatformOperation MovePlatform { get; }
 

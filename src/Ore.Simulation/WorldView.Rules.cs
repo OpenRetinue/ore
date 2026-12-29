@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
 using Ore.Content;
 using Ore.Navigation;
 using Ore.Simulation.Movement;
@@ -218,7 +219,13 @@ public sealed partial class WorldView
     internal StepOutline? PreviewStep(EntityId order)
     {
         StepOutline? told = _runner.PreviewStep(order);
-        return told is { Walk: { } walk } outline && TryGetMovedGoal(order, out NavigationPlace goal) ? outline with { Walk = new Walk(goal, walk.Speed, walk.Range) } : told;
+        if (told is not { Walk: { } walk } outline || _runner.Store.Entries(order, _runner.Schema.KeptGoals).Count == 0)
+        {
+            return told;
+        }
+        using RentedList<NavigationPlace> goals = new();
+        FindGoals(order, walk, goals.List);
+        return outline with { Walk = new Walk(CollectionsMarshal.AsSpan(goals.List), walk.Speed, walk.Range) };
     }
 
     /// <summary>Whether a use of a rule exists and does not sleep.</summary>

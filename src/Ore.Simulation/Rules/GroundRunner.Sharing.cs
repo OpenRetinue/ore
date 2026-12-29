@@ -78,7 +78,7 @@ internal sealed partial class GroundRunner
         {
             return;
         }
-        NavigationPlace place = redirect is { } sent ? WhereNow(sent.Place) : goals.Goals[0];
+        NavigationPlace place = GoalOf(walk, goals, redirect, 0);
         float range = redirect?.Range ?? goals.Range;
         long goal = FindSharedGoal(agentType, place, range);
         if (goal == 0)
