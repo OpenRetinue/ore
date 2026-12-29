@@ -54,9 +54,10 @@ if (args is ["--soak", .. var soaked])
     return;
 }
 
-if (args is ["--compare", var before, var after, var compared, var comparedPeople])
+if (args is ["--compare", var before, var after, var compared, .. var numbers])
 {
-    CompareTable.Print(before, after, compared, int.Parse(comparedPeople, CultureInfo.InvariantCulture));
+    int NumberAt(int index, int otherwise) => index < numbers.Length ? int.Parse(numbers[index], CultureInfo.InvariantCulture) : otherwise;
+    CompareTable.Print(before, after, compared, people: NumberAt(0, 100), steps: NumberAt(1, 300), seeds: NumberAt(2, 1), plays: NumberAt(3, 3));
     return;
 }
 

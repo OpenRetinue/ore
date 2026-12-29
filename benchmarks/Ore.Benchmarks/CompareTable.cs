@@ -16,45 +16,60 @@ namespace Ore.Benchmarks;
 internal static class CompareTable
 {
     private const int WarmSteps = 200;
-    private const int Steps = 300;
-    private const int Plays = 3;
     private const double MostSlower = 0.03;
 
-    public static void Print(string before, string after, string scene, int people)
+    /// <param name="before">The folder of the first build.</param>
+    /// <param name="after">The folder of the second build.</param>
+    /// <param name="scene">The scene that both play.</param>
+    /// <param name="people">How many are in it.</param>
+    /// <param name="steps">How many steps are measured in each play, after 200 to warm up.</param>
+    /// <param name="seeds">How many different plays there are.</param>
+    /// <param name="plays">How often each of them is played. The shortest time of each step counts.</param>
+    public static void Print(string before, string after, string scene, int people, int steps = 300, int seeds = 1, int plays = 3)
     {
         OpenPlay first = Load(before), again = Load(before), second = Load(after);
         OpenPlay[] builds = [first, again, second];
-        double[][] shortest = [.. builds.Select(static _ => Enumerable.Repeat(double.MaxValue, Steps).ToArray())];
+        double[][] shortest = [.. builds.Select(_ => Enumerable.Repeat(double.MaxValue, steps * seeds).ToArray())];
+        double[] bytes = new double[builds.Length];
         bool isSame = true;
-        for (int play = 0; play < Plays; play++)
+        for (int play = 0; play < plays * seeds; play++)
         {
-            isSame &= Play(builds, shortest, scene, people, play);
+            int seed = play % seeds;
+            isSame &= Play(builds, [.. shortest.Select(times => times.AsMemory(seed * steps, steps))], bytes, scene, people, seed + 1, play);
         }
         double[] means = [.. shortest.Select(static times => times.Average())];
         double error = Math.Abs((means[1] / means[0]) - 1);
         double change = (means[2] / Math.Min(means[0], means[1])) - 1;
         bool isSlower = isSame && change > MostSlower && change > 2 * error;
         string verdict = !isSame ? ". They play differently, so the times say little" : isSlower ? ", SLOWER" : "";
-        Console.WriteLine(string.Create(
-            CultureInfo.InvariantCulture,
-            $"{scene,-12} {people,5} people: {means[0],7:0.000} ms before, {means[2],7:0.000} ms after, {Math.Round((means[2] / ((means[0] + means[1]) / 2)) - 1, 3),7:+0.0%;-0.0%;0.0%}, error {error:0.0%}{verdict}"));
+        Console.WriteLine($"{Describe($"{scene,-12} {people,5} people", means)}{verdict}");
+        Console.WriteLine(Describe($"{"",-12} {"median",12}", [.. shortest.Select(static times => SlowestSteps.At(times, 0.5))]));
+        Console.WriteLine(Describe($"{"",-12} {"99 %",12}", [.. shortest.Select(static times => SlowestSteps.At(times, 0.99))]));
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{"",-12} {"bytes a step",12}: {bytes[0] / (plays * seeds * steps),7:0} before, {bytes[2] / (plays * seeds * steps),10:0} after"));
         Environment.ExitCode = isSlower ? 1 : Environment.ExitCode;
     }
 
-    private static bool Play(OpenPlay[] builds, double[][] shortest, string scene, int people, int play)
+    private static string Describe(string what, double[] times) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"{what}: {times[0],7:0.000} ms before, {times[2],7:0.000} ms after, {Math.Round((times[2] / ((times[0] + times[1]) / 2)) - 1, 3),7:+0.0%;-0.0%;0.0%}, error {Math.Abs((times[1] / times[0]) - 1):0.0%}");
+
+    private static bool Play(OpenPlay[] builds, Memory<double>[] shortest, double[] bytes, string scene, int people, int seed, int play)
     {
-        (Action Step, Action Replenish, Func<byte[]> Write, Action Free)[] plays = [.. builds.Select(open => open(scene, people, 1))];
-        for (int step = 0; step < WarmSteps + Steps; step++)
+        (Action Step, Action Replenish, Func<byte[]> Write, Action Free)[] plays = [.. builds.Select(open => open(scene, people, seed))];
+        for (int step = -WarmSteps; step < shortest[0].Length; step++)
         {
             for (int turn = 0; turn < plays.Length; turn++)
             {
-                int build = (turn + step + play) % plays.Length;
+                int build = (turn + step + WarmSteps + play) % plays.Length;
+                long allocated = GC.GetAllocatedBytesForCurrentThread();
                 long start = Stopwatch.GetTimestamp();
                 plays[build].Step();
                 double milliseconds = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-                if (step >= WarmSteps)
+                if (step >= 0)
                 {
-                    shortest[build][step - WarmSteps] = Math.Min(shortest[build][step - WarmSteps], milliseconds);
+                    bytes[build] += GC.GetAllocatedBytesForCurrentThread() - allocated;
+                    ref double least = ref shortest[build].Span[step];
+                    least = Math.Min(least, milliseconds);
                 }
                 plays[build].Replenish();
             }
