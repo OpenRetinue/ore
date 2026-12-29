@@ -282,6 +282,36 @@ public sealed partial class RegionLoaderTests : IDisposable
     }
 
     [GodotTestMethod]
+    public void APartThatFailsUndoesTheOthersAlsoWhenSomeOfThemFailToLeave()
+    {
+        Part last = new();
+        Part[] parts = [_part, new() { FailsToLeave = true }, new() { Fails = true, FailsToLeave = true }, last];
+        using RegionLoader loader = new(_parent, region => Folder + region + ".tscn", parts, TimeSpan.Zero);
+
+        InvalidOperationException thrown = Assert.ThrowsExactly<InvalidOperationException>(() => loader.Begin(_world, _regions, ["west"]));
+
+        Assert.AreEqual("It does not fit.", thrown.Message);
+        Assert.AreEqual("prepare west, attach west, detach west", string.Join(", ", _part.Told));
+        Assert.AreEqual("prepare west, discard", string.Join(", ", last.Told));
+        Assert.AreEqual(0, _parent.GetChildCount());
+        Assert.HasCount(2, TestHost.Exceptions.TakeAll());
+    }
+
+    [GodotTestMethod]
+    public void AWorldThatHasStoppedTakesNoRegionAndWhatWasPreparedIsDiscarded()
+    {
+        World stopped = new(_schema, ticksPerSecond: 10, seed: 1, physics: new(new BrokenGround()));
+        stopped.Create(new NewEntity { Projectile = new(new(0, 1, 0), new(6, 0, 0), seconds: 5) });
+        using WorldRegions regions = RegionsOf(stopped);
+        Assert.Throws<NotSupportedException>(stopped.Step);
+
+        Assert.Throws<InvalidOperationException>(() => _loader.Begin(stopped, regions, ["west"]));
+
+        Assert.AreEqual("prepare west, discard", string.Join(", ", _part.Told));
+        Assert.AreEqual(0, _parent.GetChildCount());
+    }
+
+    [GodotTestMethod]
     public void ARegionThatCannotBeLoadedIsTriedOnceAndKeepsNoOtherFromBeingLetGo()
     {
         bool isMissing = true;

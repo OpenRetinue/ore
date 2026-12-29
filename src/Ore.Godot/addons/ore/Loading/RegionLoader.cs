@@ -388,11 +388,12 @@ public sealed class RegionLoader : IDisposable
             return;
         }
         _arriving = null;
-        Detach(arriving.Region, "was given up");
+        Detach(arriving.Region, "was given up", _parts.Length - 1);
         Discard(new Loaded(arriving.Arrival, null));
     }
 
-    private void Detach(string region, string what)
+    // From a part back to the first.
+    private void Detach(string region, string what, int last)
     {
         World world = _world!;
         bool wereAsked = false;
@@ -416,7 +417,7 @@ public sealed class RegionLoader : IDisposable
         void DetachParts()
         {
             wereAsked = true;
-            for (int part = _parts.Length - 1; part >= 0; part--)
+            for (int part = last; part >= 0; part--)
             {
                 try
                 {
@@ -576,7 +577,14 @@ public sealed class RegionLoader : IDisposable
     {
         for (int part = prepared.Length - 1; part >= first; part--)
         {
-            _parts[part].Discard(prepared[part]);
+            try
+            {
+                _parts[part].Discard(prepared[part]);
+            }
+            catch (Exception error)
+            {
+                GD.PushError($"The part {_parts[part].GetType().Name} could not free what it had prepared for a region: {error}");
+            }
         }
     }
 
@@ -587,35 +595,26 @@ public sealed class RegionLoader : IDisposable
         arrival.Scene.Name = region;
         _parent.AddChild(arrival.Scene);
         int attached = 0;
+        // Those after it may have added something ahead.
+        int last = wasBegun ? _parts.Length - 1 : -1;
         try
         {
             world.ChangeGround(() =>
             {
                 for (; attached < _parts.Length; attached++)
                 {
+                    last = Math.Max(last, attached);
                     _parts[attached].Attach(world, region, arrival.Prepared[attached]);
                 }
             });
         }
         catch
         {
-            try
-            {
-                world.ChangeGround(() =>
-                {
-                    // With the one that threw, which may have added some of what was prepared, and those after it if they did so ahead.
-                    for (int part = wasBegun ? _parts.Length - 1 : Math.Min(attached, _parts.Length - 1); part >= 0; part--)
-                    {
-                        _parts[part].Detach(world, region);
-                    }
-                });
-                Discard(arrival.Prepared, attached);
-            }
-            finally
-            {
-                _parent.RemoveChild(arrival.Scene);
-                arrival.Scene.Free();
-            }
+            // With the one that threw, which may have added some of what was prepared.
+            Detach(region, "was taken back", last);
+            Discard(arrival.Prepared, attached);
+            _parent.RemoveChild(arrival.Scene);
+            arrival.Scene.Free();
             throw;
         }
         _attached.Add(region, arrival.Scene);
@@ -628,7 +627,7 @@ public sealed class RegionLoader : IDisposable
         {
             return;
         }
-        Detach(region, "was let go");
+        Detach(region, "was let go", _parts.Length - 1);
         // It keeps its name until it is freed, and the region may come back before that.
         scene.Name = $"{region} {++_freed}";
         _freeing.Add(scene);
