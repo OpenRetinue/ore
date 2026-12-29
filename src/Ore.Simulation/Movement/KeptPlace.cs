@@ -32,14 +32,14 @@ public readonly record struct KeptPlace
     // On a deck it is the offset, with the platform as its region.
     internal NavigationPlace Place { get; init; }
 
-    /// <summary>The region of all places on the deck of a platform.</summary>
+    /// <summary>The region of all places on the deck of a platform. That of the default is for places of the world, since one without a region can be on a deck too.</summary>
     internal static NavigationRegion RegionOf(EntityId platform) => new(Decks | platform.Value);
 
     /// <summary>The platform on whose deck the places of a region are, or the default for ground of the world.</summary>
     internal static EntityId PlatformOf(NavigationRegion? region) => region is { Value: >= Decks and ulong deck } ? new(deck & ~Decks) : default;
 
-    /// <summary>A place of the world without the mark of a deck, for one that was taken from a rider.</summary>
-    internal static NavigationPlace OffDecks(in NavigationPlace place) => PlatformOf(place.Region) == default ? place : place with { Region = null };
+    /// <summary>A place without what the simulation marks it with, for one that was taken from a rider.</summary>
+    internal static NavigationPlace OffDecks(in NavigationPlace place) => place.Region is { Value: >= Decks } ? place with { Region = null } : place;
 
     /// <summary>A place marked as one on the ground where another one is.</summary>
     internal static NavigationPlace OnGroundOf(in NavigationPlace other, in NavigationPlace place) => PlatformOf(other.Region) == default ? OffDecks(place) : place with { Region = other.Region };

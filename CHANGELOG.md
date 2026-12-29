@@ -27,6 +27,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `QuestLog.Begin` is static.
 - A full save with an amount that the content no longer has is refused.
 - A throw on a platform that is on the way ends where the ground of the deck does, so also at a hole. In a world with a navigator nobody is thrown along a deck without ground.
+- A position on the deck of a platform that is on the way is a place on that deck for everybody, so whoever is on the landing can be put there, and a creature can be made there.
+- `WorldView.CanWalkTo` with a distance of 0 is false between the deck of a platform that is on the way and other ground, and a walk to somebody there ends without a way.
 - With `takesPlace`, whoever is nearer to the target than their range strikes from where they stand and no longer walks out to it first.
 - After `SubtreeFreeing.Add`, and after `RegionLoader` has let a region go, the scripts and bodies of a large scene go on for some frames. The scene is hidden at once as before.
 - `RegionLoader.Update` lets go of at most one region.

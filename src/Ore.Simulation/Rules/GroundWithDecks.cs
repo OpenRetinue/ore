@@ -11,7 +11,7 @@ using Ore.Simulation.State;
 namespace Ore.Simulation.Rules;
 
 /// <summary>Asks the ground of a deck, in its own frame, about whoever rides on a platform, and the navigator of the game about everybody else. The region of the place where a question
-/// begins tells which one, so nobody who asks has to know of rides.</summary>
+/// begins tells which one, or else its position, so nobody who asks has to know of rides.</summary>
 internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner runner, RuleSchema schema) : INavigator
 {
     // Walkers keep away from the edge of a deck, and its ground ends there. Whoever stood nearer as the ride began finds onto it from this far.
@@ -65,11 +65,17 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
         }
     }
 
-    // A place can be older than the ride, or be kept until after it.
+    // The platform on whose deck a place is, or the default for the world. A place can be older than the ride, or be kept until after it.
+    private EntityId GroundOf(in NavigationPlace place)
+    {
+        EntityId platform = place.Region is { } region ? KeptPlace.PlatformOf(region) : _runner.Platforms.FindPlatformAt(place.Position);
+        return platform != default && _runner.Platforms.IsOnTheWay(platform) ? platform : default;
+    }
+
     private bool TryFindDeck(in NavigationPlace start, out Deck deck)
     {
-        EntityId platform = KeptPlace.PlatformOf(start.Region);
-        if (platform == default || !_runner.Platforms.IsOnTheWay(platform))
+        EntityId platform = GroundOf(start);
+        if (platform == default)
         {
             deck = default;
             return false;
@@ -77,11 +83,25 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
         PlatformFrame volume = _runner.Platforms.FrameOf(platform);
         if (!_runner.Store.TryGet(platform, _schema.DeckOfPlatform, out DeckOfPlatform known))
         {
-            deck = new(null, volume, start.Region);
+            deck = new(null, volume, KeptPlace.RegionOf(platform));
             return true;
         }
         INavigator? ground = _decks.TryGetValue(platform, out (ulong Shape, INavigator Ground) made) && made.Shape == known.Shape ? made.Ground : null;
-        deck = new(ground, new(volume.ToWorld(known.Frame.Position), volume.Facing + known.Frame.Facing), start.Region);
+        deck = new(ground, new(volume.ToWorld(known.Frame.Position), volume.Facing + known.Frame.Facing), KeptPlace.RegionOf(platform));
+        return true;
+    }
+
+    // No way leads onto other ground, but one can lead to within a range of somebody there.
+    private bool IsOnOtherGround(in NavigationPlace start, ReadOnlySpan<NavigationPlace> goals)
+    {
+        EntityId ground = GroundOf(start);
+        foreach (ref readonly NavigationPlace goal in goals)
+        {
+            if (GroundOf(goal) == ground)
+            {
+                return false;
+            }
+        }
         return true;
     }
 
@@ -140,9 +160,10 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
         TryFindDeck(place, out Deck deck) ? deck.Ground?.IsOpen(agentType, deck.ToDeck(place), radius) == true : _navigator.IsOpen(agentType, KeptPlace.OffDecks(place), radius);
 
     public bool CanReach(int agentType, NavigationPlace start, NavigationPlace goal, float range) =>
-        TryFindDeck(start, out Deck deck)
+        (range > 0 || !IsOnOtherGround(start, [goal]))
+        && (TryFindDeck(start, out Deck deck)
             ? deck.Ground is { } ground && TryFindStart(ground, agentType, deck.ToDeck(start), out NavigationPlace from, out _) && ground.CanReach(agentType, from, deck.ToDeck(goal), range)
-            : _navigator.CanReach(agentType, KeptPlace.OffDecks(start), KeptPlace.OffDecks(goal), range);
+            : _navigator.CanReach(agentType, KeptPlace.OffDecks(start), KeptPlace.OffDecks(goal), range));
 
     public bool TryFindNearestReachable(int agentType, NavigationPlace start, NavigationPlace wanted, float within, out NavigationPlace found)
     {
@@ -184,6 +205,11 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
 
     public PathResult FindPath(in PathRequest request, List<NavigationPlace> corners)
     {
+        if (request is { Range: 0, AllowNearestReachable: false } && IsOnOtherGround(request.Start, request.Goals))
+        {
+            corners.Clear();
+            return new(PathStatus.NoWay, -1, 0, 0);
+        }
         if (!TryFindDeck(request.Start, out Deck deck))
         {
             return _navigator.FindPath(request with { Start = KeptPlace.OffDecks(request.Start), Goals = OffDecks(request.Goals) }, corners);
@@ -233,6 +259,10 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
     {
         if (corners.Count == 0 || !TryFindDeck(corners[0], out Deck deck))
         {
+            foreach (ref NavigationPlace corner in CollectionsMarshal.AsSpan(corners))
+            {
+                corner = KeptPlace.OffDecks(corner);
+            }
             _navigator.AddHeights(agentType, corners);
             return;
         }
@@ -316,12 +346,12 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
 
     private ReadOnlySpan<NavigationPlace> OffDecks(ReadOnlySpan<NavigationPlace> places)
     {
-        bool isAnyOnDeck = false;
+        bool isAnyMarked = false;
         foreach (ref readonly NavigationPlace place in places)
         {
-            isAnyOnDeck |= KeptPlace.PlatformOf(place.Region) != default;
+            isAnyMarked |= KeptPlace.OffDecks(place).Region != place.Region;
         }
-        if (!isAnyOnDeck)
+        if (!isAnyMarked)
         {
             return places;
         }

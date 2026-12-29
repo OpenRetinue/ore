@@ -181,7 +181,7 @@ internal sealed partial class RuleRunner
                 break;
             }
             from = over + toMiddle;
-            if (!OnGround.Navigator!.TryFindGroundBelow(agentType, Platforms.WantedFor(body, new(over)), _schema.Movement!.MostMetersToFall, out NavigationPlace ground)
+            if (!OnGround.Navigator!.TryFindGroundBelow(agentType, new(over), _schema.Movement!.MostMetersToFall, out NavigationPlace ground)
                 || !OnGround.IsClear(from, ground.Position + toMiddle, except: default, SolidFor.Shots))
             {
                 continue;

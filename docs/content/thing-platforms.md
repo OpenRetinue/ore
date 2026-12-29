@@ -29,6 +29,7 @@ It carries whoever and whatever is on it, in a straight line from one position t
 | `carries` | boolean | true | Whether it has a deck. See [below](#a-platform-that-carries-nobody). |
 
 - On the way people can walk about on the deck, be steered and push each other aside, but nobody walks off it, and a throw ends before the edge or a hole. The deck needs ground at one of its stops for that, and is plain ground then. Without it everybody stays in their place, also if they are thrown. What rides along and has [`things:blocks`](things.md#thingsblocks), such as a crate, closes the ground below it.
+- Whoever is put onto the deck on the way or made there, such as a creature that somebody calls, rides along.
 - No path leads over a ride: nobody walks to the other side by themselves.
 - Its deck joins ground that is up to 10 cm away and up to 0.4 metres higher or lower.
 - Ground below a stop is free only if it is at least 2.1 metres lower. While the platform is elsewhere, ground up to 2 metres above the stop is closed too.

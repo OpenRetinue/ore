@@ -100,10 +100,10 @@ public sealed partial class WorldView
     [NoAllocation]
     public bool TryGetKeptPlace(in KeptPlace kept, out NavigationPlace place)
     {
-        place = kept.Place;
         EntityId platform = kept.Platform;
         if (platform == default)
         {
+            place = _runner.Platforms.InWorld(kept.Place);
             return true;
         }
         bool isThere = IsVolume(platform);

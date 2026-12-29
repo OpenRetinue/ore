@@ -577,7 +577,7 @@ public sealed class DeckGroundTests
     }
 
     [TestMethod]
-    public void WhoeverIsOnTheLandingGetsNoRoomOnADeckOnItsWay()
+    public void WhoeverIsOnTheLandingCanBePutOntoADeckOnItsWay()
     {
         EntityId rider = CreateOn(_first, new(2, 0, 0.5f));
         EntityId left = CreateBody(new(-8, 0, 0));
@@ -587,12 +587,13 @@ public sealed class DeckGroundTests
         NavigationPlace landing = new(new(-8, 0, 3));
 
         Assert.IsTrue(_world.View.TryFindRoom(rider, deck, 0.5f, out _));
-        Assert.IsFalse(_world.View.TryFindRoom(left, deck, 0.5f, out _));
+        Assert.IsTrue(_world.View.TryFindRoom(left, deck, 0.5f, out _));
         Assert.IsTrue(_world.View.TryFindRoom(rider, landing, 0.5f, out NavigationPlace found));
-        Assert.IsNull(found.Region);
-        _world.PutBodies([new BodyPlacement(rider, deck)], within: 0.5f);
+        Assert.AreEqual(landing.Position, found.Position);
+        _world.PutBodies([new BodyPlacement(rider, found), new BodyPlacement(left, deck)], within: 0.5f);
         Ride();
-        AssertNear(new(-2, 0, 0.5f), rider, _first);
+        Assert.IsFalse(_world.View.TryGetPlatform(rider, out _));
+        AssertNear(new(-2, 0, 0.5f), left, _first);
     }
 
     private SharedOrderAnswer[] Give(EntityId[] who, in FormationWalkOrder order)

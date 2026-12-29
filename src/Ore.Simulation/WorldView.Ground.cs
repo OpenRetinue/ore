@@ -17,7 +17,7 @@ public sealed partial class WorldView
     /// <summary>Finds the nearest place to a point where a body has room, by the same choice as <see cref="PutBodies.Within"/>, such
     /// as for a leap beside somebody.</summary>
     /// <param name="body">Who is to stand there. Where they are now counts as free.</param>
-    /// <param name="wanted">The point. For one above the ground, such as on a crate, it looks around the ground nearest to it. One on the platform that carries the body is a place on its deck.</param>
+    /// <param name="wanted">The point. For one above the ground, such as on a crate, it looks around the ground nearest to it. One on the deck of a platform is a place there.</param>
     /// <param name="within">How far from it the place may be, in metres. With 0 it answers whether there is room just there.</param>
     /// <param name="found">The place.</param>
     /// <returns>Whether there is one.</returns>
@@ -25,7 +25,7 @@ public sealed partial class WorldView
     public bool TryFindRoom(EntityId body, NavigationPlace wanted, float within, out NavigationPlace found)
     {
         ThrowIfCannotStand(body, wanted, within);
-        return _runner.OnGround.TryFindRoom(body, _runner.Platforms.WantedFor(body, wanted), within, out found);
+        return _runner.OnGround.TryFindRoom(body, wanted, within, out found);
     }
 
     /// <summary>The same for somebody whose platform is about to be gone, such as one that breaks: a point on its deck is a place of the world.</summary>
@@ -33,7 +33,7 @@ public sealed partial class WorldView
     public bool TryFindRoomOffDeck(EntityId body, NavigationPlace wanted, float within, out NavigationPlace found)
     {
         ThrowIfCannotStand(body, wanted, within);
-        return _runner.OnGround.TryFindRoom(body, KeptPlace.OffDecks(wanted), within, out found);
+        return _runner.OnGround.TryFindRoom(body, _runner.Platforms.InWorld(KeptPlace.OffDecks(wanted)), within, out found);
     }
 
     private void ThrowIfCannotStand(EntityId body, in NavigationPlace wanted, float within)
@@ -48,7 +48,7 @@ public sealed partial class WorldView
     /// <remarks>It counts as somebody who is in the way of others, and walks as the smallest kind of walker that is as large. If none is, there is no room, but
     /// where the game names the kinds by <see cref="MovementOptions.AgentTypeOf"/>, the ground is that of the largest one.</remarks>
     /// <param name="shape">The body.</param>
-    /// <param name="wanted">The point. For one above the ground, such as on a crate, it looks around the ground nearest to it.</param>
+    /// <param name="wanted">The point. For one above the ground, such as on a crate, it looks around the ground nearest to it. One on the deck of a platform is a place there.</param>
     /// <param name="within">How far from it the place may be, in metres. With 0 it answers whether there is room just there.</param>
     /// <param name="found">The place.</param>
     /// <returns>Whether there is one.</returns>
@@ -76,7 +76,7 @@ public sealed partial class WorldView
         {
             throw new ArgumentException($"{body} cannot stand within {within} m of {wanted}.");
         }
-        return _runner.OnGround.TryFindGround(body, _runner.Platforms.WantedFor(body, wanted), within, out ground);
+        return _runner.OnGround.TryFindGround(body, wanted, within, out ground);
     }
 
     /// <summary>Whether a body that is not there yet could stand at a point, or on the ground up to a step above or below it. Others do not count.</summary>
@@ -87,9 +87,9 @@ public sealed partial class WorldView
     /// <summary>The same for somebody who is there. One without a body can be anywhere.</summary>
     /// <param name="body">Who.</param>
     /// <param name="at">The point.</param>
-    public bool HasGroundFor(EntityId body, Vector3 at) => !TryGetBody(body, out _) || _runner.OnGround.CanStand(body, _runner.Platforms.WantedFor(body, new(at)));
+    public bool HasGroundFor(EntityId body, Vector3 at) => !TryGetBody(body, out _) || _runner.OnGround.CanStand(body, new(at));
 
-    internal bool TryLocate(EntityId body, NavigationPlace place, out NavigationPlace ground) => _runner.OnGround.TryLocate(body, _runner.Platforms.WantedFor(body, place), out ground);
+    internal bool TryLocate(EntityId body, NavigationPlace place, out NavigationPlace ground) => _runner.OnGround.TryLocate(body, place, out ground);
 
     /// <summary>Finds the nearest place to a point that a body can walk to, such as for a click on a roof or on the far bank of a river. Ask it before an order
     /// to walk, and give the order to the place that it finds.</summary>
@@ -167,7 +167,7 @@ public sealed partial class WorldView
         _runner.OnGround.TryFindFallGround(body, from, GroundRunner.WidestHole, out ground);
 
     internal bool TryFindFallGround(EntityId walker, NavigationPlace from, out GroundRunner.FallGround ground, float within = GroundRunner.WidestHole) =>
-        _runner.OnGround.TryFindFallGround(walker, _runner.Platforms.WantedFor(walker, from), within, out ground);
+        _runner.OnGround.TryFindFallGround(walker, from, within, out ground);
 
     internal NavigationPlace Fall(in GroundRunner.FallGround ground, Vector3 target) => _runner.OnGround.Fall(ground, target);
 
@@ -196,11 +196,7 @@ public sealed partial class WorldView
         _runner.OnGround.Navigator?.FindLines(middle, radius, found);
     }
 
-    internal bool TryStandNear(EntityId body, in NavigationPlace middle, ref NavigationPlace place)
-    {
-        place = _runner.Platforms.WantedFor(body, place);
-        return _runner.OnGround.TryStandNear(body, _runner.Platforms.WantedFor(body, middle), ref place);
-    }
+    internal bool TryStandNear(EntityId body, in NavigationPlace middle, ref NavigationPlace place) => _runner.OnGround.TryStandNear(body, middle, ref place);
 
     /// <summary>Whether somebody can stand at every place up to a distance around a middle, and go there from it in a straight line.
     /// False also where that is not known.</summary>
@@ -222,11 +218,7 @@ public sealed partial class WorldView
 
     internal bool KeepsPlace(EntityId body) => _runner.OnGround.KeepsPlace(body);
 
-    internal bool CanGetTo(EntityId body, ref NavigationPlace place)
-    {
-        place = _runner.Platforms.WantedFor(body, place);
-        return _runner.OnGround.CanGetTo(body, ref place);
-    }
+    internal bool CanGetTo(EntityId body, ref NavigationPlace place) => _runner.OnGround.CanGetTo(body, ref place);
 
     /// <summary>Finds the bodies that a volume touches with any part of them, such as those who stand in a door that wants to close. The dead do
     /// not count, nor does whoever is <see cref="BodyBlocking.NotInTheWay"/> by a rule or by the game. Somebody in the air does, since they come down there. For something round, the box around it counts.</summary>

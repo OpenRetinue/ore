@@ -452,7 +452,7 @@ internal sealed partial class GroundRunner
         using RentedList<NavigationPlace> places = new();
         for (int index = 0; index < (redirect is null ? goals.Goals.Count : 1); index++)
         {
-            places.List.Add(redirect is { } elsewhere ? WhereNow(elsewhere.Place) : goals.Goals[index]);
+            places.List.Add(redirect is { } elsewhere ? WhereNow(elsewhere.Place) : _runner.Platforms.InWorld(goals.Goals[index]));
         }
         PathRequest request = new()
         {

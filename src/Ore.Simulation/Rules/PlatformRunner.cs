@@ -27,42 +27,50 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     /// <summary>Whether a platform has arrived since what blocks was last compared, so that the ground of its stop is still closed.</summary>
     public bool HasArrived { get; set; }
 
+    private bool IsAnyOnTheWay => _runner.Store.With(_schema.OnTheWay).Count > 0;
+
     public bool Rides(EntityId entity) => TryGetPlatform(entity, out _);
 
     public bool TryGetPlatform(EntityId rider, out EntityId platform)
     {
         platform = default;
-        return _runner.Store.With(_schema.OnTheWay).Count > 0 && _runner.Store.TryGetTarget(rider, _schema.RidesOn, out platform);
+        return IsAnyOnTheWay && _runner.Store.TryGetTarget(rider, _schema.RidesOn, out platform);
     }
 
     /// <summary>A place where a body is or comes to, marked as one on the deck if a platform carries the body, and otherwise as one of the world.</summary>
     public NavigationPlace OnDeckOf(EntityId body, in NavigationPlace place) =>
         TryGetPlatform(body, out EntityId platform) ? place with { Region = KeptPlace.RegionOf(platform) } : KeptPlace.OffDecks(place);
 
-    /// <summary>A place that somebody asks about for a body, which lies on the deck that carries the body if it is there. Whoever asks may know only the position, such as of a click.</summary>
-    public NavigationPlace WantedFor(EntityId body, in NavigationPlace wanted) => TryGetDeckAt(body, wanted.Position, out EntityId platform, out _) ? wanted with { Region = KeptPlace.RegionOf(platform) } : wanted;
+    /// <summary>A place marked with the ground where it lies if nothing tells that, such as for a click. A search around it then stays on that ground.</summary>
+    public NavigationPlace OnGroundAt(in NavigationPlace place) =>
+        place.Region is null && IsAnyOnTheWay ? place with { Region = KeptPlace.RegionOf(FindPlatformAt(place.Position)) } : place;
 
-    // Whoever rides without a place is an item or a volume, which lies at places of the world.
-    private bool TryGetDeckAt(EntityId body, Vector3 position, out EntityId platform, out Volume deck)
+    /// <summary>The platform on the way on whose deck a point is, or the default.</summary>
+    public EntityId FindPlatformAt(Vector3 point)
     {
-        deck = default;
-        if (!TryGetPlatform(body, out platform) || !_runner.Store.Has(body, _schema.Place))
+        EntityId found = default;
+        foreach (EntityId platform in _runner.Store.With(_schema.OnTheWay))
         {
-            return false;
+            found = IsAt(point, platform) ? platform : found;
         }
-        deck = _runner.Volumes.VolumeOf(platform);
-        return deck.Shape.Contains(deck.Position, position);
+        return found;
     }
+
+    private bool IsAt(Vector3 point, EntityId platform) => _runner.Volumes.VolumeOf(platform) is var deck && deck.Shape.Contains(deck.Position, point);
 
     /// <summary>A goal of a walker, which goes along with them if they can walk to it on the deck that carries them.</summary>
     public KeptPlace KeepGoal(EntityId walker, in NavigationPlace goal, float range) =>
-        TryGetDeckAt(walker, goal.Position, out EntityId platform, out Volume deck)
-        && _runner.OnGround.MayWalkOnDeck(walker, platform, goal, range)
-            ? new(platform, PlatformFrame.Of(deck).ToDeck(goal.Position))
-            : new(KeptPlace.OffDecks(goal));
+        TryGetPlatform(walker, out EntityId platform)
+        && IsAt(goal.Position, platform)
+        && _runner.OnGround.MayWalkOnDeck(walker, platform, goal with { Region = KeptPlace.RegionOf(platform) }, range)
+            ? new(platform, FrameOf(platform).ToDeck(goal.Position))
+            : new(goal);
 
     /// <summary>What marks the places on a platform while it is on the way, so that questions about them are about the deck.</summary>
     public NavigationRegion? RegionOf(EntityId platform) => IsOnTheWay(platform) ? KeptPlace.RegionOf(platform) : null;
+
+    /// <summary>A place that is one of the world if nothing else is known of it, marked so while a platform could come to be there.</summary>
+    public NavigationPlace InWorld(in NavigationPlace place) => place.Region is null && IsAnyOnTheWay ? place with { Region = KeptPlace.RegionOf(default) } : place;
 
     /// <summary>Whether no ride keeps two apart.</summary>
     public bool AreOnSameGround(EntityId one, EntityId other)
@@ -263,7 +271,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     {
         MarkPlace(entity);
         _runner.Store.Clear(entity, _schema.VelocityAtArrival);
-        if (_runner.Store.With(_schema.OnTheWay).Count > 0 && !_runner.Volumes.IsLoading)
+        if (IsAnyOnTheWay && !_runner.Volumes.IsLoading)
         {
             Settle(entity, FindPlatformAt(entity));
         }
@@ -336,9 +344,9 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         {
             _runner.Store.Set(entity, _schema.Place, stands);
         }
-        else if (_runner.Store.TryGet(entity, _schema.Ground, out NavigationPlace lies) && KeptPlace.PlatformOf(lies.Region) != default)
+        else if (_runner.Store.TryGet(entity, _schema.Ground, out NavigationPlace lies) && KeptPlace.OffDecks(lies) is var unmarked && unmarked != lies)
         {
-            _runner.Store.Set(entity, _schema.Ground, lies with { Region = null });
+            _runner.Store.Set(entity, _schema.Ground, unmarked);
         }
     }
 
@@ -379,11 +387,11 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
 
     private bool IsOn(EntityId entity, EntityId platform)
     {
-        Volume deck = _runner.Volumes.VolumeOf(platform);
         if (_runner.Store.TryGet(entity, _schema.Place, out NavigationPlace place) || _runner.Store.TryGet(entity, _schema.Ground, out place))
         {
-            return deck.Shape.Contains(deck.Position, place.Position);
+            return IsAt(place.Position, platform);
         }
+        Volume deck = _runner.Volumes.VolumeOf(platform);
         // Not a room that only has its middle there.
         return _runner.Volumes.TryGetBounds(entity, out BoundingBox bounds)
             && deck.Shape.Contains(deck.Position, (bounds.Min + bounds.Max) / 2)

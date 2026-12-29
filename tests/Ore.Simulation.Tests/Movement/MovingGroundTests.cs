@@ -225,6 +225,49 @@ public sealed class MovingGroundTests
     }
 
     // All directions are those of the deck. Gives where everybody is on it in the end.
+    [TestMethod]
+    public void ACreatureThatIsMadeAtTheEdgeOfADeckOnItsWayRides()
+    {
+        Begin(Vector3.Zero, hasGround: true);
+        Move(1, isTurning: false);
+        CylinderShape shape = new(0.4f, 1.8f);
+
+        Assert.IsTrue(_world.View.TryFindRoom(shape, new NavigationPlace(At(-5.9f, 0)), within: 1, out NavigationPlace room));
+        EntityId made = _world.Create(new NewEntity { States = [_life.WithFull()], Body = shape, Place = room });
+        _world.Land();
+        Vector3 offset = OffsetOf(made);
+        for (int step = 2; step < 40; step++)
+        {
+            Move(step, isTurning: true);
+        }
+
+        Assert.IsTrue(_world.View.TryGetPlatform(made, out _));
+        Assert.AreEqual(0, Vector3.Distance(offset, OffsetOf(made)), 0.01f);
+    }
+
+    [TestMethod]
+    public void NoWayLeadsFromTheFloorOntoADeckThatIsJustAboveIt()
+    {
+        Begin(Vector3.Zero, hasGround: true);
+        EntityId walker = _world.Create(new NewEntity { States = [_life.WithFull()], Body = new CylinderShape(0.4f, 1.8f), Place = new NavigationPlace(new(-20, 0, 0)) });
+        EntityId rider = CreateOn(-3, 0);
+        EntityId walk = _world.Attach(walker, new Walk(new NavigationPlace(new(-9, 0, 0)), 3));
+        _world.Step();
+        _world.MovePlatform(new(_platform, _start + new Vector3(-6, 0.05f, 0), 0));
+        _world.Step();
+
+        Assert.IsFalse(_world.View.CanWalkTo(walker, new NavigationPlace(At(-3, 0)), within: 0));
+        Assert.IsFalse(_world.View.CanWalkTo(walker, rider, within: 0));
+        Assert.IsTrue(_world.View.CanWalkTo(walker, rider, within: 1));
+        Assert.IsTrue(_world.View.CanWalkTo(rider, new NavigationPlace(At(3, 0)), within: 0));
+
+        // Whoever was on the way to the floor below it goes on, also if they need another path.
+        _navigator.SetObstacle(5, new(new(-15, 1, 0), new(1, 2, 6), 0));
+        _world.Step();
+        _world.Step();
+        Assert.IsTrue(_world.View.Exists(walk));
+    }
+
     private Vector3[] Play(bool moves, bool isLoaded)
     {
         _world = CreateWorld();

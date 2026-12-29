@@ -112,7 +112,7 @@ internal sealed partial class GroundRunner
         for (int index = 0; index < places.Length; index++)
         {
             BodyPlacement placement = placements[index];
-            if (!TryFindRoomBeside(placement.Body, _runner.Platforms.WantedFor(placement.Body, placement.Place), within, out NavigationPlace place, out OccupiedPlace taken))
+            if (!TryFindRoomBeside(placement.Body, placement.Place, within, out NavigationPlace place, out OccupiedPlace taken))
             {
                 return NoRoomFor(placement.Body, within);
             }
@@ -302,8 +302,9 @@ internal sealed partial class GroundRunner
     // The nearest place where a walker can stand, and can get to from its start if it has one. From closed ground it goes straight, so
     // that no wall is between. Where ground is missing, what is nearest is on this side of a wall.
     private bool TryFindOpenGround(
-        int agentType, in NavigationPlace? start, in NavigationPlace middle, float within, out NavigationPlace found)
+        int agentType, in NavigationPlace? start, in NavigationPlace wanted, float within, out NavigationPlace found)
     {
+        NavigationPlace middle = _runner.Platforms.OnGroundAt(wanted);
         bool hasGround = Navigator!.TryLocate(agentType, middle, out found);
         if (hasGround && IsOpen(agentType, start, found))
         {
@@ -484,17 +485,17 @@ internal sealed partial class GroundRunner
     internal NavigationPlace? SearchRoom(CylinderShape shape, int agentType, in NavigationPlace wanted, float within)
     {
         // Each other place has to be in a straight line on the ground from here, so that no wall is between.
-        NavigationPlace origin = wanted;
-        NavigationPlace middle = wanted;
-        bool isBeside = agentType >= 0 && !Navigator!.CanStand(agentType, wanted, 0);
+        NavigationPlace origin = _runner.Platforms.OnGroundAt(wanted);
+        NavigationPlace middle = origin;
+        bool isBeside = agentType >= 0 && !Navigator!.CanStand(agentType, middle, 0);
         if (isBeside)
         {
-            if (!Navigator!.TryLocate(agentType, wanted, out _) && Navigator.TryFindNearestGround(agentType, wanted, within, out origin))
+            if (!Navigator!.TryLocate(agentType, middle, out _) && Navigator.TryFindNearestGround(agentType, middle, within, out origin))
             {
                 // Such as beside a crate on whose top it was wanted. The rings go around the point at the height of the ground.
-                middle = wanted with { Position = wanted.Position with { Y = origin.Position.Y } };
+                middle = middle with { Position = wanted.Position with { Y = origin.Position.Y } };
             }
-            else if (!TryFindOpenGround(agentType, null, wanted, within, out origin))
+            else if (!TryFindOpenGround(agentType, null, middle, within, out origin))
             {
                 return null;
             }
