@@ -36,6 +36,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A position on the deck of a platform that is on the way is a place on that deck for everybody, so whoever is on the landing can be put there, and a creature can be made there.
 - A jump to a place on the deck of a platform that is on the way comes down at that place of the deck, wherever that is by then, and its fall counts from the deck if it began there.
 - Whoever jumps, falls or is held by `ore:lift` belongs to the ground on which they come down. They come down on the deck also if its platform leaves meanwhile, and whoever is held higher than its volume goes along. `RideBegan` and `RideEnded` are told at the takeoff. If the platform is removed, whoever was to land on it is put beside it like those who stand there.
+- Whoever an `ore:lift` lets go above a platform on the way falls onto the deck, with the harm of the fall, and no longer stands there at once.
 - An `ore:lift` in a world with platforms ends on the highest ground below, such as a deck that has come in meanwhile.
 - `WorldView.CanWalkTo` with a distance of 0 is false between the deck of a platform that is on the way and other ground, and a walk to somebody there ends without a way.
 - A walk that begins, or an `ore:move-to` that waits for its turn, leads to its place on a platform also if that has moved since the walk or order was given.

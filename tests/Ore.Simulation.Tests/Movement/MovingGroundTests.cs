@@ -314,6 +314,78 @@ public sealed class MovingGroundTests
         Assert.AreEqual(0, Vector3.Distance(new(2, -1, 0), OffsetOf(rider)), 0.06f, $"{OffsetOf(rider)}");
     }
 
+    [TestMethod]
+    [DataRow(0.15f, 0f)]
+    [DataRow(0f, 0.15f, DisplayName = "The deck rises")]
+    [DataRow(0f, -0.15f, DisplayName = "The deck sinks")]
+    [DataRow(0.15f, 0f, 38, DisplayName = "The platform arrives during the fall")]
+    public void WhoeverIsLetGoAboveADeckOnItsWayFallsAsAtItsStop(float aside, float rise, int arrivesAt = -1)
+    {
+        (int steps, Landed landed) = Fall(Vector3.Zero, arrivesAt: -1);
+        (int stepsOnTheWay, Landed landedOnTheWay) = Fall(new(aside, rise, 0), arrivesAt);
+
+        Assert.IsGreaterThan(8, steps);
+        Assert.AreEqual(steps, stepsOnTheWay);
+        Assert.AreEqual(landed.Height, landedOnTheWay.Height, 0.01f);
+        Assert.AreEqual(landed.Speed, landedOnTheWay.Speed, 0.02f);
+
+        (int Steps, Landed Landed) Fall(Vector3 way, int arrivesAt)
+        {
+            const int LetGoAt = 35;
+            _world = CreateWorld();
+            Begin(Vector3.Zero, hasGround: true);
+            EntityId rider = CreateOn(2, 0);
+            EntityId lift = _world.Attach(rider, new Lift { Height = 2 });
+            List<Landed> landed = [];
+            _world.Events.Listen<Landed>(told => landed.Add(told.Event));
+            int step = 0;
+            while (landed.Count == 0 && step < 100)
+            {
+                step++;
+                if (step == LetGoAt)
+                {
+                    _world.End(lift);
+                }
+                if (way != Vector3.Zero && (arrivesAt < 0 || step <= arrivesAt))
+                {
+                    _world.MovePlatform(new(_platform, _start + (way * (arrivesAt < 0 ? step : arrivesAt - step)), 0) { HasArrived = step == arrivesAt });
+                }
+                _world.Step();
+                _world.Events.Deliver();
+            }
+            Assert.AreEqual(0, Vector3.Distance(new(2, -1, 0), OffsetOf(rider)), 0.06f, $"{OffsetOf(rider)}");
+            return (step - LetGoAt, landed.Single());
+        }
+    }
+
+    [TestMethod]
+    public void WhoeverFallsOntoADeckThatIsRemovedComesDownOnTheFloorBelow()
+    {
+        Begin(Vector3.Zero, hasGround: true);
+        EntityId rider = CreateOn(2, 0);
+        EntityId lift = _world.Attach(rider, new Lift { Height = 2 });
+        for (int step = 1; step <= 100; step++)
+        {
+            if (step <= 74)
+            {
+                _world.MovePlatform(new(_platform, _start + new Vector3(-0.3f * step, 0.02f * step, 0), 0));
+            }
+            if (step == 70)
+            {
+                _world.End(lift);
+            }
+            if (step == 75)
+            {
+                _world.Remove(_platform);
+            }
+            _world.Step();
+        }
+
+        NavigationPlace place = _world.View.GetPlace(rider);
+        Assert.AreEqual(0, place.Position.Y, 0.05f, $"{place}");
+        Assert.IsTrue(_navigator.CanStand(0, place, 0), $"{place}");
+    }
+
     // All directions are those of the deck. Gives where everybody is on it in the end.
     [TestMethod]
     public void ACreatureThatIsMadeAtTheEdgeOfADeckOnItsWayRides()

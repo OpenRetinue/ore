@@ -12,7 +12,7 @@ namespace Ore.Simulation.Movement;
 /// The place of the body is in the air meanwhile, so blows, shots and volumes find it there, and <see cref="WorldView.GetPlaceOnGround"/> tells the ground below. It moves nowhere but
 /// with <see cref="MoveLifted"/>, and what it may do is said by others, such as <see cref="Combat.Hold"/>. A second lift takes the place of the first and goes on from the height that the body has.
 /// It ends what else moves the body, also a jump, which goes no further, and is refused while something with a higher priority moves it, such as a cutscene. Whoever is taken by such a
-/// mover, leaves the world, or is on a platform on its way as it ends, stands on the ground below at once, and <see cref="PutBodies"/> puts them where it says. None of them lands.
+/// mover or leaves the world stands on the ground below at once, and <see cref="PutBodies"/> puts them where it says. None of them lands.
 /// </remarks>
 public sealed record Lift : RuleParameters
 {

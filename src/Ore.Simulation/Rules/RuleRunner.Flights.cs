@@ -360,7 +360,7 @@ internal sealed partial class RuleRunner
         NavigationPlace place = Store.Get(body, _schema.Place);
         NavigationPlace ground = IsAway(body) ? WhereNow(kept, body) : FindGroundBelow(use, body);
         float height = place.Position.Y - ground.Position.Y;
-        if (height > LeastHeightToFall && !IsAway(body) && !Platforms.Rides(body))
+        if (height > LeastHeightToFall && !IsAway(body))
         {
             EntityId source = SourceOf(use);
             Attach fall = new(body, MakeFall(ground, SecondsToFall(height), Store.Get(body, _schema.Facing), Jump.DefaultPriority))

@@ -123,7 +123,7 @@ Holds a body in the air. The commands [`lift`, `carry` and `drop`](command-list.
 - Up to 2 m everybody can strike them. Above that a sword reaches no farther than its range. A volume with `onGround` does not reach them.
 - Whoever is held above a [platform](thing-platforms.md) goes along with it, however high they are. One that comes in below them later leaves them where they are.
 - `carry` moves them straight and stops at walls and edges. A goal beyond `moveRange` is no error: they go as far as it allows. If the source walks away, they stay where they are, and can only be moved back into the range.
-- As it ends they fall, and the source counts for the harm. There is no fall and no harm if they were put elsewhere, a scene moves them, their region sleeps or a moving platform is below.
+- As it ends they fall, and the source counts for the harm. There is no fall and no harm if they were put elsewhere, a scene moves them or their region sleeps. Above a platform on the way the fall is as deep and as long as at its stop.
 
 ## `ore:let-fall`
 
