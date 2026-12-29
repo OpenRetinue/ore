@@ -678,6 +678,8 @@ internal sealed partial class UseAbilityRule : Rule<UseAbility, AbilityOrderStat
             .Then((Abilities: _abilities, Order: order), static (rule, taken, use) =>
             {
                 use.Abilities.CarryOut(rule, rule.Owner, use.Order.Ability.Definition, taken, use.Order.IsReaction);
+                // It does not hear of its use any more, but whoever waits for this step asks whether there was one.
+                SetState(rule, State(rule) with { Uses = 1 });
                 rule.End();
             })
             .IfRefused(_refuseHandler);

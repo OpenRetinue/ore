@@ -18,6 +18,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `Abilities.GetRange` with a target tells the range from body to body, whichever way it is measured.
 - `SubtreeFreeing.RemoveAll` takes all that is still being freed out of the tree at once.
 
+### Fixed
+
+- A wait for a step of somebody else no longer fails when that step uses an ability with `isImmediate`.
+
 ## 0.3.0 - 2026-12-28
 
 ### Upgrade notes

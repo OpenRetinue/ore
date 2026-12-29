@@ -24,7 +24,7 @@ internal sealed record Awaits(EntityId Order, EntityId Owner, EntityId Target, D
 /// <param name="Outcome">What became of it.</param>
 /// <param name="Step">The wait, once it is in its line.</param>
 /// <param name="HadEffect">Whether the ability has come to its effect.</param>
-/// <param name="Action">The action that had it, which its shots come from.</param>
+/// <param name="Action">The action that had it, or the step itself for an immediate ability. Its shots come from that.</param>
 /// <param name="HasStruck">Whether a shot has struck the target since the last look.</param>
 /// <param name="HasHit">Whether a blow has hit the target.</param>
 /// <param name="HasMissed">Whether a blow has missed the target since the last look.</param>
@@ -81,7 +81,7 @@ internal sealed class AwaitsRule : Rule<Awaits, AwaitsState>, IReactTo<Attached>
         else if (TryGetUse(rule, out AbilityOrderState use))
         {
             // Whether a blow of before has hit is not known any more.
-            NoteEffect(rule, use.Action);
+            NoteEffect(rule, use);
             if (!awaits.Shoots || !MayStillHit(rule))
             {
                 Conclude(rule, AwaitedOutcome.Done);
@@ -137,7 +137,7 @@ internal sealed class AwaitsRule : Rule<Awaits, AwaitsState>, IReactTo<Attached>
     {
         if (!State(rule).HadEffect && !happened.IsReaction && happened.Ability == Parameters(rule).Ability && TryGetUse(rule, out AbilityOrderState use))
         {
-            NoteEffect(rule, use.Action);
+            NoteEffect(rule, use);
         }
     }
 
@@ -188,9 +188,9 @@ internal sealed class AwaitsRule : Rule<Awaits, AwaitsState>, IReactTo<Attached>
         _ => happened.Why?.Kind == Refusal.Gone.Kind || IsLost(rule.World, Parameters(rule).Target) ? AwaitedOutcome.TargetGone : AwaitedOutcome.Failed,
     };
 
-    private static void NoteEffect(RuleContext rule, WeakId action)
+    private static void NoteEffect(RuleContext rule, in AbilityOrderState use)
     {
-        SetState(rule, State(rule) with { HadEffect = true, Action = action });
+        SetState(rule, State(rule) with { HadEffect = true, Action = use.Action != default ? use.Action : new WeakId(Parameters(rule).Order) });
         rule.StartTimer(AwaitsTimer.Look, 0);
     }
 

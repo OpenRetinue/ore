@@ -106,6 +106,22 @@ public sealed partial class AbilityTests
     }
 
     [TestMethod]
+    [DataRow("""{ "strike": { "harm": [{ "kind": "fire", "least": 1 }] } }""", "")]
+    [DataRow("""{ "shoot": { "what": "ball" } }""", """, "onHit": [{ "strike": { "harm": [{ "kind": "fire", "least": 1 }] } }]""")]
+    public void AWaitForAnImmediateAbilityIsOverOnceItHasHit(string effect, string onHit)
+    {
+        StartWithWaiter($$""" "id": "dart", "targets": "enemy", "range": { "most": 15 }, "isImmediate": true, "do": [{{effect}}]{{onHit}} """, Sip);
+        GiveWalk(-2);
+        Give(new AbilityOrder(Find("dart"), new(_enemy)) { IsAdded = true });
+        EntityId wait = Wait(new(WaitFor.Step(LastStepOf(_user))));
+        Run(25);
+
+        Assert.AreEqual((EndReason.Finished, null), (_ends[wait].Reason, _ends[wait].Why?.Kind.Value));
+        Assert.IsGreaterThan(_told.IndexOf("harmed by dart"), _told.IndexOf("used sip"));
+        Assert.IsEmpty(RulesOf<Awaits>());
+    }
+
+    [TestMethod]
     public void AWaitForAStepWhoseTargetHasDiedIsLeftOut()
     {
         StartWithWaiter(Finish, Frost, Sip);
