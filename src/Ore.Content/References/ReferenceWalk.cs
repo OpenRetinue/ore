@@ -41,12 +41,24 @@ internal sealed class ReferenceWalk(JsonSerializerOptions options)
         Visit(record, type, [], found);
 
     /// <summary>Finds every value in some records, except the plain ones unless they are asked for.</summary>
-    public ValueIndex Index(IEnumerable<(object Record, DefinitionSource Source)> records, bool withPlain)
+    public ValueIndex Index(IReadOnlyList<(object Record, DefinitionSource Source)> records, bool withPlain)
     {
         HashSet<Type> leftOut = [];
         Interest interest = new(this, declared => withPlain || !TryLeaveOut(declared, leftOut));
         ValueIndex index = new(wanted => !leftOut.Any(type => wanted.IsAssignableFrom(type) || type.IsAssignableFrom(wanted)));
-        // One of each for all records, since there are thousands.
+        // One for each thread and not for each record, since there are thousands.
+        using ThreadLocal<Func<object, IndexedValue[]>> walks = new(() => WalkInto(interest));
+        IndexedValue[][] values = SideBySide.Select(records, one => walks.Value!(one.Record));
+        for (int record = 0; record < values.Length; record++)
+        {
+            index.Add(new IndexedRecord(this, records[record].Source, values[record]));
+        }
+        return index;
+    }
+
+    // Finds the values in one record after the other.
+    private Func<object, IndexedValue[]> WalkInto(Interest interest)
+    {
         List<Step> steps = [];
         List<IndexedValue> values = [];
         Stack<(int Value, int Depth)> open = [];
@@ -66,13 +78,12 @@ internal sealed class ReferenceWalk(JsonSerializerOptions options)
             int left = open.Pop().Value;
             values[left] = values[left] with { End = values.Count };
         };
-        foreach ((object record, DefinitionSource source) in records)
+        return record =>
         {
             values.Clear();
             Walk(record, record.GetType(), steps, enter, interest, leave);
-            index.Add(new IndexedRecord(this, source, [.. values]));
-        }
-        return index;
+            return [.. values];
+        };
     }
 
     // Numbers, text and ids, and lists and tables of them: most of what a record holds, and hardly ever looked for.
@@ -86,7 +97,10 @@ internal sealed class ReferenceWalk(JsonSerializerOptions options)
         {
             return false;
         }
-        leftOut.UnionWith(values.Append(info).Select(static left => left.Type));
+        lock (leftOut)
+        {
+            leftOut.UnionWith(values.Append(info).Select(static left => left.Type));
+        }
         return true;
     }
 

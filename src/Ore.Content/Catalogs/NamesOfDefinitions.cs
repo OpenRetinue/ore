@@ -12,7 +12,10 @@ internal sealed class NamesOfDefinitions<T>(
     : ICatalogEntry, IDefinitionSet
     where T : class, IDefinition
 {
-    private Dictionary<DefinitionId, T>? _names;
+    // The first reference to one asks for them, on any thread.
+    private Lazy<Dictionary<DefinitionId, T>> _names = Ask(find, make);
+
+    public string Name => typeof(T).Name;
 
     public Type RecordType => typeof(T);
 
@@ -20,18 +23,19 @@ internal sealed class NamesOfDefinitions<T>(
 
     public string Folder => folder;
 
-    private Dictionary<DefinitionId, T> Names => _names ??= find().Distinct().ToDictionary(static name => name, make);
-
-    public void Load(List<ContentProblem> problems) => _names = null;
+    public void Load(List<ContentProblem> problems) => _names = Ask(find, make);
 
     public string Deny(DefinitionId id) => deny(id);
 
     public bool TryGet(DefinitionId id, [NotNullWhen(true)] out IDefinition? definition)
     {
-        bool found = Names.TryGetValue(id, out T? name);
+        bool found = _names.Value.TryGetValue(id, out T? name);
         definition = name;
         return found;
     }
 
     public bool IsExplained(DefinitionId id) => !hasAll();
+
+    private static Lazy<Dictionary<DefinitionId, T>> Ask(Func<IEnumerable<DefinitionId>> find, Func<DefinitionId, T> make) =>
+        new(() => find().Distinct().ToDictionary(static name => name, make));
 }

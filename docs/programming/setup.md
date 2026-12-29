@@ -114,7 +114,8 @@ A claim, as in the tables below, is what a rule holds on an entity under a name,
 - `AddMovement` comes before `AddOrders`, and `AddGroups` before all that has to do with groups.
 - Read content only after `TryBuild`. A catalog, which holds the definitions of one kind by id, is empty before.
 - Declare the facts that code reads or sets with `setup.Facts.Add`, and all others in content.
-- What has to be done once all content is loaded goes into `AddLastStep`.
+- What has to be done once all content is loaded goes into `AddLastStep`. These steps run one after the other.
+- `TryBuild` works on several threads. The `check` of `Content.AddDefinitions`, the `findFault` of a command, `EntityOptions.GetStates` and your own `IContentFiles`, converters and record constructors are called on many at once, so they change nothing that another call uses. The problems have the same order each time.
 
 ## Movement
 

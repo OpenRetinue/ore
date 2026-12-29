@@ -42,6 +42,8 @@ public sealed class DefinitionCatalog<T> : ICatalogEntry, IDefinitionSet
     /// <exception cref="InvalidOperationException">The catalog is not loaded.</exception>
     public IReadOnlyList<T> All => _all ?? throw NotLoaded();
 
+    string ICatalogEntry.Name => _folder;
+
     Type ICatalogEntry.RecordType => typeof(T);
 
     IEnumerable<(object Record, DefinitionSource Source)> ICatalogEntry.Kept => _byId.Select(one => ((object)one.Value, _sources[one.Key]));
@@ -97,6 +99,8 @@ public sealed class DefinitionCatalog<T> : ICatalogEntry, IDefinitionSet
         return id => TryGet(LayerOf(folder, id), out T? changed) ? changed : null;
     }
 
+    int ICatalogEntry.Count() => _catalog.ReadEntries(_folder, optional: true, []).Count;
+
     void ICatalogEntry.Load(List<ContentProblem> problems)
     {
         DefinitionInheritance inheritance = new(_catalog.Reader, FindMarks(_catalog.Reader));
@@ -129,9 +133,10 @@ public sealed class DefinitionCatalog<T> : ICatalogEntry, IDefinitionSet
     void ICatalogEntry.Resolve(List<ContentProblem> problems)
     {
         HashSet<(DefinitionSource, string, DefinitionId)> reported = [];
-        foreach ((T definition, DefinitionSource source) in _read)
+        List<ContentCatalog.Referred>?[] referred = SideBySide.Select(_read, one => _catalog.FindDefinitions(one.Definition));
+        for (int index = 0; index < referred.Length; index++)
         {
-            _catalog.Resolve(definition, source, reported, problems);
+            _catalog.Accept(referred[index], _read[index].Source, reported, problems);
         }
         if (_check is null)
         {
@@ -142,10 +147,11 @@ public sealed class DefinitionCatalog<T> : ICatalogEntry, IDefinitionSet
     void ICatalogEntry.CheckLoaded(List<ContentProblem> problems)
     {
         HashSet<(DefinitionSource, DefinitionFault)> reported = [];
-        foreach ((T definition, DefinitionSource source) in _read)
+        List<DefinitionFault>?[] faults = SideBySide.Select(_read, FindFaults);
+        for (int index = 0; index < faults.Length; index++)
         {
-            using LoadReport.Scope? scope = _catalog.Report?.Enter(_check!.Method.Module.Assembly);
-            foreach (DefinitionFault fault in _check!(definition))
+            DefinitionSource source = _read[index].Source;
+            foreach (DefinitionFault fault in faults[index] ?? [])
             {
                 DefinitionSource writer = source.WriterOf(fault.JsonPath) ?? source;
                 if (reported.Add((writer, fault)))
@@ -155,6 +161,17 @@ public sealed class DefinitionCatalog<T> : ICatalogEntry, IDefinitionSet
             }
         }
         _read = [];
+    }
+
+    private List<DefinitionFault>? FindFaults((T Definition, DefinitionSource Source) one)
+    {
+        using LoadReport.Scope? scope = _catalog.Report?.Enter(_check!.Method.Module.Assembly);
+        List<DefinitionFault>? faults = null;
+        foreach (DefinitionFault fault in _check!(one.Definition))
+        {
+            (faults ??= []).Add(fault);
+        }
+        return faults;
     }
 
     bool IDefinitionSet.TryGet(DefinitionId id, [NotNullWhen(true)] out IDefinition? definition)

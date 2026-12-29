@@ -172,6 +172,7 @@ internal sealed class DefinitionInheritance(ContentReader reader, MergeMarks mar
             Parallel.For(
                 0,
                 indices.Length,
+                SideBySide.ThreadsFor(indices.Length),
                 () => new MergeBuffer(),
                 (at, _, buffer) =>
                 {
@@ -238,6 +239,7 @@ internal sealed class DefinitionInheritance(ContentReader reader, MergeMarks mar
         Parallel.For(
             0,
             bodies.Length,
+            SideBySide.ThreadsFor(bodies.Length),
             static () => new ArrayBufferWriter<byte>(),
             (index, _, buffer) =>
             {

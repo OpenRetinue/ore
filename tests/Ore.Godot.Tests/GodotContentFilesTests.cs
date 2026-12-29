@@ -75,6 +75,6 @@ public sealed class GodotContentFilesTests
 
         Assert.AreNotEqual(main, builder);
         Assert.AreEqual(FactType.Number, setup.Facts["gold"].Type);
-        Assert.AreEqual(new LoadProgress(LoadStage.Finish, 2, 2), told[^1] with { Took = default, InGame = default });
+        Assert.AreEqual(new LoadProgress(LoadStage.Finish, 2, 2) { Part = "commands" }, told[^1] with { PartTook = default, Took = default, InGame = default });
     }
 }

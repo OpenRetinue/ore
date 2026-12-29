@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Collections.Concurrent;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
@@ -30,7 +32,8 @@ public sealed class ContentCatalog
     internal LoadReport? Report { get; private set; }
 
     private bool _isLoading;
-    private Dictionary<string, ReadFolder>? _readFolders;
+    private ConcurrentDictionary<string, Lazy<ReadFolder>>? _readFolders;
+    private readonly Lock _indexing = new();
     private ValueIndex? _index;
     private bool _hasForgotten;
 
@@ -132,7 +135,7 @@ public sealed class ContentCatalog
     /// <param name="replacedWhole">The members, such as <c>stats.skills</c>, whose object a definition takes as written
     /// instead of merging it with its parent's. In a path, <c>*</c> stands for every key of a table.</param>
     /// <param name="check">Finds what is wrong with a definition beyond its form. It is asked once everything is loaded and no other
-    /// problem was found, so it can look at all content.</param>
+    /// problem was found, so it can look at all content. Several threads ask it at once about different definitions, so it changes nothing that another call uses.</param>
     /// <exception cref="ArgumentException">The folder is already registered, or is inside another one or around it.</exception>
     public DefinitionCatalog<T> AddDefinitions<T>(
         string folder,
@@ -149,6 +152,7 @@ public sealed class ContentCatalog
 
     /// <summary>Lets formulas name what definitions have and nobody defines, such as the marks of things. A name that none of them has is a
     /// problem where it is read.</summary>
+    /// <remarks>A load asks the functions on any thread, and <paramref name="deny"/> on several at once.</remarks>
     /// <param name="definitions">Who has it.</param>
     /// <param name="find">What one of them has.</param>
     /// <param name="make">Stands for one name.</param>
@@ -163,6 +167,7 @@ public sealed class ContentCatalog
             ((IDefinitionSet)definitions).Folder, () => definitions.HasAll, () => definitions.All.SelectMany(find).Concat(others?.Invoke() ?? []), make, deny));
 
     /// <summary>Lets formulas name what a record has, such as the stances of a game.</summary>
+    /// <remarks>A load asks the functions on any thread, and <paramref name="deny"/> on several at once.</remarks>
     /// <param name="record">Who has it.</param>
     /// <param name="find">What it has.</param>
     /// <param name="make">Stands for one name.</param>
@@ -175,7 +180,7 @@ public sealed class ContentCatalog
 
     /// <summary>Lets formulas name what only the function that they ask can judge, such as a position that one thing has and another has not. Every name
     /// is taken, so the function needs a check.</summary>
-    /// <param name="make">Stands for one name.</param>
+    /// <param name="make">Stands for one name. Several threads ask it at once.</param>
     public void AddFreeNames<T>(Func<DefinitionId, T> make)
         where T : class, IDefinition
     {
@@ -210,7 +215,7 @@ public sealed class ContentCatalog
         _readFolders = [];
         try
         {
-            ForEachEntry(LoadStage.Read, entry => entry.Load(problems));
+            ReadAll(problems);
         }
         finally
         {
@@ -219,7 +224,8 @@ public sealed class ContentCatalog
         _isLoading = true;
         try
         {
-            ForEachEntry(LoadStage.Resolve, entry => entry.Resolve(problems));
+            Report?.Begin(LoadStage.Resolve, _entries.Count);
+            ForEachEntry(entry => entry.Resolve(problems));
         }
         finally
         {
@@ -227,21 +233,70 @@ public sealed class ContentCatalog
         }
         if (problems.Count == 0)
         {
+            Report?.Begin(LoadStage.Check, _entries.Count + 1);
             CheckReferences(problems);
-            ForEachEntry(LoadStage.Check, entry => entry.CheckLoaded(problems));
+            // Checks on all threads would wait for the first that looks for something.
+            _index = IndexAll(withPlain: false);
+            Report?.Tell(1, "references");
+            ForEachEntry(entry => entry.CheckLoaded(problems), done: 1);
         }
         _toCheck.Clear();
         problems.Sort(ContentProblem.ByPlace);
         return problems;
     }
 
-    private void ForEachEntry(LoadStage stage, Action<ICatalogEntry> action)
+    // A folder is read by itself, and what refers to another one is resolved later.
+    private void ReadAll(List<ContentProblem> problems)
     {
-        Report?.Begin(stage, _entries.Count);
+        // Made here, since each folder would make its own.
+        _ = Reader;
+        Report?.Begin(LoadStage.Read, _entries.Count);
+        Task<(List<ContentProblem> Problems, TimeSpan Took, ExceptionDispatchInfo? Error)>[] reading = SideBySide.Begin(_entries, static entry =>
+        {
+            List<ContentProblem> found = [];
+            long began = LoadReport.Now();
+            ExceptionDispatchInfo? error = null;
+            try
+            {
+                entry.Load(found);
+            }
+            catch (Exception thrown)
+            {
+                error = ExceptionDispatchInfo.Capture(thrown);
+            }
+            return (found, LoadReport.TimeSince(began), error);
+        }, inTurn: AreFew());
+        try
+        {
+            for (int index = 0; index < reading.Length; index++)
+            {
+                (List<ContentProblem> found, TimeSpan took, ExceptionDispatchInfo? error) = reading[index].Result;
+                error?.Throw();
+                problems.AddRange(found);
+                Report?.Tell(index + 1, _entries[index].Name, took);
+            }
+        }
+        finally
+        {
+            // Whoever is told of an exception may load again.
+            Task.WaitAll(reading);
+        }
+    }
+
+    // Counts no further than it has to, since each folder is read for it.
+    private bool AreFew()
+    {
+        int count = 0;
+        return !_entries.Exists(entry => (count += entry.Count()) >= SideBySide.Least);
+    }
+
+    private void ForEachEntry(Action<ICatalogEntry> action, int done = 0)
+    {
         for (int index = 0; index < _entries.Count; index++)
         {
+            long began = LoadReport.Now();
             action(_entries[index]);
-            Report?.Tell(index + 1);
+            Report?.Tell(done + index + 1, _entries[index].Name, LoadReport.TimeSince(began));
         }
     }
 
@@ -339,13 +394,19 @@ public sealed class ContentCatalog
         {
             throw new InvalidOperationException("The text of the content is let go once the game is built. Look for values in a last step of the setup.");
         }
-        _index ??= Reader.References.Index(_entries.SelectMany(static entry => entry.Kept), withPlain: false);
-        if (!_index.Covers(typeof(T)))
+        ValueIndex index;
+        lock (_indexing)
         {
-            _index = Reader.References.Index(_entries.SelectMany(static entry => entry.Kept), withPlain: true);
+            index = _index ??= IndexAll(withPlain: false);
+            if (!index.Covers(typeof(T)))
+            {
+                index = _index = IndexAll(withPlain: true);
+            }
         }
-        return _index.FindAll<T>(nested);
+        return index.FindAll<T>(nested);
     }
+
+    private ValueIndex IndexAll(bool withPlain) => Reader.References.Index([.. _entries.SelectMany(static entry => entry.Kept)], withPlain);
 
     /// <summary>Lets go of the text of the files and of what the reader shares, once the checks are done. <see cref="FindAll"/> works again after the next load, and all else that was loaded
     /// stays.</summary>
@@ -396,10 +457,28 @@ public sealed class ContentCatalog
         ICollection<ContentProblem> problems)
         where T : class
     {
-        if (source is null || !CanRefer<T>())
+        if (source is not null)
         {
-            return;
+            Accept(FindDefinitions(record), source, reported, problems);
         }
+    }
+
+    /// <summary>What <see cref="FindDefinitions"/> found of a record that is not done yet.</summary>
+    /// <param name="Reference">The reference.</param>
+    /// <param name="Where">Its JSON path in the record.</param>
+    /// <param name="Problem">What is wrong with it, or null for one to check once everything is resolved.</param>
+    internal readonly record struct Referred(IDefinitionReference Reference, string Where, (ContentErrorCode Code, string Message)? Problem);
+
+    /// <summary>Gives the references in a record their definitions. It changes nothing else, so several threads can do it for different records.</summary>
+    /// <returns>What <see cref="Accept"/> needs, or null if everything is right.</returns>
+    internal List<Referred>? FindDefinitions<T>(T record)
+        where T : class
+    {
+        if (!CanRefer<T>())
+        {
+            return null;
+        }
+        List<Referred>? referred = null;
         Reader.References.Visit(record, typeof(T), (reference, pathOf) =>
         {
             if (!_isLoaded)
@@ -414,34 +493,41 @@ public sealed class ContentCatalog
                 {
                     if (reference.HasCheck)
                     {
-                        _toCheck.Add((reference, source, pathOf()));
+                        (referred ??= []).Add(new(reference, pathOf(), null));
                     }
                 }
                 else if (reference.FindFault() is { } fault)
                 {
-                    string where = pathOf();
-                    DefinitionSource faulty = source.WriterOf(where) ?? source;
-                    if (reported.Add((faulty, where, reference.Id)))
-                    {
-                        problems.Add(faulty.Entry.Problem(ContentErrors.Invalid, fault, where));
-                    }
+                    (referred ??= []).Add(new(reference, pathOf(), (ContentErrors.Invalid, fault)));
                 }
                 return;
             }
-            if (set?.IsExplained(reference.Id) is true)
+            if (set?.IsExplained(reference.Id) is not true)
             {
-                return;
-            }
-            string path = pathOf();
-            DefinitionSource writer = source.WriterOf(path) ?? source;
-            if (reported.Add((writer, path, reference.Id)))
-            {
-                problems.Add(writer.Entry.Problem(
+                (referred ??= []).Add(new(reference, pathOf(), (
                     ContentErrors.UnknownDefinition,
-                    set is null ? $"No part of the game reads a {reference.Kind.Name}, so there is no '{reference.Id}'." : set.Deny(reference.Id),
-                    path));
+                    set is null ? $"No part of the game reads a {reference.Kind.Name}, so there is no '{reference.Id}'." : set.Deny(reference.Id))));
             }
         });
+        return referred;
+    }
+
+    /// <summary>Takes in what was found of a record. It goes record by record in their order, on the thread that loads.</summary>
+    internal void Accept(List<Referred>? referred, DefinitionSource source, HashSet<(DefinitionSource, string, DefinitionId)> reported, ICollection<ContentProblem> problems)
+    {
+        foreach ((IDefinitionReference reference, string where, (ContentErrorCode Code, string Message)? problem) in referred ?? [])
+        {
+            if (problem is not { } wrong)
+            {
+                _toCheck.Add((reference, source, where));
+                continue;
+            }
+            DefinitionSource writer = source.WriterOf(where) ?? source;
+            if (reported.Add((writer, where, reference.Id)))
+            {
+                problems.Add(writer.Entry.Problem(wrong.Code, wrong.Message, where));
+            }
+        }
     }
 
     internal static ContentProblem MissingFile(string path) =>
@@ -456,11 +542,7 @@ public sealed class ContentCatalog
     /// <summary>The entries of the files under a folder. While all content is read, a folder that several ask for is read once.</summary>
     internal IReadOnlyList<ContentEntry> ReadEntries(string folder, bool optional, List<ContentProblem> problems)
     {
-        if (_readFolders is null || !_readFolders.TryGetValue(folder, out ReadFolder? read))
-        {
-            read = Read(folder);
-            _readFolders?.Add(folder, read);
-        }
+        ReadFolder read = _readFolders?.GetOrAdd(folder, name => new(() => Read(name))).Value ?? Read(folder);
         problems.AddRange(read.Problems);
         if (read.HasNoFile && !optional)
         {
@@ -488,25 +570,30 @@ public sealed class ContentCatalog
             return new(entries, [Unreadable(folder, error)], HasNoFile: false);
         }
         Array.Sort(paths, StringComparer.Ordinal);
-        foreach (string path in paths)
+        foreach ((List<ContentEntry> inFile, List<ContentProblem> wrong) in SideBySide.Select(paths, ReadListed))
         {
-            try
-            {
-                if (ReadFile(path) is { } source)
-                {
-                    entries.AddRange(ContentReader.ReadEntries(source, problems));
-                }
-                else
-                {
-                    problems.Add(MissingFile(path));
-                }
-            }
-            catch (ContentException error)
-            {
-                problems.Add(error.Problem);
-            }
+            entries.AddRange(inFile);
+            problems.AddRange(wrong);
         }
         return new(entries, problems, paths.Length == 0);
+    }
+
+    private (List<ContentEntry> Entries, List<ContentProblem> Problems) ReadListed(string path)
+    {
+        List<ContentProblem> problems = [];
+        try
+        {
+            if (ReadFile(path) is { } source)
+            {
+                return (ContentReader.ReadEntries(source, problems), problems);
+            }
+            problems.Add(MissingFile(path));
+        }
+        catch (ContentException error)
+        {
+            problems.Add(error.Problem);
+        }
+        return ([], problems);
     }
 
     private sealed record ReadFolder(IReadOnlyList<ContentEntry> Entries, IReadOnlyList<ContentProblem> Problems, bool HasNoFile);

@@ -26,6 +26,8 @@ public sealed class ContentRecord<T> : ICatalogEntry
     /// <summary>The path of its file, relative to the root of the content files.</summary>
     public string Path { get; }
 
+    string ICatalogEntry.Name => Path;
+
     Type ICatalogEntry.RecordType => typeof(T);
 
     IEnumerable<(object Record, DefinitionSource Source)> ICatalogEntry.Kept => _value is null ? [] : [(_value, _source!)];

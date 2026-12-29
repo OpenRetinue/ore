@@ -4,7 +4,7 @@
 
 namespace Ore.Content;
 
-/// <summary>Where content is read from. The host implements it over its own file access.</summary>
+/// <summary>Where content is read from. The host implements it over its own file access. A load asks it on several threads at once.</summary>
 public interface IContentFiles
 {
     /// <exception cref="IOException">It cannot be told.</exception>

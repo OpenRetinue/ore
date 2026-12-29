@@ -4,9 +4,21 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+### Upgrade notes
+
+- Let these change nothing that another call uses, since a load calls them on several threads at once: the `check` of `ContentCatalog.AddDefinitions`, the `findFault` of `GameCommands.Add`, `EntityOptions.GetStates`, the functions of `ContentCatalog.AddNamesOf` and `AddFreeNames`, and your own `IContentFiles`, converters and record constructors.
+
 ### Changed
 
 - `SceneStep.Seconds` is a `JsonElement?` in place of a `float?`.
+- `LoadReport.Tell` takes what the part that is done is called.
+- `LoadProgress.InGame` adds up what the checks took on all threads, so in the stage `Check` its time can be longer than that of `Took`.
+- Problems with the path `commands` are in the order of their texts.
+- Folders are read, and definitions resolved and checked, on several threads, so content loads faster.
+
+### Added
+
+- `LoadProgress.Part` and `PartTook` say which folder or step of a load was done last and how long it took.
 
 ### Fixed
 

@@ -290,6 +290,44 @@ public sealed class ContentCatalogTests
         Assert.AreEqual(2, problem.Line);
     }
 
+    // All faults of a folder stand where the parent wrote the value, so only the order in which they were found tells them apart.
+    [TestMethod]
+    public void ManyDefinitionsGiveTheSameProblemsInTheSameOrderEachTime()
+    {
+        string[] folders = ["beasts", "birds", "fish"];
+        foreach (string folder in folders)
+        {
+            _files[$"{folder}/a.json"] = "[{ \"id\": \"parent\", \"legs\": 5 }," + string.Join(',', Enumerable.Range(0, 300).Select(static index => $$"""{ "id": "b{{index}}", "inherits": "parent" }""")) + "]";
+        }
+        ContentCatalog catalog = Catalog();
+        foreach (string folder in folders)
+        {
+            catalog.AddDefinitions<Beast>(folder, check: static beast => [new DefinitionFault("$.legs", $"'{beast.Id}' has an odd number.")]);
+        }
+        string Load() => string.Join('\n', catalog.Load().Select(static problem => $"{problem.Path} {problem.Message}"));
+
+        string first = Load();
+
+        Assert.HasCount(903, first.Split('\n'));
+        for (int time = 0; time < 20; time++)
+        {
+            Assert.AreEqual(first, Load());
+        }
+    }
+
+    [TestMethod]
+    public void OfSeveralErrorsInChecksTheFirstIsThrown()
+    {
+        _files["beasts/a.json"] = "[" + string.Join(',', Enumerable.Range(0, 300).Select(static index => $$"""{ "id": "b{{index}}", "legs": {{index}} }""")) + "]";
+        ContentCatalog catalog = Catalog();
+        catalog.AddDefinitions<Beast>("beasts", check: static beast => beast.Legs < 40 ? [] : throw new InvalidOperationException($"{beast.Legs}"));
+
+        for (int time = 0; time < 20; time++)
+        {
+            Assert.AreEqual("40", Assert.ThrowsExactly<InvalidOperationException>(() => catalog.Load()).Message);
+        }
+    }
+
     [TestMethod]
     public void WhatIsAddedBeforeLoadingCanBeRead()
     {

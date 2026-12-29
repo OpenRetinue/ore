@@ -2,7 +2,7 @@
 
 ## Behind a loading screen
 
-`TryBuild` can run in `Task.Run` while the main thread draws. Until the task has ended, nothing else touches the setup, and what the game does in it touches no node. A `Progress<LoadProgress>` made on the main thread calls back there with the stage and how much of it is done.
+`TryBuild` can run in `Task.Run` while the main thread draws. Until the task has ended, nothing else touches the setup, and what the game does in it touches no node. A `Progress<LoadProgress>` made on the main thread calls back there with the stage and how much of it is done. `Part` and `PartTook` say which folder or step was done last and how long it took, so you can see which kind of definition is slow.
 
 `WithoutCollections.Run` holds the garbage collector off meanwhile, which makes the load shorter and keeps the screen from hitching. It needs the memory that the load allocates. Call `GC.Collect()` behind the screen afterwards.
 

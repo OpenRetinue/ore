@@ -24,6 +24,8 @@ public sealed class ContentRecordFamily<T> : ICatalogEntry
         _optional = optional;
     }
 
+    string ICatalogEntry.Name => typeof(T).Name;
+
     Type ICatalogEntry.RecordType => typeof(T);
 
     /// <summary>Reads the record of <paramref name="name"/>. Its references get the definitions last loaded.</summary>

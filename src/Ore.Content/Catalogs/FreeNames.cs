@@ -10,6 +10,8 @@ namespace Ore.Content.Catalogs;
 internal sealed class FreeNames<T>(Func<DefinitionId, T> make) : ICatalogEntry, IDefinitionSet
     where T : class, IDefinition
 {
+    public string Name => typeof(T).Name;
+
     public Type RecordType => typeof(T);
 
     public Type Kind => typeof(T);

@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 using Ore.Content;
 using Ore.Simulation.Amounts;
@@ -180,7 +181,7 @@ public sealed class GameSetup
         }
         Content.AddVariants(typeof(RuleParameters), Rules.CreateVariants());
         RuleSchema built = Rules.Build(Content.Reader, Content);
-        report?.Tell(1);
+        report?.Tell(1, "facts and rules");
         problems = Content.LoadWith(report);
         int parts = _lastSteps.Count + 1;
         if (problems.Count == 0)
@@ -193,7 +194,7 @@ public sealed class GameSetup
                 {
                     found.AddRange(_lastSteps[index]());
                 }
-                report?.Tell(index + 1);
+                report?.Tell(index + 1, NameOf(_lastSteps[index]));
             }
             // Those who inherit a fault have it too.
             problems = [.. found.Distinct()];
@@ -215,9 +216,20 @@ public sealed class GameSetup
         schema = problems.Count == 0 ? built : null;
         if (schema is not null)
         {
-            report?.Tell(parts);
+            report?.Tell(parts, "commands");
         }
         return schema is not null;
+    }
+
+    // A lambda is in a class that the compiler makes inside the one where it is written.
+    private static string NameOf(Func<IEnumerable<ContentProblem>> step)
+    {
+        Type type = step.Method.DeclaringType!;
+        while (type is { DeclaringType: { } around } && type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
+        {
+            type = around;
+        }
+        return type.Name;
     }
 
     private void CheckThatOpen()

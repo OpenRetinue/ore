@@ -98,8 +98,8 @@ public sealed class GameSetupTests
         Assert.IsTrue(_setup.TryBuild(out _, out _, told));
 
         Assert.AreEqual(
-            "Prepare 0/1, Prepare 1/1, Read 0/1, Read 1/1, Resolve 0/1, Resolve 1/1, Check 0/1, Check 1/1, Finish 0/2, Finish 1/2, Finish 2/2",
-            string.Join(", ", told.Select(static one => $"{one.Stage} {one.Done}/{one.Of}")));
+            "Prepare 0/1, Prepare 1/1 facts and rules, Read 0/1, Read 1/1 answers, Resolve 0/1, Resolve 1/1 answers, Check 0/2, Check 1/2 references, Check 2/2 answers, Finish 0/2, Finish 1/2 GameSetupTests, Finish 2/2 commands",
+            string.Join(", ", told.Select(static one => $"{one.Stage} {one.Done}/{one.Of} {one.Part}".TrimEnd())));
     }
 
     [TestMethod]
@@ -119,7 +119,7 @@ public sealed class GameSetupTests
         Assert.AreEqual(
             "Prepare 0, Read 0, Resolve 0, Check 1, Finish 2",
             string.Join(", ", told.GroupBy(static one => one.Stage).Select(static stage => $"{stage.Key} {stage.Last().InGame.Bytes / Bytes}")));
-        Assert.AreEqual(0, told.First(static one => one is { Stage: LoadStage.Check, Done: 1 }).InGame.Bytes);
+        Assert.AreEqual(0, told.First(static one => one is { Stage: LoadStage.Check, Done: 2 }).InGame.Bytes);
         Assert.IsTrue(told.All(static one => one.InGame.Time <= one.Took.Time));
         Assert.IsGreaterThan(TimeSpan.Zero, told[^1].InGame.Time);
     }

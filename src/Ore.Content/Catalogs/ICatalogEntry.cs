@@ -7,6 +7,9 @@ namespace Ore.Content.Catalogs;
 /// <summary>Something a <see cref="ContentCatalog"/> loads.</summary>
 internal interface ICatalogEntry
 {
+    /// <summary>What to call it for whoever is told how far a load is: its folder or file, or else its type.</summary>
+    string Name { get; }
+
     /// <summary>The type of the records.</summary>
     Type RecordType { get; }
 
@@ -18,7 +21,10 @@ internal interface ICatalogEntry
     {
     }
 
-    /// <summary>Reads what is kept afresh and adds everything wrong with it to <paramref name="problems"/>.</summary>
+    /// <summary>How many definitions there are to read. Their text is then kept for <see cref="Load"/>.</summary>
+    int Count() => 0;
+
+    /// <summary>Reads what is kept afresh and adds everything wrong with it to <paramref name="problems"/>. Several entries are asked at once, each on a thread of its own.</summary>
     void Load(List<ContentProblem> problems)
     {
     }

@@ -19,7 +19,7 @@ public sealed record EntityOptions
     public string LootFolder { get; init; } = "loot";
 
     /// <summary>The states that a new entity has from the start, made from the members that the game has added. Without it there are none.
-    /// </summary>
+    /// Several threads ask it at once while content is checked.</summary>
     public Func<EntityDefinition, IEnumerable<StateValue>>? GetStates { get; init; }
 
     /// <summary>The values for the formulas of a <see cref="LootTable{TItem}"/> that somebody holds. Without it they can read the facts of
