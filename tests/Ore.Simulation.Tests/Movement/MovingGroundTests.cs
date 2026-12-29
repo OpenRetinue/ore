@@ -685,6 +685,18 @@ public sealed class MovingGroundTests
             _world.Create(new NewEntity { States = [_life.WithFull()], Body = new CylinderShape(0.4f, 1.8f), Place = new NavigationPlace(new(x, 0, z)) });
     }
 
+    [TestMethod]
+    public void WhoeverReturnsToTheFloorDuringARideKeepsTheirPlace()
+    {
+        Begin(Vector3.Zero, hasGround: true);
+        EntityId body = _world.Create(new NewEntity { States = [_life.WithFull()], Body = new CylinderShape(0.4f, 1.8f), Place = new NavigationPlace(new(-20, 0, 0)) });
+        _world.Leave(body);
+        Move(1, isTurning: false);
+
+        Assert.IsNull(_world.View.FindRoomToReturn(body, within: 2, out NavigationPlace? found));
+        Assert.IsNull(found);
+    }
+
     private Vector3[] Play(bool moves, bool isLoaded)
     {
         _world = CreateWorld();

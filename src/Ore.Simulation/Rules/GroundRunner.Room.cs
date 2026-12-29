@@ -141,7 +141,7 @@ internal sealed partial class GroundRunner
         {
             return NoRoomFor(entity, within);
         }
-        found = room != place ? room : null;
+        found = room.Position != place.Position ? room : null;
         return null;
     }
 

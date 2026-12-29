@@ -432,7 +432,7 @@ internal sealed partial class FallRunner : IBodyMechanism
         {
             return;
         }
-        if (_runner.OnGround.TryFindRoom(body, place, MostMetersToRoom, out NavigationPlace room) && room != place)
+        if (_runner.OnGround.TryFindRoom(body, place, MostMetersToRoom, out NavigationPlace room) && room.Position != place.Position)
         {
             _runner.OnGround.SetDown(body, room, facing: null);
         }
