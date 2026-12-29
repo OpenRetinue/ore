@@ -233,6 +233,31 @@ public sealed class TriggersTests
         }
     }
 
+    // The second one is turned on in the step in which the far plate gets empty, before it has looked at that itself.
+    [TestMethod]
+    public void EachWhoIsInsideSetsItOffAlsoIfAnotherPlaceHasToBeEmpty()
+    {
+        _captainStands = 0;
+        Assert.IsEmpty(Declare("""
+            { "id": "a", "on": [{ "foundInside": "plate" }, { "empty": "far_plate" }], "do": [{ "command": "greet", "who": "activator" }] },
+            { "id": "b", "on": [{ "empty": "far_plate" }, { "left": "far_plate" }], "do": [{ "command": "turn_on", "trigger": "c" }] },
+            { "id": "c", "on": [{ "foundInside": "plate" }, { "empty": "far_plate" }], "startsOff": true, "do": [{ "command": "greet", "who": "activator" }] }
+            """));
+        World world = new(_schema, TicksPerSecond, seed: 1);
+        _hero = CreateAt(world, 0);
+        _thief = CreateAt(world, 30);
+        _levels.Create(world, "cave");
+        Take(world);
+        Run(3);
+        AssertTold("hello hero", "hello captain");
+
+        Put(_thief, 50);
+        AssertTold();
+        Put(_thief, 30);
+        Run(3);
+        AssertTold("hello hero", "hello captain");
+    }
+
     [TestMethod]
     public void NothingSetsItOffAgainBeforeItHasDoneEverything()
     {

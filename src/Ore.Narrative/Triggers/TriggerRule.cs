@@ -77,7 +77,7 @@ internal sealed class TriggerRule(LevelTriggers triggers)
             if (State(rule).HasToFind)
             {
                 SetState(rule, State(rule) with { HasToFind = false });
-                NoteWhoIsInside(rule, plan);
+                NoteWhoIsInside(rule, plan, allHaveCrossed: true);
             }
             Look(rule, plan, State(rule), allHaveCrossed: true);
         }
@@ -106,11 +106,19 @@ internal sealed class TriggerRule(LevelTriggers triggers)
             TriggerMemory memory = State(rule);
             // First, since a function of the game may throw as the trigger looks.
             SetState(rule, memory with { State = memory.State.WithOff(happened.IsOff) });
+            Look(rule, plan, State(rule));
             if (memory.State.IsOff && !happened.IsOff)
             {
-                NoteWhoIsInside(rule, plan);
+                // It cannot fire before it knows whether a place is empty, and would remember only the last who is found.
+                if (State(rule).SeemsLeft)
+                {
+                    SetState(rule, State(rule) with { HasToFind = true });
+                }
+                else
+                {
+                    NoteWhoIsInside(rule, plan, allHaveCrossed: false);
+                }
             }
-            Look(rule, plan, State(rule));
         }
     }
 
@@ -264,7 +272,7 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         }
     }
 
-    private void NoteWhoIsInside(RuleContext rule, TriggerPlan plan)
+    private void NoteWhoIsInside(RuleContext rule, TriggerPlan plan, bool allHaveCrossed)
     {
         for (int at = 0; at < plan.FindsInside.Length; at++)
         {
@@ -273,7 +281,7 @@ internal sealed class TriggerRule(LevelTriggers triggers)
             LevelTriggers.TryFindInside(rule.World, plan.FindsInside[at], found.List);
             for (int index = 0; index < found.List.Count; index++)
             {
-                Note(rule, Happening.FoundInside, plan.FindsInside[at].Id, found.List[index]);
+                Note(rule, Happening.FoundInside, plan.FindsInside[at].Id, found.List[index], allHaveCrossed: allHaveCrossed);
             }
         }
     }
@@ -365,7 +373,7 @@ internal sealed class TriggerRule(LevelTriggers triggers)
     }
 
     // Returns whether it has looked whether the trigger fires.
-    private bool Note(RuleContext rule, Happening what, DefinitionId name, EntityId by, TalkEnded? talk = null, LeftVolumeReason? left = null)
+    private bool Note(RuleContext rule, Happening what, DefinitionId name, EntityId by, TalkEnded? talk = null, LeftVolumeReason? left = null, bool allHaveCrossed = false)
     {
         if (_triggers.GetPlan(Parameters(rule).Trigger) is not { } plan)
         {
@@ -409,7 +417,7 @@ internal sealed class TriggerRule(LevelTriggers triggers)
                 return false;
             }
         }
-        Look(rule, plan, memory, happens ? people : null);
+        Look(rule, plan, memory, happens ? people : null, allHaveCrossed);
         return true;
     }
 

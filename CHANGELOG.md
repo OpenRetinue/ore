@@ -30,6 +30,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 ### Fixed
 
 - After a skip, whoever a timeline sends to an actor that the scene made, or together with one, stands where that leads.
+- A trigger with `foundInside` and `empty` fires for each who is found.
 
 ## 0.3.0 - 2026-12-28
 
