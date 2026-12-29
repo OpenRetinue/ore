@@ -56,29 +56,13 @@ internal sealed partial class GroundRunner
                 && AskForBlocking(volume, use) is var blocking and not Blocking.None)
             {
                 ClosedWay before = _toClose.GetValueOrDefault(volume);
-                ClosedWay way = new(before.Blocking | blocking, state.Shape.BoxAround, _runner.Volumes.VolumeOf(volume).Position, state.Shape.Facing, IsBody: false);
-                if (_runner.Platforms.TryGetPlatform(volume, out EntityId carrier))
-                {
-                    CloseDeck(volume, carrier, way);
-                    way = way with { Blocking = way.Blocking & ~Blocking.Ground };
-                }
-                if (way.Blocking != Blocking.None)
-                {
-                    CheckGroundFor(volume, way.Blocking);
-                    _toClose[volume] = way;
-                }
+                Close(volume, new(before.Blocking | blocking, state.Shape.BoxAround, _runner.Volumes.VolumeOf(volume).Position, state.Shape.Facing, IsBody: false));
             }
             else if (_runner.IsAwake(use) && StandsInTheWay(volume) && (AskForBlocking(volume, use) & (Blocking.Ground | Blocking.Sight)) is var closes and not Blocking.None)
             {
-                if (_runner.Platforms.TryGetPlatform(volume, out EntityId platform))
-                {
-                    CloseDeck(volume, platform, WayAt(volume, closes, AskForSize(volume, use)));
-                    continue;
-                }
-                CheckGroundFor(volume, closes);
-                _toClose[volume] = _toClose.TryGetValue(volume, out ClosedWay other)
+                Close(volume, _toClose.TryGetValue(volume, out ClosedWay other)
                     ? other with { Blocking = other.Blocking | closes }
-                    : WayAt(volume, closes, AskForSize(volume, use));
+                    : WayAt(volume, closes, AskForSize(volume, use)));
             }
         }
         _toOpen.Clear();
@@ -108,12 +92,21 @@ internal sealed partial class GroundRunner
         }
     }
 
-    // In the world the ground would be built again in each step of a ride.
-    private void CloseDeck(EntityId owner, EntityId platform, in ClosedWay way)
+    // The ground where the owner is: that of the world would be built again in each step of a ride. Sight and shots know only the world, and a body that rides does not close them.
+    private void Close(EntityId owner, ClosedWay way)
     {
-        if ((way.Blocking & Blocking.Ground) != Blocking.None)
+        if (_runner.Platforms.TryGetPlatform(owner, out EntityId platform))
         {
-            _decks?.NoteBox(owner, platform, new(way.Center, way.Box.Size, way.Facing));
+            if ((way.Blocking & Blocking.Ground) != Blocking.None)
+            {
+                _decks?.NoteBox(owner, platform, new(way.Center, way.Box.Size, way.Facing));
+            }
+            way = way with { Blocking = way.IsBody ? Blocking.None : way.Blocking & ~Blocking.Ground };
+        }
+        if (way.Blocking != Blocking.None)
+        {
+            CheckGroundFor(owner, way.Blocking);
+            _toClose[owner] = way;
         }
     }
 
