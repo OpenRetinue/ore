@@ -35,7 +35,7 @@ public readonly ref struct LandingBlow
             return formula.Evaluate(null);
         }
         FactNames names = _names ?? throw new InvalidOperationException($"The formula '{formula}' reads names, which only steps from content can.");
-        if (!World.Exists(Context.Source) && names.NamesRole(formula, CombatRules.Source))
+        if (LacksSourceOf(formula))
         {
             return 0;
         }
@@ -53,4 +53,7 @@ public readonly ref struct LandingBlow
             scope.Return();
         }
     }
+
+    /// <summary>Whether a formula names a source who is gone.</summary>
+    internal bool LacksSourceOf(Formula formula) => !World.Exists(Context.Source) && _names?.NamesRole(formula, CombatRules.Source) == true;
 }

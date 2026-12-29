@@ -54,7 +54,13 @@ The formulas read the `source` and the `target`, always with the role, and `behi
 | `armour` | `base` | formula | 0 | The armour. |
 | | `mode` | `subtract`, `ratio` | `subtract` | `subtract` takes `base` off the sum of the parts. `ratio` leaves the share sum / (sum + `base`), so 60 halves a blow of 60. |
 | | `kinds` | list of harm kinds | all | The kinds that it lowers, with those that belong to them. |
+| `share` | `kept` | formula | required | The share of the harm that is left, as in `100 / (100 + target.armour)`. |
+| | `least` | number | 0 | The least share that is left, from 0 to 1. |
+| | `kinds` | list of harm kinds | all | As for `armour`. |
 | `threshold` | `least` | formula | 0 | A blow that does less than this in all does nothing. |
+
+- A `kept` above 1 makes the harm grow, as a resistance below 0 does. Write `min(1, ...)` where it must not.
+- A `kept` that names a `source` who is gone leaves all of the harm.
 
 ### Limits of resistance
 

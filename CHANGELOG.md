@@ -55,6 +55,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Added
 
+- The mitigation `share` in `combat/blows.json`, `ShareStep` in code, leaves a share of the harm by a formula.
 - `LootOdds.Draw` draws from a loot table many times and gives the shares of what came, for a test or as a text in columns.
 - `fillsFirst` of a rarity, `ItemRarity.FillsFirst` in code, says which slot its modifiers fill before the other.
 - `"else": { "drawn": true }` of a rarity draws the one that takes its place.

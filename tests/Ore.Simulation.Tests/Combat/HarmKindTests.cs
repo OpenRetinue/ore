@@ -139,6 +139,9 @@ public sealed class HarmKindTests
     [DataRow("fencer", "slashing", """{ "mitigation": [{ "kind": "armour", "mode": "ratio", "base": 60 }] }""", false, 30)]
     [DataRow("fencer", "slashing", """{ "mitigation": [{ "kind": "armour", "base": 20, "kinds": ["fire"] }] }""", false, 60)]
     [DataRow("fencer", "slashing", """{ "mitigation": [{ "kind": "armour", "base": "200 * target.physical_resistance", "kinds": ["physical"] }] }""", false, 40)]
+    [DataRow("fencer", "slashing", """{ "mitigation": [{ "kind": "share", "kept": "1 / (1 + 10 * target.physical_resistance)", "kinds": ["physical"] }] }""", false, 30)]
+    [DataRow("fencer", "slashing", """{ "mitigation": [{ "kind": "share", "kept": 0.1, "least": 0.5 }] }""", false, 30)]
+    [DataRow("fencer", "slashing", """{ "mitigation": [{ "kind": "share", "kept": 1.5 }, { "kind": "share", "kept": 0, "kinds": ["fire"] }] }""", false, 90)]
     [DataRow("fencer", "slashing", """{ "mitigation": [{ "kind": "too much" }] }""", false, 0)]
     [DataRow("fencer", "slashing", """{ "mitigation": [{ "kind": "threshold", "least": 61 }] }""", false, 0)]
     [DataRow("fencer", "slashing", """{ "avoidance": [{ "kind": "dodge", "chance": 1 }] }""", false, 0)]
@@ -158,6 +161,23 @@ public sealed class HarmKindTests
         _world.Events.Deliver();
 
         Assert.AreEqual(left, lost, 0.001);
+    }
+
+    [TestMethod]
+    public void AShareThatReadsASourceWhoIsGoneLeavesAllOfTheHarm()
+    {
+        Assert.IsEmpty(Load(Kinds, blows: """{ "mitigation": [{ "kind": "share", "kept": "source.physical_resistance" }] }"""));
+        (EntityId from, EntityId to) = (Create("bare"), Create("bare"));
+        _world.Step();
+        _world.Remove(from);
+        _world.Step();
+        double lost = -1;
+        _world.Events.Listen<Attacked>(attacked => lost = attacked.Event.Outcome.LifeLost);
+        _world.Request(_life.Strike, new Strike(to, from, new BlowNumbers([new HarmRange(new("fire"), 50, 50)], 1, 0)) { HasLeft = true });
+        _world.Step();
+        _world.Events.Deliver();
+
+        Assert.AreEqual(50, lost, 0.001);
     }
 
     // Steps of a game beside the file: a tenth of what is left of curses is blocked.
@@ -240,8 +260,10 @@ public sealed class HarmKindTests
         Assert.Contains(problem, string.Join('\n', Load(Kinds, blows: blows)));
 
     [TestMethod]
-    public void ContentRefusesAStepThatIsNotValid() =>
-        Assert.Contains("$.mitigation[0] Its base is below 0.", Load(Kinds, blows: """{ "mitigation": [{ "kind": "armour", "base": -1 }] }"""));
+    [DataRow("""{ "kind": "armour", "base": -1 }""", "Its base is below 0.")]
+    [DataRow("""{ "kind": "share", "kept": 0.5, "least": 1.5 }""", "Its least is from 0 to 1.")]
+    public void ContentRefusesAStepThatIsNotValid(string step, string problem) =>
+        Assert.Contains($"$.mitigation[0] {problem}", Load(Kinds, blows: $$"""{ "mitigation": [{{step}}] }"""));
 
     [TestMethod]
     [DataRow("plated", "slashing", 0.5)]

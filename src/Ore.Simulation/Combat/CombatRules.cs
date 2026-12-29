@@ -107,7 +107,7 @@ public static class CombatRules
     }
 
     /// <summary>Adds the file of content with the steps of a blow and the limits of resistance, and the kinds of mitigation step
-    /// <c>armour</c> and <c>threshold</c>. Without the file, a blow hits or misses and nothing lowers it but resistance.</summary>
+    /// <c>armour</c>, <c>share</c> and <c>threshold</c>. Without the file, a blow hits or misses and nothing lowers it but resistance.</summary>
     /// <param name="setup">The game.</param>
     /// <param name="path">The file, which a mod can replace.</param>
     /// <param name="make">With the file and the names that its formulas read, makes steps of the game's own from the file, or null for <see cref="BlowSteps"/>.</param>
@@ -119,6 +119,7 @@ public static class CombatRules
         setup.Facts.AddRole(Target);
         ContentRecord<BlowSettings> record = setup.Content.AddRecord<BlowSettings>(path, optional: true);
         setup.Content.AddVariant<MitigationStep, ArmourStep>("armour");
+        setup.Content.AddVariant<MitigationStep, ShareStep>("share");
         setup.Content.AddVariant<MitigationStep, ThresholdStep>("threshold");
         setup.AddLastStep(() => record.ValueOrDefault is { } settings
             ? settings.FindFaults(setup.Facts).Select(fault => new ContentProblem
