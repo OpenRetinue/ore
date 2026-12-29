@@ -63,7 +63,7 @@ if (equipment.Plan(world.View, hero, axe, moves) is null)
 }
 ```
 
-The [item sets](../content/item-sets.md) count in it as they would. `ItemSets.CountWorn` says how many pieces of one somebody wears, also 0, and `GetPieces` of what `AddItemSets` gave lists them all:
+The [item sets](../content/item-sets.md) count in it as they would. `ItemSets.CountWorn` says how many pieces of one somebody wears, also 0, and `GetPieces` of what `AddItemSets` gave lists them all, each with the items that are it:
 
 ```csharp
 int worn = world.View.AsIf(new AsIf { Moves = moves }, view => ItemSets.CountWorn(view, hero, wolf));

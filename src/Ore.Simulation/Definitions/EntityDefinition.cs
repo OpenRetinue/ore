@@ -147,6 +147,9 @@ public record EntityDefinition : IDefinition, ITrains
     /// <summary>For an item: the item set of which it is a piece, or null.</summary>
     public DefinitionReference<ItemSetDefinition>? ItemSet { get; init; }
 
+    /// <summary>For an item of an <see cref="ItemSet"/>: which piece of it this is, or null for one of its own under its <see cref="Id"/>. Items of one set with the same name are one piece.</summary>
+    public DefinitionId? SetPiece { get; init; }
+
     /// <summary>What a blow with it does: for an item in a hand that strikes, or for somebody themselves while they hold none, such as the bite of a wolf.</summary>
     public WeaponNumbers? Weapon { get; init; }
 

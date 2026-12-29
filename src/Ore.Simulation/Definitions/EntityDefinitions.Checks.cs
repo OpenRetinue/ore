@@ -275,6 +275,10 @@ public sealed partial class EntityDefinitions
         {
             yield return new("$.itemSet", ItemSets is null ? "The game has not called AddItemSets, so there are none." : "Only an item that does not stack belongs to an item set.");
         }
+        if (definition.SetPiece is not null && definition.ItemSet is null)
+        {
+            yield return new("$.setPiece", "Only an item with an 'itemSet' is a piece of one.");
+        }
         if (definition.Value is not null && !definition.IsItem)
         {
             yield return new("$.value", "Only an item has a value.");

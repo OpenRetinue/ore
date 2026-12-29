@@ -27,6 +27,7 @@ An item has no `body`, `volume`, `projectile` or `isGroup`. These fields are for
 | `value` | formula, or one for each amount | none | [What it is worth](trade.md#what-an-item-is-worth). |
 | `loot` | object | none | [How tables find it](loot.md#items-by-what-they-are). |
 | `itemSet` | item set id | none | The [item set](item-sets.md) to which it belongs. |
+| `setPiece` | name | its `id` | Which [piece of the item set](item-sets.md#two-items-that-are-one-piece) it is. |
 | `made` | object | none | [Its level, rarity and modifiers](item-modifiers.md#an-item-with-modifiers-of-its-own). |
 | `trains` | attribute id | none | For a weapon: what whoever strikes with it gains experience in, unless the ability says another or something that they have summoned strikes. |
 | `trainsWhenHarmed` | attribute id | none | For armour: what its wearer gains experience in when they are harmed. Several pieces share it evenly. |

@@ -18,6 +18,11 @@ public sealed record ItemSetDefinition(DefinitionId Id) : IDefinition
     public IReadOnlyList<ItemSetStep> Steps { get; init; } = [];
 }
 
+/// <summary>A piece of an <see cref="ItemSetDefinition"/>, which counts once however many of its items somebody wears.</summary>
+/// <param name="Name">The <see cref="EntityDefinition.SetPiece"/> of its items, or the id of an item that has none.</param>
+/// <param name="Items">The items that are this piece, such as a plain and a fine helmet, in the order of their ids.</param>
+public sealed record ItemSetPiece(DefinitionId Name, IReadOnlyList<EntityDefinition> Items);
+
 /// <summary>What the wearer of an <see cref="ItemSetDefinition"/> gets with some numbers of pieces.</summary>
 /// <param name="Pieces">The numbers of pieces with which it counts. Without a <see cref="LevelRange.Most"/> it adds to the steps after it, and otherwise a later one can take its place.</param>
 public sealed record ItemSetStep(LevelRange Pieces)

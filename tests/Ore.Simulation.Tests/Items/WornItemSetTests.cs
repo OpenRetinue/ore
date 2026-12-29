@@ -21,12 +21,15 @@ namespace Ore.Simulation.Tests.Items;
 public sealed class WornItemSetTests
 {
     private const string Entities = """
-        [{ "id": "hero", "amounts": ["life"], "equipment": "human", "holds": [{ "item": "bracer" }, { "item": "bracer" }, { "item": "axe" }, { "item": "coat" }, { "item": "bow" }, { "item": "ring" }] },
+        [{ "id": "hero", "amounts": ["life"], "equipment": "human", "holds": [{ "item": "bracer" }, { "item": "bracer" }, { "item": "axe" }, { "item": "coat" }, { "item": "bow" }, { "item": "ring" }, { "item": "fine_bracer" }, { "item": "fine_coat" }] },
          { "id": "piece", "isItem": true, "itemSet": "wolf" },
          { "id": "bracer", "inherits": "piece", "takes": { "arm": 1 }, "rules": { "own": { "rule": "attributes:change", "of": "strength", "add": 1 } } },
-         { "id": "coat", "inherits": "piece", "takes": { "chest": 1 }, "needs": [{ "if": "strength >= 1000", "reason": "weak" }],
+         { "id": "coat", "inherits": "piece", "setPiece": "body", "takes": { "chest": 1 }, "needs": [{ "if": "strength >= 1000", "reason": "weak" }],
            "rules": { "own": { "rule": "attributes:change", "of": "max_life", "add": 500 } } },
          { "id": "axe", "inherits": "piece", "takes": { "hand": 1 }, "rules": { "own": { "rule": "attributes:change", "of": "armour", "add": 3 } } },
+         { "id": "fine_bracer", "inherits": "bracer", "setPiece": "bracer" },
+         { "id": "fine_coat", "inherits": "coat" },
+         { "id": "fine_axe", "inherits": "axe", "setPiece": "axe" },
          { "id": "bow", "isItem": true, "takes": { "hand": 1 }, "rules": { "own": { "rule": "attributes:change", "of": "armour", "add": 1 } } },
          { "id": "ring", "isItem": true, "takes": { "finger": 1 }, "needs": [{ "if": "strength >= 15", "reason": "weak" }],
            "rules": { "own": { "rule": "attributes:change", "of": "max_life", "add": 7 } } }]
@@ -225,7 +228,6 @@ public sealed class WornItemSetTests
     public void AStepTakesThePlaceOfAnotherOrAddsToItAndTheSamePieceCountsOnce()
     {
         Begin();
-        Assert.AreSequenceEqual(["axe", "bracer", "coat"], _sets.GetPieces(Wolf).Select(static piece => piece.Id.Value));
         Assert.AreEqual("0 pieces, armour 0, max_life 100, strength 9", NumbersNow);
         Toggle(Item("ring"));
         Toggle(Item("bracer"));
@@ -243,6 +245,43 @@ public sealed class WornItemSetTests
         Toggle(Item("coat"));
         Toggle(Item("bracer", 1));
         Assert.AreEqual("1 pieces, armour 0, max_life 100, strength 11", NumbersNow);
+    }
+
+    [TestMethod]
+    public void ItemsWithTheSameSetPieceAreOnePiece()
+    {
+        Begin();
+        Assert.AreSequenceEqual(
+            ["axe: axe, fine_axe", "body: coat, fine_coat", "bracer: bracer, fine_bracer"],
+            _sets.GetPieces(Wolf).Select(static piece => $"{piece.Name}: {string.Join(", ", piece.Items.Select(static item => item.Id))}"));
+        Toggle(Item("bracer"));
+        string thought = _world.View.AsIf(new AsIf { Moves = PlanToggle(Item("fine_bracer")) }, Numbers);
+
+        Toggle(Item("fine_bracer"));
+
+        Assert.AreEqual(2, Items.Count(item => !_world.View.GetSlots(item).IsEmpty));
+        Assert.AreEqual("1 pieces, armour 0, max_life 100, strength 11", NumbersNow);
+        Assert.AreEqual(thought, NumbersNow);
+    }
+
+    [TestMethod]
+    public void TheRulesGoOnWhenAPieceIsChangedForAnotherVersionOfIt()
+    {
+        Begin();
+        Toggle(Item("axe"));
+        Toggle(Item("coat"));
+        AssertTold("begins");
+        _world.Request(_life.SetLife, new SetLife(_hero, 120));
+        _world.Step();
+        string worn = NumbersNow;
+
+        Toggle(Item("fine_coat"));
+
+        Assert.IsTrue(_world.View.GetSlots(Item("coat")).IsEmpty);
+        Assert.IsFalse(_world.View.GetSlots(Item("fine_coat")).IsEmpty);
+        Assert.AreEqual(worn, NumbersNow);
+        Assert.AreEqual((120, 120), (_world.View.GetMaximum(_hero, _life), _world.View.Get(_hero, _life.State)));
+        AssertTold();
     }
 
     [TestMethod]
@@ -451,6 +490,10 @@ public sealed class WornItemSetTests
     [DataRow("""{ "pieces": 2, "gives": { "burns": { "rule": "ore:weapon-harm", "least": 1 } } }""", "steps[0].gives.burns")]
     public void AWrongStepIsAProblemAtItsPlace(string step, string path) =>
         Assert.EndsWith(path, Assert.ContainsSingle(Load($$"""[{ "id": "wolf", "steps": [{{step}}] }]""")).JsonPath);
+
+    [TestMethod]
+    public void AnItemWithoutASetIsNoPiece() =>
+        Assert.AreEqual("$[0].setPiece", Assert.ContainsSingle(Load("[]", """[{ "id": "helmet", "isItem": true, "takes": { "chest": 1 }, "setPiece": "helmet" }]""")).JsonPath);
 
     private byte[] Save()
     {

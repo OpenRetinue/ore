@@ -16,13 +16,14 @@ public sealed class ItemSets : IItemSets
     private readonly Func<EntityDefinitions?> _getDefinitions;
     private readonly FlagKind _carries;
     private readonly Lazy<Dictionary<DefinitionId, ItemSetStep>> _steps;
-    private readonly Lazy<ILookup<DefinitionId, EntityDefinition>> _pieces;
+    private readonly Lazy<Dictionary<DefinitionId, IReadOnlyList<ItemSetPiece>>> _pieces;
 
     internal ItemSets(DefinitionCatalog<ItemSetDefinition> catalog, Func<EntityDefinitions?> getDefinitions, FlagKind carries)
     {
         (_catalog, _getDefinitions, _carries) = (catalog, getDefinitions, carries);
         _steps = new(() => catalog.All.SelectMany(static set => set.Steps.Select((step, index) => (Id: IdOf(set, index), Step: step))).ToDictionary(static one => one.Id, static one => one.Step));
-        _pieces = new(() => (getDefinitions()?.All ?? []).Where(static item => item is { ItemSet: not null, IsItem: true, Takes.Count: > 0 }).ToLookup(static item => item.ItemSet!.Id));
+        _pieces = new(() => (getDefinitions()?.All ?? []).Where(static item => item is { ItemSet: not null, IsItem: true, Takes.Count: > 0 })
+            .GroupBy(static item => item.ItemSet!.Id).ToDictionary(static set => set.Key, ListPieces));
     }
 
     /// <summary>The sets, by their ids. They are known once the game is built.</summary>
@@ -31,11 +32,11 @@ public sealed class ItemSets : IItemSets
     /// <summary>The set with an id, or null if there is none.</summary>
     public ItemSetDefinition? Find(DefinitionId id) => _catalog.TryGet(id, out ItemSetDefinition? found) ? found : null;
 
-    /// <summary>The pieces of a set: the items that name it and that somebody can wear, by their ids.</summary>
-    public IReadOnlyList<EntityDefinition> GetPieces(DefinitionId set) => [.. _pieces.Value[set]];
+    /// <summary>The pieces of a set in the order of their names, each with the items that are it. Only items that somebody can wear are among them.</summary>
+    public IReadOnlyList<ItemSetPiece> GetPieces(DefinitionId set) => _pieces.Value.GetValueOrDefault(set) ?? [];
 
     /// <summary>How many different pieces of a set somebody wears, also while a question is answered as if something was otherwise. A piece counts if
-    /// <see cref="WorldView.FindWorn"/> finds it, so also in a set of weapons that is not chosen, and if its needs fail. Two items of one definition count once.</summary>
+    /// <see cref="WorldView.FindWorn"/> finds it, so also in a set of weapons that is not chosen, and if its needs fail. Two items that are the same <see cref="ItemSetPiece"/> count once.</summary>
     /// <param name="world">Reads the state.</param>
     /// <param name="wearer">Who wears them.</param>
     /// <param name="set">The set.</param>
@@ -55,6 +56,11 @@ public sealed class ItemSets : IItemSets
             : [.. set.Steps.SelectMany((step, index) => step.Gives.Values.Select(rule => (IdOf(set, index), rule)))];
     }
 
+    private static IReadOnlyList<ItemSetPiece> ListPieces(IEnumerable<EntityDefinition> items) =>
+        [.. items.GroupBy(PieceOf).Select(static piece => new ItemSetPiece(piece.Key, [.. piece])).OrderBy(static piece => piece.Name.Value, StringComparer.OrdinalIgnoreCase)];
+
+    private static DefinitionId PieceOf(EntityDefinition item) => item.SetPiece ?? item.Id;
+
     private static DefinitionId IdOf(ItemSetDefinition set, int step) => new($"{set.Id}/{step}");
 
     FlagKind IItemSets.Carries => _carries;
@@ -63,7 +69,7 @@ public sealed class ItemSets : IItemSets
 
     bool IItemSets.TryGetPiece(WorldView world, EntityId item, out DefinitionId set, out DefinitionId piece)
     {
-        (set, piece) = _getDefinitions()?.TryGet(world, item, out EntityDefinition? definition) == true && definition.ItemSet is { } its ? (its.Id, definition.Id) : default;
+        (set, piece) = _getDefinitions()?.TryGet(world, item, out EntityDefinition? definition) == true && definition.ItemSet is { } its ? (its.Id, PieceOf(definition)) : default;
         return set != default;
     }
 

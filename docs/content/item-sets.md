@@ -12,11 +12,12 @@ An item set is a group of items that belong together, such as an armour of sever
 ```json
 [{ "id": "wolf_piece", "isItem": true, "itemSet": "wolf" },
  { "id": "wolf_helmet", "inherits": "wolf_piece", "takes": { "head": 1 } },
+ { "id": "fine_wolf_helmet", "inherits": "wolf_helmet", "setPiece": "wolf_helmet" },
  { "id": "wolf_coat", "inherits": "wolf_piece", "takes": { "chest": 1 } },
  { "id": "wolf_axe", "inherits": "wolf_piece", "takes": { "hand": 1 } }]
 ```
 
-Two pieces give 10 armour and 20 life. With the third the 25 armour take the place of the 10, and the life stays.
+Two pieces give 10 armour and 20 life. With the third the 25 armour take the place of the 10, and the life stays. The two helmets are one piece, so the set has three.
 
 ## Fields
 
@@ -28,14 +29,21 @@ Two pieces give 10 armour and 20 life. With the third the 25 armour take the pla
 | `steps[].gives` | object: name to [rule](rules.md) | none | The rules. |
 
 - For steps that add to each other, write only `least`. For steps of which each is the whole bonus, write the number, or `most` too.
-- A step that needs more pieces than there are is refused. The pieces are the items that name the set and have `takes`, so a parent without `takes` is none.
+- A step that needs more pieces than there are is refused. Only items that name the set and have `takes` are pieces, so a parent without `takes` is none.
 - What has a `stack` belongs to no set.
+
+## Two items that are one piece
+
+Items of one set with the same `setPiece` are one piece, such as a plain and a fine helmet. The name is free, and can also be the `id` of one of them, as in the example. An item without `setPiece` is a piece of its own under its `id`, also if it inherits from another.
+
+- `setPiece` is inherited, and refused without an `itemSet`.
+- Whoever changes one version for the other in one operation keeps the number of pieces.
 
 ## What counts as worn
 
 - **A piece counts in whatever slot somebody wears it.** So it counts in a set of weapons that is not chosen, and also while its [`needs`](items.md#needs) fail and it does nothing itself. `wears(item)` is false for the first of these. Changing the set of weapons leaves the rules of the item set as they are.
 - What is in the pack does not count, and neither does what is set into another item, such as a gem.
-- Two items of the same definition count once, also if their modifiers differ. One that inherits from another is a piece of its own.
+- Two items of the same definition count once, also if their modifiers differ, and so do two that are [one piece](#two-items-that-are-one-piece).
 - The set can let the need of an item hold, also of one of its own pieces.
 - A modifier or a rarity cannot name a set.
 

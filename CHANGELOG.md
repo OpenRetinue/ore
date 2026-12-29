@@ -60,7 +60,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 ### Added
 
 - `firstAfter` of `ai:sight` and `ai:finds-pack` says when the first look comes, with 0 for at once.
-- Item sets in the folder `item_sets`, with `GameSetup.AddItemSets` and `itemSet` of an item, give their wearer rules by the number of pieces worn, also in `WorldView.AsIf`. `ItemSets.CountWorn` counts them and `GetPieces` lists the pieces of a set.
+- Item sets in the folder `item_sets`, with `GameSetup.AddItemSets` and `itemSet` of an item, give their wearer rules by the number of pieces worn, also in `WorldView.AsIf`. `ItemSets.CountWorn` counts them and `GetPieces` lists the pieces of a set. Items with the same `setPiece` are one piece.
 - `blows` of a weapon swing let one use strike several times, each blow at its own moment, with its own hand and its own share of the harm.
 - The mitigation `share` in `combat/blows.json`, `ShareStep` in code, leaves a share of the harm by a formula.
 - `criticalFactor` of a `strike` with `harm` says what a critical blow multiplies that harm by.
