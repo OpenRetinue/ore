@@ -35,6 +35,20 @@ public sealed partial class AbilityTests
     }
 
     [TestMethod]
+    public void AShotKeepsByWhatItsCriticalBlowIsMultiplied()
+    {
+        Start(enemyAt: 8, Bow.Replace("\"HARM\" }]", "10 }], \"criticalChance\": 1, \"criticalFactor\": \"1 + user.level\"", StringComparison.Ordinal));
+        _user = MakeArcher();
+        _level = 3;
+        Run(1);
+        Assert.IsNull(Use("bow"));
+        RunUntil("used bow");
+        _level = 1;
+        RunUntil("harmed by bow");
+        Assert.AreEqual(60, EnemyLife);
+    }
+
+    [TestMethod]
     [DataRow(false, 60)]
     [DataRow(true, 90)]
     public void AReactionThatAShotCarriesReadsTheHarmAndItsUserAtTheHit(bool isGone, double left)

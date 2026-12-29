@@ -277,6 +277,9 @@ public sealed record AbilityStrike
     /// <summary>The chance to be critical when it hits, where 1 is always, or null for 0. The weapon has its own.</summary>
     public Formula? CriticalChance { get; init; }
 
+    /// <summary>What a critical blow does, as a factor of what was drawn, or null for twice as much. The weapon has its own.</summary>
+    public Formula? CriticalFactor { get; init; }
+
     /// <summary>Whether the blow can be critical, whatever rules contribute to its chance.</summary>
     public bool CanBeCritical { get; init; } = true;
 }

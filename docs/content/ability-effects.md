@@ -21,7 +21,8 @@ Blows of an `area` with `speed`, a `chain` or a `delayed` count as ranged, and n
 | `weapons` | `first`, `alternate`, `all` | `first` | Without `harm`: the main hand, the next hand each time, or one blow with each. |
 | `push` | formula | 0 | The push away from the user or the middle of the area, in kilogram metres per second. |
 | `hitChance` | formula | 1 | With `harm`: the chance to hit. |
-| `criticalChance` | formula | 0 | With `harm`: the chance to be critical, for twice the harm. |
+| `criticalChance` | formula | 0 | With `harm`: the chance to be critical. |
+| `criticalFactor` | formula | 2 | With `harm`: what a critical blow multiplies the harm by. |
 | `canBeCritical` | flag | true | Whether it can be critical at all, whatever rules add. |
 
 | Part of `harm` | Type | Default | Meaning |

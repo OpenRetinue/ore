@@ -182,7 +182,7 @@ internal sealed class PlannedEffect : IActionGiver
 
     private IEnumerable<(string Name, Formula? Formula)> Members => _effect.Strike is { } strike
         ? (strike.Harm ?? []).SelectMany(static part => new (string, Formula?)[] { ("least", part.Least), ("most", part.Most) })
-            .Concat([("push", strike.Push), ("hitChance", strike.HitChance), ("criticalChance", strike.CriticalChance)])
+            .Concat([("push", strike.Push), ("hitChance", strike.HitChance), ("criticalChance", strike.CriticalChance), ("criticalFactor", strike.CriticalFactor)])
         : Giving is { } giving ? giving.Numbers
         :
         [
@@ -731,7 +731,7 @@ internal sealed class PlannedEffect : IActionGiver
             float least = Math.Max(0, part.Least.Evaluate(scope));
             parts.Add(new HarmRange(part.Kind, least, Math.Max(0, part.Most?.Evaluate(scope) ?? least), part.Chance));
         }
-        return new(default, new BlowNumbers(parts, strike.HitChance?.Evaluate(scope) ?? 1, strike.CriticalChance?.Evaluate(scope) ?? 0) { CanBeCritical = strike.CanBeCritical });
+        return new(default, new BlowNumbers(parts, strike.HitChance?.Evaluate(scope) ?? 1, strike.CriticalChance?.Evaluate(scope) ?? 0, strike.CriticalFactor?.Evaluate(scope) ?? 2, strike.CanBeCritical));
     }
 
     private static BlowNumbers Scale(in BlowNumbers blow, float share)
