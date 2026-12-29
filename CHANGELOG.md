@@ -26,9 +26,6 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - With `ai:abilities`, an actor attacks others if none of its abilities could be used on its forced target.
 - A reaction to `filled` or `emptied` has as its target whoever attached `amounts:fill` or paid with `GameAmounts.Pay`.
 - `Abilities.UseItem` and `ActionBars.Use` turn an ability of an item that repeats to another target during its cooldown.
-
-### Fixed
-
 - After a skip, whoever a timeline sends to an actor that the scene made, or together with one, stands where that leads.
 - A trigger with `foundInside` and `empty` fires for each who is found.
 
