@@ -393,6 +393,29 @@ public sealed class MovingGroundTests
     }
 
     [TestMethod]
+    [DataRow(0.6f)]
+    [DataRow(3f)]
+    public void WhoeverLandsAsThePlatformIsRemovedStandsOnTheFloor(float deckAt)
+    {
+        const int StepsInTheAir = 12;
+        Begin(Vector3.Zero, hasGround: true);
+        EntityId rider = CreateOn(2, 0);
+        _world.MovePlatform(new(_platform, _start + new Vector3(-20, deckAt, 0), 0));
+        _world.Step();
+        _world.Attach(rider, new Jump(new NavigationPlace(At(2, 1)), StepsInTheAir / (float)TicksPerSecond, 1));
+        for (int step = 1; step <= StepsInTheAir + 5; step++)
+        {
+            if (step == StepsInTheAir)
+            {
+                _world.Remove(_platform);
+            }
+            _world.Step();
+        }
+
+        Assert.AreEqual(0, _world.View.GetPlace(rider).Position.Y, 0.06f);
+    }
+
+    [TestMethod]
     [DataRow(8, 3f, 2f, 2f, DisplayName = "Removed during the rise")]
     [DataRow(60, 0.05f, 0.8f, 0.85f, DisplayName = "Removed while they are held low")]
     public void WhoeverIsHeldAboveADeckThatIsRemovedIsHeldAboveTheFloor(int removedAt, float deckAt, float height, float expected)

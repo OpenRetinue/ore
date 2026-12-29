@@ -453,13 +453,16 @@ internal sealed partial class RuleRunner
         }
     }
 
+    private NavigationPlace WhereNow(in KeptPlace kept, EntityId body) => View.TryGetKeptPlace(kept, out NavigationPlace place) ? place : FindGroundOnceGone(body);
+
     // Of a platform that is gone nothing is left, and then it is the ground below the body, or where the body is if there is none.
-    private NavigationPlace WhereNow(in KeptPlace kept, EntityId body) => View.TryGetKeptPlace(kept, out NavigationPlace place) ? place
-        : Store.Get(body, _schema.Place) is var stands && OnGround.Navigator is not null && OnGround.TryFindAgentType(body, out int agentType)
+    private NavigationPlace FindGroundOnceGone(EntityId body) =>
+        Store.Get(body, _schema.Place) is var stands && OnGround.Navigator is not null && OnGround.TryFindAgentType(body, out int agentType)
             && Platforms.TryFindGroundBelow(body, agentType, stands.Position, out NavigationPlace below) ? below : stands;
 
-    // The same place, or the ground that takes its place once its platform is gone.
-    private KeptPlace KeepOn(in KeptPlace kept, EntityId body) => View.TryGetKeptPlace(kept, out _) ? kept : KeepGround(WhereNow(kept, body));
+    // The same place, or the ground that takes its place once its platform is gone. In the step of the removal the state of the platform is still there.
+    private KeptPlace KeepOn(in KeptPlace kept, EntityId body) =>
+        (kept.Platform == default || Exists(kept.Platform)) && View.TryGetKeptPlace(kept, out _) ? kept : KeepGround(FindGroundOnceGone(body));
 
     // Kept as the jump is attached, since a platform can go on before its first step. The ground of a deck can have risen or sunk since somebody asked for it.
     internal void KeepWay(EntityId use, EntityId body, Jump jump)
