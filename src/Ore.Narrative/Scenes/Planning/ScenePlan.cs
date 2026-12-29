@@ -333,6 +333,22 @@ internal sealed class ScenePlan
     /// <summary>Where those are at the end whom timelines move, for a scene that is skipped, in the order in which they are put there.</summary>
     public IReadOnlyList<LastMovement> LastMovements { get; }
 
+    /// <summary>The actors to whom or with whom somebody else goes in <see cref="LastMovements"/>, also by way of another actor.</summary>
+    /// <param name="held">The roles that the scene held.</param>
+    public IReadOnlySet<string> FindActorsNeeded(IReadOnlyList<string> held)
+    {
+        HashSet<string> needed = [];
+        // Whoever goes to somebody comes after them.
+        foreach (LastMovement movement in LastMovements.Reverse())
+        {
+            if (movement.Who.Any(who => held.Contains(who) && (!IsActor(who) || needed.Contains(who))))
+            {
+                needed.UnionWith(movement.Goal.Names.Concat(movement.Who).Where(IsActor));
+            }
+        }
+        return needed;
+    }
+
     /// <summary>Puts those where their last movement leads whom the scene held.</summary>
     /// <param name="movement">One of <see cref="LastMovements"/>.</param>
     /// <param name="held">The roles that it held.</param>

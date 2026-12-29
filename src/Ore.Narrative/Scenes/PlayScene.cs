@@ -143,6 +143,9 @@ internal sealed record EndScene(DefinitionId Scene, SceneEnd How, EntityId Activ
 
     /// <summary>As <see cref="RunScene.Origin"/>.</summary>
     public PlaceOrigin? Origin { get; init; }
+
+    /// <summary>The stage that it closes once everybody is where their last movement leads, or null if that is closed already.</summary>
+    public WeakId? Stage { get; init; }
 }
 
 internal readonly record struct SceneCount(string Scene, int Times);

@@ -211,6 +211,34 @@ public sealed partial class ScenesTests
         Assert.IsEmpty(_warnings);
     }
 
+    // Nobody goes to the bard, who would be in the way of the captain.
+    [TestMethod]
+    [DataRow("""{ "time": 1, "command": "walk", "who": "guard", "to": "thief" }""")]
+    [DataRow("""{ "time": 1, "command": "walk", "who": ["guard", "thief"], "to": "left" }""")]
+    public void AfterASkipWhoGoesToOrWithAnActorOfTheSceneStandsThereAndTheActorIsGone(string walk)
+    {
+        Start($$"""
+            { "id": "a", "skippable": true, "roles": { "captain": {}, "guard": {}, "thief": { "what": "man", "at": [20, 0, 0] }, "bard": { "what": "man", "at": [22, 0, 0] } }, "steps": [
+              { "timeline": { "seconds": 9, "entries": [
+                { "time": 0, "command": "walk", "who": "thief", "to": "left" },
+                { "time": 0, "command": "walk", "who": "bard", "to": "right" },
+                {{walk}},
+                { "time": 2, "command": "walk", "who": "captain", "to": "right" }
+              ] } }],
+              "afterwards": [{ "command": "say", "text": "still there", "when": "distance(captain, thief) >= 0" }] }
+            """);
+        Play("a");
+        RunUntil(() => CountWalks(_world.View) > 0);
+        _world.Request(_scenes.Skip, new SkipScene(_world.Entity, new("a"), _hero));
+        Run(2);
+
+        Assert.AreEqual(-5, X("guard"), 3);
+        Assert.AreEqual(5, X("captain"), 0.1f);
+        Assert.AreEqual((default, default), (Find("thief"), Find("bard")));
+        AssertTold("a Skipped");
+        Assert.IsEmpty(_warnings);
+    }
+
     [TestMethod]
     public void AfterASkipACommandOfTheGameIsSettledThatMovesSomebody()
     {

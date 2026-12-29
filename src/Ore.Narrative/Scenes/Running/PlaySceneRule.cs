@@ -204,10 +204,18 @@ internal sealed class PlaySceneRule(LevelScenes scenes)
             }
         }
         // After the run has ended, or a line of it would go on as its actor is gone, and before what comes afterwards.
-        CloseStage(rule, state);
+        bool needsActors = false;
         if (state.Stage is not null && _scenes.GetPlan(play.Scene) is { } withStage)
         {
-            LeaveActorsOut(cast, withStage);
+            needsActors = held.Count > 0 && NeedsActors(withStage, ref held);
+            if (!needsActors)
+            {
+                LeaveActorsOut(cast, withStage);
+            }
+        }
+        if (!needsActors)
+        {
+            CloseStage(rule, state);
         }
         SceneEnd how = state.IsDone ? SceneEnd.Finished : state.IsSkipped ? SceneEnd.Skipped : SceneEnd.BrokenOff;
         string? why = how == SceneEnd.BrokenOff ? happened.Why?.Reason ?? "something has ended it" : null;
@@ -215,7 +223,7 @@ internal sealed class PlaySceneRule(LevelScenes scenes)
         {
             BrokenOff(rule, play, why, happened.Why);
         }
-        AttachEnd(rule, play, how, cast, why, held, places);
+        AttachEnd(rule, play, how, cast, why, held, places, needsActors ? state.Stage : null);
     }
 
     // The six that follow are made when something has gone wrong.
@@ -335,10 +343,19 @@ internal sealed class PlaySceneRule(LevelScenes scenes)
     [IgnoreAllocation]
     private static void LeaveActorsOut(List<SceneMember> cast, ScenePlan plan) => cast.RemoveAll(one => plan.IsActor(one.Role));
 
+    // Whether somebody goes to or with an actor in the end. The actors to whom nobody goes are taken from those held, since they are about to be gone. Once for a scene with a stage that is skipped.
+    [IgnoreAllocation]
+    private static bool NeedsActors(ScenePlan plan, ref IReadOnlyList<string> held)
+    {
+        IReadOnlySet<string> needed = plan.FindActorsNeeded(held);
+        held = [.. held.Where(role => !plan.IsActor(role) || needed.Contains(role))];
+        return needed.Count > 0;
+    }
+
     // A parameter object, until rule parameters are structs.
     [IgnoreAllocation]
-    private void AttachEnd(RuleContext rule, PlayScene play, SceneEnd how, List<SceneMember> cast, string? why, IReadOnlyList<string> held, string? places) =>
-        rule.Attach(new Attach(rule.Owner, new EndScene(play.Scene, how, play.Activator, cast) { Why = why, Held = held, Places = places, Origin = _scenes.GetPlan(play.Scene)?.FindOrigin(play.Origin) }), out _);
+    private void AttachEnd(RuleContext rule, PlayScene play, SceneEnd how, List<SceneMember> cast, string? why, IReadOnlyList<string> held, string? places, WeakId? stage) =>
+        rule.Attach(new Attach(rule.Owner, new EndScene(play.Scene, how, play.Activator, cast) { Why = why, Held = held, Places = places, Stage = stage, Origin = _scenes.GetPlan(play.Scene)?.FindOrigin(play.Origin) }), out _);
 
     // Whoever was let go, is away or has died has no part any more. Made once for a scene that is skipped.
     [IgnoreAllocation]

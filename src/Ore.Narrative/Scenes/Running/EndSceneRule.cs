@@ -26,13 +26,18 @@ internal sealed class EndSceneRule(LevelScenes scenes) : Rule<EndScene>, IReactT
         EndScene end = Parameters(rule);
         if (_scenes.GetPlan(end.Scene) is { } plan)
         {
-            if (end.How != SceneEnd.BrokenOff || plan.Scene.CountsIfBrokenOff)
-            {
-                rule.Request(_scenes.Counts, new CountScene(rule.Owner, end.Scene));
-            }
             for (int index = 0; index < plan.LastMovements.Count && end.Held.Count > 0; index++)
             {
                 rule.Request(_scenes.TellAfterwards, new DoAfterwards(rule.Owner, rule.Id, index, IsMovement: true));
+            }
+            // Before it counts, since whatever waits for that must not find the actors.
+            if (end.Stage is { } its && rule.World.TryResolve(its, out EntityId stage))
+            {
+                rule.Request(_scenes.TellStageCloses, new StageCloses(rule.Owner, stage));
+            }
+            if (end.How != SceneEnd.BrokenOff || plan.Scene.CountsIfBrokenOff)
+            {
+                rule.Request(_scenes.Counts, new CountScene(rule.Owner, end.Scene));
             }
             // Each is done in a call of its own, since it may read what the one before has changed.
             for (int index = 0; index < plan.Afterwards.Count; index++)
