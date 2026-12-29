@@ -27,6 +27,9 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     /// <summary>Whether a platform has arrived since what blocks was last compared, so that the ground of its stop is still closed.</summary>
     public bool HasArrived { get; set; }
 
+    /// <summary>Whether there is a platform at all, also one at rest.</summary>
+    public bool IsAny => _runner.Store.With(_schema.Platform).Count > 0;
+
     private bool IsAnyOnTheWay => _runner.Store.With(_schema.OnTheWay).Count > 0;
 
     public bool Rides(EntityId entity) => TryGetPlatform(entity, out _);
@@ -58,8 +61,28 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
 
     private bool IsAt(Vector3 point, EntityId platform) => _runner.Volumes.VolumeOf(platform) is var deck && deck.Shape.Contains(deck.Position, point);
 
-    /// <summary>Keeps a place on the deck where it is marked to be, or else in the world.</summary>
+    /// <summary>Keeps a place on the platform where it lies, also one at rest, or else in the world.</summary>
     public KeptPlace Keep(in NavigationPlace place) =>
+        IsAny && FindPlatformBelow(place) is var platform && platform != default ? new(platform, FrameOf(platform).ToDeck(place.Position)) : new(place);
+
+    // A place that is known not to be on a deck on the way can still be on one at rest, whose ground is part of the world.
+    private EntityId FindPlatformBelow(in NavigationPlace place)
+    {
+        EntityId marked = KeptPlace.PlatformOf(place.Region);
+        if (marked != default && IsOnTheWay(marked))
+        {
+            return marked;
+        }
+        EntityId found = default;
+        foreach (EntityId platform in _runner.Store.With(_schema.Platform))
+        {
+            found = (place.Region is null || !IsOnTheWay(platform)) && IsAt(place.Position, platform) ? platform : found;
+        }
+        return found;
+    }
+
+    /// <summary>Keeps a place on the deck where it is marked to be, or else in the world, for whoever is in the air. A platform that leaves does not take them along.</summary>
+    public KeptPlace KeepMarked(in NavigationPlace place) =>
         KeptPlace.PlatformOf(place.Region) is var platform && platform != default && IsOnTheWay(platform) ? new(platform, FrameOf(platform).ToDeck(place.Position)) : new(place);
 
     /// <summary>A goal of a walker, which goes along with them if they can walk to it on the deck that carries them.</summary>
@@ -148,6 +171,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         if (moved.HasLeft)
         {
             _runner.Store.Set(moved.Platform, _schema.OnTheWay);
+            _runner.Store.Set(moved.Platform, _schema.Platform);
             BoardAll(moved.Platform);
         }
         Shift shift = new(moved.Before.Position, moved.After.Position, moved.After.Shape.Facing - moved.Before.Shape.Facing);

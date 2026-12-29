@@ -10,8 +10,8 @@ using Ore.Simulation.State;
 
 namespace Ore.Simulation.Movement;
 
-/// <summary>A place that a rule remembers for longer than a step. It lies in the world, or on the deck of a platform and then goes along with it. <see cref="WorldView.Keep"/> makes one on a
-/// deck, <see cref="WorldView.TryKeepPlaceOf"/> one of where somebody stands, and <see cref="WorldView.TryGetKeptPlace"/> tells where it is now. It can be part of saved state, but a state that lasts beyond the world has to turn
+/// <summary>A place that a rule remembers for longer than a step. It lies in the world, or on the deck of a platform and then goes along with it, also if that has not left yet.
+/// <see cref="WorldView.Keep(in NavigationPlace)"/> makes one, <see cref="WorldView.TryKeepPlaceOf"/> one of where somebody stands, and <see cref="WorldView.TryGetKeptPlace"/> tells where it is now. It can be part of saved state, but a state that lasts beyond the world has to turn
 /// it into a place of the world in <see cref="Rules.Rule{TParameters, TState}.GetLasting"/>.</summary>
 [JsonConverter(typeof(KeptPlaceJsonConverter))]
 public readonly record struct KeptPlace

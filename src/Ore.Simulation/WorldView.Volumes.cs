@@ -71,21 +71,27 @@ public sealed partial class WorldView
     /// </summary>
     public bool TryGetPlatform(EntityId rider, out EntityId platform) => _runner.Platforms.TryGetPlatform(rider, out platform);
 
-    /// <summary>Lets a place where it is now go along with a platform, for a rule that remembers it. For one from before a ride there is <see cref="RideBegan.TryKeep"/>.</summary>
+    /// <summary>Lets a rule remember a place. If it lies on a platform, on the way or at rest, it goes along with it. For one from before anybody knew of the platform there is
+    /// <see cref="RideBegan.TryKeep"/>.</summary>
+    /// <param name="place">The place, in the world.</param>
+    [NoAllocation]
+    public KeptPlace Keep(in NavigationPlace place) => _runner.Platforms.Keep(place);
+
+    /// <summary>The same on a platform that the caller knows, also for a place beside it.</summary>
     /// <param name="place">The place, in the world.</param>
     /// <param name="platform">The platform, on the way or at rest.</param>
     /// <inheritdoc cref="GetVolume" path="/exception"/>
     [NoAllocation]
     public KeptPlace Keep(in NavigationPlace place, EntityId platform) => new(platform, PlatformFrame.Of(GetVolume(platform)).ToDeck(place.Position));
 
-    /// <summary>Lets a rule remember where somebody stands on the ground now, on the deck if a platform carries them.</summary>
+    /// <summary>Lets a rule remember where somebody stands on the ground now, on the deck if that is on a platform.</summary>
     /// <returns>Whether they stand somewhere.</returns>
     /// <inheritdoc cref="TryGetPlaceOnGround" path="/exception"/>
     [NoAllocation]
     public bool TryKeepPlaceOf(EntityId who, out KeptPlace kept)
     {
         bool isThere = TryGetPlaceOnGround(who, out NavigationPlace place);
-        kept = !isThere ? default : TryGetPlatform(who, out EntityId platform) ? Keep(place, platform) : new(place);
+        kept = !isThere ? default : TryGetPlatform(who, out EntityId platform) ? Keep(place, platform) : Keep(_runner.Platforms.InWorld(place));
         return isThere;
     }
 

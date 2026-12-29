@@ -11,6 +11,7 @@ using Ore.Physics;
 using Ore.Simulation.Actors;
 using Ore.Simulation.Combat;
 using Ore.Simulation.Items;
+using Ore.Simulation.Movement;
 using Ore.Simulation.Profiling;
 using Ore.Simulation.Projectiles;
 using Ore.Simulation.Ragdolls;
@@ -1575,6 +1576,10 @@ internal sealed partial class RuleRunner
         bool countsOn = reasons == SleepReasons.NotStrongest && declaration.DurationCountsWhileAsleep(parameters);
         SetTimeLeft(use, declaration.GetDuration(parameters), countsOn);
         Register(use);
+        if (parameters is IPlatform { Carries: true })
+        {
+            Store.Set(attach.Owner, _schema.Platform);
+        }
         if (attach.Asker != default)
         {
             OnGround.TakeGoalOfOrder(use, attach.Asker);

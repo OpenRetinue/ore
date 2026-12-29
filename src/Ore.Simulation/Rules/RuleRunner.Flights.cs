@@ -510,8 +510,8 @@ internal sealed partial class RuleRunner
                 Store.Set(move.Use, movement.Jump, state with
                 {
                     Steps = steps,
-                    Takeoff = move.Before.Steps == 0 ? Platforms.Keep(before) : state.Takeoff,
-                    Landing = move.Before.IsInTheAir ? Platforms.Keep(move.Landing) : state.Landing,
+                    Takeoff = move.Before.Steps == 0 ? Platforms.KeepMarked(before) : state.Takeoff,
+                    Landing = move.Before.IsInTheAir ? Platforms.KeepMarked(move.Landing) : state.Landing,
                 });
                 if (steps == move.Before.StepsInTheAir && !state.IsPut)
                 {

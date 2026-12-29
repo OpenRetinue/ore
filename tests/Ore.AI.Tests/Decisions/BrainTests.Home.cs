@@ -176,6 +176,41 @@ public sealed partial class BrainTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true, DisplayName = "The owner comes back from a record")]
+    public void AHomeOnAPlatformAtItsStopLeavesWithItAlsoWithoutItsOwner(bool isRecorded)
+    {
+        EntityId platform = _world.Create(new NewEntity { Volume = new Volume(VolumeShape.Box(new(7, 2.2f, 7)), new Vector3(0, 1, 0)) });
+        _world.MovePlatform(new(platform, new(0, 1, 0)) { HasArrived = true });
+        _world.Step();
+        RuleParameters[] rules = [new Brain([new KeepNear(1, 4)]), new Home()];
+        EntityId actor = CreateAt(0, 0, rules);
+        _world.Step();
+        if (isRecorded)
+        {
+            NewEntity asNew = new() { States = [_life.WithFull()], Body = new CylinderShape(0.4f, 1.8f), Place = At(0, 8), Rules = rules };
+            EntityRecord? record = _world.View.TakeRecord(actor, asNew);
+            _world.Remove(actor);
+            actor = _world.Create(asNew with { Record = record });
+        }
+        else
+        {
+            _world.PutBodies([new(actor, At(0, 8))]);
+        }
+        _world.Step();
+        for (int step = 1; step <= 20; step++)
+        {
+            _world.MovePlatform(new(platform, new(12 * step / 20f, 1, 0)) { HasArrived = step == 20 });
+            Run(1f / TicksPerSecond, actor);
+            Assert.IsFalse(_world.View.TryGetPlatform(actor, out _));
+        }
+
+        Run(8, actor);
+
+        Assert.AreEqual(0, Vector3.Distance(new(12, 0, 0), PositionOf(actor)), 1.6f);
+    }
+
+    [TestMethod]
     public void AHomeThatMovesToADeckOnTheWayRidesAlongFromThere()
     {
         EntityId actor = CreateAt(2, 0, new Brain([new KeepNear(1, 4)]), new Home { Moves = HomeMoves.Order });

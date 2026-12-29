@@ -47,7 +47,7 @@ internal enum HomeTimer
     Look,
 }
 
-internal sealed class HomeRule(BrainOptions options, Brains brains) : Rule<Home, HomeState>, IReactTo<Attached>, IReactTo<BodyPut>, IReactTo<Attacked>, IReactTo<RideBegan>, IReactTo<RideEnded>, IReactToTimer<HomeTimer>
+internal sealed class HomeRule(BrainOptions options, Brains brains) : Rule<Home, HomeState>, IReactTo<Attached>, IReactTo<Awoke>, IReactTo<BodyPut>, IReactTo<Attacked>, IReactTo<RideBegan>, IReactTo<RideEnded>, IReactToTimer<HomeTimer>
 {
     internal static readonly StackId Stack = new("ai:home");
 
@@ -79,6 +79,10 @@ internal sealed class HomeRule(BrainOptions options, Brains brains) : Rule<Home,
         {
             Settle(rule);
         }
+        else
+        {
+            KeepAgain(rule);
+        }
         if (Parameters(rule).Moves == HomeMoves.Order)
         {
             rule.StartTimer(HomeTimer.Look, 1f / rule.World.TicksPerSecond, repeat: true);
@@ -99,32 +103,23 @@ internal sealed class HomeRule(BrainOptions options, Brains brains) : Rule<Home,
         }
     }
 
-    // It goes along only if it is on the deck.
+    // A record keeps a place of the world.
+    public void React(RuleContext rule, in Awoke happened) => KeepAgain(rule);
+
+    // The home can be older than the platform.
     public void React(RuleContext rule, in RideBegan happened)
     {
-        HomeState state = State(rule);
-        if (state.Place?.Platform != happened.Platform
-            && (state.Place is { } present ? InWorld(rule.World, rule.Owner, present) : Parameters(rule).Place) is { } home
-            && happened.TryKeep(rule.World, home, out KeptPlace kept))
+        if (TryGetHomeOffPlatforms(rule, out NavigationPlace home) && happened.TryKeep(rule.World, home, out KeptPlace kept))
         {
-            SetState(rule, state with { Place = kept });
+            SetState(rule, State(rule) with { Place = kept });
         }
     }
 
-    // Whoever has left the deck on the way still belongs there.
     public void React(RuleContext rule, in RideEnded happened)
     {
-        if (State(rule).Place is not { } kept || kept.Platform != happened.Platform)
-        {
-            return;
-        }
-        if (!rule.World.TryGetKeptPlace(kept, out NavigationPlace place))
+        if (State(rule).Place is { } kept && !rule.World.TryGetKeptPlace(kept, out _))
         {
             Settle(rule);
-        }
-        else if (happened.HasArrived)
-        {
-            SetState(rule, State(rule) with { Place = new(place) });
         }
     }
 
@@ -147,6 +142,25 @@ internal sealed class HomeRule(BrainOptions options, Brains brains) : Rule<Home,
         {
             Settle(rule);
         }
+    }
+
+    private static void KeepAgain(RuleContext rule)
+    {
+        if (TryGetHomeOffPlatforms(rule, out NavigationPlace home) && rule.World.Keep(home) is var kept && kept.Platform != default)
+        {
+            SetState(rule, State(rule) with { Place = kept });
+        }
+    }
+
+    private static bool TryGetHomeOffPlatforms(RuleContext rule, out NavigationPlace home)
+    {
+        home = default;
+        if (State(rule).Place is { } kept)
+        {
+            return kept.Platform == default && rule.World.TryGetKeptPlace(kept, out home);
+        }
+        home = Parameters(rule).Place ?? default;
+        return Parameters(rule).Place is not null;
     }
 
     private static void Settle(RuleContext rule)

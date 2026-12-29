@@ -36,6 +36,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A position on the deck of a platform that is on the way is a place on that deck for everybody, so whoever is on the landing can be put there, and a creature can be made there.
 - A jump to a place on the deck of a platform that is on the way comes down at that place of the deck, wherever that is by then, and its fall counts from the deck if it began there.
 - `WorldView.CanWalkTo` with a distance of 0 is false between the deck of a platform that is on the way and other ground, and a walk to somebody there ends without a way.
+- An `ai:home` on a platform goes along with it also if its owner stays behind.
+- `WorldView.TryKeepPlaceOf` keeps a place on a platform that stands at a stop as one on its deck, so `KeptPlace.Platform` is set there too.
 - With `takesPlace`, whoever is nearer to the target than their range strikes from where they stand and no longer walks out to it first.
 - After `SubtreeFreeing.Add`, and after `RegionLoader` has let a region go, the scripts and bodies of a large scene go on for some frames. The scene is hidden at once as before.
 - `RegionLoader.Update` lets go of at most one region.
@@ -51,6 +53,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `Abilities.GetRange` with a target tells the range from body to body, whichever way it is measured.
 - `SubtreeFreeing.RemoveAll` takes all that is still being freed out of the tree at once.
 - `AbilityWeighing.IgnoresPrice` weighs an ability as if it was ready and paid for.
+- `WorldView.Keep(place)` keeps a place on the platform where it lies, or else in the world.
+- `IPlatform` marks the parameters of a rule of your own that makes its owner a platform.
 
 ### Fixed
 

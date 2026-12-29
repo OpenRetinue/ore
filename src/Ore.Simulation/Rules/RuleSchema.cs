@@ -144,6 +144,7 @@ public sealed class RuleSchema
         Inside = states.AddList("ore:inside", 1, RuleForms.Default.WeakId);
         EnteredAsleep = states.AddList("ore:entered-asleep", 1, RuleForms.Default.WeakId);
         ChangeVolume = new ChangeVolumeOperation(Volume, VolumeOff);
+        Platform = states.AddFlag("ore:platform", isLasting: true);
         OnTheWay = states.AddFlag("ore:on-the-way");
         RidesOn = states.AddLink("ore:rides-on", TargetRemoval.ClearLink);
         PlaceOnDeck = states.AddState("ore:place-on-deck", 1, RuleForms.Default.PlaceOnDeck);
@@ -297,6 +298,9 @@ public sealed class RuleSchema
 
     /// <summary>A volume that is a platform in the middle of a ride.</summary>
     internal FlagKind OnTheWay { get; }
+
+    /// <summary>Of a volume that carries whoever is on it, from its rule or its first <see cref="MovePlatform"/> on.</summary>
+    internal FlagKind Platform { get; }
 
     /// <summary>From whatever rides to the platform.</summary>
     internal LinkKind RidesOn { get; }

@@ -181,7 +181,7 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
         {
             Follower follower = followers[index];
             EntityId who = follower.Who.Target;
-            EntityId keptOn = follower.Place.Platform;
+            EntityId keptOn = world.IsOnTheWay(follower.Place.Platform) ? follower.Place.Platform : default;
             world.TryGetPlatform(who, out EntityId ridesOn);
             if (ridesOn == keptOn || (keptOn == default && deck == default) || !world.TryKeepPlaceOf(who, out KeptPlace stands))
             {

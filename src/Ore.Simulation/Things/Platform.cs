@@ -17,7 +17,7 @@ namespace Ore.Simulation.Things;
 /// <param name="Easing">How it gains and loses speed on the way.</param>
 /// <param name="Carries">Whether it has a deck that carries whoever stands on it. If not, such as for a rock that sinks or a wall that rises, only its piece of the solid ground
 /// moves. It needs no volume then, and one that it has stays where the level places it.</param>
-public sealed record Platform(IReadOnlyDictionary<string, PlatformStop> Stops, Easing Easing = Easing.Linear, bool Carries = true) : RuleParameters
+public sealed record Platform(IReadOnlyDictionary<string, PlatformStop> Stops, Easing Easing = Easing.Linear, bool Carries = true) : RuleParameters, IPlatform
 {
     private static readonly PlatformStop AtTheThing = new();
 

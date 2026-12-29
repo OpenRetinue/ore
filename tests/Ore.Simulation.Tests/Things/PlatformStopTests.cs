@@ -160,6 +160,7 @@ public sealed class PlatformStopTests : IDisposable
         EntityId rider = CreateBody(new(2.5f, 0, 0.5f));
         _world.Step();
         AssertWays(deckIsBelow: true, deckIsAbove: false);
+        Assert.AreEqual(Find("lift"), _world.View.Keep(_world.View.GetPlace(rider)).Platform, "before the first ride");
 
         Send("lift", "up");
         for (int step = 0; step < RideSteps; step++)

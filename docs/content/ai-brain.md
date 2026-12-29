@@ -75,7 +75,7 @@ Where an actor belongs who guards nobody and follows no leader. A second one rep
 - With `fight` the home moves to where an enemy strikes at the owner, if they are in no fight yet and nothing solid is between the two. A blow that misses counts too, and later blows of the fight do not. So whoever was led away goes back to where the fight found them.
 - With `order` it moves to where an order ends that the brain has not given, such as one of the player, and to where the owner is put. While such an order goes on, the owner is at home wherever they are.
 - The home stays when its owner leaves the world with a region and comes back.
-- A home on the deck of a [platform](thing-platforms.md) goes along when that carries the owner, unless they sleep since nobody is near.
+- A home on the deck of a [platform](thing-platforms.md) goes along with it, also if the owner stays behind.
 
 ## `ai:guard-thing`
 
