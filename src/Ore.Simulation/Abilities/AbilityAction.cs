@@ -32,6 +32,9 @@ public sealed record AbilityAction(
     /// <inheritdoc cref="UseAbility.Item"/>
     public EntityId Item { get; init; }
 
+    /// <summary>The weapon whose swing this is, or the default for whoever strikes with what they are. It says something only with <see cref="AbilityInUse.Blows"/>.</summary>
+    public EntityId SwungWith { get; init; }
+
     bool IStandsStill.StandsStill => Ability.Definition.StandsStill && !IsReaction;
 }
 
@@ -56,8 +59,10 @@ public enum AbilityStage
 /// <param name="Shots">The shots that leave one after the other. Until the effect it says how many there will be, with none still to come.</param>
 /// <param name="LastAim">Where the last of them was aimed, or where the target was as it was lost.</param>
 /// <param name="Missed">Why it has no effect, if it goes on without.</param>
+/// <param name="NextBlow">The place in <see cref="AbilityInUse.Blows"/> of the blow that comes next, or 0 if none is still to come.</param>
+/// <param name="IsOver">Whether it only waits for these blows, since what it had left has ended.</param>
 internal readonly record struct AbilityActionState(
-    AbilityStage Stage, NavigationPlace? LastPlace, WeakId Left, bool TurnsOff, WeakId Item, ShotsInTurn Shots, NavigationPlace? LastAim, AbilityMiss Missed = AbilityMiss.None);
+    AbilityStage Stage, NavigationPlace? LastPlace, WeakId Left, bool TurnsOff, WeakId Item, ShotsInTurn Shots, NavigationPlace? LastAim, AbilityMiss Missed = AbilityMiss.None, int NextBlow = 0, bool IsOver = false);
 
 internal enum AbilityMiss
 {
@@ -71,6 +76,9 @@ internal enum AbilityActionTimer
     Effect,
     Settles,
     Shot,
+
+    // Before the end of what lasts until the last blow, since timers that are due in one step run in this order.
+    Blow,
     Over,
     Done,
 }

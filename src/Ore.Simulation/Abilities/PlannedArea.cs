@@ -125,7 +125,7 @@ internal sealed class PlannedArea(Abilities abilities, AbilityDefinition ability
         AreaSize size = aim.Shot?.Areas[_index] ?? GetSize(world, aim.User);
         using RentedList<EntityId> reached = new();
         FindReached(world, aim.User, aim.MadeBy, size, middle, way, reached.List);
-        EffectAim each = aim.Kept is null && reached.List.Count > 0 && _hasDelayed ? aim with { Kept = _effect.KeepFor(aim, scope, aim.Shot?.From ?? PlannedEffect.MiddleOf(world, aim.User), out _) } : aim;
+        EffectAim each = aim is { Kept: null, IsLaterBlow: false } && reached.List.Count > 0 && _hasDelayed ? aim with { Kept = _effect.KeepFor(aim, scope, aim.Shot?.From ?? PlannedEffect.MiddleOf(world, aim.User), out _) } : aim;
         foreach (EntityId who in reached.List)
         {
             Reach(rule, who, each, middle, size.Reach);
@@ -170,7 +170,10 @@ internal sealed class PlannedArea(Abilities abilities, AbilityDefinition ability
         EffectAim one = aim with { Target = who, Point = body, From = middle, Middle = middle, Share = aim.Share * share, IsOfDead = _abilities.IsDead(rule.World, who) };
         for (int index = 0; index < _effect.Inner.Count; index++)
         {
-            _effect.Inner[index].DoInTurn(rule, one);
+            if (!aim.IsLaterBlow || _effect.Inner[index].StrikesInHand)
+            {
+                _effect.Inner[index].DoInTurn(rule, one);
+            }
         }
     }
 

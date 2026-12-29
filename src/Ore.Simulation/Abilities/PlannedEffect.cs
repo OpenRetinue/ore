@@ -69,6 +69,7 @@ internal sealed class PlannedEffect : IActionGiver
         HasNumberOfPoint = Reads(AbilityPlan.Point);
         HasNumberOfItem = Reads(ItemInUse.RoleName);
         HasNumberOfHarm = Reads(AnsweredHarm.RoleName);
+        StrikesInHand = (effect.Strike is { Harm: null } || (effect.Area is { Speed: null } && Inner.Any(static one => one.StrikesInHand))) && !Roles.Contains(ItemInUse.RoleName);
         InnerReadTurn = Inner.Any(static one => one.Roles.Contains(ChainTurn.RoleName) || (one._effect.Area is not null && one.InnerReadTurn));
     }
 
@@ -88,6 +89,10 @@ internal sealed class PlannedEffect : IActionGiver
 
     /// <summary>What it does later, or null if it does all now.</summary>
     public PlannedDelay? Delay { get; }
+
+    /// <summary>Whether it strikes with a weapon in hand, or has such a strike in an area without a speed. It happens at each blow of a swing. What reads the item of the use is
+    /// not among them, since the item can be used up by the next blow.</summary>
+    public bool StrikesInHand { get; }
 
     /// <summary>Whether it is done in a call of its own, since it reads what an effect before it, or what others did about that, may have changed.</summary>
     public bool WaitsForItsTurn { get; private set; }
@@ -464,7 +469,12 @@ internal sealed class PlannedEffect : IActionGiver
             return;
         }
         StrikeWeapons weapons = WeaponsOf(strike, isKept: aim.Shot is not null);
-        int index = weapons == StrikeWeapons.Alternate ? _abilities.FindNextWeapon(rule.World, aim.User) : 0;
+        SwungBlow? swung = StrikesInHand && aim.Shot is null ? aim.Blow : null;
+        if (swung?.Weapon is not null && weapons == StrikeWeapons.All)
+        {
+            weapons = StrikeWeapons.First;
+        }
+        int index = swung?.Weapon is { } named ? Abilities.IndexOf(named) : weapons == StrikeWeapons.Alternate ? _abilities.FindNextWeapon(rule.World, aim.User) : 0;
         if (NumbersOf(strike, scope, index) is not { } blow)
         {
             return;
@@ -545,6 +555,7 @@ internal sealed class PlannedEffect : IActionGiver
             Means = aim.Shot is null ? blow.Weapon : rule.Owner,
             HasLeft = aim.Shot is not null,
             LeftFrom = aim.Shot?.From,
+            Share = StrikesInHand && aim is { Shot: null, Blow: { } swung } ? swung.Share : 1,
             Push = push == 0 ? Vector3.Zero : push * aim.Share * Away(rule.World, aim),
             Ability = _ability.Id,
             IsReaction = aim.IsUnanswered,

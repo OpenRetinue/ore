@@ -39,5 +39,6 @@ public sealed record WeaponNumbers(IReadOnlyList<AbilityHarm> Harm)
             .Concat(Harm.SelectMany(static (part, index) => new (string Member, Formula? Formula)[] { ($".harm[{index}].least", part.Least), ($".harm[{index}].most", part.Most) }))
             .Concat(Numbers.Select(static number => (Member: $".numbers.{number.Key}", Formula: (Formula?)number.Value)))
             .Concat(Swings.SelectMany(static (swing, index) => swing.Numbers.Select(number => (Member: $".swings[{index}].numbers.{number.Key}", Formula: (Formula?)number.Value))))
+            .Concat(Swings.SelectMany(static (swing, index) => swing.Blows.Select((blow, place) => (Member: $".swings[{index}].blows[{place}].after", Formula: blow.After))))
             .Where(static one => one.Formula is not null).Select(static one => (one.Member, one.Formula!));
 }

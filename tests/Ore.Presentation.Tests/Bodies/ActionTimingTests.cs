@@ -37,6 +37,17 @@ public sealed class ActionTimingTests
         Assert.AreEqual(1, timing.GetPosition(timing.End + 5));
     }
 
+    [TestMethod]
+    [DataRow(false, 0.4f)]
+    [DataRow(true, 0.7f)]
+    public void TheClipOfASwingWithLaterBlowsGoesOnThroughThem(bool hasLaterBlows, float seconds)
+    {
+        BodyAction action = new(default, WindUp: 0.4f, Lasts: 0.5f, Recovery: 0.4f, Elapsed: 0) { HasLaterBlows = hasLaterBlows };
+        ActionPhases phases = new(action, mainSeconds: 1.2f, hitAt: 0.4f, recoverSeconds: null, enterSeconds: null, hasHold: false);
+
+        Assert.AreEqual(seconds, phases.At(0.7f).Seconds, 1e-5f);
+    }
+
     // A body that plays the clip on and one that comes into view later have to look alike.
     [TestMethod]
     public void PlayingOnAndComingLaterGiveTheSame()

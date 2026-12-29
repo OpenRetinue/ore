@@ -77,7 +77,7 @@ internal sealed class StagedUseCommand(Abilities.Abilities abilities)
             Harm = outcome == StagedOutcome.Hit ? harm : null,
         };
         (float windUp, float flies) = FitToEntry(world, call, usual, flight ?? 0) ?? (times.WindUp, flight ?? 0);
-        StagedUse use = new(blow, windUp, times.Lasts, times.Recovery) { Swing = swing?.Id };
+        StagedUse use = new(blow, windUp, times.Lasts, times.Recovery) { Swing = swing?.Id, Blows = [.. _abilities.WorkOutBlows(world, user, ability, swing).AsSpan()] };
         if (outcome == StagedOutcome.Stays)
         {
             use = use with { Flight = flies, Prop = call[As], At = call.Has(At) ? call.GetPlaceOnBody(At) : new() { First = new(target, null) } };

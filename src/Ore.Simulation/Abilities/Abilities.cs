@@ -116,10 +116,15 @@ public sealed partial class Abilities
     internal static ulong SlotsOf(WorldView world, EntityId weapon) => world.IsItem(weapon) ? world.GetSlots(weapon).Bits : 0;
 
     internal float GetWeaponNumber(FactScope scope, EntityId user, string name) =>
-        Weapons.GetNumber(
-            scope,
-            (scope.About as AbilityDefinition ?? (scope.About as UseWithSwing)?.Ability) is { } ability ? PlanOf(ability).Weapons : StrikeWeapons.First,
-            user, name, FindWeapon, _findNextWeapon ??= FindNextWeapon, (scope.About as UseWithSwing)?.Swing);
+        (scope.About as BlowOfUse)?.Weapon is { } named
+            ? Weapons.GetNumber(scope, StrikeWeapons.Alternate, user, name, FindWeapon, named == BlowWeapon.Second ? AlwaysSecond : AlwaysFirst, swing: null)
+            : Weapons.GetNumber(
+                scope,
+                (scope.About as AbilityDefinition ?? (scope.About as UseWithSwing)?.Ability ?? (scope.About as BlowOfUse)?.Ability) is { } ability ? PlanOf(ability).Weapons : StrikeWeapons.First,
+                user, name, FindWeapon, _findNextWeapon ??= FindNextWeapon, (scope.About as UseWithSwing)?.Swing);
+
+    private static readonly Func<WorldView, EntityId, int> AlwaysFirst = static (_, _) => 0;
+    private static readonly Func<WorldView, EntityId, int> AlwaysSecond = static (_, _) => 1;
 
     /// <summary>What the times of a use are read about for which a swing was drawn, in place of the ability alone.</summary>
     private sealed record UseWithSwing(AbilityDefinition Ability, WeaponSwing Swing);
@@ -127,6 +132,10 @@ public sealed partial class Abilities
     /// <summary>Draws the swing of a use that begins, or gives null for an ability without a weapon or a weapon without swings.</summary>
     internal WeaponSwing? DrawSwing(WorldView world, RandomNumbers random, EntityId user, AbilityDefinition ability) =>
         FindSwingingWeapon(world, user, ability) is { } weapon ? Weapons.DrawSwing(world, random, user, weapon) : null;
+
+    /// <summary>The swings that can be drawn for the next use of an ability, or none.</summary>
+    internal IReadOnlyList<WeaponSwing> FindSwings(WorldView world, EntityId user, AbilityDefinition ability) =>
+        FindSwingingWeapon(world, user, ability) is { } weapon ? Weapons.FindSwings(world, user, weapon) : [];
 
     // Whose swings the next use of an ability has, or null if none has any or it strikes without a weapon.
     private EntityId? FindSwingingWeapon(WorldView world, EntityId user, AbilityDefinition ability) =>
@@ -472,7 +481,7 @@ public sealed partial class Abilities
     }
 
     /// <summary>Whether somebody is at an ability that goes on when its target dies: one that goes on after its effect, or winds up and can be for a
-    /// point or for the dead. In the recovery nothing is left to go on with.</summary>
+    /// point or for the dead. In the recovery nothing is left to go on with, and neither is where only blows of a swing at the target are still to come.</summary>
     [NoAllocation]
     public bool GoesOnWithoutTarget(WorldView world, EntityId user)
     {
@@ -482,7 +491,7 @@ public sealed partial class Abilities
             return false;
         }
         AbilityPlan plan = PlanOf(action.Ability.Definition);
-        return state.Stage == AbilityStage.Lasts || (state.Stage == AbilityStage.WindUp && (plan.IsForPoint || plan.IsForTheDead));
+        return (state.Stage == AbilityStage.Lasts && !HasOnlyBlowsLeft(world, rule, action, state)) || (state.Stage == AbilityStage.WindUp && (plan.IsForPoint || plan.IsForTheDead));
     }
 
     /// <summary>The order to use an ability, for whoever attaches it themselves, such as a brain. All others take
@@ -653,7 +662,7 @@ public sealed partial class Abilities
         object? about = swing is null ? null : new UseWithSwing(ability, swing);
         return new(
             (float)GetNumber(world, user, ability, AbilityNumbers.WindUp, Measure(ability.WindUp)),
-            Measure(ability.Lasts),
+            Math.Max(Measure(ability.Lasts), swing is not null && WorkOutBlows(world, user, ability, swing) is { Count: > 0 and var count } blows ? blows[count - 1].After : 0),
             (float)GetNumber(world, user, ability, AbilityNumbers.Recovery, Measure(ability.Recovery)));
 
         float Measure(Formula? formula)
@@ -683,12 +692,16 @@ public sealed partial class Abilities
     /// <summary>How fast somebody walks to use an ability, in metres per second, as the game says.</summary>
     public float GetSpeed(WorldView world, EntityId user) => _options.GetSpeed(world, user);
 
-    /// <summary>How far away a target may be for somebody, in metres and measured as <see cref="AbilityRange.From"/> says, or null for an ability without a range.</summary>
+    /// <summary>How far away a target may be for somebody, in metres and measured as <see cref="AbilityRange.From"/> says, or null for an ability without a range. The swing is drawn only as a use begins,
+    /// so if the first blow of one names its weapon, it is the shortest that any of the swings has at the effect.</summary>
     public float? GetRange(WorldView world, EntityId user, AbilityDefinition ability)
     {
         ArgumentNullException.ThrowIfNull(ability);
-        return ability.Range is { } range ? Ask(world, user, ability, AbilityNumbers.Range, range.Most) : null;
+        return ability.Range is null ? null : FindShortestOfSwings(world, user, ability) ?? GetRange(world, user, ability, blow: null);
     }
+
+    private float? GetRange(WorldView world, EntityId user, AbilityDefinition ability, BlowOfUse? blow) =>
+        ability.Range is { } range ? (float)GetNumber(world, user, ability, AbilityNumbers.Range, Evaluate(range.Most, world, user, ability, about: blow)) : null;
 
     /// <summary>How far from the body of somebody that of a target may be, whichever way the range is measured, or null for an ability without a range. It compares with
     /// <see cref="TargetShape.GetDistanceAlongGround"/>.</summary>
@@ -802,7 +815,7 @@ public sealed partial class Abilities
             AbilityStage.Lasts => (AbilityActionTimer.Over, lasts),
             _ => (AbilityActionTimer.Done, use.Recovery),
         };
-        progress = new(use.Ability.Id, state.Stage, (float)(world.GetSecondsOfTimer(rule, timer) ?? 0), seconds) { WindUp = use.WindUp, Lasts = lasts, Recovery = use.Recovery, Swing = use.Swing };
+        progress = new(use.Ability.Id, state.Stage, (float)(world.GetSecondsOfTimer(rule, timer) ?? 0), seconds) { WindUp = use.WindUp, Lasts = lasts, Recovery = use.Recovery, Swing = use.Swing, Blows = use.Blows };
         return true;
     }
 
@@ -857,6 +870,7 @@ public sealed partial class Abilities
     {
         MadeBy = rules.States.AddState(AbilityOrigins.Name, 1, AbilityForms.Default.MadeByAbility);
         rules.AddOperation("abilities:take-effect", TakeEffect);
+        rules.AddOperation("abilities:next-blow", NextBlow);
         rules.AddOperation("abilities:may-react", TellMayReact);
         rules.AddOperation("abilities:tell-created", TellCreated);
         rules.AddOperation("abilities:wait-for-turn", WaitForTurn);
@@ -1030,14 +1044,14 @@ public sealed partial class Abilities
     }
 
     // A formula that reads nothing needs no scope, so none is made for it.
-    internal float Evaluate(Formula formula, WorldView world, EntityId user, AbilityDefinition ability, AnsweredHarm? harm = null)
+    internal float Evaluate(Formula formula, WorldView world, EntityId user, AbilityDefinition ability, AnsweredHarm? harm = null, object? about = null)
     {
         if (formula.Variables.Count == 0 && formula.Functions.Count == 0)
         {
             return formula.Evaluate(NoScope.Instance);
         }
         FactScope scope = RentScopeOf(world, user, target: null, ability);
-        scope.AlsoLent = harm;
+        (scope.AlsoLent, scope.About) = (harm, about ?? ability);
         try
         {
             return formula.Evaluate(scope);
@@ -1345,8 +1359,8 @@ public sealed partial class Abilities
     }
 
     /// <summary>How many metres farther than a range the target of a use may be that has begun.</summary>
-    internal float GetSpareRange(WorldView world, EntityId user, AbilityDefinition ability, float range) =>
-        ability.Range?.Spare is { } spare ? Math.Max(0, Evaluate(spare, world, user, ability)) : _options.SpareRange + (_options.SpareShare * range);
+    internal float GetSpareRange(WorldView world, EntityId user, AbilityDefinition ability, float range, BlowOfUse? blow = null) =>
+        ability.Range?.Spare is { } spare ? Math.Max(0, Evaluate(spare, world, user, ability, about: blow)) : _options.SpareRange + (_options.SpareShare * range);
 
     /// <summary>The share of the wind-up at which reach and sight are asked for the last time.</summary>
     internal float GetSettlesAt(AbilityDefinition ability) => ability.IsImmediate ? 1 : ability.Range?.SettlesAt ?? _options.SettlesAt;
@@ -1355,14 +1369,21 @@ public sealed partial class Abilities
     internal float GetMoveEndsUntil(AbilityDefinition ability) => ability.MoveEnds ? ability.MoveEndsUntil ?? _options.MoveEndsUntil : 1;
 
     /// <summary>Whether the target is in range and in sight. At the effect the range has a little to spare.</summary>
-    internal Refusal? CheckReach(WorldView world, EntityId user, AbilityDefinition ability, AbilityTarget target, bool isAtEffect, EntityId item = default)
+    /// <param name="world">The world.</param>
+    /// <param name="user">Who uses it.</param>
+    /// <param name="ability">The ability.</param>
+    /// <param name="target">What it is aimed at.</param>
+    /// <param name="isAtEffect">Whether it has its effect now.</param>
+    /// <param name="item">The item that it is used with, or the default.</param>
+    /// <param name="blow">The blow whose weapon has to reach, or null before the swing is drawn.</param>
+    internal Refusal? CheckReach(WorldView world, EntityId user, AbilityDefinition ability, AbilityTarget target, bool isAtEffect, EntityId item = default, BlowOfUse? blow = null)
     {
-        if (IsForOneself(user, target) || IsInDirection(ability, target) || GetRange(world, user, ability) is not { } most)
+        if (IsForOneself(user, target) || IsInDirection(ability, target) || (blow is null ? GetRange(world, user, ability) : GetRange(world, user, ability, blow)) is not { } most)
         {
             return null;
         }
         float range = isAtEffect ? ability.RunsIn?.To ?? most : most;
-        float spare = isAtEffect ? GetSpareRange(world, user, ability, range) : 0;
+        float spare = isAtEffect ? GetSpareRange(world, user, ability, range, blow) : 0;
         return !AbilityReach.IsWithin(world, user, target, FromBodyToBody(world, user, ability, target, range) + spare, AbilityReach.HeightFor(range + spare)) ? TooFar
             : NeedsSight(world, user, ability) && !IsSeen(world, user, ability, target, item) ? NoSight
             : null;
@@ -1403,7 +1424,7 @@ public sealed partial class Abilities
 
     /// <summary>What it has its effect on now. In a direction that is the nearest whom it is for and who is in reach, in a strip as wide as the user, or else a place that is
     /// no farther away than its range. Shots find whom they hit by themselves.</summary>
-    internal AbilityTarget FindTargetNow(WorldView world, EntityId user, AbilityDefinition ability, AbilityTarget target)
+    internal AbilityTarget FindTargetNow(WorldView world, EntityId user, AbilityDefinition ability, AbilityTarget target, BlowOfUse? blow = null)
     {
         // How much wider than their body somebody may be to be found from as far as the range allows.
         const float MostBeyondBody = 2;
@@ -1415,8 +1436,8 @@ public sealed partial class Abilities
         Vector3 own = world.GetPlace(user).Position;
         Vector3 way = AbilityReach.WayTo(world, user, point);
         float radius = AbilityReach.RadiusOf(world, user);
-        float range = ability.RunsIn?.To ?? GetRange(world, user, ability)!.Value;
-        float spare = GetSpareRange(world, user, ability, range);
+        float range = ability.RunsIn?.To ?? (blow is null ? GetRange(world, user, ability) : GetRange(world, user, ability, blow))!.Value;
+        float spare = GetSpareRange(world, user, ability, range, blow);
         float most = FromBodyToBody(world, user, ability, target, range);
         // Of those who are found, each is asked for with their own width.
         float search = most + (_options.GetHalfWidth is null || ability.Range!.From == AbilityRangeFrom.Middles ? 0 : MostBeyondBody);
@@ -1442,7 +1463,7 @@ public sealed partial class Abilities
                 && Vector3.Dot(shape.GetClosestPoint(own with { Y = shape.Middle.Y }) - own, way) >= 0
                 && shape.Sweep(own with { Y = shape.Middle.Y }, way * (search + spare), radius, out SweepHit hit) && hit.EnterFraction < enters
                 && CheckTarget(world, user, ability, new AbilityTarget(who)) is null
-                && CheckReach(world, user, ability, new AbilityTarget(who), isAtEffect: true) is null)
+                && CheckReach(world, user, ability, new AbilityTarget(who), isAtEffect: true, blow: blow) is null)
             {
                 (nearest, enters) = (who, hit.EnterFraction);
             }
@@ -1540,7 +1561,7 @@ public sealed partial class Abilities
 
     /// <summary>Goes on from <see cref="TakeEffect"/>: turns off what is there, or begins the cooldowns that are paid for now and has the effect.</summary>
     /// <returns>The rule that ends what it has left, or the default for nothing.</returns>
-    internal (EntityId Left, ShotsInTurn? Shots) CarryOut(RuleContext rule, EntityId user, AbilityDefinition ability, in EffectTaken taken, bool isReaction, AnsweredHarm? harm = null)
+    internal (EntityId Left, ShotsInTurn? Shots) CarryOut(RuleContext rule, EntityId user, AbilityDefinition ability, in EffectTaken taken, bool isReaction, AnsweredHarm? harm = null, SwungBlow? blow = null)
     {
         if (taken.TurnsOff)
         {
@@ -1556,14 +1577,14 @@ public sealed partial class Abilities
         {
             Prices.BeginCooldowns(rule, user, ability);
         }
-        return HaveEffect(rule, user, ability, taken, isReaction, harm);
+        return HaveEffect(rule, user, ability, taken, isReaction, harm, blow);
     }
 
     // Gives the shots that are still to come too, or null if that is known only later.
-    private (EntityId Left, ShotsInTurn? Shots) HaveEffect(RuleContext rule, EntityId user, AbilityDefinition ability, in EffectTaken taken, bool isReaction, AnsweredHarm? harm)
+    private (EntityId Left, ShotsInTurn? Shots) HaveEffect(RuleContext rule, EntityId user, AbilityDefinition ability, in EffectTaken taken, bool isReaction, AnsweredHarm? harm, SwungBlow? blow)
     {
         ItemInUse? item = taken.Item;
-        EffectAim aim = AimWith(rule.World, user, ability, taken.Target, isReaction, taken.UsedWith) with { Item = item, Harm = harm, Struck = taken.Struck };
+        EffectAim aim = AimWith(rule.World, user, ability, taken.Target, isReaction, taken.UsedWith) with { Item = item, Harm = harm, Struck = taken.Struck, Blow = blow };
         AbilityPlan plan = PlanOf(ability);
         ShotsInTurn? shots = default(ShotsInTurn);
         for (int index = 0; index < plan.Do.Count; index++)

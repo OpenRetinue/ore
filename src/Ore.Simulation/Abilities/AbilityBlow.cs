@@ -23,6 +23,9 @@ public readonly record struct AbilityBlow(EntityId Weapon, BlowNumbers? Numbers)
     /// <see cref="Numbers"/>.</summary>
     public double? Chance { get; init; } = 1;
 
+    /// <summary>How many such blows one use makes in the mean, by the <see cref="WeaponSwing.Blows"/> of all swings and the weights of those. Without such blows it is 1.</summary>
+    public double PerUse { get; init; } = 1;
+
     /// <summary>Which turn of a chain or which time of a delay it is, if something there reads <c>turn</c>, and otherwise 0.</summary>
     public int Turn { get; init; }
 

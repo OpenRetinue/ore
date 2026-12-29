@@ -91,8 +91,32 @@ A weapon that strikes from the side and from above gives each way its own times.
 | `id` | id | required | The name. A body can have [clips](bodies.md) for it. |
 | `weight` | number above 0 | 1 | How likely it is. |
 | `numbers` | object: name to formula | none | Numbers in place of those of the weapon, which has to have them too. Not `range`. |
+| `blows` | list, at most 8 | one blow | The [blows of the swing](#several-blows-in-one-swing). |
 
 Only `windUp`, `lasts` and `recovery` of an ability read the numbers of a swing.
+
+#### Several blows in one swing
+
+Whoever has two swords can strike with the one and then with the other in a single use, at the moments that the clip shows:
+
+```json
+"swings": [{ "id": "left_right", "blows": [{}, { "after": "0.35 / (1 + haste)", "weapon": "second" }] }]
+```
+
+| Field of a blow | Type | Default | Meaning |
+|---|---|---|---|
+| `after` | formula, seconds | required, except for the first | When it comes, counted from the effect. The first comes at the effect. |
+| `weapon` | `first`, `second` | what `weapons` of the [strike](ability-effects.md#strike) says | With which weapon. Without a second one that strikes, such a blow is left out. |
+| `share` | number from 0 | 1 | The share of the harm that it does. The push stays whole. |
+
+- `after` reads whoever strikes, without a role, as the use begins. It is above that of the blow before, and a blow comes at least one step after that.
+- The use is paid once and lasts at least until the last blow. Then it recovers.
+- At each blow each `strike` in `do` without `harm` happens, alone or in an `area` without `speed`, with its `when` and `chance`. All else happens once, at the effect, and so does a `strike` that reads the `item`. An ability without such a strike, or one that takes no time and is a reaction or immediate, ignores `blows`.
+- Each is a blow in hand, and is avoided, critical and answered by itself.
+- Range and sight are asked again for each, with the spare that the effect has. A `range` that reads `user.weapon(range)` is that of the weapon of this blow. The swing is drawn only as the wind-up begins, so whoever comes nearer goes by the shortest that the first blow of any swing has. A target out of reach is missed, and the next blow can still strike.
+- Once the target is dead or gone the rest is left out, but a strike in an `area` goes on where the target was. An ability in a direction looks for its target anew at each blow.
+- Whatever ends the use ends the rest of the blows. The rest is also left out once the weapon that has the swing is no longer the first in hand, or with `alternate` in no hand.
+- With `"weapons": "alternate"` a blow without `weapon` strikes with the hand after the one that struck last, also after a blow that named it. A later blow that misses uses up the turn of its hand.
 
 ## items/hands.json
 

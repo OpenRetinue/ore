@@ -100,6 +100,7 @@ public sealed class WorldBodyReader(Life life, EntityDefinitions? entities = nul
         return new BodyAction(progress.Ability, progress.WindUp, progress.Lasts, progress.Recovery, before + progress.Seconds, FindKinds(progress.Ability, progress.Swing))
         {
             Swing = progress.Swing,
+            HasLaterBlows = progress.Blows.Count > 1,
             Turn = abilities?.CountBegun(world, who) is { } begun ? Math.Max(begun - 1, 0) : null,
         };
     }

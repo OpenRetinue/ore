@@ -227,6 +227,40 @@ public sealed partial class EntityDefinitions
                 {
                     yield return new($"$.weapon.swings[{index}].numbers.{wrong}", "A swing changes only times, by numbers that the weapon has too.");
                 }
+                foreach ((int blow, string fault) in FindFaultsOfBlows(swing.Blows))
+                {
+                    yield return new($"$.weapon.swings[{index}].blows[{blow}]", fault);
+                }
+            }
+        }
+    }
+
+    private static IEnumerable<(int Index, string Wrong)> FindFaultsOfBlows(IReadOnlyList<SwingBlow> blows)
+    {
+        double before = 0;
+        for (int index = 0; index < blows.Count; index++)
+        {
+            (Formula? after, double share) = (blows[index].After, blows[index].Share);
+            if (index == WeaponSwing.MostBlows)
+            {
+                yield return (index, $"A swing has at most {WeaponSwing.MostBlows} blows.");
+            }
+            if (index == 0 ? after is not null : after is null)
+            {
+                yield return (index, index == 0 ? "The first blow comes at the effect, so it has no 'after'." : "A blow after the first says with 'after' how many seconds after the effect it comes.");
+            }
+            else if (after is { IsConstant: true })
+            {
+                double seconds = after.Evaluate(null);
+                if (!(seconds > before && double.IsFinite(seconds)))
+                {
+                    yield return (index, "'after' counts from the effect, so it is above 0 and above that of the blow before.");
+                }
+                before = seconds;
+            }
+            if (!(share >= 0 && double.IsFinite(share)))
+            {
+                yield return (index, "'share' is not below 0.");
             }
         }
     }

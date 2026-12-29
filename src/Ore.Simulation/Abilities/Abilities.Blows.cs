@@ -15,7 +15,8 @@ public sealed partial class Abilities
 {
     /// <summary>Finds what each <c>strike</c> and each <c>harms</c> of an ability would do if somebody used it now, such as for a tooltip: with their weapon, their attributes and what rules
     /// add before a target is known, as <see cref="Actors.Life.Release(WorldView, EntityId, EntityId, in BlowNumbers)"/> does. With <see cref="StrikeWeapons.All"/> there is one for each weapon, and with
-    /// <see cref="StrikeWeapons.Alternate"/> the one of the weapon whose turn is next.</summary>
+    /// <see cref="StrikeWeapons.Alternate"/> the one of the weapon whose turn is next. If the swings of the weapon have blows of their own, there is one for each weapon and share of these, with
+    /// <see cref="AbilityBlow.PerUse"/>.</summary>
     /// <remarks>What has a <c>when</c> that does not hold now is left out. What an ability leaves behind, what answers its blows, the bonuses that count when a blow lands and what the target
     /// takes off are not in it. Nothing is changed or drawn.</remarks>
     /// <param name="world">Reads the state, also in <see cref="WorldView.AsIf{T}(AsIf, Func{WorldView, T})"/>.</param>
@@ -45,7 +46,7 @@ public sealed partial class Abilities
 
     /// <summary>The seconds from the start of one use to the start of the next, if somebody used an ability again and again from where they stand, or null if a time reads a target that is not
     /// given. A use ends with its recovery, and the next one waits for the cooldown too, which begins when the ability is paid. With several swings of the weapon it is the mean by their
-    /// weights.</summary>
+    /// weights, each with the time until its last blow.</summary>
     /// <remarks>Each time counts in whole steps of the world, and the wind-up and the recovery take at least one each. Costs that cannot be paid and what others of the group use are not in it.</remarks>
     /// <param name="world">Reads the state, also in <see cref="WorldView.AsIf{T}(AsIf, Func{WorldView, T})"/>.</param>
     /// <param name="user">Who uses it.</param>
@@ -83,7 +84,7 @@ public sealed partial class Abilities
         {
             return null;
         }
-        IReadOnlyList<WeaponSwing> swings = FindSwingingWeapon(world, user, ability) is { } weapon ? Weapons.FindSwings(world, user, weapon) : [];
+        IReadOnlyList<WeaponSwing> swings = FindSwings(world, user, ability);
         return swings.Count == 0 ? [(GetTimes(world, user, ability, target, swing: null), 1)] : [.. swings.Select(swing => (GetTimes(world, user, ability, target, swing), swing.Weight))];
     }
 }

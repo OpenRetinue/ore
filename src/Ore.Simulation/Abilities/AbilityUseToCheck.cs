@@ -22,6 +22,9 @@ internal readonly record struct AbilityUseToCheck(WorldView World, EntityId User
     /// <summary>Whether the range has a little to spare, as at the effect and for whoever takes no step.</summary>
     public bool HasSpareRange { get; init; }
 
+    /// <summary>The first blow of the swing that was drawn, or null before that.</summary>
+    public BlowOfUse? Blow { get; init; }
+
     /// <summary>The weighing that keeps answers which are the same for each target, or null.</summary>
     public AbilityWeighing? Weighing { get; init; }
 }

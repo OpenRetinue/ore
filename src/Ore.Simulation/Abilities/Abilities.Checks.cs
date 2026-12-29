@@ -35,7 +35,7 @@ public sealed partial class Abilities
             ?? (Leaves(leftOut, AbilityChecks.Price) ? null : kept is null ? Prices.CheckPrice(world, user, ability) : kept.Price)
             ?? (Leaves(leftOut, AbilityChecks.Missing) ? null : CheckMissing(world, user, ability, use.Item, target))
             ?? (Leaves(leftOut, AbilityChecks.Least) ? null : kept is null ? CheckLeast(world, user, ability, aim) : kept.CheckLeast(aim))
-            ?? (Leaves(leftOut, AbilityChecks.Reach) ? null : CheckReach(world, user, ability, aim, use.HasSpareRange, use.Item))
+            ?? (Leaves(leftOut, AbilityChecks.Reach) ? null : CheckReach(world, user, ability, aim, use.HasSpareRange, use.Item, use.Blow))
             ?? (Leaves(leftOut, AbilityChecks.Weight) ? null : CheckAttackWeight(world, user, ability))
             ?? (Leaves(leftOut, AbilityChecks.Room) ? null : CheckRoom(world, user, ability, aim));
     }

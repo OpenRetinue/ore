@@ -22,6 +22,11 @@ internal sealed class ContentWeapons(EntityDefinitions entities, FactNames names
     private readonly Func<Hands?> _getHands = getHands;
     private readonly Lazy<bool> _hasSwings = new(() => entities.All.Any(static one => one.Weapon is { Swings.Count: > 0 }));
 
+    private readonly Lazy<bool> _namesFirstWeapons = new(() => entities.All.Any(static one => one.Weapon?.Swings.Any(static swing => swing.Blows is [{ Weapon: not null }, ..]) == true));
+
+    /// <summary>Whether the first blow of any swing names its weapon, so that the reach before the wind-up depends on what can be drawn.</summary>
+    public bool NamesFirstWeapons => _namesFirstWeapons.Value;
+
     /// <summary>Whether the content has any, so that a strike can do without harm of its own.</summary>
     public bool HasAny => _entities.All.Any(static one => one.Weapon is not null);
 
@@ -52,6 +57,34 @@ internal sealed class ContentWeapons(EntityDefinitions entities, FactNames names
             drawn++;
         }
         return swings[drawn];
+    }
+
+    /// <summary>The blows of a swing for a use that begins now. Each comes at least one step after the one before, also if a formula puts it earlier.</summary>
+    public HarmList<SwungBlow> WorkOutBlows(WorldView world, EntityId user, WeaponSwing swing)
+    {
+        HarmList<SwungBlow> blows = default;
+        FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, user);
+        try
+        {
+            long latest = -1;
+            for (int index = 0; index < swing.Blows.Count; index++)
+            {
+                SwingBlow blow = swing.Blows[index];
+                float after = blow.After?.Evaluate(scope) ?? 0;
+                SwungBlow made = float.IsFinite(after) ? new(Math.Max(0, after), blow.Weapon, blow.Share) : throw new InvalidOperationException($"'{blow.After}' of the swing '{swing.Id}' is {after}, which is no time.");
+                if (made.GetStep(world.TicksPerSecond) <= latest)
+                {
+                    made = made with { After = (float)((latest + 1.0) / world.TicksPerSecond) };
+                }
+                latest = made.GetStep(world.TicksPerSecond);
+                blows.Add(made);
+            }
+            return blows;
+        }
+        finally
+        {
+            scope.Return();
+        }
     }
 
     /// <summary>The swings of a weapon, or none if all are alike.</summary>

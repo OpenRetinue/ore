@@ -50,7 +50,7 @@ internal sealed class StrikeOperation(Life life, HarmValues values, BlowSteps st
             ? request.Blow
             : _values.Release(
                 rolls.World, context with { Target = default, IsInHand = false }, request.Blow);
-        BlowNumbers numbers = _values.Land(rolls.World, context, dealt);
+        BlowNumbers numbers = _values.Land(rolls.World, context, dealt).Scale(request.Share);
 
         BlowResult result = _steps.DrawResult(request, numbers, rolls);
         bool isAnswered = !result.Lands && !context.IsReaction && rolls.World.Get(_answers, new AnswersAvoided(context, result.End)) > 0;

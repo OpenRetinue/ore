@@ -17,4 +17,7 @@ public abstract record AbilityInUse(DefinitionReference<AbilityDefinition> Abili
 {
     /// <inheritdoc cref="AbilityStarted.Swing"/>
     public DefinitionId? Swing { get; init; }
+
+    /// <summary>The blows of that swing, or none if it has only the one at the effect.</summary>
+    public IReadOnlyList<SwungBlow> Blows { get; init; } = [];
 }

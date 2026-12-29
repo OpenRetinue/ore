@@ -108,7 +108,7 @@ The three times are worked out when the use begins, and below 0 counts as 0. The
 2. **Approach:** the user walks until the target is in range and, with `needsSight`, in sight. Then they run with `runsIn`.
 3. **Wind-up.**
 4. **Effect:** all but `range.least` is checked once more, with `range.spare` added to the range, or to `runsIn.to` if there is one. Range and sight are left out if they were settled before. It is paid for, the cooldown begins, and `do` and `leaves` happen.
-5. **`lasts`**, or until the last shot of `every` has left. If what has `action` in `leaves.until` ends before, the recovery begins at once.
+5. **`lasts`**, or until the last shot of `every` has left and the last [blow of the swing](items.md#several-blows-in-one-swing) has come. If what has `action` in `leaves.until` ends before, the recovery begins at once, or after those.
 6. **Recovery:** the user can walk, and the next ability waits.
 
 ### Standing still for a blow
@@ -120,7 +120,7 @@ A user with `standsStill` cannot follow during the use, so before the wind-up th
 Range and sight are asked for the last time at `range.settlesAt`: with 1 at the effect, with 0.5 halfway through the wind-up, and with 0 as it begins. A target that is out of reach or out of sight then is missed: nothing happens, nothing is paid and no cooldown begins. With `paysAt` of `start` both have happened before.
 
 - By default the use ends there, and an order goes after the target again at once.
-- With `"missEnds": false` it goes on through the wind-up into `lasts` and `recovery`, and the order goes on after that. The event `AbilityMissed` comes in place of `AbilityUsed`, and after the recovery the use ends with the reason `Failed`.
+- With `"missEnds": false` it goes on through the wind-up into `lasts` and `recovery`, and the order goes on after that. The event `AbilityMissed` comes in place of `AbilityUsed`, and after the recovery the use ends with the reason `Failed`. Of a swing with several blows none comes then. If only a later blow misses, `AbilityNextBlow` tells it, and the use goes on.
 - What has settled can still fail to hit: a shot strikes whatever it meets on its way, an area whoever is in it at the effect, and a blow can be [avoided](combat.md#avoidance).
 - Any other refusal at the effect, such as by `needs`, `costs` or a protection, ends the use. So does a target that dies or leaves during the wind-up.
 
@@ -134,7 +134,7 @@ Range and sight are asked for the last time at `range.settlesAt`: with 1 at the 
 | One with `isImmediate` | Both go on. | Both go on. |
 
 - With `"moveEnds": false` a walk ends only the run, and the user walks while the rest goes on. A stop ends the use all the same. For a user who stands until the effect, take `"moveEndsUntil": 0`.
-- With `moveEndsUntil` a walk or a stop that comes from that share of the wind-up on waits until the effect or the miss, and then ends what is left of `lasts` and of the shots of `every`. With 0.5 the user can break off a swing in its first half. A [reaction](ability-reactions.md) is ended at any time before the recovery.
+- With `moveEndsUntil` a walk or a stop that comes from that share of the wind-up on waits until the effect or the miss, and then ends what is left of `lasts`, of the shots of `every` and of the blows of a swing. With 0.5 the user can break off a swing in its first half. A [reaction](ability-reactions.md) is ended at any time before the recovery.
 - An order that is refused, such as for its cooldown, ends nothing. A target out of reach is no refusal: the user goes there.
 - A new order takes the place of all before it, also of one that waits or `repeats`.
 - What was paid is not given back, and a cooldown that has begun goes on.

@@ -49,7 +49,9 @@ public readonly record struct ActionPhases
         _mainStart = IsRaised ? start : 0;
         (_mainSeconds, _enterSeconds) = (mainSeconds, enterSeconds ?? 0);
         (_hasRecover, _hasHold) = (recoverSeconds is not null, hasHold);
-        _timing = new ActionTiming(mainSeconds + (recoverSeconds ?? 0), hitAt, action.WindUp - _mainStart, action.Lasts, action.Recovery);
+        // The clip shows the blows that come while the action lasts, so it does not wait at the first.
+        (float lasts, float recovery) = action.HasLaterBlows ? (0, action.Lasts + action.Recovery) : (action.Lasts, action.Recovery);
+        _timing = new ActionTiming(mainSeconds + (recoverSeconds ?? 0), hitAt, action.WindUp - _mainStart, lasts, recovery);
     }
 
     /// <summary>Whether the body is raised before the clip of the effect.</summary>

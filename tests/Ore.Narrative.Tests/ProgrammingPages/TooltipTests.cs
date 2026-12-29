@@ -87,7 +87,7 @@ public sealed class TooltipTests
         {
             if (blow is { Numbers: { } numbers, Times: { } times, Chance: { } chance } && seconds is { } pause)
             {
-                lines.Add($"{numbers.GetMean():0.#} a blow, {numbers.GetMean() * times * chance / pause:0.#} a second");
+                lines.Add($"{numbers.GetMean():0.#} a blow, {numbers.GetMean() * times * chance * blow.PerUse / pause:0.#} a second");
             }
         }
 

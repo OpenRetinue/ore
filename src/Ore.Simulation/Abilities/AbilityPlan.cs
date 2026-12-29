@@ -39,6 +39,9 @@ internal sealed class AbilityPlan
     private readonly List<PlannedEffect> _kept = [];
     private AreaSize[]? _noAreasOfKept;
     private AreaSize[]? _noAreasOfAll;
+    private readonly BlowOfUse _anyBlow;
+    private readonly BlowOfUse _firstBlow;
+    private readonly BlowOfUse _secondBlow;
     private Refusal? _waitsFor;
     private RuleParameters? _holdProbe;
 
@@ -68,6 +71,7 @@ internal sealed class AbilityPlan
         _abilities = abilities;
         Ability = ability;
         Reference = new(ability);
+        (_anyBlow, _firstBlow, _secondBlow) = (new(ability, null), new(ability, BlowWeapon.First), new(ability, BlowWeapon.Second));
         Costs = [.. ability.Costs.Select(static cost => (cost.Key, cost.Value))];
         IsForSelf = ability.Targets.Contains(Self);
         Needs = [.. ability.Needs.Select(need => (need, abilities.RolesIn(need.If).Contains(Target), abilities.RolesIn(need.If).Contains(AnsweredHarm.RoleName)))];
@@ -81,6 +85,10 @@ internal sealed class AbilityPlan
         PlannedEffect.FindTurns(Do, isKept: false);
         PlannedEffect.FindTurns(OnHit, isKept: true);
         StrikesTarget = Do.Any(Strikes);
+        // What takes no time draws no swing.
+        HasBlowsOfSwings = Do.Any(static effect => effect.StrikesInHand) && !ability.IsImmediate && !(ability.On.Count > 0 && TakesNoTime(ability));
+        StrikesInArea = Do.Any(static effect => effect.StrikesInHand && effect.Area is not null);
+        StrikesTargetInHand = Do.Any(static effect => effect.StrikesInHand && effect.Area is null);
         Shoots = Do.Any(static effect => effect.Effect.Shoot is not null || effect.Effect.Releases is not null || (effect.Effect.Delayed is not null && effect.Inner.Any(static inner => inner.Effect.Shoot is not null)));
         FromUser = Do.FirstOrDefault(static effect => effect.Shooting is { BeginsAtUser: true })?.Shooting;
         BeginsAtTarget = Do.Any(static effect => effect.Effect.Shoot?.From == ShotOrigin.Target);
@@ -131,6 +139,18 @@ internal sealed class AbilityPlan
 
     /// <summary>Whether something in <see cref="Do"/> strikes the target that somebody chose, at once, later or as the first turn of a chain, and not what an area reaches.</summary>
     public bool StrikesTarget { get; }
+
+    /// <summary>Whether it strikes at each blow of the swing that is drawn for it, see <see cref="PlannedEffect.StrikesInHand"/>.</summary>
+    public bool HasBlowsOfSwings { get; }
+
+    /// <summary>Whether one of those strikes is in an area, so that it goes on without the target.</summary>
+    public bool StrikesInArea { get; }
+
+    /// <summary>Whether one of those strikes is at the target, for whom somebody can step in.</summary>
+    public bool StrikesTargetInHand { get; }
+
+    /// <summary>A blow of a use that names its weapon, or null for one that does not. They are made once, since each reach at an effect asks with one.</summary>
+    public BlowOfUse GetBlow(BlowWeapon? weapon) => weapon switch { null => _anyBlow, BlowWeapon.First => _firstBlow, _ => _secondBlow };
 
     public IReadOnlyList<PlannedEffect> OnHit { get; }
 

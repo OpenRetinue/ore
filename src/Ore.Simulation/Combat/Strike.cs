@@ -33,6 +33,18 @@ public readonly record struct Strike(EntityId Target, EntityId Source, BlowNumbe
     /// <exception cref="ArgumentException">It is not finite.</exception>
     public Vector3 Push { get; init => field = CheckedAmount.CheckPush(value); }
 
+    /// <summary>The share of the harm that it does, with all that rules add to it, where 1 is all.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">It is below 0 or not finite.</exception>
+    public double Share
+    {
+        get;
+        init
+        {
+            CheckedAmount.ThrowIfNegative(value);
+            field = value;
+        }
+    } = 1;
+
     /// <summary>The ability that it belongs to, or the default for none.</summary>
     public DefinitionId Ability { get; init; }
 

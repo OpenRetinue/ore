@@ -35,6 +35,7 @@ Blows of an `area` with `speed`, a `chain` or a `delayed` count as ranged, and n
 - A bound below 0 counts as 0, and a `most` below `least` counts as `least`.
 - With `all` each blow is avoided and answered by itself, and the rest is left out once the target is dead. If a rule refuses one blow, the next weapon strikes all the same.
 - A shot has the numbers of the first weapon.
+- Without `harm` it happens at each blow of a [swing with several](items.md#several-blows-in-one-swing), which can name the weapon.
 
 ## area
 

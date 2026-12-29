@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
+using System.Text.Json;
 using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Navigation;
@@ -50,6 +51,7 @@ public sealed class WeaponNumbersTests
     private Equipment _equipment = null!;
     private Life _life = null!;
     private World _world = null!;
+    private RuleSchema _schema = null!;
 
     private string[] Load(string sword = Sword, string bite = """{ "harm": [{ "least": 3 }], "criticalChance": 1, "criticalFactor": 3 }""", string weapons = "first", string axe = Axe, string more = "", string push = "0", string abilities = "")
     {
@@ -125,6 +127,7 @@ public sealed class WeaponNumbersTests
         {
             return [.. problems.Select(static problem => $"{problem.JsonPath} {problem.Message}")];
         }
+        _schema = schema;
         _world = new World(schema, ticksPerSecond: 10, seed: 1, navigator: new DotRecastNavigator(Ground)) { ThrowsOnRuleError = true };
         _world.Events.Listen<Struck>(told => _struck.Add($"{string.Join('+', Parts(told.Event.Outcome))}{(told.Event.Outcome.Result.IsCritical ? " critical" : "")}"));
         return [];
@@ -307,6 +310,174 @@ public sealed class WeaponNumbersTests
         Assert.IsNull(_abilities.GetSecondsBetweenUses(_world.View, axeman, _abilities.Find(new("swing"))!), "Its recovery reads the target.");
     }
 
+    private const string Twins = """
+        , { "id": "twin", "body": { "radius": 0.4, "height": 1.8 }, "equipment": "human", "attributes": { "haste": 1 }, "holds": [{ "item": "axe", "worn": true }, { "item": "fang", "worn": true }, { "item": "charm", "amount": 2 }] },
+          { "id": "charm", "isItem": true, "stack": 5, "use": { "ability": "cut" } },
+          { "id": "aura", "body": { "radius": 0.2, "height": 1 } },
+          { "id": "fang", "isItem": true, "marks": ["blade"], "takes": { "hand": 1 }, "weapon": { "harm": [{ "least": 4 }], "numbers": { "range": 0.8 } }, "rules": { "bites": { "rule": "abilities:known", "abilities": ["venom"] } } },
+          { "id": "post", "body": { "radius": 0.4, "height": 1.8 }, "attributes": { "max_life": 1000000 } }
+        """;
+
+    private const string LeftRight = """{}, { "after": "0.8 / (1 + haste)", "weapon": "second" }, { "after": 0.6, "share": 0.5 }""";
+
+    // The world is saved and loaded after each step. Each line begins with the steps since the effect, and a reaction that does 7 answers each blow in hand.
+    [TestMethod]
+    [DataRow(LeftRight, """{ "strike": {} }""", "", "used; 0 axe 10; 0 - 7; 4 blow 2; 4 fang 4; 4 - 7; 6 blow 3; 6 axe 5; 6 - 7; 9 Finished")]
+    [DataRow(LeftRight, """{ "strike": { "weapons": "alternate" } }""", "", "used; 0 axe 10; 0 - 7; 4 blow 2; 4 fang 4; 4 - 7; 6 blow 3; 6 axe 5; 6 - 7; 9 Finished")]
+    [DataRow("""{ "weapon": "second" }, { "after": 0.1 }""", """{ "strike": { "weapons": "alternate" } }""", "", "used; 0 fang 4; 0 - 7; 1 blow 2; 1 axe 10; 1 - 7; 4 Finished", DisplayName = "In turns the hand after the last one is next, also if a blow named that")]
+    [DataRow("""{ "weapon": "second" }, { "after": 0.1, "weapon": "first" }""", """{ "strike": { "weapons": "all" } }""", "", "used; 0 fang 4; 0 - 7; 1 blow 2; 1 axe 10; 1 - 7; 4 Finished")]
+    [DataRow(LeftRight, """{ "area": { "around": "user", "sphere": 3, "counts": "enemy", "do": [{ "strike": {} }, { "strike": { "harm": [{ "least": 1 }] } }] } }""", "",
+        "used; 0 axe 10; 0 - 7; 0 - 1; 0 - 7; 4 blow 2; 4 fang 4; 4 - 7; 6 blow 3; 6 axe 5; 6 - 7; 9 Finished", DisplayName = "What has harm of its own happens once")]
+    [DataRow(LeftRight, """{ "strike": { "harm": [{ "least": 1 }] } }""", "", "used; 0 - 1; 0 - 7; 3 Finished", DisplayName = "An ability with harm of its own has no blows of a swing")]
+    [DataRow(LeftRight, """{ "strike": {} }""", "is away for the second", "used; 0 axe 10; 0 - 7; 4 blow 2 misses; 6 blow 3; 6 axe 5; 6 - 7; 9 Finished")]
+    [DataRow(LeftRight, """{ "strike": {} }""", "is too far for the second", "used; 0 axe 10; 0 - 7; 4 blow 2 misses; 6 blow 3; 6 axe 5; 6 - 7; 9 Finished")]
+    [DataRow("{}, { \"after\": 0.4 }, { \"after\": 0.6 }", """{ "strike": { "weapons": "alternate" } }""", "is too far for the second", "used; 0 axe 10; 0 - 7; 4 blow 2 misses; 6 blow 3; 6 axe 10; 6 - 7; 9 Finished", DisplayName = "A miss is the turn of its hand")]
+    [DataRow("""{ "weapon": "second" }, { "after": 0.1, "weapon": "first" }""", """{ "strike": {} }""", "steps back in the wind-up", " Failed; used; 0 fang 4; 0 - 7; 1 blow 2; 1 axe 10; 1 - 7; 4 Finished", DisplayName = "The first blow reaches as far as the weapon that it names")]
+    [DataRow("""{}, { "after": 0.3 }, { "after": 0.31 }, { "after": 0.8 }""", """{ "strike": {} }""", "",
+        "used; 0 axe 10; 0 - 7; 3 blow 2; 3 axe 10; 3 - 7; 4 blow 3; 4 axe 10; 4 - 7; 8 blow 4; 8 axe 10; 8 - 7; 11 Finished", DisplayName = "Of two blows in one step the second comes in the next")]
+    [DataRow(LeftRight, """{ "strike": { "push": "0 * item.left" } }, { "strike": {} }""", "of a charm", "used; 0 axe 10; 0 - 7; 0 axe 10; 0 - 7; 4 blow 2; 4 fang 4; 4 - 7; 6 blow 3; 6 axe 5; 6 - 7; 9 Finished", DisplayName = "What reads the item happens once")]
+    [DataRow(LeftRight, """{ "strike": {} }""", "is gone", "used; 0 axe 10; 0 - 7; 9 Finished")]
+    [DataRow(LeftRight, """{ "strike": {} }""", "walk", "used; 0 axe 10; 0 - 7; 2 Cancelled")]
+    [DataRow(LeftRight, """{ "strike": {} }""", "drops the second", "used; 0 axe 10; 0 - 7; 6 blow 3; 6 axe 5; 9 Finished")]
+    [DataRow(LeftRight, """{ "strike": {} }""", "drops the first", "used; 0 axe 10; 0 - 7; 9 Finished")]
+    [DataRow("""{}, { "after": 0.4 }""", """{ "area": { "sphere": 2, "counts": "enemy", "do": [{ "strike": {} }] } }""", "is gone beside another",
+        "used; 0 axe 10; 0 - 7; 0 axe 10 at the other; 0 - 7 at the other; 4 blow 2; 4 axe 10 at the other; 4 - 7 at the other; 7 Finished", DisplayName = "An area goes on where the target was")]
+    [DataRow("""{}, { "after": 0.4 }, { "after": 0.6 }""", """{ "area": { "sphere": 1, "counts": "enemy", "do": [{ "strike": {} }] } }""", "goes to another and is gone",
+        "used; 0 axe 10; 0 - 7; 4 blow 2; 4 axe 10; 4 - 7; 4 axe 10 at the other; 4 - 7 at the other; 6 blow 3; 6 axe 10 at the other; 6 - 7 at the other; 9 Finished", DisplayName = "An area goes on where the target was at the blow before")]
+    [DataRow("""{}, { "after": 0.4 }""", """{ "strike": {} }""", "is guarded by another", "used; 0 axe 10; 0 - 7; 4 blow 2; 4 axe 10 at the other; 4 - 7 at the other; 7 Finished")]
+    public void ASwingStrikesWithEachOfItsBlowsInItsMomentAndWithItsHand(string blows, string effect, string meanwhile, string expected)
+    {
+        Assert.AreEqual("", string.Join('\n', Load(more: Twins, axe: $$"""{ "harm": [{ "least": 10 }], "numbers": { "range": 2 }, "swings": [{ "id": "left_right", "blows": [{{blows}}] }] }""", abilities: $$"""
+            , { "id": "cut", "targets": "enemy", "range": { "most": "user.weapon(range)" }, "windUp": 0.2, "recovery": 0.3, "do": [{{effect}}] },
+              { "id": "venom", "on": "strikes", "hits": { "reach": "melee" }, "targets": "enemy", "range": { "most": 9 }, "do": [{ "strike": { "harm": [{ "least": 7 }] } }] }
+            """)));
+        (EntityId twin, EntityId post) = (Create("twin", 0), Create("post", 1.5f));
+        EntityId other = meanwhile.Contains("another", StringComparison.Ordinal) ? Create("post", meanwhile.StartsWith("goes", StringComparison.Ordinal) ? 3.8f : 2.5f) : default;
+        List<EntityId> held = [];
+        _world.View.FindHeld(twin, held);
+        List<string> told = [];
+        long? used = null;
+        Listen();
+        Assert.IsNull(meanwhile == "of a charm" ? _abilities.UseItem(_world, twin, held[2], new AbilityTarget(post)) : _abilities.Use(_world, twin, _abilities.Find(new("cut"))!, new AbilityTarget(post)));
+        for (int step = 0; step < 20; step++)
+        {
+            _world.Step();
+            _world.Events.Deliver();
+            if (step == 1 && meanwhile == "steps back in the wind-up")
+            {
+                Put(2.7f);
+            }
+            Interfere(_world.Tick - used);
+            _world.Land();
+            _world.Events.Deliver();
+            using MemoryStream json = new();
+            using (Utf8JsonWriter writer = new(json))
+            {
+                StateSnapshot snapshot = _world.CreateSnapshot();
+                _world.CopyTo(snapshot);
+                snapshot.Write(writer);
+            }
+            _world = World.Load(_schema, json.ToArray(), navigator: new DotRecastNavigator(Ground));
+            _world.ThrowsOnRuleError = true;
+            Listen();
+        }
+        Assert.AreEqual(expected, string.Join("; ", told));
+
+        void Interfere(long? steps)
+        {
+            switch (meanwhile)
+            {
+                case "is away for the second" when steps is 2 or 5:
+                    Put(steps == 2 ? 9 : 1.5f);
+                    break;
+                case "is too far for the second" when steps == 2:
+                case "goes to another and is gone" when steps == 2:
+                    Put(2.7f);
+                    break;
+                case "goes to another and is gone" when steps == 5:
+                case "is gone" or "is gone beside another" when steps == 2:
+                    _world.Remove(post);
+                    break;
+                case "is guarded by another" when steps == 2:
+                    _world.Attach(new Attach(post, new Guarded(3)) { Source = other });
+                    break;
+                case "walk" when steps == 2:
+                    _world.Attach(twin, new MoveTo(new Walk(new NavigationPlace(new(-8, 0, 0)), 3)));
+                    break;
+                case "drops the second" when steps == 2:
+                    _world.Remove(held[1]);
+                    break;
+                case "drops the first" when steps == 2:
+                    _world.Remove(held[0]);
+                    break;
+            }
+        }
+
+        void Put(float x) => _world.PutBodies([new(post, new NavigationPlace(new(x, 0, 0)))]);
+
+        void Listen()
+        {
+            _world.Events.Listen<AbilityUsed>(one =>
+            {
+                if (one.Event.Ability == new DefinitionId("cut") && used is null)
+                {
+                    used = one.Tick;
+                    told.Add("used");
+                }
+            });
+            _world.Events.Listen<AbilityNextBlow>(one => told.Add($"{one.Tick - used} blow {one.Event.Blow}{(one.Event.Missed is null ? "" : " misses")}"));
+            _world.Events.Listen<Struck>(one => told.Add($"{one.Tick - used} {(one.Event.Outcome.Context is { IsInHand: true, IsReaction: false, Means: var means } && means != default ? means == held[0] ? "axe" : "fang" : "-")} {one.Event.Outcome.Left}{(one.Event.Outcome.Context.Target == other ? " at the other" : "")}"));
+            _world.Events.Listen<AbilityEnded>(one => told.Add($"{one.Tick - used} {one.Event.Reason}"));
+        }
+    }
+
+    // The effect is in the third step. What the use has left behind ends two steps later, and its last blow comes six after that.
+    [TestMethod]
+    public void AfterWhatAUseHasLeftOnlyItsBlowsAreStillToCome()
+    {
+        Assert.AreEqual("", string.Join('\n', Load(more: Twins, axe: """{ "harm": [{ "least": 10 }], "swings": [{ "id": "three", "blows": [{}, { "after": 0.4 }, { "after": 0.8 }] }] }""", abilities: """
+            , { "id": "cut", "targets": "enemy", "range": { "most": 2 }, "windUp": 0.2, "lasts": 0.6, "recovery": 0.3, "leaves": { "create": "aura", "until": "action", "seconds": 0.2 }, "do": [{ "strike": {} }] },
+              { "id": "venom", "targets": "self", "isCosmetic": true }
+            """)));
+        (EntityId twin, EntityId post) = (Create("twin", 0), Create("post", 1.5f));
+        Assert.IsNull(_abilities.Use(_world, twin, _abilities.Find(new("cut"))!, new AbilityTarget(post)));
+        List<string> told = [];
+        for (int step = 0; step < 13; step++)
+        {
+            _world.Step();
+            Assert.IsTrue(GameAbilities.TryGetProgress(_world.View, twin, out AbilityProgress now));
+            float before = now.Stage switch { AbilityStage.WindUp => 0, AbilityStage.Lasts => now.WindUp, _ => now.WindUp + now.Lasts };
+            told.Add($"{Math.Round((before + now.Seconds) * 10)}{(_abilities.GoesOnWithoutTarget(_world.View, twin) ? " goes on" : "")}");
+        }
+        Assert.AreEqual("0; 1; 2 goes on; 3 goes on; 4; 5; 6; 7; 8; 9; 10; 11; 12", string.Join("; ", told));
+    }
+
+    // With one of three swings that has several blows, by one hand or by both.
+    [TestMethod]
+    [DataRow("first")]
+    [DataRow("all")]
+    public void TheMeanOfTheBlowsOfAllSwingsIsWhatManyUsesDo(string weapons)
+    {
+        const string Mixed = """
+            { "harm": [{ "least": 10 }], "swings": [
+              { "id": "one", "weight": 2 }, { "id": "two", "blows": [{ "share": 0.5 }, { "after": 0.4, "weapon": "second" }, { "after": 0.8, "share": 2 }] }] }
+            """;
+        Assert.AreEqual("", string.Join('\n', Load(more: Twins, axe: Mixed,
+            abilities: $$""", { "id": "cut", "targets": "enemy", "range": { "most": 2 }, "windUp": 0.2, "recovery": 0.3, "repeats": true, "do": [{ "strike": { "weapons": "{{weapons}}" } }] }, { "id": "venom", "targets": "self", "isCosmetic": true }""")));
+        (EntityId twin, EntityId post) = (Create("twin", 0), Create("post", 1.5f));
+        double mean = FindBlows(_world.View, twin, "cut").Sum(static blow => blow.Numbers!.Value.GetMean() * blow.Times!.Value * blow.Chance!.Value * blow.PerUse);
+        double seconds = _abilities.GetSecondsBetweenUses(_world.View, twin, _abilities.Find(new("cut"))!)!.Value;
+        double dealt = 0;
+        List<long> starts = [];
+        _world.Events.Listen<Struck>(told => dealt += told.Event.Outcome.Left);
+        _world.Events.Listen<AbilityStarted>(told => starts.Add(told.Tick));
+
+        Strike(twin, post, "cut", steps: 20000);
+
+        Assert.AreEqual(mean, dealt / starts.Count, mean * 0.04);
+        Assert.AreEqual(seconds, (starts[^1] - starts[0]) / 10.0 / (starts.Count - 1), 0.04);
+    }
+
     private List<AbilityBlow> FindBlows(WorldView world, EntityId user, string ability)
     {
         List<AbilityBlow> found = [];
@@ -414,6 +585,11 @@ public sealed class WeaponNumbersTests
     [TestMethod]
     [DataRow("""{ "id": "side", "numbers": { "speed": 1 } }""", "[1].numbers.speed A swing changes only times")]
     [DataRow("""{ "id": "side", "weight": 0 }""", "[1] A swing has an id of its own and a weight above 0.")]
+    [DataRow("""{ "id": "low", "blows": [{ "after": 0.2 }] }""", "[1].blows[0] The first blow comes at the effect")]
+    [DataRow("""{ "id": "low", "blows": [{}, {}] }""", "[1].blows[1] A blow after the first says with 'after'")]
+    [DataRow("""{ "id": "low", "blows": [{}, { "after": 0.3 }, { "after": 0.3 }] }""", "[1].blows[2] 'after' counts from the effect")]
+    [DataRow("""{ "id": "low", "blows": [{}, { "after": "target.haste" }] }""", "[1].blows[1].after The numbers of a weapon read only")]
+    [DataRow("""{ "id": "low", "blows": [{ "share": -1 }] }""", "[1].blows[0] 'share' is not below 0.")]
     [DataRow("""{ "id": "low", "numbers": { "pause": "target.haste" } }""", "[1].numbers.pause The numbers of a weapon read only")]
     public void AWrongSwingIsAProblem(string swing, string problem) =>
         Assert.Contains(problem, string.Join('\n', Load(axe: $$"""{ "harm": [], "numbers": { "pause": 1, "range": 1 }, "swings": [{ "id": "side" }, {{swing}}] }""")));

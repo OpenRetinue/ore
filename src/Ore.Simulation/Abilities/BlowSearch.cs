@@ -126,10 +126,49 @@ internal sealed class BlowSearch(Abilities abilities, AbilityPlan plan, FactScop
         int end = weapons == StrikeWeapons.All ? SlotNames.Most : first + 1;
         // Whatever somebody does for their maker is answered by nobody, as a reaction.
         bool isReaction = _isReaction || (!isKept && PlannedEffect.SourceIn(_scope) != _scope[AbilityPlan.User]);
+        if (effect.StrikesInHand && !isKept && _plan.HasBlowsOfSwings
+            && _abilities.FindSwings(_scope.World, _scope[AbilityPlan.User], _plan.Ability) is { Count: > 0 } swings && swings.Any(static swing => swing.Blows.Count > 0))
+        {
+            AddSwings(effect, strike, blow, swings, weapons, first, isReaction);
+            return;
+        }
         for (int index = first; index < end && effect.ReleaseBlow(strike, _scope, index, isReaction) is { } made; index++)
         {
             _found.Add(blow with { Weapon = made.Weapon, Numbers = made.Numbers });
         }
+    }
+
+    // One for each weapon and share, with how many of them all swings have in the mean.
+    private void AddSwings(PlannedEffect effect, AbilityStrike strike, AbilityBlow blow, IReadOnlyList<WeaponSwing> swings, StrikeWeapons weapons, int first, bool isReaction)
+    {
+        double weights = swings.Sum(static swing => swing.Weight);
+        OrderedDictionary<(int Weapon, double Share), double> counts = [];
+        foreach (WeaponSwing swing in swings)
+        {
+            int next = first;
+            foreach (SwingBlow one in swing.Blows.DefaultIfEmpty(new SwingBlow()))
+            {
+                int index = one.Weapon is { } named ? Abilities.IndexOf(named) : next;
+                int end = weapons == StrikeWeapons.All && one.Weapon is null ? SlotNames.Most : index + 1;
+                for (int weapon = index; weapon < end && HasWeapon(weapon); weapon++)
+                {
+                    counts[(weapon, one.Share)] = counts.GetValueOrDefault((weapon, one.Share)) + (swing.Weight / weights);
+                }
+                if (weapons == StrikeWeapons.Alternate && HasWeapon(index))
+                {
+                    next = HasWeapon(index + 1) ? index + 1 : 0;
+                }
+            }
+        }
+        foreach (((int weapon, double share), double count) in counts)
+        {
+            if (effect.ReleaseBlow(strike, _scope, weapon, isReaction) is { } made)
+            {
+                _found.Add(blow with { Weapon = made.Weapon, Numbers = made.Numbers.Scale(share), PerUse = count });
+            }
+        }
+
+        bool HasWeapon(int index) => _abilities.FindWeapon(_scope.World, _scope[AbilityPlan.User], index) is not null;
     }
 
     private void AddWound(PlannedEffect effect, AbilityWound wound, AbilityBlow blow)

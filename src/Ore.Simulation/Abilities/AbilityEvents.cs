@@ -15,7 +15,7 @@ namespace Ore.Simulation.Abilities;
 /// <param name="Ability">The ability.</param>
 /// <param name="Target">What it is aimed at.</param>
 /// <param name="WindUp">Seconds until the effect.</param>
-/// <param name="Lasts">Seconds for which they go on with it after that, also to shoot one after the other.</param>
+/// <param name="Lasts">Seconds for which they go on with it after that, also to shoot or to strike one after the other.</param>
 /// <param name="Recovery">Seconds from there to the end.</param>
 public readonly record struct AbilityStarted(EntityId User, DefinitionId Ability, AbilityTarget Target, float WindUp, float Lasts, float Recovery)
 {
@@ -58,6 +58,19 @@ public readonly record struct AbilityUsed(EntityId User, DefinitionId Ability, A
 /// <param name="Target">What it is aimed at.</param>
 /// <param name="Why"><see cref="AbilityReasons.TooFar"/> or <see cref="AbilityReasons.NoSight"/>.</param>
 public readonly record struct AbilityMissed(EntityId User, DefinitionId Ability, AbilityTarget Target, Refusal Why);
+
+/// <summary>A blow of a <see cref="Combat.WeaponSwing"/> after the first comes now, such as for the sound of the second sword. <see cref="AbilityUsed"/> tells the first one. The user is the source of
+/// the event, and the target of the ability is its target, or the user for a point. What it does is told as of any blow.</summary>
+/// <param name="User">Who strikes.</param>
+/// <param name="Ability">The ability.</param>
+/// <param name="Target">What it is aimed at.</param>
+/// <param name="Blow">Which blow of the swing it is, from 2 on. One without its weapon is left out, and not told.</param>
+/// <param name="IsReaction">Whether an event has started the ability, and not an order.</param>
+public readonly record struct AbilityNextBlow(EntityId User, DefinitionId Ability, AbilityTarget Target, int Blow, bool IsReaction)
+{
+    /// <summary><see cref="AbilityReasons.TooFar"/> or <see cref="AbilityReasons.NoSight"/> if the target is out of reach or out of sight by now, so that the blow does nothing, or null.</summary>
+    public Refusal? Missed { get; init; }
+}
 
 /// <summary>Somebody has recovered, or something has ended it before.</summary>
 /// <param name="User">Who used it.</param>
@@ -127,6 +140,6 @@ public readonly record struct ChainArrived(EntityId User, DefinitionId Ability, 
 /// <param name="Target">At whom it is aimed.</param>
 /// <param name="User">Who strikes.</param>
 /// <param name="Ability">The ability.</param>
-/// <param name="Action">The rule of the action. Once it is gone, or no longer as <see cref="Abilities.IsWindingUp"/> asks, nothing comes any more.</param>
+/// <param name="Action">The rule of the action. Once it is gone, or no longer as <see cref="Abilities.IsWindingUp"/> asks, the blow does not come any more. Those after the first of a swing are not announced.</param>
 /// <param name="WindUp">How many seconds are left until it lands.</param>
 public readonly record struct BlowAimed(EntityId Target, EntityId User, DefinitionId Ability, EntityId Action, float WindUp);

@@ -726,7 +726,7 @@ internal sealed partial class UseAbilityRule : Rule<UseAbility, AbilityOrderStat
         }
         EntityId item = replacing == default ? ItemOf(rule) : default;
         WeaponSwing? swing = _abilities.DrawSwing(rule.World, rule.Random, rule.Owner, used.Definition);
-        AbilityAction action = ActionOf(rule, used, order.Target, item, _abilities.GetTimes(rule.World, rule.Owner, used.Definition, order.Target.Who, swing), State(rule).HasPaid, swing?.Id);
+        AbilityAction action = ActionOf(rule, used, order.Target, item, _abilities.GetTimes(rule.World, rule.Owner, used.Definition, order.Target.Who, swing), State(rule).HasPaid, swing?.Id, _abilities.WorkOutBlows(rule.World, rule.Owner, used.Definition, swing), _abilities.FindSwungWith(rule.World, rule.Owner, used.Definition, swing));
         rule.Attach(new Attach(rule.Owner, action) { Placing = Placing.AtEnd }, out EntityId id).IfRefused(_refuseHandler);
         SetState(rule, State(rule) with { Action = new WeakId(id), Replacing = replacing == default ? default : new WeakId(replacing) });
     }
@@ -750,12 +750,12 @@ internal sealed partial class UseAbilityRule : Rule<UseAbility, AbilityOrderStat
         return waiting;
     }
 
-    private static AbilityAction ActionOf(RuleContext rule, DefinitionReference<AbilityDefinition> ability, AbilityTarget target, EntityId item, in AbilityTimes times, bool hasPaid, DefinitionId? swing) =>
-        rule.World.PerWorld<SharedParameters<ActionValues, AbilityAction>>().Get(new(ability, target, item, times, hasPaid, swing));
+    private static AbilityAction ActionOf(RuleContext rule, DefinitionReference<AbilityDefinition> ability, AbilityTarget target, EntityId item, in AbilityTimes times, bool hasPaid, DefinitionId? swing, in HarmList<SwungBlow> blows, EntityId swungWith) =>
+        rule.World.PerWorld<SharedParameters<ActionValues, AbilityAction>>().Get(new(ability, target, item, times, hasPaid, swing, blows, swungWith));
 
-    private readonly record struct ActionValues(DefinitionReference<AbilityDefinition> Ability, AbilityTarget Target, EntityId Item, AbilityTimes Times, bool HasPaid, DefinitionId? Swing) : IMakesParameters<AbilityAction>
+    private readonly record struct ActionValues(DefinitionReference<AbilityDefinition> Ability, AbilityTarget Target, EntityId Item, AbilityTimes Times, bool HasPaid, DefinitionId? Swing, HarmList<SwungBlow> Blows, EntityId SwungWith) : IMakesParameters<AbilityAction>
     {
-        public AbilityAction Make() => new(Ability, Target, Times.WindUp, Times.Lasts, Times.Recovery, HasPaid) { Item = Item, Swing = Swing };
+        public AbilityAction Make() => new(Ability, Target, Times.WindUp, Times.Lasts, Times.Recovery, HasPaid) { Item = Item, Swing = Swing, Blows = [.. Blows.AsSpan()], SwungWith = SwungWith };
     }
 
     private static bool IsAtAnotherAbility(RuleContext rule) => rule.World.TryFindRule(rule.Owner, out _, out AbilityAction? _);

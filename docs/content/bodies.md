@@ -167,7 +167,7 @@ In the air, a body without a clip for it goes on with the one that it was showin
 - Of `actions`, the [swing](items.md#swings) of the weapon comes first, then the id of the ability, then its marks in their order.
 - Without `windUpSeconds` a jump begins its clip at `takeoffAt`, and without `recoverySeconds` it ends it at `landingAt`. Without `takeoffAt` the body stands during the wind-up. Without `landingAt` it plays `land` at the speed of the clip after the landing, and then stands.
 - When somebody who was held in the air is put down without a fall, there is no `getUp`.
-- The clip of an action is stretched so that `hitAt` falls on the effect. It waits there while the action lasts. The rest is never played slower than the clip itself.
+- The clip of an action is stretched so that `hitAt` falls on the effect. It waits there while the action lasts, unless the [swing](items.md#several-blows-in-one-swing) has more blows, which the clip goes on to show. The rest is never played slower than the clip itself. So each later blow is shown at its moment only if `lasts` and `recovery` together are as long as the rest of the clip.
 - Each body begins `idle` at another point of the clip, and at the same one each time that it comes to stand. People who appear together do not move in step.
 - `idle`, `walk`, `run`, `sprint` and the other `walk` clips have to begin with the same foot. Nothing checks this.
 - A body whose entity has `ragdoll` as the `kind` of its [`death`](entities.md#death) falls by its bones in place of `dead`. Its model needs bones of the same names, or `dead` is shown.

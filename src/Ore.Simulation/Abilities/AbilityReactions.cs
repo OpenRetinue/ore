@@ -53,7 +53,7 @@ internal sealed class AbilityReactions(Abilities abilities)
         }
         WeaponSwing? swing = _abilities.DrawSwing(world, rule.Random, user, ability);
         AbilityTimes times = _abilities.GetTimes(world, user, ability, target.Who, swing);
-        AbilityAction action = new(_abilities.ReferenceOf(ability), target, times.WindUp, times.Lasts, times.Recovery, HasPaid: false) { IsReaction = true, Swing = swing?.Id, Harm = harm };
+        AbilityAction action = new(_abilities.ReferenceOf(ability), target, times.WindUp, times.Lasts, times.Recovery, HasPaid: false) { IsReaction = true, Swing = swing?.Id, Blows = [.. _abilities.WorkOutBlows(world, user, ability, swing).AsSpan()], SwungWith = _abilities.FindSwungWith(world, user, ability, swing), Harm = harm };
         // It neither ends nor waits for what they do already.
         if (world.CheckHolds(new Attach(user, action), rule.Id) is null)
         {

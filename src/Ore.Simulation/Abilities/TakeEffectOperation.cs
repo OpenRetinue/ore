@@ -38,6 +38,9 @@ public readonly record struct TakeEffect(
     /// <summary>Where the one was whom a reaction answers, if they are dead or gone and it is done all the same, or null.</summary>
     internal WhereStruck? Struck { get; init; }
 
+    /// <summary>The first blow of the swing that was drawn, whose weapon has to reach, or null.</summary>
+    internal BlowOfUse? Blow { get; init; }
+
     /// <summary>The rule that asks for it, or the default. What others do as an ability begins can end or stop that one first.</summary>
     internal EntityId Rule { get; init; }
 }
@@ -92,7 +95,7 @@ internal sealed class TakeEffectOperation(Abilities abilities) : Operation<TakeE
         request.IsCarried ? (request.Struck is null ? _abilities.Reactions.CheckCarried(world, request.User, request.Ability, request.Target.Who) : null) : CheckRule(request, world)
             ?? CheckGroup(request, world)
             ?? _abilities.CheckInOrder(
-                new(world, request.User, request.Ability, request.Target) { Item = request.Item, Harm = request.Harm, HasSpareRange = true }, LeftOutOf(request));
+                new(world, request.User, request.Ability, request.Target) { Item = request.Item, Harm = request.Harm, HasSpareRange = true, Blow = request.Blow }, LeftOutOf(request));
 
     // What began it has asked for the rest, and what has changed since then does not take the effect away.
     private AbilityChecks LeftOutOf(in TakeEffect request) =>

@@ -41,6 +41,12 @@ internal readonly record struct EffectAim(EntityId User, EntityId Target, Vector
     /// <summary>The share of its harm and its push that a blow has.</summary>
     public float Share { get; init; } = 1;
 
+    /// <summary>The blow of the swing with which the user strikes, or null if that has no blows. What a shot carries has none.</summary>
+    public SwungBlow? Blow { get; init; }
+
+    /// <summary>Whether that blow is not the first, so that nothing but the strikes in hand happens.</summary>
+    public bool IsLaterBlow { get; init; }
+
     public bool IsReaction { get; init; }
 
     /// <summary>The shot that does it, or null for the user.</summary>

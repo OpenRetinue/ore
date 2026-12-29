@@ -127,6 +127,10 @@ internal sealed class AbilityActionRule : Rule<AbilityAction, AbilityActionState
             {
                 ShootNext(rule);
             }
+            else if (timer == AbilityActionTimer.Blow)
+            {
+                StrikeNext(rule);
+            }
             else if (timer == AbilityActionTimer.Over)
             {
                 GoOver(rule);
@@ -162,7 +166,7 @@ internal sealed class AbilityActionRule : Rule<AbilityAction, AbilityActionState
         bool turnsOff = State(rule).TurnsOff;
         bool pays = ability.PaysAt == AbilityPayment.Effect && !turnsOff;
         // What this asks for lands before anybody hears of the effect. So nothing can end the action between the cost and what it is for.
-        rule.Request(_abilities.TakeEffect, new TakeEffect(rule.Owner, ability, target, pays, HasEffect: true, action.IsReaction) { TurnsOff = turnsOff, Group = Abilities.GroupOf(rule.World, rule.Owner), Item = Abilities.ItemNow(rule.World, action.Item, State(rule).Item), Harm = action.Harm })
+        rule.Request(_abilities.TakeEffect, new TakeEffect(rule.Owner, ability, target, pays, HasEffect: true, action.IsReaction) { TurnsOff = turnsOff, Group = Abilities.GroupOf(rule.World, rule.Owner), Item = Abilities.ItemNow(rule.World, action.Item, State(rule).Item), Harm = action.Harm, Blow = _abilities.GetBlow(rule.World, rule.Owner, action) })
             .Then(_tookEffect)
             .IfRefused(_hadNoEffect);
     }
@@ -171,7 +175,7 @@ internal sealed class AbilityActionRule : Rule<AbilityAction, AbilityActionState
     private bool SettleReach(RuleContext rule)
     {
         AbilityAction action = Parameters(rule);
-        if (_abilities.CheckReach(rule.World, rule.Owner, action.Ability.Definition, AimOf(rule), isAtEffect: true, Abilities.ItemNow(rule.World, action.Item, State(rule).Item)) is not { } why)
+        if (_abilities.CheckReach(rule.World, rule.Owner, action.Ability.Definition, AimOf(rule), isAtEffect: true, Abilities.ItemNow(rule.World, action.Item, State(rule).Item), _abilities.GetBlow(rule.World, rule.Owner, action)) is not { } why)
         {
             return true;
         }
@@ -199,7 +203,7 @@ internal sealed class AbilityActionRule : Rule<AbilityAction, AbilityActionState
 
     private void TookEffect(RuleContext rule, EffectTaken taken)
     {
-        (EntityId left, ShotsInTurn? shots) = _abilities.CarryOut(rule, rule.Owner, Parameters(rule).Ability.Definition, taken, Parameters(rule).IsReaction, Parameters(rule).Harm);
+        (EntityId left, ShotsInTurn? shots) = _abilities.CarryOut(rule, rule.Owner, Parameters(rule).Ability.Definition, taken, Parameters(rule).IsReaction, Parameters(rule).Harm, Parameters(rule).Blows is { Count: > 0 } blows ? blows[0] : null);
         if (shots is not { Left: 0 })
         {
             SetState(rule, State(rule) with { LastAim = taken.Target.Point });
@@ -245,10 +249,12 @@ internal sealed class AbilityActionRule : Rule<AbilityAction, AbilityActionState
     private static void GoOn(RuleContext rule, Abilities abilities, WeakId left, in ShotsInTurn shots, bool turnsOff)
     {
         float lasts = Math.Max(Parameters(rule).Lasts, shots.GetSeconds());
+        bool strikesAgain = Parameters(rule).Blows.Count > 1 && !turnsOff && State(rule).Missed == AbilityMiss.None;
+        bool goesOn = strikesAgain || (lasts > 0 && !turnsOff);
         if (IsWaitedFor(rule, abilities))
         {
             // As that order would have done now.
-            if (shots.Left > 0 || (lasts > 0 && !turnsOff))
+            if (shots.Left > 0 || goesOn)
             {
                 SetState(rule, State(rule) with { Stage = AbilityStage.Lasts, Left = left });
                 rule.End(rule.Id);
@@ -262,9 +268,16 @@ internal sealed class AbilityActionRule : Rule<AbilityAction, AbilityActionState
             NoteAim(rule);
             rule.StartTimer(AbilityActionTimer.Shot, shots.Every, repeat: true);
         }
-        if (lasts > 0 && !turnsOff)
+        if (strikesAgain)
         {
-            SetState(rule, State(rule) with { Stage = AbilityStage.Lasts, Left = left });
+            NotePlace(rule);
+            AwaitBlow(rule, 1);
+        }
+        if (goesOn)
+        {
+            // Without a time of its own the use goes on only for its blows, and what it has left stays.
+            bool endsWithIt = Parameters(rule).Ability.Definition.Lasts is not null || shots.GetSeconds() > 0;
+            SetState(rule, State(rule) with { Stage = AbilityStage.Lasts, Left = endsWithIt ? left : default });
             rule.StartTimer(AbilityActionTimer.Over, lasts);
         }
         else
@@ -285,10 +298,93 @@ internal sealed class AbilityActionRule : Rule<AbilityAction, AbilityActionState
         }
     }
 
-    // The shots that are still to come are waited for.
+    private static void AwaitBlow(RuleContext rule, int next)
+    {
+        IReadOnlyList<SwungBlow> blows = Parameters(rule).Blows;
+        int perSecond = rule.World.TicksPerSecond;
+        SetState(rule, State(rule) with { NextBlow = next });
+        rule.StartTimer(AbilityActionTimer.Blow, (float)((double)(blows[next].GetStep(perSecond) - blows[next - 1].GetStep(perSecond)) / perSecond));
+    }
+
+    private void StrikeNext(RuleContext rule)
+    {
+        AbilityAction action = Parameters(rule);
+        int index = State(rule).NextBlow;
+        // The swing is that of another weapon than the one in hand by now.
+        if (!_abilities.IsSwungWith(rule.World, rule.Owner, action))
+        {
+            EndBlows(rule);
+            return;
+        }
+        NotePlace(rule);
+        if (_abilities.HasWeaponFor(rule.World, rule.Owner, action.Blows[index]) && AimOfNextBlow(rule, index) is { } target)
+        {
+            StrikeAt(rule, action, target, index);
+        }
+        if (index + 1 < action.Blows.Count)
+        {
+            AwaitBlow(rule, index + 1);
+        }
+        else
+        {
+            EndBlows(rule);
+        }
+    }
+
+    private static void EndBlows(RuleContext rule)
+    {
+        SetState(rule, State(rule) with { NextBlow = 0 });
+        if (State(rule).IsOver)
+        {
+            GoOver(rule);
+        }
+    }
+
+    private void StrikeAt(RuleContext rule, AbilityAction action, AbilityTarget target, int index)
+    {
+        AbilityDefinition ability = action.Ability.Definition;
+        AbilityNextBlow told = new(rule.Owner, ability.Id, target, index + 1, action.IsReaction)
+        {
+            Missed = _abilities.CheckReach(rule.World, rule.Owner, ability, target, isAtEffect: true, Abilities.ItemNow(rule.World, action.Item, State(rule).Item), _abilities.GetBlow(rule.World, rule.Owner, action, index)),
+        };
+        Request<NextBlowAimed> request = rule.Request(_abilities.NextBlow, new NextBlow(told, ability));
+        if (told.Missed is null)
+        {
+            request.Then((Abilities: _abilities, Index: index), static (rule, aimed, blow) =>
+            {
+                // Something can have ended the use in the same step.
+                if (rule.World.Exists(rule.Id))
+                {
+                    blow.Abilities.StrikeAgain(rule, Parameters(rule), aimed.Target, Parameters(rule).Blows[blow.Index]);
+                }
+            });
+        }
+        else
+        {
+            _abilities.PassTurn(rule, action, action.Blows[index]);
+        }
+        request.MayBeRefused();
+    }
+
+    // Without its target only an area goes on, where that was last.
+    private AbilityTarget? AimOfNextBlow(RuleContext rule, int index)
+    {
+        AbilityAction action = Parameters(rule);
+        AbilityDefinition ability = action.Ability.Definition;
+        return _abilities.IsInDirection(ability, action.Target) ? _abilities.FindTargetNow(rule.World, rule.Owner, ability, action.Target, _abilities.GetBlow(rule.World, rule.Owner, action, index))
+            : _abilities.CheckTarget(rule.World, rule.Owner, ability, action.Target) is null ? action.Target
+            : _abilities.PlanOf(ability).StrikesInArea && State(rule).LastPlace is { } last ? new AbilityTarget(last)
+            : null;
+    }
+
+    // The shots and the blows that are still to come are waited for.
     private static void GoOver(RuleContext rule)
     {
-        if (State(rule).Shots.Left > 0)
+        if (State(rule).NextBlow > 0)
+        {
+            SetState(rule, State(rule) with { IsOver = true });
+        }
+        else if (State(rule).Shots.Left > 0)
         {
             rule.StartTimer(AbilityActionTimer.Over, 0);
         }
@@ -487,7 +583,7 @@ internal sealed class AbilityActionRule : Rule<AbilityAction, AbilityActionState
         AbilityAction action = Parameters(rule);
         if (_abilities.IsInDirection(action.Ability.Definition, action.Target))
         {
-            return _abilities.FindTargetNow(rule.World, rule.Owner, action.Ability.Definition, action.Target);
+            return _abilities.FindTargetNow(rule.World, rule.Owner, action.Ability.Definition, action.Target, _abilities.GetBlow(rule.World, rule.Owner, action));
         }
         return _abilities.CheckTarget(rule.World, rule.Owner, action.Ability.Definition, action.Target) is not null
             && _abilities.PlanOf(action.Ability.Definition).IsForPoint && State(rule).LastPlace is { } last
@@ -500,6 +596,10 @@ internal sealed class AbilityActionRule : Rule<AbilityAction, AbilityActionState
         if (watched == Parameters(rule).Target.Who && State(rule).Shots.Left > 0)
         {
             NoteAim(rule);
+        }
+        if (watched == Parameters(rule).Target.Who && State(rule).NextBlow > 0)
+        {
+            NotePlace(rule);
         }
         AbilityPlan plan = _abilities.PlanOf(Parameters(rule).Ability.Definition);
         if (watched != Parameters(rule).Target.Who || State(rule).Stage != AbilityStage.WindUp || (plan.IsForTheDead && rule.World.CanTarget(rule.Owner, watched)))

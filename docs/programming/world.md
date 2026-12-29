@@ -27,9 +27,9 @@ A tooltip asks the `Abilities` of the game, which answer with the numbers of rea
 | Call | What it gives |
 |---|---|
 | `FindWeapons` | What each weapon in hand does |
-| `FindBlows` | What each `strike` and `harms` of an ability does, by which way and how often it comes |
+| `FindBlows` | What each `strike` and `harms` of an ability does, by which way and how often it comes, and with `PerUse` how many a use makes in the mean if the swings of the weapon have several blows |
 | `GetTimes` | The wind-up, what the use lasts and the recovery, without the swing that is drawn for a use |
-| `GetSecondsBetweenUses` | The time from one use to the next, with all swings by their weights and the cooldown |
+| `GetSecondsBetweenUses` | The time from one use to the next, with all swings and their blows by their weights, and the cooldown |
 
 ```csharp
 List<AbilityBlow> blows = [];
@@ -39,7 +39,7 @@ foreach (AbilityBlow blow in blows)
 {
     if (blow is { Numbers: { } numbers, Times: { } times, Chance: { } chance } && seconds is { } pause)
     {
-        lines.Add($"{numbers.GetMean():0.#} a blow, {numbers.GetMean() * times * chance / pause:0.#} a second");
+        lines.Add($"{numbers.GetMean():0.#} a blow, {numbers.GetMean() * times * chance * blow.PerUse / pause:0.#} a second");
     }
 }
 ```

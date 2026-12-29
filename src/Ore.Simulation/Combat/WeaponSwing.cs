@@ -16,4 +16,33 @@ public sealed record WeaponSwing(DefinitionId Id)
 
     /// <summary>What the times of the ability read in place of the <see cref="WeaponNumbers.Numbers"/> of the same name. All else reads those of the weapon.</summary>
     public OrderedDictionary<string, Formula> Numbers { get; init; } = [];
+
+    /// <summary>The most blows of one swing.</summary>
+    public const int MostBlows = HarmList<HarmRange>.MostParts;
+
+    /// <summary>Its blows in their order, or none for a single one at the effect. At each, the strikes in hand of the ability happen that have no harm of their own.</summary>
+    public IReadOnlyList<SwingBlow> Blows { get; init; } = [];
+}
+
+/// <summary>One blow of a <see cref="WeaponSwing"/>.</summary>
+public sealed record SwingBlow
+{
+    /// <summary>How many seconds after the effect it comes, or null for the first, which comes with it. It reads whoever strikes, as the numbers of the swing do, once as the use begins.</summary>
+    public Formula? After { get; init; }
+
+    /// <summary>With which weapon, or null for what the strike of the ability says. Without such a weapon the blow is left out.</summary>
+    public BlowWeapon? Weapon { get; init; }
+
+    /// <summary>The share of the harm that it does, where 1 is all of it.</summary>
+    public double Share { get; init; } = 1;
+}
+
+/// <summary>One of the weapons that strike.</summary>
+public enum BlowWeapon
+{
+    /// <summary>The first, such as that in the main hand.</summary>
+    First,
+
+    /// <summary>The one after it.</summary>
+    Second,
 }

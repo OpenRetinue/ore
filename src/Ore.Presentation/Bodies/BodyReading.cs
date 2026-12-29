@@ -31,6 +31,9 @@ public readonly record struct BodyAction(DefinitionId Ability, float WindUp, flo
     /// <summary>The <see cref="Simulation.Combat.WeaponSwing"/> that was drawn for it, or null. It stands before the ability in <see cref="Kinds"/>, so that a body can have clips for it.</summary>
     public DefinitionId? Swing { get; init; }
 
+    /// <summary>Whether that swing has more blows after the one at the effect, so that its clip goes on through them.</summary>
+    public bool HasLaterBlows { get; init; }
+
     /// <summary>How many actions it began before this one, by which a body uses several clips in turns, or null if the reader does not tell, and then each body counts for itself.</summary>
     public int? Turn { get; init; }
 }
