@@ -62,6 +62,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Fixed
 
+- `Levels.FindObstacles` also gives the boxes of what stands on a platform at each of its other stops, so the ground there is no longer built again as a crate arrives or leaves.
 - On the deck of a platform that is on the way, `ore:steer` moves its owner, those who overlap part, others make way, and whoever is thrown into somebody comes out of them, if the deck has ground.
 - A walk to a place on a deck without ground goes on to that place after the arrival, wherever the platform has gone.
 - If a rule moves a platform in `StepPhase.RunningOrders`, whoever rides has the ground of the stop below them in the step in which it arrives.

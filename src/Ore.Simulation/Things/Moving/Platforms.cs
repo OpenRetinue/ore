@@ -31,7 +31,7 @@ internal sealed class Platforms(Func<Levels?> getLevels)
     // No position of a mechanism is blank.
     public static ulong KeyOfFloor(DefinitionId thing) => KeyOf(thing, "");
 
-    public static ulong KeyOfObstacle(DefinitionId thing) => (StableHash.Of(thing.Value) & (FirstDeck - 1)) | FirstObstacle;
+    public static ulong KeyOfObstacle(string name) => (StableHash.Of(name) & (FirstDeck - 1)) | FirstObstacle;
 
     public static ulong KeyOfDeck(DefinitionId thing) => (StableHash.Of(thing.Value) & (FirstDeck - 1)) | FirstDeck;
 

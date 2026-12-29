@@ -128,14 +128,31 @@ public sealed class Levels
         }
     }
 
-    /// <summary>Finds where the volumes and bodies of a level with <see cref="Blocks"/> can close the ground, such as its doors and crates. With them as the prepared
-    /// obstacles of its navigation mesh, a door opens and closes without work. Without, the ground around it is built again each time.</summary>
+    /// <summary>Finds where the volumes and bodies of a level with <see cref="Blocks"/> can close the ground, such as its doors and crates, and where those that stand on a platform are
+    /// at each of its stops. With them as the prepared obstacles of its navigation mesh, a door opens and closes without work. Without, the ground around it is built again each time.</summary>
     /// <param name="level">The name of the level, as in <see cref="Create"/>.</param>
-    /// <returns>The boxes, each with a key of its thing, so that those of several levels go into one build. A game gives its own obstacles keys below 2^63.</returns>
+    /// <returns>The boxes, each with a key of its thing and its stop, so that those of several levels go into one build. A game gives its own obstacles keys below 2^63.</returns>
     /// <exception cref="ArgumentException">There is no such level, or nothing in it.</exception>
     /// <exception cref="InvalidOperationException">The game is not built yet.</exception>
-    public IReadOnlyDictionary<ulong, NavigationObstacle> FindObstacles(string level) =>
-        FindBoxes(level).ToDictionary(static box => Platforms.KeyOfObstacle(box.Thing.Id), static box => box.Box);
+    public IReadOnlyDictionary<ulong, NavigationObstacle> FindObstacles(string level)
+    {
+        (PlacedThing Thing, NavigationObstacle Box)[] boxes = [.. FindBoxes(level)];
+        var found = boxes.ToDictionary(static box => Platforms.KeyOfObstacle(box.Thing.Id.Value), static box => box.Box);
+        foreach (PlacedThing platform in ThingsOf(level).Where(thing => StopsOf(thing).Any()))
+        {
+            Vector3 start = Platforms.GetVolume(platform, FirstStopOf(platform)).Position;
+            (PlacedThing Thing, NavigationObstacle Box)[] aboard = FindAboard(platform, boxes);
+            foreach ((string position, PlatformStop stop) in StopsOf(platform))
+            {
+                Vector3 way = Platforms.GetVolume(platform, stop).Position - start;
+                foreach ((PlacedThing thing, NavigationObstacle box) in way == Vector3.Zero ? [] : aboard)
+                {
+                    found.Add(Platforms.KeyOfObstacle($"{thing.Id}/{platform.Id}/{position}"), box with { Center = box.Center + way });
+                }
+            }
+        }
+        return found;
+    }
 
     private IEnumerable<(PlacedThing Thing, NavigationObstacle Box)> FindBoxes(string level)
     {
@@ -174,7 +191,7 @@ public sealed class Levels
         {
             (string Position, PlatformStop Stop)[] stops = [.. StopsOf(thing)];
             (IReadOnlyList<Vector3>, IReadOnlyList<int>)? deck = stops.Length == 0 ? null : findSurface?.Invoke(thing);
-            NavigationObstacle[] aboard = stops.Length == 0 ? [] : FindAboard(thing, deck, boxes);
+            NavigationObstacle[] aboard = stops.Length == 0 ? [] : ToDeck(thing, deck, FindAboard(thing, boxes));
             foreach ((string position, PlatformStop stop) in stops)
             {
                 found.Add(Platforms.KeyOf(thing.Id, position), MakeStop(thing, $"{thing.Id} {position}", stop, deck) with { GivesWayToFloor = true, PreparedObstacles = aboard });
@@ -188,17 +205,26 @@ public sealed class Levels
         return found;
     }
 
-    // Where the platform is at the beginning, in the frame of the deck, which is the same at each stop.
-    private NavigationObstacle[] FindAboard(PlacedThing platform, (IReadOnlyList<Vector3> Vertices, IReadOnlyList<int> Triangles)? surface, (PlacedThing Thing, NavigationObstacle Box)[] boxes)
+    private PlatformStop FirstStopOf(PlacedThing platform)
     {
         Mechanism mechanism = RulesOf(platform).OfType<Mechanism>().First();
-        PlatformStop first = RulesOf(platform).OfType<Platform>().First().StopAt(mechanism.Positions[mechanism.Start]);
-        Volume deck = Platforms.GetVolume(platform, first);
-        NavigationStop stop = MakeStop(platform, platform.Id.Value, first, surface);
+        return RulesOf(platform).OfType<Platform>().First().StopAt(mechanism.Positions[mechanism.Start]);
+    }
+
+    // Where the platform is at the beginning.
+    private (PlacedThing Thing, NavigationObstacle Box)[] FindAboard(PlacedThing platform, (PlacedThing Thing, NavigationObstacle Box)[] boxes)
+    {
+        Volume deck = Platforms.GetVolume(platform, FirstStopOf(platform));
+        return [.. boxes.Where(box => deck.Shape.Contains(deck.Position, box.Thing.IsVolume ? box.Box.Center : box.Thing.At))];
+    }
+
+    // In the frame of the deck, which is the same at each stop.
+    private NavigationObstacle[] ToDeck(
+        PlacedThing platform, (IReadOnlyList<Vector3> Vertices, IReadOnlyList<int> Triangles)? surface, (PlacedThing Thing, NavigationObstacle Box)[] aboard)
+    {
+        NavigationStop stop = MakeStop(platform, platform.Id.Value, FirstStopOf(platform), surface);
         PlatformFrame frame = new(stop.Position, stop.YawRadians);
-        return [.. boxes
-            .Where(box => deck.Shape.Contains(deck.Position, box.Thing.IsVolume ? box.Box.Center : box.Thing.At))
-            .Select(box => new NavigationObstacle(frame.ToDeck(box.Box.Center), box.Box.Size, box.Box.YawRadians - frame.Facing))];
+        return [.. aboard.Select(box => new NavigationObstacle(frame.ToDeck(box.Box.Center), box.Box.Size, box.Box.YawRadians - frame.Facing))];
     }
 
     private static NavigationStop MakeStop(PlacedThing thing, string name, PlatformStop stop, (IReadOnlyList<Vector3> Vertices, IReadOnlyList<int> Triangles)? surface)

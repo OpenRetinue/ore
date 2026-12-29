@@ -277,9 +277,11 @@ public sealed class PlatformStopTests : IDisposable
     }
 
     [TestMethod]
-    public void TheGroundOfADeckIsPreparedForWhatStandsOnItInTheLevel()
+    public void TheGroundOfADeckAndOfEachStopIsPreparedForWhatStandsOnItInTheLevel()
     {
-        _navigator = new(MakeGround(_levels.FindStops("cellar")));
+        IReadOnlyDictionary<ulong, NavigationObstacle> prepared = _levels.FindObstacles("cellar");
+        Assert.HasCount(5, prepared, "barrel2 only where it stands");
+        _navigator = new(MakeGround(_levels.FindStops("cellar"), prepared));
         _world = new World(_schema, TicksPerSecond, seed: 1, navigator: _navigator) { ThrowsOnRuleError = true };
         _levels.Create(_world, "cellar");
         _world.Step();
@@ -290,6 +292,11 @@ public sealed class PlatformStopTests : IDisposable
         Assert.IsTrue(deck.SetObstacle(1, _world.Store.Get(Find("crate"), _schema.BoxOnDeck)));
         Assert.IsTrue(deck.SetObstacle(2, _world.Store.Get(Find("barrel1"), _schema.BoxOnDeck)));
         Assert.IsFalse(_world.Store.Has(Find("barrel2"), _schema.BoxOnDeck));
+
+        Step(RideSteps - (RideSteps / 2));
+        Volume crate = _world.View.GetVolume(Find("crate"));
+        Assert.IsTrue(_navigator.SetObstacle(1, new(crate.Position, Vector3.One, crate.Shape.Facing)));
+        Assert.IsTrue(_navigator.SetObstacle(2, new(_world.View.GetPlace(Find("barrel1")).Position + new Vector3(0, 0.5f, 0), new(0.8f, 1, 0.8f), 0)));
     }
 
     [TestMethod]
@@ -697,12 +704,13 @@ public sealed class PlatformStopTests : IDisposable
     private EntityId CreateCrate(Vector3 at) =>
         _world.Create(new NewEntity { Body = new CylinderShape(0.4f, 1), Place = new NavigationPlace(at), Rules = [new Blocks { Sight = false }] });
 
-    private static NavigationMesh MakeGround(IReadOnlyDictionary<ulong, NavigationStop> stops) => NavigationMesh.Build(
+    private static NavigationMesh MakeGround(IReadOnlyDictionary<ulong, NavigationStop> stops, IReadOnlyDictionary<ulong, NavigationObstacle>? prepared = null) => NavigationMesh.Build(
         new NavigationGeometry
         {
             Vertices = [new(-12, 0, -20), new(-12, 0, 20), new(0, 0, 20), new(0, 0, -20), new(3.7f, 6, -20), new(3.7f, 6, 20), new(15, 6, 20), new(15, 6, -20)],
             Triangles = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7],
             TriangleLayers = [1, 1, 1, 1],
+            PreparedObstacles = prepared ?? new Dictionary<ulong, NavigationObstacle>(),
             Stops = stops,
         },
         new NavigationMeshSettings());
