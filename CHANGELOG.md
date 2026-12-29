@@ -4,6 +4,14 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+### Changed
+
+- `SceneStep.Seconds` is a `JsonElement?` in place of a `float?`.
+
+### Fixed
+
+- `seconds` of a command in a scene can be a formula, as for the same command elsewhere.
+
 ## 0.4.0 - 2026-12-29
 
 ### Upgrade notes

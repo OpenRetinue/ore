@@ -9,6 +9,7 @@ using Ore.Narrative.Scenes;
 using Ore.Navigation;
 using Ore.Simulation;
 using Ore.Simulation.Actors;
+using Ore.Simulation.Facts;
 using Ore.Simulation.Movement;
 using Ore.Simulation.Orders;
 using Ore.Simulation.Rules;
@@ -196,6 +197,18 @@ public sealed partial class ScenesTests
             Assert.AreEqual((name, 1f), (clip.Name, clip.Seconds));
             Assert.AreEqual(elapsed, clip.Elapsed, 0.21f);
         }
+    }
+
+    [TestMethod]
+    public void ClipLastsAsLongAsAFormulaSays()
+    {
+        Start("""{ "id": "a", "roles": { "activator": {} }, "steps": [{ "command": "animate", "who": "activator", "clip": "wave", "seconds": "activator.mood * 2" }] }""");
+        _world.SetFact(new SetFact(_names["mood"], 1.5f, _hero));
+        Play("a");
+        Run(2);
+
+        Assert.IsTrue(_world.View.TryGetClip(_hero, out CurrentClip clip));
+        Assert.AreEqual(3, clip.Seconds);
     }
 
     [TestMethod]

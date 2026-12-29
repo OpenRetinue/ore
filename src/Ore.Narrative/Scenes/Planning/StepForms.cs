@@ -59,10 +59,14 @@ internal static class StepForms
             faults.Add(new(path, "'chance' is from 0 to 1."));
         }
         if (step.Look is null
-            ? (step.FieldOfView ?? step.Roll ?? step.Focus ?? (object?)step.Flight) is not null || (step.From is not null && step.Command is null) || (step.Seconds is { } until && step.Command is null && ((step.Change ?? step.Aim ?? step.Lamp ?? step.Audio ?? step.AudioLevel ?? (object?)step.Script) is null || !(until >= 0 && float.IsFinite(until))))
-            : step.Seconds is { } seconds ? !(seconds >= 0 && float.IsFinite(seconds)) : step.Flight is null && step is not TimelineEntry)
+            ? (step.FieldOfView ?? step.Roll ?? step.Focus ?? (object?)step.Flight) is not null || (step.From is not null && step.Command is null) || (step.Seconds is not null && step.Command is null && (step.Change ?? step.Aim ?? step.Lamp ?? step.Audio ?? step.AudioLevel ?? (object?)step.Script) is null)
+            : step.Seconds is null && step.Flight is null && step is not TimelineEntry)
         {
-            faults.Add(new(path, "'look' needs 'flight' or 'seconds' of 0 or more, and only with it there is 'fieldOfView', 'roll', 'focus' and 'flight', 'from' only with it or a command, and 'seconds' of 0 or more only with these, 'fade', 'light', 'lamp', 'audio', 'audioLevel', 'script', 'gaze' or 'reachFor'."));
+            faults.Add(new(path, "'look' needs 'flight' or 'seconds', and only with it there is 'fieldOfView', 'roll', 'focus' and 'flight', 'from' only with it or a command, and 'seconds' only with these, 'fade', 'light', 'lamp', 'audio', 'audioLevel', 'script', 'gaze' or 'reachFor'."));
+        }
+        if (step is { Command: null, Seconds: not null } && step.OwnSeconds is not (>= 0 and < float.PositiveInfinity))
+        {
+            faults.Add(new(path + ".seconds", "In a step without a command, 'seconds' is a number of 0 or more."));
         }
         if (step.Flight is { } flight && !IsTime(flight.Seconds))
         {

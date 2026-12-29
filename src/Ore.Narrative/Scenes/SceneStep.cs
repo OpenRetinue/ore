@@ -66,8 +66,8 @@ public record SceneStep : GameAction
     public StepAudioLevel? AudioLevel { get; init; }
 
     /// <summary>After how many seconds a step with <see cref="Look"/>, <see cref="Fade"/>, <see cref="Light"/>, <see cref="Lamp"/>, <see cref="Audio"/>, <see cref="AudioLevel"/>, <see cref="Script"/>, <see cref="Gaze"/> or <see cref="ReachFor"/> goes on, and at 0 at once. What it shows stays. Without it, the step
-    /// waits for its <see cref="Flight"/> or change. For a command it is an argument like any other.</summary>
-    public float? Seconds { get; init; }
+    /// waits for its <see cref="Flight"/> or change. There it is a number. For a command it is an argument like any other, in whatever form the command takes.</summary>
+    public JsonElement? Seconds { get; init; }
 
     /// <summary>Goes on once this holds.</summary>
     public Condition? Until { get; init; }
@@ -147,10 +147,13 @@ public record SceneStep : GameAction
             Dictionary<string, JsonElement> all = new(Arguments, StringComparer.Ordinal);
             AddTo(all, "to", To);
             AddTo(all, "from", From);
-            AddTo(all, "seconds", Seconds);
+            if (Seconds is { } seconds)
+            {
+                all["seconds"] = seconds;
+            }
             return all;
 
-            static void AddTo<T>(Dictionary<string, JsonElement> all, string name, T? member)
+            static void AddTo(Dictionary<string, JsonElement> all, string name, string? member)
             {
                 if (member is not null)
                 {
@@ -172,7 +175,10 @@ public record SceneStep : GameAction
     /// <summary>How long it takes until the picture, a lamp, a sound or the weight of a script is as the step says, or null for a cut of the camera and for any other step.</summary>
     internal float? SecondsOfWay => Flight?.Seconds ?? Change?.Seconds ?? Lamp?.Seconds ?? Audio?.Seconds ?? AudioLevel?.Seconds ?? Script?.Seconds;
 
-    internal float SecondsUntilNext => Seconds ?? SecondsOfWay ?? 0;
+    /// <summary>The <see cref="Seconds"/> of a step without a command, or null if it has none or they are no number.</summary>
+    internal float? OwnSeconds => Command is null && Seconds is { ValueKind: JsonValueKind.Number } seconds && seconds.TryGetSingle(out float own) ? own : null;
+
+    internal float SecondsUntilNext => OwnSeconds ?? SecondsOfWay ?? 0;
 
     /// <summary>This step and those in it, but not the entries of a timeline.</summary>
     internal IEnumerable<SceneStep> WithInner() => new[] { All, First, Steps, Repeat, Then, Else }.OfType<IReadOnlyList<SceneStep>>()

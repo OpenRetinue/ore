@@ -7,6 +7,7 @@ using Ore.Content;
 using Ore.Narrative.Scenes;
 using Ore.Navigation;
 using Ore.Presentation.Scenes;
+using Ore.Simulation.Facts;
 using Ore.Simulation.Movement;
 using Ore.Simulation.Orders;
 
@@ -106,13 +107,16 @@ public sealed partial class ScenesTests
     }
 
     [TestMethod]
-    public void AJumpLandsAtItsEffectTimeAndStandsBeforeIt()
+    [DataRow("0.5")]
+    [DataRow("\"activator.mood / 4\"")]
+    public void AJumpLandsAtItsEffectTimeAndStandsBeforeIt(string seconds)
     {
-        Start("""
-            { "id": "a", "roles": { "captain": {} }, "steps": [{ "timeline": { "seconds": 3, "entries": [
-              { "effectTime": 2, "command": "jump", "who": "captain", "to": "right", "seconds": 0.5, "height": 1, "windUpSeconds": 0.6, "recoverySeconds": 0.4 }
+        Start($$"""
+            { "id": "a", "roles": { "captain": {}, "activator": {} }, "steps": [{ "timeline": { "seconds": 3, "entries": [
+              { "effectTime": 2, "command": "jump", "who": "captain", "to": "right", "seconds": {{seconds}}, "height": 1, "windUpSeconds": 0.6, "recoverySeconds": 0.4 }
             ] } }] }
             """);
+        _world.SetFact(new SetFact(_names["mood"], 2, _hero));
         Play("a");
         List<JumpStage?> stages = [];
         for (int step = 0; step < 30; step++)

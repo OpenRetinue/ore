@@ -197,6 +197,7 @@ public sealed partial class ScenesTests : IDisposable
             new(""" "steps": [{ "look": "left", "seconds": 1 }] """, "no 'takesCamera'"),
             new(""" "roles": { "activator": {} }, "takesCamera": "activator", "steps": [{ "look": [1, 2], "seconds": 1 }] """, "[x, y, z]"),
             new(""" "roles": { "activator": {} }, "takesCamera": "activator", "steps": [{ "look": "left" }] """, "'look' needs 'flight' or 'seconds'"),
+            new(""" "roles": { "activator": {} }, "takesCamera": "activator", "steps": [{ "look": "left", "seconds": "activator.mood" }] """, "'seconds' is a number of 0 or more", ".steps[0].seconds"),
             new(""" "roles": { "activator": {} }, "takesCamera": "activator", "steps": [{ "look": "door_view", "from": "left", "seconds": 1 }] """, "says itself from where"),
             new(""" "roles": { "activator": {} }, "takesCamera": "activator", "steps": [{ "look": "left", "flight": { "seconds": 1, "through": ["dor_view"] } }] """, "no shot 'dor_view'"),
             new(""" "roles": { "activator": {} }, "takesCamera": "activator", "steps": [{ "look": "left", "flight": { "seconds": 1, "through": [{ "shot": "door_view", "at": 0.5 }, "door_view", { "shot": "table_view", "at": 0.5 }] } }] """, "'at' is a share"),

@@ -733,7 +733,7 @@ internal sealed class ScenePlan
             if (written.IsTimedWalk(_commands))
             {
                 // It ends with the timeline at the latest.
-                written = written with { Seconds = times.EffectOf(index) - times.BeginOf(index), NoLimit = written.Within is null };
+                written = written with { Seconds = JsonSerializer.SerializeToElement(times.EffectOf(index) - times.BeginOf(index)), NoLimit = written.Within is null };
             }
             int before = _movements.Count;
             Add(written, lines[index], entry, timeline);

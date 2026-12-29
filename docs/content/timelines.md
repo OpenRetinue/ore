@@ -85,7 +85,7 @@ This is found at load:
 
 - An entry that would begin before 0, or count after `seconds`.
 - An ability whose wind-up is longer than the time until it counts, if the wind-up is a number.
-- A walk or a jump of somebody whom another one still moves then. A walk without `effectTime` does not count here. The wind-up of a jump counts, if it is a number, and its recovery does not.
+- A walk or a jump of somebody whom another one still moves then. A walk without `effectTime` does not count here. The `seconds` and the wind-up of a jump count, if they are numbers. Its recovery does not.
 
 This is in the log as it is played:
 
