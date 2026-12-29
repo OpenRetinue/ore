@@ -93,37 +93,8 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
         return true;
     }
 
-    // No way leads onto other ground, but one can lead to within a range of somebody there.
-    private PathResult FindPathOnGround(EntityId platform, in PathRequest request, List<NavigationPlace> corners)
-    {
-        _goalsOnGround.Clear();
-        foreach (ref readonly NavigationPlace goal in request.Goals)
-        {
-            if (GroundOf(goal) == platform)
-            {
-                _goalsOnGround.Add(goal);
-            }
-        }
-        corners.Clear();
-        if (_goalsOnGround.Count == 0)
-        {
-            return new(PathStatus.NoWay, -1, 0, 0);
-        }
-        PathResult result = FindPathFrom(platform, request with { Goals = CollectionsMarshal.AsSpan(_goalsOnGround) }, corners);
-        return result.Goal < 0 ? result : result with { Goal = request.Goals.IndexOf(_goalsOnGround[result.Goal]) };
-    }
-
-    private bool IsAnyOnOtherGround(EntityId platform, ReadOnlySpan<NavigationPlace> places)
-    {
-        foreach (ref readonly NavigationPlace place in places)
-        {
-            if (GroundOf(place) != platform)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
+    /// <summary>Whether a ride keeps two places apart.</summary>
+    public bool AreOnSameGround(in NavigationPlace one, in NavigationPlace other) => GroundOf(one) == GroundOf(other);
 
     // Finds where on its ground somebody begins who stands beside it.
     private static bool TryFindStart(INavigator deck, int agentType, NavigationPlace place, out NavigationPlace start, out bool isBeside)
@@ -227,9 +198,30 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
     public PathResult FindPath(in PathRequest request, List<NavigationPlace> corners)
     {
         EntityId platform = GroundOf(request.Start);
-        return request is { Range: 0, AllowNearestReachable: false } && IsAnyOnOtherGround(platform, request.Goals)
-            ? FindPathOnGround(platform, request, corners)
-            : FindPathFrom(platform, request, corners);
+        _goalsOnGround.Clear();
+        foreach (ref readonly NavigationPlace goal in request.Goals)
+        {
+            if (GroundOf(goal) == platform)
+            {
+                _goalsOnGround.Add(goal);
+            }
+        }
+        if (_goalsOnGround.Count == request.Goals.Length)
+        {
+            return FindPathFrom(platform, request, corners);
+        }
+        // No way leads onto other ground, but if all goals are there, one can lead to within a range of them.
+        if (_goalsOnGround.Count == 0)
+        {
+            if (request is not { Range: 0, AllowNearestReachable: false })
+            {
+                return FindPathFrom(platform, request, corners);
+            }
+            corners.Clear();
+            return new(PathStatus.NoWay, -1, 0, 0);
+        }
+        PathResult result = FindPathFrom(platform, request with { Goals = CollectionsMarshal.AsSpan(_goalsOnGround) }, corners);
+        return result.Goal < 0 ? result : result with { Goal = request.Goals.IndexOf(_goalsOnGround[result.Goal]) };
     }
 
     private PathResult FindPathFrom(EntityId platform, in PathRequest request, List<NavigationPlace> corners)
@@ -259,16 +251,11 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
 
     public bool IsClear(int agentType, ReadOnlySpan<NavigationPlace> corners, out float cost)
     {
-        cost = 0;
-        EntityId platform = corners.IsEmpty ? default : GroundOf(corners[0]);
-        if (!corners.IsEmpty && IsAnyOnOtherGround(platform, corners[1..]))
-        {
-            return false;
-        }
-        if (!TryGetDeck(platform, out Deck deck))
+        if (corners.IsEmpty || !TryFindDeck(corners[0], out Deck deck))
         {
             return _navigator.IsClear(agentType, OffDecks(corners), out cost);
         }
+        cost = 0;
         if (deck.Ground is not { } ground)
         {
             return false;

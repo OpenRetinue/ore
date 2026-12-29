@@ -517,6 +517,10 @@ internal sealed partial class GroundRunner
                 (nearest, end) = (index, candidate);
             }
         }
+        if (!_decks!.AreOnSameGround(place, end))
+        {
+            return false;
+        }
         _newCorners.Clear();
         _newCorners.Add(place);
         _newCorners.Add(end);

@@ -225,6 +225,22 @@ public sealed class DeckGroundTests
     }
 
     [TestMethod]
+    [DataRow(1.5f)]
+    [DataRow(3)]
+    public void AWalkWithARangeComesNearTheGoalOnTheDeckAndNotTheOneBeyondItsEdge(float range)
+    {
+        EntityId rider = CreateOn(_first, new(-2, 0, 0.5f));
+        _world.Step();
+        Vector3 offset = new(2.4f, 0, 0.5f);
+        EntityId order = _world.Attach(rider, new MoveTo(new Walk([new(At(_first, new(-3.6f, 0, 0.5f))), new(At(_first, offset))], 3, range)));
+
+        Step(3 * TicksPerSecond, rides: true);
+
+        Assert.IsFalse(_world.Exists(order));
+        AssertNear(offset, rider, _first, within: range + 0.1f);
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true, DisplayName = "Loaded after each step")]
     public void AWalkRemembersItsOtherGoalsUntilTheArrival(bool isLoaded)

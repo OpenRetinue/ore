@@ -299,6 +299,34 @@ public sealed class MovingGroundTests
         Assert.IsTrue(_world.View.Exists(walk));
     }
 
+    [TestMethod]
+    public void APlatformThatPassesOverTheGoalOfAWalkOnTheFloorChangesNothingOfIt()
+    {
+        CollectionAssert.AreEqual(Walk(new(0, 50, 0)), Walk(new(-16, 0, 0)));
+
+        Vector3[] Walk(Vector3 platformAt)
+        {
+            _world = CreateWorld();
+            Begin(Vector3.Zero, hasGround: true);
+            EntityId walker = CreateOnFloor(-30, 0);
+            CreateOnFloor(-27, 0.1f);
+            _world.Attach(walker, new Walk(new NavigationPlace(new(-16, 0, 0)), 3));
+            _world.MovePlatform(new(_platform, _start + platformAt, 0));
+            var course = new Vector3[30];
+            for (int step = 0; step < course.Length; step++)
+            {
+                // Something changes far away, so they look each time whether their way still holds, also the one around whoever stands there.
+                _navigator.SetObstacle(5, new(new(-70, 1, step % 2), Vector3.One, 0));
+                _world.Step();
+                course[step] = _world.View.GetPlace(walker).Position;
+            }
+            return course;
+        }
+
+        EntityId CreateOnFloor(float x, float z) =>
+            _world.Create(new NewEntity { States = [_life.WithFull()], Body = new CylinderShape(0.4f, 1.8f), Place = new NavigationPlace(new(x, 0, z)) });
+    }
+
     private Vector3[] Play(bool moves, bool isLoaded)
     {
         _world = CreateWorld();
