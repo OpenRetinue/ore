@@ -69,6 +69,7 @@ public sealed class BodyMovement
         Terrains = options.Terrains;
         Settings = options.Walks;
         MostMetersToFall = options.MostMetersToFall;
+        CarriesJumpers = options.CarriesJumpers;
         _agentTypes = [.. options.AgentTypes];
         _agentTypeOf = options.AgentTypeOf;
         _turnRateOf = options.TurnRateOf;
@@ -147,6 +148,8 @@ public sealed class BodyMovement
     internal WalkSettings Settings { get; }
 
     internal float MostMetersToFall { get; }
+
+    internal bool CarriesJumpers { get; }
 
     internal int[] AddTo(INavigator navigator) => [.. _agentTypes.Select(navigator.AddAgentType)];
 

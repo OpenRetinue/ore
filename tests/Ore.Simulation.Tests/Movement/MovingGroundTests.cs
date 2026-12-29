@@ -27,14 +27,16 @@ public sealed class MovingGroundTests
     private static readonly NavigationMesh Ground = NavigationMesh.BuildRegions(new Dictionary<string, NavigationGeometry> { ["ground"] = FloorWithAStop() }, Settings).Single();
 
     private readonly HashSet<EntityId> _movable = [];
-    private readonly RuleSchema _schema;
-    private readonly Life _life;
+    private RuleSchema _schema = null!;
+    private Life _life = null!;
     private DotRecastNavigator _navigator = null!;
-    private World _world;
+    private World _world = null!;
     private EntityId _platform;
     private Vector3 _start;
 
-    public MovingGroundTests()
+    public MovingGroundTests() => SetUp(carriesJumpers: false);
+
+    private void SetUp(bool carriesJumpers)
     {
         RuleSchemaBuilder rules = new();
         _life = rules.AddLife(new Full());
@@ -53,6 +55,7 @@ public sealed class MovingGroundTests
                 NearGoalSeconds = 1,
             },
             AgentTypes = [new() { Radius = 0.4f, Height = 1.8f, StandingLayers = 1, PathLayers = 1 }],
+            CarriesJumpers = carriesJumpers,
             BlockingOf = (_, body) => _movable.Contains(body) ? BodyBlocking.MayBeMoved : BodyBlocking.KeepsPlace,
         });
         rules.AddRule("opens", 1, new OpensRule());
@@ -384,6 +387,44 @@ public sealed class MovingGroundTests
         NavigationPlace place = _world.View.GetPlace(rider);
         Assert.AreEqual(0, place.Position.Y, 0.05f, $"{place}");
         Assert.IsTrue(_navigator.CanStand(0, place, 0), $"{place}");
+    }
+
+    [TestMethod]
+    public void AJumpOnADeckThatCarriesJumpersGoesAsOnStillGround()
+    {
+        SetUp(carriesJumpers: true);
+        Vector3[] still = Jump(moves: false);
+        Vector3[] onTheWay = Jump(moves: true);
+
+        for (int step = 0; step < still.Length; step++)
+        {
+            Assert.AreEqual(0, Vector3.Distance(still[step], onTheWay[step]), 0.06f, $"{step}: {still[step]} and {onTheWay[step]}");
+        }
+
+        Vector3[] Jump(bool moves)
+        {
+            _world = CreateWorld();
+            Begin(Vector3.Zero, hasGround: true);
+            EntityId rider = CreateOn(-2, 0);
+            var course = new Vector3[20];
+            for (int step = 0; step < course.Length; step++)
+            {
+                if (step == 2)
+                {
+                    _world.Attach(rider, new Jump(new NavigationPlace(At(2, 1)), 0.6f, 1));
+                }
+                if (moves)
+                {
+                    Move(step + 1, isTurning: true);
+                }
+                else
+                {
+                    _world.Step();
+                }
+                course[step] = OffsetOf(rider);
+            }
+            return course;
+        }
     }
 
     // All directions are those of the deck. Gives where everybody is on it in the end.

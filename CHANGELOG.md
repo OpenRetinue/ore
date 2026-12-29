@@ -60,6 +60,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `Abilities.GetRange` with a target tells the range from body to body, whichever way it is measured.
 - `SubtreeFreeing.RemoveAll` takes all that is still being freed out of the tree at once.
 - `AbilityWeighing.IgnoresPrice` weighs an ability as if it was ready and paid for.
+- `MovementOptions.CarriesJumpers` lets a platform carry whoever jumps or falls onto its deck already in the air.
 - `WorldView.Keep(place)` keeps a place on the platform where it lies, or else in the world.
 - `IPlatform` marks the parameters of a rule of your own that makes its owner a platform.
 

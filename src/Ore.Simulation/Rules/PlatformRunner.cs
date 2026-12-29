@@ -188,7 +188,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     private Vector3 GetVelocityOn(EntityId platform, EntityId rider)
     {
         // One that was not moved in the last step stands still, and it has not yet moved while others ask early in this one.
-        if (_runner.IsJumping(rider) || !_runner.Store.TryGet(rider, _schema.Place, out NavigationPlace place)
+        if (_runner.IsLeftByDeck(rider) || !_runner.Store.TryGet(rider, _schema.Place, out NavigationPlace place)
             || !_runner.Store.TryGet(platform, _schema.PlatformStep, out PlatformStep last) || last.Tick < _runner.Tick - 1)
         {
             return Vector3.Zero;
@@ -277,8 +277,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
             _runner.UpdateItemIndex(rider);
             return;
         }
-        // The deck goes on below whoever jumps.
-        if (!_runner.Store.TryGet(rider, _schema.Place, out NavigationPlace place) || _runner.IsJumping(rider))
+        if (!_runner.Store.TryGet(rider, _schema.Place, out NavigationPlace place) || _runner.IsLeftByDeck(rider))
         {
             return;
         }

@@ -664,7 +664,8 @@ internal sealed partial class RuleRunner
         return false;
     }
 
-    internal bool IsJumping(EntityId body) => TryFindFlight(body, out EntityId flight) && IsJump(flight) && FlightOf(flight).IsInTheAir;
+    /// <summary>Whether the deck below somebody goes on without them, since they jump or fall.</summary>
+    internal bool IsLeftByDeck(EntityId body) => TryFindFlight(body, out EntityId flight) && IsJump(flight) && FlightOf(flight).IsInTheAir && !_schema.Movement!.CarriesJumpers;
 
     internal bool IsInTheAir(EntityId body) => TryFindFlight(body, out EntityId flight) && FlightOf(flight).IsInTheAir;
 
