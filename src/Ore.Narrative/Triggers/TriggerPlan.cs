@@ -15,14 +15,13 @@ namespace Ore.Narrative.Triggers;
 internal sealed class TriggerPlan : ConditionReads
 {
     /// <param name="trigger">The trigger.</param>
-    /// <param name="place">Its place among all, in the order of their ids.</param>
     /// <param name="names">The names that content uses.</param>
     /// <param name="commands">The commands of the game.</param>
     /// <param name="levels">The things that it can name.</param>
-    public TriggerPlan(TriggerDefinition trigger, int place, FactNames names, GameCommands commands, Levels levels)
+    public TriggerPlan(TriggerDefinition trigger, FactNames names, GameCommands commands, Levels levels)
         : base([trigger.When], [], trigger.Sets, names)
     {
-        (Trigger, Place) = (trigger, place);
+        Trigger = trigger;
         Settings = new TriggerSettings
         {
             Conditions = Math.Max(1, trigger.On.Count),
@@ -38,7 +37,8 @@ internal sealed class TriggerPlan : ConditionReads
 
     public TriggerDefinition Trigger { get; }
 
-    public int Place { get; }
+    /// <summary>Its place among all, in the order of their ids, which is known once all are read.</summary>
+    public int Place { get; set; }
 
     /// <summary>The things that it waits for, without triggers.</summary>
     public IReadOnlyList<DefinitionId> Things { get; }

@@ -81,6 +81,12 @@ public sealed partial class EntityDefinitions
     private IEnumerable<(string Path, IReadOnlySet<string> Roles)> RolesIn(LootTable<EntityDefinition> table) =>
         table.Formulas.Select(one => (one.Path, Names.RolesIn(one.Formula))).Concat(table.Conditions.Select(one => (one.Path, Names.RolesIn(one.Condition))));
 
+    private readonly ConditionalWeakTable<LootTable<EntityDefinition>, StrongBox<string?>> _faultsOfHeld = [];
+
+    // Many hold what the same tables give.
+    private string? FindFaultOfHeld(LootTable<EntityDefinition> table) => _faultsOfHeld.GetValue(
+        table, one => new(one.FindCircle() is { Count: > 0 } circle ? $"The loot tables lead in a circle: {string.Join(", ", circle)}." : FindKillerIn(one))).Value;
+
     /// <summary>What is wrong with a table that is drawn from while nobody has died and nobody visits a store, or null.</summary>
     internal string? FindKillerIn(LootTable<EntityDefinition> table) =>
         table.FindCircle().Count > 0 ? null

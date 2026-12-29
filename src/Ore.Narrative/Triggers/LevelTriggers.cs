@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Collections.Concurrent;
 using Ore.Content;
 using Ore.Simulation;
 using Ore.Simulation.Commands;
@@ -33,13 +34,16 @@ public sealed class LevelTriggers
     private readonly IReadOnlyDictionary<string, Func<WorldView, EntityId, bool>> _kinds;
     private readonly Lazy<TriggerIndex> _index;
 
+    // To plan a trigger is most of the work of its check, so the plans of the checks are kept.
+    private readonly ConcurrentDictionary<DefinitionId, TriggerPlan> _checked = [];
+
     internal LevelTriggers(DefinitionCatalog<TriggerDefinition> triggers, TriggerOptions options, GameSetup setup)
     {
         Levels levels = options.Levels;
         _kinds = options.Kinds;
         (_triggers, _levels, Names, _commands, Signals) = (triggers, levels, setup.Facts, setup.Commands, setup.Signals);
         Waiting = new(setup.Rules);
-        _index = new Lazy<TriggerIndex>(() => new TriggerIndex([.. triggers.All.Select((trigger, place) => new TriggerPlan(trigger, place, Names, _commands, levels))]));
+        _index = new Lazy<TriggerIndex>(() => new TriggerIndex([.. triggers.All.Select(PlanAt)]));
     }
 
     /// <summary>Lets a thing give a <see cref="Signal"/>, such as a lever that was pulled.</summary>
@@ -75,10 +79,17 @@ public sealed class LevelTriggers
         return [];
     }
 
+    private TriggerPlan PlanAt(TriggerDefinition trigger, int place)
+    {
+        TriggerPlan plan = _checked.GetValueOrDefault(trigger.Id) ?? new(trigger, Names, _commands, _levels);
+        plan.Place = place;
+        return plan;
+    }
+
     /// <summary>Finds what is wrong with a trigger beyond its form.</summary>
     internal IEnumerable<DefinitionFault> Check(TriggerDefinition trigger)
     {
-        TriggerPlan plan = new(trigger, place: 0, Names, _commands, _levels);
+        TriggerPlan plan = _checked[trigger.Id] = new(trigger, Names, _commands, _levels);
         List<DefinitionFault> faults = [];
         if (_levels.Find(trigger.Id) is not null)
         {

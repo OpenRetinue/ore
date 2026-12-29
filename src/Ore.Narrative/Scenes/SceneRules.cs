@@ -50,7 +50,7 @@ public static class SceneRules
             "narrative:in-scene", new ClaimOptions { IsExclusive = true, HoldsTarget = true, Orders = OrdersWhileHeld.Ended });
         ConditionKind camera = rules.AddClaim("narrative:camera", new ClaimOptions { IsExclusive = true });
         LevelScenes scenes = new(
-            definitions, shots, lights, options, setup, holds, camera,
+            definitions, shots, lights, options, setup, checks.PlanOf, holds, camera,
             rules.States.AddList("narrative:scene-counts", 1, SceneForms.Default.SceneCount, isLasting: true),
             rules.States.AddList("narrative:stage-entries", 1, SceneForms.Default.StageEntry),
             rules.States.AddList("narrative:shown-steps", 1, SceneForms.Default.ShownStep));

@@ -40,12 +40,12 @@ public sealed partial class LevelScenes
     private readonly NamedPlaces _places;
 
     internal LevelScenes(
-        DefinitionCatalog<SceneDefinition> scenes, DefinitionCatalog<Shot> shots, DefinitionCatalog<Lighting> lights, SceneOptions options, GameSetup setup, ConditionKind holds, ConditionKind camera, ListKind<SceneCount> counts, ListKind<StageEntry> stageEntries, ListKind<ShownStep> shownSteps)
+        DefinitionCatalog<SceneDefinition> scenes, DefinitionCatalog<Shot> shots, DefinitionCatalog<Lighting> lights, SceneOptions options, GameSetup setup, Func<SceneDefinition, ScenePlan> plan, ConditionKind holds, ConditionKind camera, ListKind<SceneCount> counts, ListKind<StageEntry> stageEntries, ListKind<ShownStep> shownSteps)
     {
         (_scenes, _shots, _lights, _options, Names, _commands, _counts) = (scenes, shots, lights, options, setup.Facts, setup.Commands, counts);
         (Holds, Camera) = (holds, camera);
         _places = new(options.Levels);
-        _plans = new(() => scenes.All.ToDictionary(scene => scene.Id, scene => new ScenePlan(scene, Names, _commands, options.Levels, shots)));
+        _plans = new(() => scenes.All.ToDictionary(scene => scene.Id, plan));
         SkipOperation = new SkipOperation(this);
         Counts = new CountSceneOperation(counts);
         (StageEntries, SetStageEntries) = (stageEntries, new SetStageEntriesOperation(stageEntries));

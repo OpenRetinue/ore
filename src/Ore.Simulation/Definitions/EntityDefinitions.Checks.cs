@@ -347,12 +347,7 @@ public sealed partial class EntityDefinitions
             {
                 yield return new($"$.holds[{index}].amount", $"Only one pile is worn, and '{held.Item.Id}' has a stack of {held.Item.Definition.Stack}.");
             }
-            if (held.Table?.Definition.FindCircle() is { Count: > 0 } circle)
-            {
-                yield return new(path, $"The loot tables lead in a circle: {string.Join(", ", circle)}.");
-                continue;
-            }
-            if (held.Table is { } drawnFrom && FindKillerIn(drawnFrom.Definition) is { } fault)
+            if (held.Table is { } drawnFrom && FindFaultOfHeld(drawnFrom.Definition) is { } fault)
             {
                 yield return new(path, fault);
                 continue;
@@ -362,7 +357,7 @@ public sealed partial class EntityDefinitions
             {
                 yield return new(path, $"'{other.Id}' is no item, so nobody can hold it.");
             }
-            else if (HoldsItself(definition, held))
+            else if (LeadsTo(items, definition))
             {
                 yield return new(path, HoldsItselfText(definition));
             }
@@ -460,10 +455,16 @@ public sealed partial class EntityDefinitions
     internal static IEnumerable<(string Path, string Message)> FindHoldsOfItself(EntityDefinition definition) =>
         definition.Holds.Index().Where(held => HoldsItself(definition, held.Item)).Select(held => ($".holds[{held.Index}].{(held.Item.Item is null ? "table" : "item")}", HoldsItselfText(definition)));
 
-    private static bool HoldsItself(EntityDefinition definition, HeldAtStart held) => ItemsIn(held).Any(item => LeadsTo(item, definition, []));
+    private static bool HoldsItself(EntityDefinition definition, HeldAtStart held) => LeadsTo(ItemsIn(held), definition);
 
     private static string HoldsItselfText(EntityDefinition definition) => $"'{definition.Id}' would hold itself, so there would be no end.";
 
+    private static bool LeadsTo(IEnumerable<EntityDefinition> items, EntityDefinition wanted)
+    {
+        HashSet<DefinitionId> seen = [];
+        return items.Any(item => LeadsTo(item, wanted, seen));
+    }
+
     private static bool LeadsTo(EntityDefinition from, EntityDefinition wanted, HashSet<DefinitionId> seen) =>
-        from.Id == wanted.Id || (seen.Add(from.Id) && from.Holds.SelectMany(ItemsIn).Any(item => LeadsTo(item, wanted, seen)));
+        from.Id == wanted.Id || (from.Holds.Count > 0 && seen.Add(from.Id) && from.Holds.SelectMany(ItemsIn).Any(item => LeadsTo(item, wanted, seen)));
 }

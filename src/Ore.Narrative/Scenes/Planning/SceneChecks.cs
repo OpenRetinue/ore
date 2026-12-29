@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Collections.Concurrent;
 using Ore.Content;
 using Ore.Narrative.Triggers;
 using Ore.Simulation.Commands;
@@ -25,6 +26,14 @@ internal sealed class SceneChecks(FactNames names, GameCommands commands, SceneO
     private readonly DefinitionCatalog<Shot> _shots = shots;
     private readonly DefinitionCatalog<Lighting> _lights = lights;
     private readonly List<(DefinitionId Timeline, string Path, string Message, DefinitionId Scene)> _inTimelines = [];
+
+    // To plan a scene is much of the work of its check, so the plans of the checks are kept.
+    private readonly ConcurrentDictionary<DefinitionId, ScenePlan> _checked = [];
+
+    /// <summary>The plan of a scene, which its check has made already.</summary>
+    public ScenePlan PlanOf(SceneDefinition scene) => _checked.GetValueOrDefault(scene.Id) ?? Plan(scene);
+
+    private ScenePlan Plan(SceneDefinition scene) => new(scene, _names, _commands, _options.Levels, _shots);
 
     /// <summary>Finds what is wrong with a scene beyond its form.</summary>
     public IEnumerable<DefinitionFault> Check(SceneDefinition scene)
@@ -73,7 +82,7 @@ internal sealed class SceneChecks(FactNames names, GameCommands commands, SceneO
         {
             return faults;
         }
-        ScenePlan plan = new(scene, _names, _commands, _options.Levels, _shots);
+        ScenePlan plan = _checked[scene.Id] = Plan(scene);
         faults.AddRange(plan.PropsAtStart.Where(static one => one.Bring.FindFault() is not null).Select(static one => new DefinitionFault($"$.roles.{one.Role}", one.Bring.FindFault()!)));
         // What cannot be read may be what brings it.
         if (plan.Actors.Any(static actor => actor.At is null) && !plan.Steps.Any(static step => step.Action?.Problem is not null))

@@ -224,7 +224,6 @@ public sealed class ContentCatalog
         finally
         {
             _isLoading = false;
-            _index = null;
         }
         if (problems.Count == 0)
         {
