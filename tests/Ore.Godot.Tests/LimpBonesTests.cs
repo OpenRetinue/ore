@@ -114,6 +114,20 @@ public sealed partial class LimpBonesTests : IDisposable
     }
 
     [GodotTestMethod]
+    public void ABodyThatFallsAgainInTheFrameInWhichItStoodUpIsDrawnOnce()
+    {
+        LimpBones limp = new(_skeleton, Define("arm"), _body);
+        limp.TryShow(Hang(1), isBlended: true);
+        limp.Stop(isBlended: false);
+        limp.TryShow(Hang(1), isBlended: true);
+
+        Advance(0.06);
+
+        // Halfway to where it hangs.
+        Assert.AreEqual(1, _drawn[Arm].Basis.GetRotationQuaternion().AngleTo(Quaternion.Identity), 1e-2f);
+    }
+
+    [GodotTestMethod]
     public void AFrameOfABodyThatFallsOrStandsUpAllocatesNothing()
     {
         LimpBones limp = new(_skeleton, Define("arm"), _body);

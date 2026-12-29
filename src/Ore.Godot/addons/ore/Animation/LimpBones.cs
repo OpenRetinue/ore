@@ -193,6 +193,8 @@ public sealed class LimpBones
         (_drawnFrom, _isStale, _isPosed) = (skeletonFromWorld, !isIn, isIn);
     }
 
+    internal bool IsLayer(LimpLayer layer) => _layer == layer;
+
     /// <summary>Puts the bones for one frame over what the clips gave.</summary>
     internal void DrawOver(float seconds)
     {

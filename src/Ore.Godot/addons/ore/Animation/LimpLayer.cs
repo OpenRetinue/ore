@@ -20,5 +20,12 @@ internal sealed partial class LimpLayer(LimpBones bones) : SkeletonModifier3D
         return layer;
     }
 
-    public override void _ProcessModificationWithDelta(double delta) => bones.DrawOver((float)delta);
+    public override void _ProcessModificationWithDelta(double delta)
+    {
+        // One that is freed still runs in that frame.
+        if (bones.IsLayer(this))
+        {
+            bones.DrawOver((float)delta);
+        }
+    }
 }
