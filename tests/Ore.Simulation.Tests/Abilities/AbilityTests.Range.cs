@@ -4,6 +4,7 @@
 
 using System.Numerics;
 using Ore.Navigation;
+using Ore.Physics.Shapes;
 using Ore.Simulation.Abilities;
 using Ore.Simulation.Movement;
 using Ore.Simulation.Orders;
@@ -50,6 +51,92 @@ public sealed partial class AbilityTests
         Run(10);
 
         Assert.AreEqual(isStruck, _told.Contains("used arrow"));
+    }
+
+    // The bodies have radii of 0.4 m and of what the row says.
+    [TestMethod]
+    [DataRow("middles", 0f, 0.4f, 4f)]
+    [DataRow("middles", 0f, 1.5f, 4f)]
+    [DataRow("edges", 1f, 0.4f, 6f)]
+    [DataRow("edges", 1f, 1.5f, 6f)]
+    public void ARangeIsMeasuredFromTheMiddlesOrLessTheWidthsThatTheGameGives(string from, float halfWidth, float radius, float reaches)
+    {
+        _halfWidth = halfWidth;
+        Start(enemyAt: 18, $$"""
+            "id": "dart", "targets": "enemy", "range": { "most": 4, "spare": 0.5, "from": "{{from}}" }, "windUp": 0.5,
+            "do": [{ "strike": { "harm": [{ "kind": "steel", "least": 1 }] } }]
+            """);
+        _enemy = CreateWide(10, radius);
+        Run(1);
+        Assert.AreEqual(AbilityReasons.TooFar, UseInPlaceFrom(reaches + 0.6f)?.Kind);
+        Assert.IsNull(UseInPlaceFrom(reaches + 0.4f));
+        RunUntil("used dart");
+
+        _told.Clear();
+        PutEnemy(10);
+        Assert.IsNull(Use("dart"));
+        RunUntil("started dart");
+        Assert.AreEqual(reaches, MetersToEnemy, 0.15f);
+        PutEnemy(reaches + 0.6f);
+        RunUntil("ended dart: Failed");
+        Assert.DoesNotContain("used dart", _told);
+    }
+
+    [TestMethod]
+    [DataRow("\"from\": \"middles\", \"most\": 0.3", null)]
+    [DataRow("\"most\": 0.2", 0f)]
+    public void WhoeverTouchesTheTargetIsNearEnoughForARangeThatIsShorterThanTheBodies(string range, float? halfWidth)
+    {
+        _halfWidth = halfWidth;
+        Start(enemyAt: 18, Blow.Replace("\"most\": 1", range, StringComparison.Ordinal));
+        _enemy = CreateWide(6, radius: 1.5f);
+        Run(1);
+        Assert.IsNull(Use("blow"));
+        RunUntil("used blow");
+
+        Assert.AreEqual(1.9f, MetersToEnemy, 0.3f);
+        Assert.DoesNotContain("ended blow: Failed", _told);
+    }
+
+    // The bodies touch at 1.9 m.
+    [TestMethod]
+    [DataRow(2.9f, "abilities:too_near")]
+    [DataRow(3.1f, null)]
+    [DataRow(8.4f, null)]
+    [DataRow(8.6f, "abilities:too_far")]
+    public void AWeighingMeasuresARangeAsAnOrderDoes(float enemyAt, string? why)
+    {
+        Start(enemyAt: 18, """ "id": "dart", "targets": "enemy", "range": { "least": 3, "most": 8, "spare": 0.5, "from": "middles" }, "do": [{ "attach": { "rule": "note" }, "to": "user" }] """);
+        _enemy = CreateWide(10, radius: 1.5f);
+        Run(1);
+        PutEnemy(enemyAt);
+        using (AbilityWeighing weighing = _abilities.WeighTargets(View, _user, Find("dart")))
+        {
+            weighing.InPlace = true;
+            Assert.AreEqual(why, weighing.Check(new(_enemy))?.Kind.Value);
+        }
+        Assert.AreEqual(why, UseInPlaceFrom(enemyAt)?.Kind.Value);
+    }
+
+    private float MetersToEnemy => Vector3.Distance(View.GetPlace(_user).Position, View.GetPlace(_enemy).Position);
+
+    private EntityId CreateWide(float x, float radius) => _world.Create(new NewEntity
+    {
+        States = [_life.WithFull(), _mana.WithFull()],
+        Body = new CylinderShape(radius, 1.8f),
+        Place = new(new Vector3(x, 0, 0)),
+    });
+
+    private void PutEnemy(float meters)
+    {
+        _world.PutBodies([new(_enemy, new NavigationPlace(View.GetPlace(_user).Position + new Vector3(meters, 0, 0)))]);
+        _world.Land();
+    }
+
+    private Refusal? UseInPlaceFrom(float meters)
+    {
+        PutEnemy(meters);
+        return _abilities.UseOrder.Give(_world, _user, new AbilityOrder(Find("dart"), new(_enemy)) { InPlace = true }, out _);
     }
 
     [TestMethod]

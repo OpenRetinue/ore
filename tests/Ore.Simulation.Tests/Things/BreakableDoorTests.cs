@@ -32,6 +32,7 @@ public sealed class BreakableDoorTests
 {
     private const string Abilities = """
         [{ "id": "hit", "targets": "any", "range": { "most": 0.5 }, "takesPlace": true, "do": [{ "strike": { "harm": [{ "kind": "steel", "least": 40 }] } }] },
+         { "id": "poke", "targets": "any", "range": { "most": 0.2, "from": "middles" }, "takesPlace": true, "do": [{ "strike": { "harm": [{ "kind": "steel", "least": 40 }] } }] },
          { "id": "shot", "targets": "any", "range": { "most": 15 }, "do": [{ "shoot": { "what": "ball" } }],
            "onHit": [{ "strike": { "harm": [{ "kind": "steel", "least": 40 }] } }] },
          { "id": "burst", "targets": "self", "on": "dies",
@@ -397,10 +398,11 @@ public sealed class BreakableDoorTests
     [DataRow(-6f, 0.9f, Wall, DisplayName = "wall")]
     [DataRow(6f, 0.9f, Wall, DisplayName = "wall from the other side")]
     [DataRow(-6f, 1.9f, Crate, DisplayName = "crate that fills the corridor")]
-    public void WhoeverStrikesAWallGoesToItsNearSideAndThroughItWhenItIsDead(float userAt, float near, string door)
+    [DataRow(-6f, 0.9f, Wall, "poke", DisplayName = "wall with a range that is shorter than the body")]
+    public void WhoeverStrikesAWallGoesToItsNearSideAndThroughItWhenItIsDead(float userAt, float near, string door, string ability = "hit")
     {
         Start(userAt, enemyAt: -userAt, door: door);
-        AbilityDefinition hit = _abilities.Find(new("hit"))!;
+        AbilityDefinition hit = _abilities.Find(new(ability))!;
         Assert.IsNull(_abilities.Use(_world, _user, hit, new(_enemy), isOnce: true));
         Run(30);
         Assert.IsGreaterThan(5, Math.Abs(View.GetPlace(_user).Position.Z), "there is no way");

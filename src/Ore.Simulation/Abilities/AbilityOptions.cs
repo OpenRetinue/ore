@@ -32,6 +32,10 @@ public sealed record AbilityOptions
     /// <summary>How fast somebody goes to a target, in metres per second.</summary>
     public required Func<WorldView, EntityId, float> GetSpeed { get; init; }
 
+    /// <summary>Half of the width that somebody takes up in a fight, in metres and not below 0, for a range from <see cref="AbilityRangeFrom.Edges"/>, or null for the radius of their body.
+    /// It is asked for many targets in a step, so it must not allocate. An ability in a direction looks for targets whose number is at most 2 m above the radius of their body.</summary>
+    public Func<WorldView, EntityId, float>? GetHalfWidth { get; init; }
+
     /// <summary>What somebody is to the user, by name, such as <c>enemy</c>. Each is asked with the user first and then the target, who can be the
     /// user too. <c>self</c>, <c>dead</c> and <c>point</c> are there already.</summary>
     public IReadOnlyDictionary<string, Func<WorldView, EntityId, EntityId, bool>> TargetKinds { get; init; } =

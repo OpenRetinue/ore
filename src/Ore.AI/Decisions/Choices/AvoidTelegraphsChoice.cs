@@ -107,7 +107,7 @@ internal sealed class AvoidTelegraphsChoice : Choice<AvoidTelegraphs>
                     return null;
                 }
                 world.TryGetBody(context.Actor, out CylinderShape body);
-                float left = target.GetDistanceAlongGround(place, body.Radius) - (context.Options.Abilities?.GetRange(world, context.Actor, use.Ability.Definition) ?? float.PositiveInfinity);
+                float left = target.GetDistanceAlongGround(place, body.Radius) - (context.Options.Abilities?.GetRange(world, context.Actor, use.Ability.Definition, use.Target) ?? float.PositiveInfinity);
                 Vector3 way = (target.GetClosestPoint(place) - place) with { Y = 0 };
                 return left > 0 && way.Length() is > 0 and var length ? place + (way * Math.Min(1, left / length)) : null;
             case KeepPlace when world.TryGetFormationPlace(context.Actor, out NavigationPlace own):

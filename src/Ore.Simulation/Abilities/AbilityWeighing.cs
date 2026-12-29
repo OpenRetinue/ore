@@ -366,7 +366,7 @@ public sealed class AbilityWeighing : IDisposable
 
     internal Refusal? CheckLeast(AbilityTarget target) =>
         _ability.Range?.Least is not null && !Abilities.IsForOneself(_user, target) && !_abilities.IsInDirection(_ability, target)
-            && AbilityReach.Between(_world, _user, target) is { } distance && distance < Least
+            && AbilityReach.Between(_world, _user, target) is { } distance && distance < _abilities.FromBodyToBody(_world, _user, _ability, target, Least, isLeast: true)
             ? Abilities.TooNear
             : null;
 

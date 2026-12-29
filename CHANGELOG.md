@@ -13,6 +13,9 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Added
 
+- `range.from` of an ability measures its range between the `edges` of the bodies, as before, or between their `middles`.
+- `AbilityOptions.GetHalfWidth` gives the width that somebody takes up for a range from the edges.
+- `Abilities.GetRange` with a target tells the range from body to body, whichever way it is measured.
 - `SubtreeFreeing.RemoveAll` takes all that is still being freed out of the tree at once.
 
 ## 0.3.0 - 2026-12-28

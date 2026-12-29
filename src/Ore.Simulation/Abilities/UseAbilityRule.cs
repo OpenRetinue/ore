@@ -571,7 +571,7 @@ internal sealed partial class UseAbilityRule : Rule<UseAbility, AbilityOrderStat
         // Whoever goes along with the target during the blow has no need to look ahead.
         float landsAfter = takesPlace && ability.StandsStill && _abilities.GetSettlesAt(ability) is > 0 and var settlesAt
             ? settlesAt * _abilities.GetTimes(rule.World, rule.Owner, ability, target.Who, swing: null).WindUp : 0;
-        float landsWithin = landsAfter > 0 ? most + AbilityReach.WidthOf(rule.World, rule.Owner, target) + _abilities.GetSpareRange(rule.World, rule.Owner, ability, most) : 0;
+        float landsWithin = landsAfter > 0 ? _abilities.FromBodyToBody(rule.World, rule.Owner, ability, target, most) + AbilityReach.WidthOf(rule.World, rule.Owner, target) + _abilities.GetSpareRange(rule.World, rule.Owner, ability, most) : 0;
         EntityId id = rule.Attach(rule.Owner, ApproachOf(rule, target, distance, spare, speed, takesPlace, needsSight, seenFrom, most, followsStyle, _abilities.GetAttackWeight(rule.World, rule.Owner, ability), needsSight && _abilities.SeesHitbox(ability), landsAfter, landsWithin), Lasts.WhileAwake);
         SetState(rule, State(rule) with { Approach = new WeakId(id), IsInReach = false });
     }
@@ -580,8 +580,9 @@ internal sealed partial class UseAbilityRule : Rule<UseAbility, AbilityOrderStat
     {
         const float RoomFromLeast = 0.1f;
         float lacks = Math.Max(0, Orders.Approach.UsualSpare - _abilities.GetSpareRange(world, owner, ability, most));
-        float nearer = Math.Clamp(least is { } from ? most - from - RoomFromLeast : most, 0, lacks);
-        return (most + AbilityReach.WidthOf(world, owner, target) - nearer, Orders.Approach.UsualSpare - (lacks - nearer));
+        float within = _abilities.FromBodyToBody(world, owner, ability, target, most);
+        float nearer = Math.Clamp(least is { } from ? within - _abilities.FromBodyToBody(world, owner, ability, target, from, isLeast: true) - RoomFromLeast : within, 0, lacks);
+        return (within + AbilityReach.WidthOf(world, owner, target) - nearer, Orders.Approach.UsualSpare - (lacks - nearer));
     }
 
     private static Approach ApproachOf(RuleContext rule, AbilityTarget target, float distance, float spare, float speed, bool takesPlace, bool needsSight, ShotStart? seenFrom, float most, bool followsStyle, double attackWeight, bool seesHitbox, float landsAfter, float landsWithin) =>

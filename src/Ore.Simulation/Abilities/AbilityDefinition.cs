@@ -232,10 +232,13 @@ public enum AbilitySource
     Maker,
 }
 
-/// <summary>How far away a target may be, along the ground in metres and from one body to the other. The formulas cannot read the target.
-/// </summary>
+/// <summary>How far away a target may be, along the ground in metres and measured as <see cref="From"/> says. The formulas cannot read the target. Whoever touches the target is never too
+/// far away.</summary>
 public sealed record AbilityRange
 {
+    /// <summary>Between which points it is measured, <see cref="AbilityDefinition.RunsIn"/> included.</summary>
+    public AbilityRangeFrom From { get; init; }
+
     /// <summary>Nearer than this it cannot begin.</summary>
     public Formula? Least { get; init; }
 
@@ -250,6 +253,16 @@ public sealed record AbilityRange
     /// <see cref="AbilityOptions.SettlesAt"/>. With 0 that is as the wind-up begins, and with 1 at the effect. Whoever is too far away or out of sight then is missed, as
     /// <see cref="AbilityDefinition.MissEnds"/> says.</summary>
     public float? SettlesAt { get; init; }
+}
+
+/// <summary>Between which points the range of an ability is measured. Of a box, such as a door, it is always the nearest point.</summary>
+public enum AbilityRangeFrom
+{
+    /// <summary>From the edge of the user to that of the target. Half of the width of each is that of the body, or what <see cref="AbilityOptions.GetHalfWidth"/> says.</summary>
+    Edges,
+
+    /// <summary>From middle to middle, so that it is the same for a small and for a large target.</summary>
+    Middles,
 }
 
 /// <summary>A run at a target.</summary>

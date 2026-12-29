@@ -23,7 +23,7 @@ internal static class AbilityReach
         target.Point ?? (world.Exists(target.Who) && world.TryGetPlace(target.Who, out NavigationPlace place) ? place
             : ShapeOf(world, target) is { } shape ? new NavigationPlace(shape.Bottom) : null);
 
-    /// <summary>The half widths of both bodies together.</summary>
+    /// <summary>The radii of both bodies together.</summary>
     public static float WidthOf(WorldView world, EntityId user, AbilityTarget target) =>
         RadiusOf(world, user) + (target.Point is null ? RadiusOf(world, target.Who) : 0);
 
@@ -31,9 +31,11 @@ internal static class AbilityReach
     public static float? Between(WorldView world, EntityId user, AbilityTarget target) =>
         world.TryGetPlace(user, out NavigationPlace own) && ShapeOf(world, target) is { } there ? there.GetDistanceAlongGround(own.Position, RadiusOf(world, user)) : null;
 
-    public static bool IsWithin(WorldView world, EntityId user, AbilityTarget target, float meters) =>
+    public static bool IsWithin(WorldView world, EntityId user, AbilityTarget target, float meters) => IsWithin(world, user, target, meters, HeightFor(meters));
+
+    public static bool IsWithin(WorldView world, EntityId user, AbilityTarget target, float meters, float height) =>
         Between(world, user, target) is { } distance && distance <= meters
-            && Math.Abs(ShapeOf(world, target)!.Value.Bottom.Y - world.GetPlace(user).Position.Y) <= HeightFor(meters);
+            && Math.Abs(ShapeOf(world, target)!.Value.Bottom.Y - world.GetPlace(user).Position.Y) <= height;
 
     public static bool IsSeen(WorldView world, EntityId user, AbilityTarget target, bool seesHitbox) =>
         target.Point is { } point ? world.IsClearTo(user, point.Position)

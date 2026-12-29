@@ -164,6 +164,7 @@ Abilities = _setup.AddAbilities(new AbilityOptions
 | `Life`, `Orders`, `Entities` | What `AddLife`, `AddOrders` and `AddEntities` have returned. |
 | `Actions` | The line in which the actions of somebody wait for each other. It is another one than that of the orders. |
 | `GetSpeed` | How fast somebody goes to a target, in metres per second. |
+| `GetHalfWidth` | Half of the width that somebody takes up in a fight, in metres, for a [range from the edges](../content/abilities.md#how-a-range-is-measured). Without it, it is the radius of their body. |
 | `TargetKinds` | What `targets` of an [ability](../content/abilities.md#targets) can name, asked with the user and then the target. `self`, `anybody`, `dead`, `point` and `direction` are there already. |
 | `Amounts` | Amounts that the game declares in code. Those of the folder `amounts` are known already. |
 | `Conditions` | The claims that `stoppedBy` can name, such as a silence. |

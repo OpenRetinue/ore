@@ -140,7 +140,12 @@ internal sealed class StagedUseCommand(Abilities.Abilities abilities)
     private Refusal? FindDistanceBeyond(WorldView world, EntityId user, AbilityDefinition ability, EntityId target)
     {
         AbilityTarget aim = new(target);
-        if (_abilities.GetRange(world, user, ability) is not { } range || AbilityReach.Between(world, user, aim) is not { } meters || meters <= range + _abilities.GetSpareRange(world, user, ability, range))
+        if (_abilities.GetRange(world, user, ability) is not { } most || AbilityReach.Between(world, user, aim) is not { } meters)
+        {
+            return null;
+        }
+        float range = _abilities.FromBodyToBody(world, user, ability, aim, most);
+        if (meters <= range + _abilities.GetSpareRange(world, user, ability, most))
         {
             return null;
         }

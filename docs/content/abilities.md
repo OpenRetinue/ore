@@ -20,7 +20,8 @@ More: [effects](ability-effects.md), [shots](ability-shots.md), [reactions](abil
 | `id` | id | required | The name, also of its cooldown. |
 | `targets` | one or list | required | The [kinds of target](#targets). One is enough. |
 | `refuses` | one or list | none | Kinds that it is not for, although one of `targets` fits. |
-| `range` | object | none | `most` (formula, required) and `least` (formula) metres along the ground from body to body. Needed unless it is for `self` only. |
+| `range` | object | none | `most` (formula, required) and `least` (formula) metres along the ground. Needed unless it is for `self` only. |
+| `range.from` | `edges`, `middles` | `edges` | Between which points `range` and `runsIn.to` are [measured](#how-a-range-is-measured). |
 | `range.spare` | formula, metres | 0.8, or as the game says | How much farther than `most`, or than `runsIn.to`, the target may be once the use has begun. It reads the `user`. |
 | `range.settlesAt` | number from 0 to 1 | 1, or as the game says | The share of `windUp` at which range and sight are [asked for the last time](#a-miss). |
 | `needsSight` | flag or condition | false | Nothing that hides or [stops shots](things.md#thingsblocks) may be in between. A condition reads the `user`, see [sight for some users](#sight-for-some-users). |
@@ -75,6 +76,13 @@ More: [effects](ability-effects.md), [shots](ability-shots.md), [reactions](abil
 - `needs` that read the `target` do not hold for a point, and refuse an order in a direction.
 - Brains and reactions do not aim in a direction.
 - A target may be higher or lower by 2 m or by the range, whichever is more.
+
+### How a range is measured
+
+- With `edges` it goes from the edge of the user to that of the target. The width of each is that of the body, unless the game gives [another one](../programming/setup.md#abilities).
+- With `middles` it goes from middle to middle, so that 10 m are the same for a small and for a large target.
+- Of a box, such as a door, the nearest point counts in place of its edge or its middle. A point on the ground has no width.
+- Whoever touches the target is near enough, however short the range is. `least` still counts for them.
 
 ### Costs and cooldown
 

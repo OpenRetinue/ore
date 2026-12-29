@@ -19,6 +19,11 @@ public sealed partial class AbilityChoiceTests
 {
     private const string Ward = """ "id": "ward", "targets": "self", "cooldown": { "seconds": 60 }, "ai": { "if": "user.seconds_to_impact < 5" }, "do": [{ "attach": { "rule": "note" }, "to": "user" }] """;
 
+    // From 3.8 m between the bodies.
+    private const string Dart = """
+        "id": "dart", "targets": "enemy", "range": { "most": 4.6, "from": "middles" }, "cooldown": { "seconds": 3 }, "do": [{ "strike": { "harm": [{ "kind": "steel", "least": 1 }] } }]
+        """;
+
     private static string Quake(string seconds) => $$"""
         "id": "quake", "targets": "point", "range": { "most": 20 }, "do": [{ "delayed": { "telegraph": { "create": "mark", "seconds": {{seconds}} },
           "do": [{ "area": { "sphere": 1.5, "counts": "enemy", "do": [{ "strike": { "harm": [{ "kind": "fire", "least": 1 }] } }] } }] } }]
@@ -86,6 +91,7 @@ public sealed partial class AbilityChoiceTests
     [TestMethod]
     [DataRow(Bolt, "bolt", true, DisplayName = "from where they stand")]
     [DataRow(Blow, "blow", false, DisplayName = "only from nearby")]
+    [DataRow(Dart, "dart", false, DisplayName = "only from the edge of the sign")]
     public void BesideASignTheyDoWhatTheyCanFromThere(string ability, string name, bool isUsedMeanwhile)
     {
         Start(ability, Quake("3"));

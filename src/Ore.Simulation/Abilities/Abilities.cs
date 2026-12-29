@@ -684,11 +684,48 @@ public sealed partial class Abilities
     /// <summary>How fast somebody walks to use an ability, in metres per second, as the game says.</summary>
     public float GetSpeed(WorldView world, EntityId user) => _options.GetSpeed(world, user);
 
-    /// <summary>How far away a target may be for somebody, from body to body in metres, or null for an ability without a range.</summary>
+    /// <summary>How far away a target may be for somebody, in metres and measured as <see cref="AbilityRange.From"/> says, or null for an ability without a range.</summary>
     public float? GetRange(WorldView world, EntityId user, AbilityDefinition ability)
     {
         ArgumentNullException.ThrowIfNull(ability);
         return ability.Range is { } range ? Ask(world, user, ability, AbilityNumbers.Range, range.Most) : null;
+    }
+
+    /// <summary>How far from the body of somebody that of a target may be, whichever way the range is measured, or null for an ability without a range. It compares with
+    /// <see cref="TargetShape.GetDistanceAlongGround"/>.</summary>
+    /// <param name="world">Reads the state.</param>
+    /// <param name="user">Who would use it.</param>
+    /// <param name="ability">The ability.</param>
+    /// <param name="target">What it would be aimed at.</param>
+    public float? GetRange(WorldView world, EntityId user, AbilityDefinition ability, AbilityTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        return GetRange(world, user, ability) is { } most ? FromBodyToBody(world, user, ability, target, most) : null;
+    }
+
+    /// <summary>What a distance of the range of an ability is from body to body, in which all who ask compare it. Whoever touches the target is near enough for each but the least one, so
+    /// nobody has to come nearer than that.</summary>
+    internal float FromBodyToBody(WorldView world, EntityId user, AbilityDefinition ability, AbilityTarget target, float meters, bool isLeast = false)
+    {
+        // Rounding keeps places at a wall out of a reach of just 0.
+        const float AtTouch = 0.05f;
+        bool isFromMiddles = ability.Range?.From == AbilityRangeFrom.Middles;
+        if (!isFromMiddles && _options.GetHalfWidth is null)
+        {
+            return meters;
+        }
+        return Math.Max(isLeast ? 0 : AtTouch, meters + BeyondBody(user) + (target.Point is null ? BeyondBody(target.Who) : 0));
+
+        // A box has no width, since its nearest point counts.
+        float BeyondBody(EntityId who) =>
+            !world.Exists(who) || !world.TryGetPlace(who, out _) ? 0 : (isFromMiddles ? 0 : GetHalfWidth(world, who)) - AbilityReach.RadiusOf(world, who);
+    }
+
+    private float GetHalfWidth(WorldView world, EntityId who)
+    {
+        float meters = _options.GetHalfWidth!(world, who);
+        return meters >= 0 && float.IsFinite(meters) ? meters
+            : throw new InvalidOperationException($"'{nameof(AbilityOptions.GetHalfWidth)}' gives {meters} for {who}, which is no width.");
     }
 
     /// <summary>How far the area of an ability reaches for somebody, in metres, such as for a circle at the pointer, or null for one without an area.
@@ -1237,7 +1274,7 @@ public sealed partial class Abilities
 
     internal Refusal? CheckLeast(WorldView world, EntityId user, AbilityDefinition ability, AbilityTarget target) =>
         GetLeastRange(world, user, ability) is { } least && !IsForOneself(user, target) && !IsInDirection(ability, target)
-            && AbilityReach.Between(world, user, target) is { } distance && distance < least
+            && AbilityReach.Between(world, user, target) is { } distance && distance < FromBodyToBody(world, user, ability, target, least, isLeast: true)
             ? TooNear
             : null;
 
@@ -1325,8 +1362,8 @@ public sealed partial class Abilities
             return null;
         }
         float range = isAtEffect ? ability.RunsIn?.To ?? most : most;
-        float meters = isAtEffect ? range + GetSpareRange(world, user, ability, range) : range;
-        return !AbilityReach.IsWithin(world, user, target, meters) ? TooFar
+        float spare = isAtEffect ? GetSpareRange(world, user, ability, range) : 0;
+        return !AbilityReach.IsWithin(world, user, target, FromBodyToBody(world, user, ability, target, range) + spare, AbilityReach.HeightFor(range + spare)) ? TooFar
             : NeedsSight(world, user, ability) && !IsSeen(world, user, ability, target, item) ? NoSight
             : null;
     }
@@ -1360,7 +1397,7 @@ public sealed partial class Abilities
             return own;
         }
         float distance = ((at - own) with { Y = 0 }).Length();
-        float within = most + AbilityReach.WidthOf(world, user, target);
+        float within = FromBodyToBody(world, user, ability, target, most) + AbilityReach.WidthOf(world, user, target);
         return distance > within ? Vector3.Lerp(at, own, within / distance) : own;
     }
 
@@ -1368,6 +1405,8 @@ public sealed partial class Abilities
     /// no farther away than its range. Shots find whom they hit by themselves.</summary>
     internal AbilityTarget FindTargetNow(WorldView world, EntityId user, AbilityDefinition ability, AbilityTarget target)
     {
+        // How much wider than their body somebody may be to be found from as far as the range allows.
+        const float MostBeyondBody = 2;
         if (!IsInDirection(ability, target) || PlanOf(ability).Shoots)
         {
             return target;
@@ -1376,15 +1415,18 @@ public sealed partial class Abilities
         Vector3 own = world.GetPlace(user).Position;
         Vector3 way = AbilityReach.WayTo(world, user, point);
         float radius = AbilityReach.RadiusOf(world, user);
-        float most = ability.RunsIn?.To ?? GetRange(world, user, ability)!.Value;
-        float spare = GetSpareRange(world, user, ability, most);
+        float range = ability.RunsIn?.To ?? GetRange(world, user, ability)!.Value;
+        float spare = GetSpareRange(world, user, ability, range);
+        float most = FromBodyToBody(world, user, ability, target, range);
+        // Of those who are found, each is asked for with their own width.
+        float search = most + (_options.GetHalfWidth is null || ability.Range!.From == AbilityRangeFrom.Middles ? 0 : MostBeyondBody);
         using RentedList<EntityId> near = new();
-        world.FindTargets(PlannedEffect.MiddleOf(world, user), most + radius + Math.Max(spare, AbilityReach.HeightFor(most)), near.List);
+        world.FindTargets(PlannedEffect.MiddleOf(world, user), search + radius + Math.Max(spare, AbilityReach.HeightFor(range)), near.List);
         if (world.HasHitboxesApart)
         {
             // Such a one can be struck by hand where only their body is. Some come twice, which changes nothing.
             using RentedList<EntityId> bodies = new();
-            world.FindNear(PlannedEffect.MiddleOf(world, user), most + radius + Math.Max(spare, AbilityReach.HeightFor(most)), bodies.List);
+            world.FindNear(PlannedEffect.MiddleOf(world, user), search + radius + Math.Max(spare, AbilityReach.HeightFor(range)), bodies.List);
             foreach (EntityId body in bodies.List)
             {
                 if (world.TryGetHitbox(body, out Hitbox hitbox) && hitbox.IsApart)
@@ -1398,7 +1440,7 @@ public sealed partial class Abilities
         {
             if (who != user && world.TryGetTarget(who, out TargetShape shape)
                 && Vector3.Dot(shape.GetClosestPoint(own with { Y = shape.Middle.Y }) - own, way) >= 0
-                && shape.Sweep(own with { Y = shape.Middle.Y }, way * (most + spare), radius, out SweepHit hit) && hit.EnterFraction < enters
+                && shape.Sweep(own with { Y = shape.Middle.Y }, way * (search + spare), radius, out SweepHit hit) && hit.EnterFraction < enters
                 && CheckTarget(world, user, ability, new AbilityTarget(who)) is null
                 && CheckReach(world, user, ability, new AbilityTarget(who), isAtEffect: true) is null)
             {

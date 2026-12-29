@@ -191,6 +191,7 @@ public sealed partial class AbilityTests
     private float _switchSeconds;
     private float _spareRange = 0.8f;
     private float _spareShare;
+    private float? _halfWidth;
     private float _level = 2;
     private readonly HashSet<EntityId> _crates = [];
     private readonly HashSet<EntityId> _led = [];
@@ -880,6 +881,7 @@ public sealed partial class AbilityTests
             Conditions = [silenced, asleep],
             SpareRange = _spareRange,
             SpareShare = _spareShare,
+            GetHalfWidth = _halfWidth is { } width ? (_, _) => Call("half width", width, share: 0.2) : null,
         });
         _waits = setup.AddWaitOrders(orders, _abilities, statuses, new() { Conditions = [stunned] });
         setup.TryBuild(out _schema!, out IReadOnlyList<ContentProblem> problems);
