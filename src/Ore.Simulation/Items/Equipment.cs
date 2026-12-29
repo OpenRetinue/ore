@@ -25,8 +25,12 @@ public sealed class Equipment
 
     private readonly EntityDefinitions _entities;
     private readonly SlotNames _names;
+    private readonly Lazy<int> _numbered;
 
-    internal Equipment(EntityDefinitions entities, SlotNames names) => (_entities, _names) = (entities, names);
+    /// <param name="entities">What everything is made from.</param>
+    /// <param name="names">The names of the slots.</param>
+    /// <param name="numbered">Numbers the slots of all layouts in one order. Several threads check definitions at once, and the first to ask for a layout would number its slots first.</param>
+    internal Equipment(EntityDefinitions entities, SlotNames names, Lazy<int> numbered) => (_entities, _names, _numbered) = (entities, names, numbered);
 
     /// <summary>The slots of somebody or of an item, or null if they wear nothing.</summary>
     public EquipmentLayout? LayoutOf(WorldView world, EntityId wearer)
@@ -173,6 +177,7 @@ public sealed class Equipment
     {
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(item);
+        _ = _numbered.Value;
         return _names.Get(layout).FindWays(item.Takes);
     }
 

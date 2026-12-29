@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Collections.Concurrent;
 using System.Text;
 using Ore.Content;
 using Ore.Content.Formulas;
@@ -19,9 +20,9 @@ internal sealed class AttributeCircles(FactNames names, Func<DefinitionId, Attri
     public const string Experience = "experience";
     public const string Progress = "progress";
 
-    private readonly Dictionary<Step, Step[]> _known = [];
-    private readonly Dictionary<string, bool> _mayHaveCircle = new(StringComparer.Ordinal);
-    private readonly Dictionary<Step, bool> _isDone = [];
+    // Several threads check entities at once.
+    private readonly ConcurrentDictionary<Step, Step[]> _known = [];
+    private readonly ConcurrentDictionary<string, bool> _mayHaveCircle = new(StringComparer.Ordinal);
     private readonly ILookup<DefinitionId, Formula> _changes =
         changes.SelectMany(static change => change.Formulas.Select(formula => (change.Of.Id, formula))).ToLookup(static one => one.Id, static one => one.formula);
 
@@ -45,9 +46,9 @@ internal sealed class AttributeCircles(FactNames names, Func<DefinitionId, Attri
         string reads = Describe(read);
         if (!_mayHaveCircle.TryGetValue(reads, out bool may))
         {
-            _isDone.Clear();
-            _mayHaveCircle.Add(reads, may = read.Keys.Select(static name => new DefinitionId(name)).Any(id =>
-                LeadsBack(new(id, Reading.Base), read) || LeadsBack(new(id, Reading.Start), read) || LeadsBack(new(id, Reading.Current), read)));
+            Dictionary<Step, bool> isDone = [];
+            _mayHaveCircle[reads] = may = read.Keys.Select(static name => new DefinitionId(name)).Any(id =>
+                LeadsBack(new(id, Reading.Base), read, isDone) || LeadsBack(new(id, Reading.Start), read, isDone) || LeadsBack(new(id, Reading.Current), read, isDone));
         }
         return may;
     }
@@ -80,21 +81,22 @@ internal sealed class AttributeCircles(FactNames names, Func<DefinitionId, Attri
         }
     }
 
-    private bool LeadsBack(Step at, Dictionary<string, LimitedFormula> own)
+    // What is not done yet lies on the way to where it is asked again.
+    private bool LeadsBack(Step at, Dictionary<string, LimitedFormula> own, Dictionary<Step, bool> isDone)
     {
-        if (_isDone.TryGetValue(at, out bool isDone))
+        if (isDone.TryGetValue(at, out bool isAtDone))
         {
-            return !isDone;
+            return !isAtDone;
         }
-        _isDone.Add(at, false);
+        isDone.Add(at, false);
         foreach (Step next in own.ContainsKey(at.Id.Value) ? StepsFrom(at, own) : KnownStepsFrom(at))
         {
-            if (LeadsBack(next, own))
+            if (LeadsBack(next, own, isDone))
             {
                 return true;
             }
         }
-        _isDone[at] = true;
+        isDone[at] = true;
         return false;
     }
 
@@ -204,7 +206,7 @@ internal sealed class AttributeCircles(FactNames names, Func<DefinitionId, Attri
     {
         if (!_known.TryGetValue(at, out Step[]? steps))
         {
-            _known.Add(at, steps = [.. StepsFrom(at, new Dictionary<string, LimitedFormula>())]);
+            _known[at] = steps = [.. StepsFrom(at, new Dictionary<string, LimitedFormula>())];
         }
         return steps;
     }

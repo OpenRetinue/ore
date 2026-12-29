@@ -28,8 +28,8 @@ public static class AttributeRules
         ArgumentNullException.ThrowIfNull(setup);
         FactNames names = setup.Facts;
         HashSet<DefinitionId> unusable = [];
-        AttributeCircles? circles = null;
         DefinitionCatalog<AttributeDefinition>? catalog = null;
+        Lazy<AttributeCircles> circles = new(() => new(names, Find, setup.Content.FindAll<AttributeChange>().Select(static one => one.Value)));
         catalog = setup.Content.AddDefinitions<AttributeDefinition>(folder, optional: true, check: FindFaults);
         ListKind<OwnGrowth> own = setup.Rules.States.AddList(
             "growth:own", 1, GrowthForms.Default.OwnGrowth, isLasting: true);
@@ -89,11 +89,11 @@ public static class AttributeRules
                         one.Problem($"'{Rank}' is there only for the costs and needs of a rank that is bought. An attribute gives its own ranks by its id."));
         });
         attributes.FindFaults = FindFaultsOf;
-        attributes.FindUnsteady = condition => Circles().FindUnsteady(condition.Variables, condition.Calls);
+        attributes.FindUnsteady = condition => circles.Value.FindUnsteady(condition.Variables, condition.Calls);
         attributes.FindDeciding = () =>
         {
             EntityDefinition[] entities = [.. setup.Entities?.All ?? []];
-            return Circles().FindAllRead(
+            return circles.Value.FindAllRead(
                 entities.SelectMany(static one => one.Needs).SelectMany(static need => need.If.Variables)
                     .Concat(names.Variables.Select((variable, index) => (variable.Name, index))
                         .Where(one => FormulaVariables.TryGetId(one.Name, out DefinitionId id) && Find(id) is { Gives.Count: > 0 }).Select(static one => one.index)),
@@ -106,8 +106,6 @@ public static class AttributeRules
         AttributeDefinition? Find(DefinitionId id) => catalog!.TryGet(id, out AttributeDefinition? found) ? found : null;
 
         bool ReadsOthers(Formula formula) => !formula.IsConstant && names.RolesIn(formula).Any(static role => role != FactNames.Owner);
-
-        AttributeCircles Circles() => circles ??= new(names, Find, setup.Content.FindAll<AttributeChange>().Select(static one => one.Value));
 
         IEnumerable<DefinitionFault> FindFaults(AttributeDefinition attribute)
         {
@@ -123,11 +121,11 @@ public static class AttributeRules
             {
                 yield return new($"$.buy.costs.{unknown}", $"There is no attribute '{unknown}' for these points.");
             }
-            else if (Circles().FindFault(attribute, new Dictionary<string, LimitedFormula>()) is { } circle)
+            else if (circles.Value.FindFault(attribute, new Dictionary<string, LimitedFormula>()) is { } circle)
             {
                 yield return new("$.is", circle);
             }
-            else if (attribute.Gives.Count > 0 && Circles().FindUnsteady(attribute) is { } unsteady)
+            else if (attribute.Gives.Count > 0 && circles.Value.FindUnsteady(attribute) is { } unsteady)
             {
                 yield return new("$.gives", $"What depends on '{unsteady}' cannot give rules, since nothing tells when that changes.");
             }
@@ -142,7 +140,7 @@ public static class AttributeRules
                     // A circle that is not in the attributes themselves goes through a formula here that reads something, and is found from there.
                     : formula.IsConstant ? null
                     : formula.Formulas.Any(ReadsOthers) ? OnlyOwner
-                    : (mayHaveCircle ??= Circles().MayHaveCircle(own)) ? Circles().FindFault(attribute, own)
+                    : (mayHaveCircle ??= circles.Value.MayHaveCircle(own)) ? circles.Value.FindFault(attribute, own)
                     : null;
                 if (problem is not null)
                 {

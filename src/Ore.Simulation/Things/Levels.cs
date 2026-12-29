@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Collections.Concurrent;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using Ore.Content;
@@ -440,7 +441,7 @@ public static class LevelRules
                     thing.Id, at.Position, at.Stop.At ?? thing.At, Platforms.GetVolume(thing, at.Stop).Position, (at.Stop.At is null ? thing.Piece : at.Stop.Piece)?.Id)).ToArray());
             setup.AddLastStep(() => FindStopsOutside(setup.Content.FindAll<PlacedThing>(), pieces));
         }
-        Dictionary<DefinitionId, string?> faultsOfRules = [];
+        ConcurrentDictionary<DefinitionId, string?> faultsOfRules = [];
         made.FindFaultOfAdded = FindFaultOfAdded;
         made.FindFaultOfRules = FindFaultOfRules;
         return made;
@@ -457,7 +458,7 @@ public static class LevelRules
             if (!faultsOfRules.TryGetValue(entity, out string? fault))
             {
                 fault = ThingFaults.Find([.. RulesOf(thing)], isVolume: false, isEntity: true).FirstOrDefault();
-                faultsOfRules.Add(entity, fault);
+                faultsOfRules[entity] = fault;
             }
             return fault;
         }

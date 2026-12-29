@@ -25,7 +25,9 @@ internal sealed class SceneChecks(FactNames names, GameCommands commands, SceneO
     private readonly SceneOptions _options = options;
     private readonly DefinitionCatalog<Shot> _shots = shots;
     private readonly DefinitionCatalog<Lighting> _lights = lights;
-    private readonly List<(DefinitionId Timeline, string Path, string Message, DefinitionId Scene)> _inTimelines = [];
+
+    // By the scene in which each was found, since several threads check scenes at once.
+    private readonly ConcurrentDictionary<DefinitionId, List<(DefinitionId Timeline, string Path, string Message)>> _inTimelines = [];
 
     // To plan a scene is much of the work of its check, so the plans of the checks are kept.
     private readonly ConcurrentDictionary<DefinitionId, ScenePlan> _checked = [];
@@ -267,7 +269,7 @@ internal sealed class SceneChecks(FactNames names, GameCommands commands, SceneO
         {
             if (plan.FindTimelineOf(fault.JsonPath[2..]) is { } found)
             {
-                _inTimelines.Add((found.Timeline.Id!.Value, found.Path, fault.Message, scene.Id));
+                _inTimelines.GetOrAdd(scene.Id, static _ => []).Add((found.Timeline.Id!.Value, found.Path, fault.Message));
                 faults.Remove(fault);
             }
         }
@@ -319,12 +321,15 @@ internal sealed class SceneChecks(FactNames names, GameCommands commands, SceneO
     /// <summary>Gives what was wrong with the timelines of the scenes that were checked, where each is written, and once for all scenes that play it.</summary>
     public IEnumerable<ContentProblem> FindFaultsOfTimelines(ContentCatalog content)
     {
-        if (_inTimelines.Count == 0)
+        if (_inTimelines.IsEmpty)
         {
             return [];
         }
         Dictionary<DefinitionId, FoundValue<TimelineDefinition>> timelines = content.FindAll<TimelineDefinition>().ToDictionary(static one => one.Value.Id);
-        return [.. _inTimelines.DistinctBy(static one => (one.Timeline, one.Path, one.Message)).Select(one => timelines[one.Timeline].Problem($"{one.Message} The scene '{one.Scene}' plays it.", one.Path[1..]))];
+        return [.. content.FindAll<SceneDefinition>().Select(static one => one.Value.Id)
+            .SelectMany(scene => _inTimelines.GetValueOrDefault(scene) ?? [], static (scene, fault) => (Scene: scene, Fault: fault))
+            .DistinctBy(static one => one.Fault)
+            .Select(one => timelines[one.Fault.Timeline].Problem($"{one.Fault.Message} The scene '{one.Scene}' plays it.", one.Fault.Path[1..]))];
     }
 
     private string? FindFaultOfActor(SceneDefinition scene, string role, SceneRole settings) =>

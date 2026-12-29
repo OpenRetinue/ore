@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Ore.Content;
@@ -21,8 +22,10 @@ public sealed class GameCommands(FactNames names)
     private readonly FactNames _names = names ?? throw new ArgumentNullException(nameof(names));
     private readonly Dictionary<string, Command> _commands = new(StringComparer.Ordinal);
     private readonly List<(string Command, IReadOnlyList<CommandParameter> Parameters, Func<CommandCall, bool> IsProp, StartCommand Start)> _forProps = [];
-    private readonly HashSet<(string Command, CommandParameter Parameter, string Argument)> _unchecked = [];
-    private readonly List<Formula> _unresolved = [];
+
+    // Several threads read commands at once while the content is checked, so neither has an order.
+    private readonly ConcurrentDictionary<(string Command, CommandParameter Parameter, string Argument), bool> _unchecked = [];
+    private readonly ConcurrentQueue<Formula> _unresolved = [];
     private ContentCatalog? _content;
     private bool _isClosed;
     private bool _isLoaded;
@@ -37,7 +40,7 @@ public sealed class GameCommands(FactNames names)
     /// <param name="getRequest">Makes the request.</param>
     /// <param name="onlyShows">Whether it only shows or plays something, such as a picture or a sound. It is no use of an item then.</param>
     /// <param name="findFault">Finds what is wrong with arguments that are each right by themselves, such as two that exclude each other, or gives null. It gets those that content
-    /// has written, by their names.</param>
+    /// has written, by their names. Several threads ask it at once while content is checked.</param>
     /// <exception cref="ArgumentException">There is such a command already.</exception>
     public void Add<TRequest, TOutcome>(
         string name, IReadOnlyList<CommandParameter> parameters, Operation<TRequest, TOutcome> operation, Func<CommandCall, TRequest> getRequest, bool onlyShows = false,
@@ -70,7 +73,7 @@ public sealed class GameCommands(FactNames names)
     /// goes on at once, and the rule stays.</param>
     /// <param name="limit">After how many seconds a scene that waits gives up, unless it says otherwise, or infinity.</param>
     /// <param name="findFault">Finds what is wrong with arguments that are each right by themselves, such as two that exclude each other, or gives null. It gets those that content
-    /// has written, by their names.</param>
+    /// has written, by their names. Several threads ask it at once while content is checked.</param>
     /// <exception cref="ArgumentException">There is such a command already.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The limit is not above 0.</exception>
     public void Add(string name, IReadOnlyList<CommandParameter> parameters, Func<CommandCall, Attach> getRule, bool waits, float limit = 30,
@@ -183,7 +186,7 @@ public sealed class GameCommands(FactNames names)
             }
             if (parameter.IsKnown is not null && !_isLoaded)
             {
-                _unchecked.Add((name, parameter, argument));
+                _unchecked.TryAdd((name, parameter, argument), true);
             }
             else if (parameter.IsKnown?.Invoke(argument) == false)
             {
@@ -271,7 +274,7 @@ public sealed class GameCommands(FactNames names)
     internal IEnumerable<string> FindUnknown()
     {
         _isLoaded = true;
-        return [.. _unchecked.Where(one => !one.Parameter.IsKnown!(one.Argument)).Select(one => NameUnknown(one.Command, one.Parameter, one.Argument))];
+        return [.. _unchecked.Keys.Where(one => !one.Parameter.IsKnown!(one.Argument)).Select(one => NameUnknown(one.Command, one.Parameter, one.Argument)).Order(StringComparer.Ordinal)];
     }
 
     /// <exception cref="FormatException">It is none.</exception>
@@ -280,7 +283,7 @@ public sealed class GameCommands(FactNames names)
         Formula formula = _names.Read(text);
         if (_content is null)
         {
-            _unresolved.Add(formula);
+            _unresolved.Enqueue(formula);
             return formula;
         }
         List<ContentProblem> problems = [];
@@ -298,7 +301,7 @@ public sealed class GameCommands(FactNames names)
             content.Resolve(formula, "commands", problems);
         }
         _unresolved.Clear();
-        return [.. problems.Distinct()];
+        return [.. problems.Distinct().OrderBy(static one => one.Message, StringComparer.Ordinal).ThenBy(static one => one.JsonPath, StringComparer.Ordinal)];
     }
 
     private static string NameUnknown(string command, CommandParameter parameter, string argument) =>
@@ -313,7 +316,7 @@ public sealed class GameCommands(FactNames names)
     /// <param name="parameters">What it is given.</param>
     /// <param name="start">Does it.</param>
     /// <param name="limit">After how many seconds a scene that waits for a rule gives up, unless it says otherwise, or null for never.</param>
-    /// <param name="findFault">Finds what is wrong with arguments that are each right by themselves, by their names.</param>
+    /// <param name="findFault">Finds what is wrong with arguments that are each right by themselves, by their names. Several threads ask it at once while content is checked.</param>
     /// <param name="onlyShows">Whether it only shows or plays something, such as a picture or a sound. It is no use of an item then.</param>
     /// <exception cref="ArgumentException">There is such a command already.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The limit is not above 0.</exception>
@@ -390,7 +393,7 @@ public sealed class GameCommands(FactNames names)
     /// <param name="parameters">The further parameters. The call has those of the command too.</param>
     /// <param name="start">Does it.</param>
     /// <param name="limit">After how many seconds a scene that waits for a rule gives up, unless it says otherwise, or null for never.</param>
-    /// <param name="findFault">Finds what is wrong with arguments that are each right by themselves, by their names.</param>
+    /// <param name="findFault">Finds what is wrong with arguments that are each right by themselves, by their names. Several threads ask it at once while content is checked.</param>
     /// <param name="getLeast">As in <see cref="AddEffectTime"/>, which does not hold for it.</param>
     /// <param name="getSeconds">As in <see cref="AddEffectTime"/>. Both are given or none.</param>
     /// <param name="isForScenes">Whether only the steps of a scene can give it, see <see cref="KeepForScenes"/>.</param>

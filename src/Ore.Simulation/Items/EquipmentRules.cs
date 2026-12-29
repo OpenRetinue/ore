@@ -23,20 +23,24 @@ public static class EquipmentRules
         ArgumentNullException.ThrowIfNull(entities);
         SlotNames names = setup.Rules.SlotNames;
         DefinitionCatalog<EquipmentLayout> layouts = setup.Content.AddDefinitions<EquipmentLayout>(folder, optional: true, check: FindFaults);
-        Equipment equipment = new(entities, names);
+        Lazy<int> numbered = new(() =>
+        {
+            int count = layouts.All.SelectMany(static layout => layout.Slots.Keys).Distinct(StringComparer.Ordinal).Count();
+            foreach (EquipmentLayout layout in count > SlotNames.Most ? [] : layouts.All)
+            {
+                names.Get(layout);
+            }
+            return count;
+        });
+        Equipment equipment = new(entities, names, numbered);
         setup.Rules.SetEquipment(equipment);
         setup.Equipment = equipment;
         setup.AddLastStep(() =>
         {
-            string[] all = [.. layouts.All.SelectMany(static layout => layout.Slots.Keys).Distinct(StringComparer.Ordinal)];
-            if (all.Length > SlotNames.Most)
-            {
-                return [new ContentProblem { Path = folder, Code = ContentErrors.Invalid, Message = $"The layouts have {all.Length} names of slots together, more than {SlotNames.Most}." }];
-            }
             // So that names are known before anybody wears something.
-            foreach (EquipmentLayout layout in layouts.All)
+            if (numbered.Value > SlotNames.Most)
             {
-                names.Get(layout);
+                return [new ContentProblem { Path = folder, Code = ContentErrors.Invalid, Message = $"The layouts have {numbered.Value} names of slots together, more than {SlotNames.Most}." }];
             }
             return FindFaultyItems();
         });
