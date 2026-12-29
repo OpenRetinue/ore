@@ -120,10 +120,7 @@ internal sealed class TakeEffectOperation(Abilities abilities) : Operation<TakeE
 
     // What a shot carries is for whoever the shot has struck, for whom somebody could step in before that.
     private Intercepted? AskWhoStepsIn(in TakeEffect request, OperationRolls rolls) =>
-        request is { HasEffect: true, TurnsOff: false, IsCarried: false } && request.Target.Who is var target && target != default && target != request.User
-            && _abilities.PlanOf(request.Ability).StrikesTarget && rolls.World.TryGetAim(target, out TargetShape shape)
-                ? rolls.AskToIntercept(new ArrivingAttack(target, request.User, request.Ability.Id, default, shape.Middle))
-                : null;
+        request is { HasEffect: true, TurnsOff: false, IsCarried: false } ? _abilities.AskWhoStepsIn(request.User, request.Ability, request.Target.Who, rolls) : null;
 
     protected internal override bool CanBeReplaced(in EffectTaken outcome) => false;
 

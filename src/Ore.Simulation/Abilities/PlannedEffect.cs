@@ -540,7 +540,7 @@ internal sealed class PlannedEffect : IActionGiver
     }
 
     private Strike MakeBlow(RuleContext rule, in EffectAim aim, in WeaponBlow blow, float push) =>
-        new(aim.Target, aim.MadeBy ?? aim.Source ?? aim.User, aim.Share == 1 ? blow.Numbers : Scale(blow.Numbers, aim.Share))
+        new(aim.Target, aim.MadeBy ?? aim.Source ?? aim.User, blow.Numbers.Scale(aim.Share))
         {
             Means = aim.Shot is null ? blow.Weapon : rule.Owner,
             HasLeft = aim.Shot is not null,
@@ -749,16 +749,6 @@ internal sealed class PlannedEffect : IActionGiver
             parts.Add(new HarmRange(part.Kind, least, Math.Max(0, part.Most?.Evaluate(scope) ?? least), part.Chance));
         }
         return new(default, new BlowNumbers(parts, strike.HitChance?.Evaluate(scope) ?? 1, strike.CriticalChance?.Evaluate(scope) ?? 0, strike.CriticalFactor?.Evaluate(scope) ?? 2, strike.CanBeCritical));
-    }
-
-    private static BlowNumbers Scale(in BlowNumbers blow, float share)
-    {
-        HarmList<HarmRange> parts = default;
-        foreach (HarmRange part in blow.Parts)
-        {
-            parts.Add(part with { Least = part.Least * share, Most = part.Most * share });
-        }
-        return blow with { Parts = parts };
     }
 
     private static Vector3 Away(WorldView world, in EffectAim aim) => TryFindWay(world, aim.User, aim.From, aim.Point) ?? Vector3.Zero;

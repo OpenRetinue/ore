@@ -1583,6 +1583,11 @@ public sealed partial class Abilities
         return (Leave(rule, user, ability, taken.Target, isReaction), shots);
     }
 
+    /// <summary>Asks who takes a blow by hand in place of its target, or gives null for nobody.</summary>
+    internal Intercepted? AskWhoStepsIn(EntityId user, AbilityDefinition ability, EntityId target, OperationRolls rolls) =>
+        target != default && target != user && PlanOf(ability).StrikesTarget && rolls.World.TryGetAim(target, out TargetShape shape)
+            ? rolls.AskToIntercept(new ArrivingAttack(target, user, ability.Id, default, shape.Middle)) : null;
+
     private EffectAim AimWith(WorldView world, EntityId user, AbilityDefinition ability, AbilityTarget target, bool isReaction, EntityId item)
     {
         EffectAim aim = AimAt(world, user, ability, target, isReaction) with { ShootsWith = item };

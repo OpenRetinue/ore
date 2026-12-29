@@ -37,6 +37,21 @@ public readonly record struct BlowNumbers(
         }
     }
 
+    /// <summary>The same with a share of the harm, where 1 is all of it.</summary>
+    public BlowNumbers Scale(double share)
+    {
+        if (share == 1)
+        {
+            return this;
+        }
+        HarmList<HarmRange> parts = default;
+        foreach (HarmRange part in Parts)
+        {
+            parts.Add(part with { Least = part.Least * share, Most = part.Most * share });
+        }
+        return this with { Parts = parts };
+    }
+
     /// <summary>What such a blow does in the mean, by the kinds of harm: each part by its chance, the chance to hit and that of a critical blow with its factor. Nothing of a target
     /// counts, such as what it resists or avoids, nor a step that a game has changed in <see cref="BlowSteps"/>.</summary>
     public HarmList<DrawnHarm> GetMeanByKind()
