@@ -24,6 +24,9 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     private readonly List<RideNews> _news = [];
     private int _untold;
 
+    /// <summary>Whether a platform has arrived since what blocks was last compared, so that the ground of its stop is still closed.</summary>
+    public bool HasArrived { get; set; }
+
     public bool Rides(EntityId entity) => TryGetPlatform(entity, out _);
 
     public bool TryGetPlatform(EntityId rider, out EntityId platform)
@@ -152,6 +155,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         }
         if (moved.HasArrived)
         {
+            HasArrived = true;
             _runner.Store.Clear(moved.Platform, _schema.OnTheWay);
             _runner.Volumes.NoteAtRest(moved.Platform);
             foreach (EntityId rider in riders)

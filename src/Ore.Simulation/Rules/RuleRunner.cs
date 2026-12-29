@@ -309,6 +309,14 @@ internal sealed partial class RuleRunner
             }
             if (phase == StepPhase.Movement)
             {
+                // Riders have left the deck by then, and need the ground of the stop to stand on.
+                if (Platforms.HasArrived)
+                {
+                    using (_markBlocking.Begin())
+                    {
+                        OnGround.CompareBlocking();
+                    }
+                }
                 using (_markBodies.Begin())
                 {
                     OnGround.MoveBodies();

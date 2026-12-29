@@ -48,6 +48,8 @@ public sealed class DeckGroundTests
     private readonly EntityId _second;
     private int _step;
     private int _walksBegun;
+    private int _stepsWithoutGround;
+    private bool _isMovedByRule;
 
     public DeckGroundTests()
     {
@@ -75,6 +77,7 @@ public sealed class DeckGroundTests
         rules.AddRule("opens", 1, new OpensRule());
         rules.AddRule("closes", 1, new ClosesRule());
         rules.AddRule("counts", 1, new CountsRule(this));
+        rules.AddRule("moves", 1, new MovesRule(this));
         _schema = rules.Build(new ContentReader());
         _world = new World(_schema, TicksPerSecond, seed: 1, navigator: MakeNavigator(Regions), avoidance: new DotRecastAvoidance(1f / TicksPerSecond)) { ThrowsOnRuleError = true };
         _first = CreatePlatform(Vector3.Zero, facing: 0);
@@ -322,8 +325,14 @@ public sealed class DeckGroundTests
     }
 
     [TestMethod]
-    public void AWalkOnTheDeckGoesOnAcrossTheDepartureAndTheArrival()
+    [DataRow(false)]
+    [DataRow(true, DisplayName = "Moved by a rule, after the ground of the stops is compared")]
+    public void AWalkOnTheDeckGoesOnAcrossTheDepartureAndTheArrival(bool isMovedByRule)
     {
+        if (isMovedByRule)
+        {
+            _world.Attach(_first, new Moves());
+        }
         EntityId rider = CreateOn(_first, new(2, 0, 2));
         _world.Attach(rider, new Counts());
         _world.Step();
@@ -333,12 +342,15 @@ public sealed class DeckGroundTests
 
         for (int step = 0; step < RideSteps; step++)
         {
+            _isMovedByRule = isMovedByRule;
             Ride();
             float now = OffsetOf(rider, _first).Z;
             Assert.IsLessThan(least, now, $"{step}");
             least = now;
         }
+        _isMovedByRule = false;
         Assert.IsTrue(_world.Exists(order));
+        Assert.AreEqual(0, _stepsWithoutGround);
         Step(TicksPerSecond);
 
         Assert.IsFalse(_world.Exists(order));
@@ -671,8 +683,11 @@ public sealed class DeckGroundTests
     private void Ride(bool isLoaded = false)
     {
         _step++;
+        if (!_isMovedByRule)
+        {
+            _world.MovePlatform(MoveOfFirst());
+        }
         float share = _step / (float)RideSteps;
-        _world.MovePlatform(new(_first, Up + (High * share), MathF.PI / 2 * share) { HasArrived = share == 1 });
         _world.MovePlatform(new(_second, Up + Aside + (High * (1 - share)), MathF.PI / 2 * (1 - share)) { HasArrived = share == 1 });
         _world.Step();
         _world.Events.Deliver();
@@ -681,6 +696,9 @@ public sealed class DeckGroundTests
             Load(MakeNavigator(Regions));
         }
     }
+
+    private MovePlatform MoveOfFirst() =>
+        new(_first, Up + (High * (_step / (float)RideSteps)), MathF.PI / 2 * _step / RideSteps) { HasArrived = _step == RideSteps };
 
     private void Load(INavigator navigator)
     {
@@ -781,11 +799,33 @@ public sealed class DeckGroundTests
 
     private sealed record Counts : RuleParameters;
 
-    private sealed class CountsRule(DeckGroundTests test) : Rule<Counts>, IReactTo<WalkBegan>
+    private sealed class CountsRule(DeckGroundTests test) : Rule<Counts>, IReactTo<WalkBegan>, IRunEachStep
     {
         private readonly DeckGroundTests _test = test;
 
+        public StepPhase Phase => StepPhase.Movement;
+
+        public void Run(RuleContext rule) =>
+            _test._stepsWithoutGround += rule.World.TryFindRoom(rule.Owner, rule.World.GetPlace(rule.Owner), 0, out _) ? 0 : 1;
+
         public void React(RuleContext rule, in WalkBegan happened) => _test._walksBegun++;
+    }
+
+    private sealed record Moves : RuleParameters;
+
+    private sealed class MovesRule(DeckGroundTests test) : Rule<Moves>, IRunEachStep
+    {
+        private readonly DeckGroundTests _test = test;
+
+        public StepPhase Phase => StepPhase.RunningOrders;
+
+        public void Run(RuleContext rule)
+        {
+            if (_test._isMovedByRule)
+            {
+                rule.MovePlatform(_test.MoveOfFirst());
+            }
+        }
     }
 
     private sealed class Full : Value<FullLife>

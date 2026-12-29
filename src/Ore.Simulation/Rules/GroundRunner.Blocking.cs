@@ -49,6 +49,7 @@ internal sealed partial class GroundRunner
 
     public void CompareBlocking()
     {
+        _runner.Platforms.HasArrived = false;
         _toClose.Clear();
         foreach ((EntityId volume, EntityId use) in Blocks.Uses)
         {
