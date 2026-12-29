@@ -350,8 +350,8 @@ internal sealed partial class GroundRunner
         LocalPathRequest request = RequestWayAround(walk, goals, body, agentType, place, goal, progress);
         StateKind<LocalPathProgress> kind = _schema.Movement!.AroundMovable;
         bool hasLooked = _runner.Store.TryGet(walk, kind, out LocalPathProgress known);
-        bool rides = TryGetDeck(place, out _, out PlatformFrame deck);
-        known = rides ? TurnToWorld(known, deck) : known;
+        PlatformFrame ground = _runner.Platforms.FrameOf(place);
+        known = TurnToWorld(known, ground);
         if (_planner!.WouldSearch(request, CollectionsMarshal.AsSpan(_corners), CollectionsMarshal.AsSpan(Others), known))
         {
             if (_searchesAroundMovable == MostSearchesAroundMovable)
@@ -375,7 +375,7 @@ internal sealed partial class GroundRunner
             around = around with { IsOnWayAround = true, HasOtherEnd = known.HasOtherEnd || around is { IsOnWayAround: true, HasOtherEnd: true } };
         }
         known = known with { IsOnWayAround = false, HasOtherEnd = false };
-        _runner.Store.Set(walk, kind, rides ? TurnToDeck(known, deck) : known);
+        _runner.Store.Set(walk, kind, TurnToDeck(known, ground));
     }
 
     private LocalPathRequest RequestWayAround(

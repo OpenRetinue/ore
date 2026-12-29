@@ -40,6 +40,9 @@ public readonly record struct KeptPlace
 
     /// <summary>A place of the world without the mark of a deck, for one that was taken from a rider.</summary>
     internal static NavigationPlace OffDecks(in NavigationPlace place) => PlatformOf(place.Region) == default ? place : place with { Region = null };
+
+    /// <summary>A place marked as one on the ground where another one is.</summary>
+    internal static NavigationPlace OnGroundOf(in NavigationPlace other, in NavigationPlace place) => PlatformOf(other.Region) == default ? OffDecks(place) : place with { Region = other.Region };
 }
 
 /// <summary>Writes a kept place as a <see cref="NavigationPlace"/>.</summary>

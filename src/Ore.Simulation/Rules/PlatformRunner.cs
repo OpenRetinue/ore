@@ -79,6 +79,9 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     /// <summary>Where a platform is now.</summary>
     public PlatformFrame FrameOf(EntityId platform) => PlatformFrame.Of(_runner.Volumes.VolumeOf(platform));
 
+    /// <summary>The frame of the ground where a place is, whether that is a deck or the world.</summary>
+    public PlatformFrame FrameOf(in NavigationPlace place) => KeptPlace.PlatformOf(place.Region) is var platform && platform != default ? FrameOf(platform) : default;
+
     /// <summary>How fast the deck moves below a rider, in metres per second.</summary>
     public Vector3 GetVelocityBelow(EntityId rider)
     {

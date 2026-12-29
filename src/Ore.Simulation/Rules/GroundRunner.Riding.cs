@@ -11,7 +11,7 @@ using Ore.Simulation.State;
 
 namespace Ore.Simulation.Rules;
 
-/// <content>Lets walks go on on the deck of a platform that is on the way. What a walk remembers is kept in the frame of the deck, and turned into places of the world for each step.
+/// <content>Lets walks go on on the deck of a platform that is on the way. What a walk remembers is kept in the frame of its ground, and turned into places of the world for each step.
 /// </content>
 internal sealed partial class GroundRunner
 {
@@ -136,60 +136,50 @@ internal sealed partial class GroundRunner
         && HasGroundOnDeck(platform)
         && _runner.Platforms.IsOnDeck(body);
 
-    private bool TryGetDeck(in NavigationPlace place, out EntityId platform, out PlatformFrame deck)
-    {
-        platform = KeptPlace.PlatformOf(place.Region);
-        bool isOnDeck = platform != default;
-        deck = isOnDeck ? PlatformFrame.Of(_runner.Volumes.VolumeOf(platform)) : default;
-        return isOnDeck;
-    }
-
     private NavigationPlace WhereNow(in KeptPlace kept) => _runner.View.TryGetKeptPlace(kept, out NavigationPlace place) ? place : kept.Place;
 
-    // Read as they are kept, and so still in the frame of the deck.
-    private static void TurnToWorld(List<NavigationPlace> corners, in NavigationPlace walker, in PlatformFrame deck)
+    // Read as they are kept, and so still in the frame of the ground below the walker.
+    private static void TurnToWorld(List<NavigationPlace> corners, in PlatformFrame ground)
     {
+        if (ground.IsWorld)
+        {
+            return;
+        }
         foreach (ref NavigationPlace corner in CollectionsMarshal.AsSpan(corners))
         {
-            corner = new(deck.ToWorld(corner.Position), walker.Region);
+            corner = corner with { Position = ground.ToWorld(corner.Position) };
         }
     }
 
-    private static void TurnToWorld(ref PathProgress progress, ref LocalPathProgress around, in PlatformFrame deck)
-    {
-        progress = progress with { StayedAt = deck.ToWorld(progress.StayedAt) };
-        around = TurnToWorld(around, deck);
-    }
+    private static PathProgress TurnToWorld(in PathProgress progress, in PlatformFrame ground) =>
+        ground.IsWorld ? progress : progress with { StayedAt = ground.ToWorld(progress.StayedAt) };
 
-    private static void TurnToDeck(ref PathProgress progress, ref LocalPathProgress around, in PlatformFrame deck)
-    {
-        progress = progress with { StayedAt = deck.ToDeck(progress.StayedAt) };
-        around = TurnToDeck(around, deck);
-    }
+    private static PathProgress TurnToDeck(in PathProgress progress, in PlatformFrame ground) =>
+        ground.IsWorld ? progress : progress with { StayedAt = ground.ToDeck(progress.StayedAt) };
 
-    private static LocalPathProgress TurnToWorld(in LocalPathProgress around, in PlatformFrame deck) => around with
+    private static LocalPathProgress TurnToWorld(in LocalPathProgress around, in PlatformFrame ground) => ground.IsWorld ? around : around with
     {
-        CountedAt = deck.ToWorld(around.CountedAt),
-        Goal = deck.ToWorld(around.Goal),
-        SearchedAt = deck.ToWorld(around.SearchedAt),
+        CountedAt = ground.ToWorld(around.CountedAt),
+        Goal = ground.ToWorld(around.Goal),
+        SearchedAt = ground.ToWorld(around.SearchedAt),
     };
 
-    private static LocalPathProgress TurnToDeck(in LocalPathProgress around, in PlatformFrame deck) => around with
+    private static LocalPathProgress TurnToDeck(in LocalPathProgress around, in PlatformFrame ground) => ground.IsWorld ? around : around with
     {
-        CountedAt = deck.ToDeck(around.CountedAt),
-        Goal = deck.ToDeck(around.Goal),
-        SearchedAt = deck.ToDeck(around.SearchedAt),
+        CountedAt = ground.ToDeck(around.CountedAt),
+        Goal = ground.ToDeck(around.Goal),
+        SearchedAt = ground.ToDeck(around.SearchedAt),
     };
 
     // Goals can have been taken from the place of a rider, whose region says that they are kept on a deck.
     private void KeepCorners(EntityId walk, in NavigationPlace walker)
     {
         _keptCorners.Clear();
-        bool rides = TryGetDeck(walker, out EntityId platform, out PlatformFrame deck);
+        PlatformFrame ground = _runner.Platforms.FrameOf(walker);
         foreach (ref NavigationPlace corner in CollectionsMarshal.AsSpan(_corners))
         {
-            corner = rides ? corner with { Region = walker.Region } : KeptPlace.OffDecks(corner);
-            _keptCorners.Add(rides ? new(platform, deck.ToDeck(corner.Position)) : new(corner));
+            corner = KeptPlace.OnGroundOf(walker, corner);
+            _keptCorners.Add(new() { Place = corner with { Position = ground.ToDeck(corner.Position) } });
         }
         _runner.Store.ReplaceAll(walk, _schema.Movement!.Corners, CollectionsMarshal.AsSpan(_keptCorners));
     }

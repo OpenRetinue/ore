@@ -225,12 +225,10 @@ internal sealed partial class GroundRunner
         {
             _corners.Add(corner.Value.Place);
         }
-        bool rides = TryGetDeck(place, out _, out PlatformFrame deck);
-        if (rides)
-        {
-            TurnToWorld(_corners, place, deck);
-            TurnToWorld(ref progress, ref around, deck);
-        }
+        PlatformFrame ground = _runner.Platforms.FrameOf(place);
+        TurnToWorld(_corners, ground);
+        progress = TurnToWorld(progress, ground);
+        around = TurnToWorld(around, ground);
 
         // Whoever stands and waits for a search has asked for the straight line before, from the same place.
         bool mayBeStraight = _corners.Count > 0 || (progress.StayedSeconds == 0 && !_runner.Store.Has(walk, movement.WaitsForPath));
@@ -341,11 +339,7 @@ internal sealed partial class GroundRunner
                 NearestCount = nearest,
             });
         }
-        if (rides)
-        {
-            TurnToDeck(ref progress, ref around, deck);
-        }
-        _runner.Store.Set(walk, movement.Walk, new WalkState(progress, around, goal, Result: null, isPartial, mostSpeed, redirect));
+        _runner.Store.Set(walk, movement.Walk, new WalkState(TurnToDeck(progress, ground), TurnToDeck(around, ground), goal, Result: null, isPartial, mostSpeed, redirect));
         return found is not (PathStatus.Found or PathStatus.NotYet) || (isPartial && status is WalkStatus.Arrived or WalkStatus.StoppedNearGoal) ? WalkResult.NoPath
             : status switch
             {
