@@ -12,6 +12,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - Call `EntityDefinitions.Find` in place of `FindFormer`, and take the calls listed under "Removed" out of your code.
 - Call `QuestLog.Begin(world)` on the class.
 - Check each `else` of your rarities, which now also counts where the item level is too low.
+- Build stored navigation meshes again if crates stand on your platforms.
 
 ### Removed
 
