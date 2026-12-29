@@ -18,7 +18,9 @@ namespace Ore.Scenes.Tests;
 [TestClass]
 public sealed class SceneTests
 {
+    // The walk over the heap reaches tables of the whole process, which other scenes would fill meanwhile.
     [TestMethod]
+    [DoNotParallelize]
     public void ComingBackToARegionLeavesNothingBehind()
     {
         const int Returns = 60;
