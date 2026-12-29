@@ -10,6 +10,7 @@ using Ore.Navigation.DotRecast;
 using Ore.Physics.Shapes;
 using Ore.Simulation.Actors;
 using Ore.Simulation.Movement;
+using Ore.Simulation.Orders;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
 using Ore.Simulation.Volumes;
@@ -59,6 +60,7 @@ public sealed class MovingGroundTests
             CarriesJumpers = carriesJumpers,
             BlockingOf = (_, body) => _movable.Contains(body) ? BodyBlocking.MayBeMoved : BodyBlocking.KeepsPlace,
         });
+        rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
         rules.AddRule("opens", 1, new OpensRule());
         rules.AddRule("closes", 1, new ClosesRule());
         _schema = rules.Build(new ContentReader());
@@ -77,6 +79,76 @@ public sealed class MovingGroundTests
         {
             Assert.AreEqual(0, GroundRunner.LengthAlongGround(still[who] - onTheWay[who]), 0.15f, $"{who}: {still[who]} and {onTheWay[who]}");
         }
+    }
+
+    // It turns by 144 degrees until it arrives, and stays turned.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true, DisplayName = "Loaded after each step")]
+    public void AttackersKeepTheirPlacesAroundATargetOnADeckThatTurns(bool isLoaded)
+    {
+        Begin(Vector3.Zero, hasGround: true);
+        EntityId target = CreateOn(0, 0);
+        EntityId[] attackers = [CreateOn(-3, 0), CreateOn(0, 3), CreateOn(3, 0.5f)];
+        foreach (EntityId attacker in attackers)
+        {
+            _world.Attach(attacker, new Approach(target, 1.6f, 3));
+        }
+        for (int step = 0; step < 40; step++)
+        {
+            _world.Step();
+        }
+        Vector3[] before = [.. attackers.Select(OffsetOf)];
+        int walking = 0;
+
+        for (int step = 1; step <= 200; step++)
+        {
+            if (step <= 160)
+            {
+                _world.MovePlatform(new(_platform, _start + new Vector3(0, 0.02f * MathF.Min(step, 160 - step), 0), step * MathF.PI / 200) { HasArrived = step == 160 });
+            }
+            _world.Step();
+            if (isLoaded)
+            {
+                Load();
+            }
+            walking += attackers.Count(attacker => _world.View.TryGetWalk(attacker, out _));
+            Assert.IsTrue(attackers.All(attacker => ActorOrders.TryGetApproach(_world.View, attacker, out CurrentApproach approach) && approach.IsInReach), $"{step}");
+        }
+
+        for (int who = 0; who < attackers.Length; who++)
+        {
+            Assert.AreEqual(0, Vector3.Distance(before[who], OffsetOf(attackers[who])), 0.05f, $"{who}: {before[who]} and {OffsetOf(attackers[who])}");
+        }
+        Assert.AreEqual(0, walking);
+    }
+
+    [TestMethod]
+    public void AnAttackerBesideADeckThatTurnsKeepsTheirPlaceInTheWorld()
+    {
+        Begin(Vector3.Zero, hasGround: true);
+        EntityId target = CreateOn(0.6f - Half, 0);
+        EntityId rider = CreateOn(2.2f - Half, 0);
+        EntityId beside = CreateOn(-1 - Half, 0);
+        foreach (EntityId attacker in new[] { rider, beside })
+        {
+            _world.Attach(attacker, new Approach(target, 1.6f, 3));
+        }
+        for (int step = 0; step < 20; step++)
+        {
+            _world.Step();
+        }
+        float ofRider = DirectionOf(rider);
+        float ofBeside = DirectionOf(beside);
+
+        _world.MovePlatform(new(_platform, _start, 0.01f));
+        _world.Step();
+
+        Assert.AreEqual(0.01f, DirectionOf(rider) - ofRider, 1e-4f);
+        Assert.AreEqual(ofBeside, DirectionOf(beside));
+
+        float DirectionOf(EntityId attacker) =>
+            ActorOrders.TryGetApproach(_world.View, attacker, out CurrentApproach approach) && approach.Place is { } place ? place.Direction : throw new AssertFailedException("They have no place.");
     }
 
     [TestMethod]

@@ -59,6 +59,7 @@ public sealed class RuleSchemaBuilder
 
     internal BodyMovement? Movement => _movement;
     private ClaimKind? _overlapsAround;
+    private StateKind<ApproachState>? _approaching;
     private VolumeOptions? _volumes;
     private GroupOptions? _groups;
     private ProjectileOptions? _projectiles;
@@ -485,7 +486,7 @@ public sealed class RuleSchemaBuilder
         _operations.Add(ReachOperation.Name, reach);
         StateKind<OrderedWalk> going = States.AddState(MoveToRule.Name, 1, RuleForms.Default.OrderedWalk);
         StateKind<GatherState> gathering = States.AddState(GatherRule.Name, 1, RuleForms.Default.GatherState);
-        StateKind<ApproachState> approaching = States.AddState(ApproachRule.Name, 5, RuleForms.Default.ApproachState);
+        _approaching = States.AddState(ApproachRule.Name, 5, RuleForms.Default.ApproachState);
         Add(new RuleDeclaration<MoveTo, OrderedWalk>(MoveToRule.Name, 1, new MoveToRule(options.Line, movement.Moves), going, Reader));
         Add(new RuleDeclaration<Gather, GatherState>(GatherRule.Name, 1, new GatherRule(options.Line, movement.Moves), gathering, Reader));
         ApproachStyleRule styles = new(() => _facts);
@@ -498,7 +499,7 @@ public sealed class RuleSchemaBuilder
             ApproachRule.Name,
             1,
             new ApproachRule(movement.Moves, movement.Blocking, places, overlaps, attackers, coming, waiting, waitingForTurn, reach, movement.Redirect, styles, options.ClaimDistance, options.AttackLimit is not null),
-            approaching,
+            _approaching,
             Reader));
         return new ActorOrders(options.Line, places, attackers, coming, movement.Blocking, movement.Moves, options);
     }
@@ -710,6 +711,7 @@ public sealed class RuleSchemaBuilder
             WhenAStepFails = _whenAStepFails,
             Turns = Turns,
             OverlapsAround = _overlapsAround,
+            Approaching = _approaching,
             Untargetable = _untargetable,
             Controlled = _controlled,
             TimeScale = _timeScale,

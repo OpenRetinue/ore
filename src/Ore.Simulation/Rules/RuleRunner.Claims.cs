@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using Ore.Simulation.Movement;
+using Ore.Simulation.Orders;
 using Ore.Simulation.State;
 
 namespace Ore.Simulation.Rules;
@@ -315,6 +317,31 @@ internal sealed partial class RuleRunner
         if (kind == _schema.OverlapsAround && OwnerOf(use) is var owner && Store.Has(owner, _schema.Place))
         {
             Store.Set(owner, _schema.PushSeconds, GroundRunner.PushSeconds);
+        }
+    }
+
+    /// <summary>Turns the places around somebody whom a platform turns, for those who hold them and ride with them. Whoever stands beside the platform keeps their place.</summary>
+    internal void TurnPlacesAround(EntityId target, EntityId platform, float turn)
+    {
+        foreach (ClaimKind<PlaceAround> kind in _schema.PlacesAround)
+        {
+            var index = (ClaimIndex<PlaceAround>)IndexOf(kind);
+            ReadOnlySpan<HeldClaim> held = index.Of(target);
+            for (int place = 0; place < held.Length; place++)
+            {
+                EntityId use = held[place].Rule;
+                if (!Platforms.TryGetPlatform(held[place].Owner, out EntityId below) || below != platform)
+                {
+                    continue;
+                }
+                PlaceAround turned = index.ValuesOf(target)[place].Turned(turn);
+                index.Change(target, place, turned);
+                Store.Set(FindClaim(use, kind, target), kind.Value, turned);
+                if (_schema.Approaching is { } approaching && Store.TryGet(use, approaching, out ApproachState state) && state.Place is { } own)
+                {
+                    Store.Set(use, approaching, state with { Place = own.Turned(turn) });
+                }
+            }
         }
     }
 

@@ -144,8 +144,8 @@ public sealed class PlacesAround : ClaimFit<PlaceAround>
             places.Add(wanted);
             for (float turn = width; turn <= MathF.PI; turn += width)
             {
-                places.Add(Turned(wanted, turn));
-                places.Add(Turned(wanted, -turn));
+                places.Add(wanted.Turned(turn));
+                places.Add(wanted.Turned(-turn));
             }
             return;
         }
@@ -183,11 +183,9 @@ public sealed class PlacesAround : ClaimFit<PlaceAround>
         nearest = (number * width) + beyond;
         for (int index = more; index >= 0; index--)
         {
-            places.Add(Turned(wanted, nearest - turn + ((index - number) * width)));
+            places.Add(wanted.Turned(nearest - turn + ((index - number) * width)));
         }
     }
-
-    private static PlaceAround Turned(in PlaceAround place, float turn) => place with { Direction = Turning.Normalize(place.Direction + turn) };
 
     private static bool CanStand(WorldView world, EntityId who, in NavigationPlace middle, in PlaceAround around)
     {

@@ -283,6 +283,10 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         foreach (EntityId rider in riders)
         {
             Carry(rider, before, after, shift);
+            if (shift.Turn != 0)
+            {
+                _runner.TurnPlacesAround(rider, moved.Platform, shift.Turn);
+            }
         }
         if (moved.HasArrived)
         {

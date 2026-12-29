@@ -7,7 +7,8 @@ using System.Numerics;
 namespace Ore.Simulation.Movement;
 
 /// <summary>Where somebody stands around somebody else, such as an attacker around a target. It goes along with whoever is in the
-/// middle and does not turn with them. Everything is measured in the plane, so the game checks the height itself.</summary>
+/// middle and does not turn with them. While a platform carries both, a claim on it turns with the platform. Everything is measured in
+/// the plane, so the game checks the height itself.</summary>
 /// <param name="Direction">From the middle, an angle as in <see cref="Turning"/>.</param>
 /// <param name="Distance">From the middle to whoever stands there, in metres.</param>
 /// <param name="Radius">How much room they get to each side, in metres. With 3 cm more than their own radius they can still
@@ -37,6 +38,8 @@ public readonly record struct PlaceAround(float Direction, float Distance, float
 
     internal bool Overlaps(PlaceAround other) =>
         Vector3.Distance(GetPosition(Vector3.Zero), other.GetPosition(Vector3.Zero)) < Radius + other.Radius - Tolerance;
+
+    internal PlaceAround Turned(float radians) => this with { Direction = Turning.Normalize(Direction + radians) };
 
     /// <summary>How far apart the directions of two places are that touch, or null if they have room in any direction or in none.
     /// </summary>

@@ -68,6 +68,9 @@ internal sealed class ClaimIndex<T>(StateKind<T> kind) : ClaimIndex
 
     public ReadOnlySpan<T> ValuesOf(EntityId target) => CollectionsMarshal.AsSpan(_values.GetValueOrDefault(target));
 
+    /// <summary>Gives a claim another value, at its place among those of its target.</summary>
+    public void Change(EntityId target, int place, in T value) => _values[target][place] = value;
+
     public override bool GrowAhead() => base.GrowAhead() || _values.GrowAhead();
 
     public override int Add(EntityStore store, EntityId claim, EntityId target, in HeldClaim held)

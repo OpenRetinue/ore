@@ -77,6 +77,7 @@ public sealed class RuleSchema
         Amounts = amounts;
         Claims = claims;
         HoldingClaims = [.. claims.Where(kind => kind.Options.HoldsTarget)];
+        PlacesAround = [.. claims.OfType<ClaimKind<PlaceAround>>()];
         Claim = (ClaimOperation)operations[ClaimName];
         Life = amounts.OfType<Life>().SingleOrDefault();
         Attach = (AttachOperation)operations[AttachName];
@@ -222,6 +223,8 @@ public sealed class RuleSchema
 
     internal ClaimKind[] HoldingClaims { get; }
 
+    internal ClaimKind<PlaceAround>[] PlacesAround { get; }
+
     internal ClaimOperation Claim { get; }
 
     internal AttachOperation Attach { get; }
@@ -261,6 +264,9 @@ public sealed class RuleSchema
 
     /// <summary>Held on a target by those who stand between two others around it, or null without orders.</summary>
     internal ClaimKind? OverlapsAround { get; init; }
+
+    /// <summary>What those remember who approach somebody, or null without orders.</summary>
+    internal StateKind<ApproachState>? Approaching { get; init; }
 
     /// <summary>The claim on whoever plays a clip by <see cref="Orders.Animate"/>, or null if no such order is declared.</summary>
     internal ConditionKind? Animated { get; init; }
