@@ -40,6 +40,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - On a platform that is on the way a walk goes to the goal with the shortest way on the deck, keeps its other goals and `Walk.ArrivesAt`, and chooses anew after the arrival.
 - Followers who are walking to their place on the deck of a platform finish that walk when it leaves, also if their leader stands.
 - An `ai:home` on a platform goes along with it also if its owner stays behind.
+- The places of an `ore:formation` are laid anew if the platform on which the leader stands is removed at a stop.
 - `WorldView.TryKeepPlaceOf` keeps a place on a platform that stands at a stop as one on its deck, so `KeptPlace.Platform` is set there too.
 - With `takesPlace`, whoever is nearer to the target than their range strikes from where they stand and no longer walks out to it first.
 - After `SubtreeFreeing.Add`, and after `RegionLoader` has let a region go, the scripts and bodies of a large scene go on for some frames. The scene is hidden at once as before.
