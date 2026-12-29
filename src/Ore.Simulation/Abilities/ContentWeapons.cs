@@ -31,7 +31,8 @@ internal sealed class ContentWeapons(EntityDefinitions entities, FactNames names
     /// <summary>Draws one of the swings of a weapon by their weights, or gives the only one. The random numbers go on only if there are several.</summary>
     public WeaponSwing? DrawSwing(WorldView world, RandomNumbers random, EntityId user, EntityId weapon)
     {
-        if (FindNumbers(world, user, weapon) is not { Swings: { Count: > 0 } swings })
+        IReadOnlyList<WeaponSwing> swings = FindSwings(world, user, weapon);
+        if (swings.Count == 0)
         {
             return null;
         }
@@ -52,6 +53,9 @@ internal sealed class ContentWeapons(EntityDefinitions entities, FactNames names
         }
         return swings[drawn];
     }
+
+    /// <summary>The swings of a weapon, or none if all are alike.</summary>
+    public IReadOnlyList<WeaponSwing> FindSwings(WorldView world, EntityId user, EntityId weapon) => FindNumbers(world, user, weapon)?.Swings ?? [];
 
     private WeaponNumbers? FindNumbers(WorldView world, EntityId user, EntityId weapon) =>
         _entities.TryGet(world, weapon == default ? user : weapon, out EntityDefinition? kind) ? kind.Weapon : null;

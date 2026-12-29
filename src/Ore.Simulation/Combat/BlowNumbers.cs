@@ -36,4 +36,39 @@ public readonly record struct BlowNumbers(
             return named;
         }
     }
+
+    /// <summary>What such a blow does in the mean, by the kinds of harm: each part by its chance, the chance to hit and that of a critical blow with its factor. Nothing of a target
+    /// counts, such as what it resists or avoids, nor a step that a game has changed in <see cref="BlowSteps"/>.</summary>
+    public HarmList<DrawnHarm> GetMeanByKind()
+    {
+        double critical = CanBeCritical ? Math.Clamp(CriticalChance, 0, 1) : 0;
+        double factor = Math.Clamp(HitChance, 0, 1) * (1 + (critical * (CriticalFactor - 1)));
+        HarmList<DrawnHarm> means = default;
+        foreach (HarmRange one in Parts)
+        {
+            HarmRange part = one.Raised();
+            double mean = Math.Clamp(part.Chance, 0, 1) * (part.Least + part.Most) / 2 * factor;
+            HarmList<DrawnHarm> added = default;
+            bool isIn = false;
+            foreach (DrawnHarm other in means)
+            {
+                bool isSame = other.Kind == part.Kind;
+                isIn |= isSame;
+                added.Add(isSame ? other with { Amount = other.Amount + mean } : other);
+            }
+            means = isIn ? added : added.With(new DrawnHarm(part.Kind, mean));
+        }
+        return means;
+    }
+
+    /// <summary>The sum of <see cref="GetMeanByKind"/>.</summary>
+    public double GetMean()
+    {
+        double sum = 0;
+        foreach (DrawnHarm part in GetMeanByKind())
+        {
+            sum += part.Amount;
+        }
+        return sum;
+    }
 }

@@ -20,6 +20,49 @@ A `World` holds all that there is and happens. The game steps it, reads it throu
 - **`GetVelocity`** is how fast somebody walks, such as for the pace of their feet, and `GetPlatformVelocity` how fast a platform carries them. Together they are how fast they move in the world.
 - **`Explain`** lists what makes up a value, for a tooltip.
 
+### What a weapon or an ability does
+
+A tooltip asks the `Abilities` of the game, which answer with the numbers of real blows: of the weapon, the attributes and the rules of whoever would strike.
+
+| Call | What it gives |
+|---|---|
+| `FindWeapons` | What each weapon in hand does |
+| `FindBlows` | What each `strike` and `harms` of an ability does, by which way and how often it comes |
+| `GetTimes` | The wind-up, what the use lasts and the recovery, without the swing that is drawn for a use |
+| `GetSecondsBetweenUses` | The time from one use to the next, with all swings by their weights and the cooldown |
+
+```csharp
+List<AbilityBlow> blows = [];
+abilities.FindBlows(world.View, hero, slash, blows);
+double? seconds = abilities.GetSecondsBetweenUses(world.View, hero, slash);
+foreach (AbilityBlow blow in blows)
+{
+    if (blow is { Numbers: { } numbers, Times: { } times, Chance: { } chance } && seconds is { } pause)
+    {
+        lines.Add($"{numbers.GetMean():0.#} a blow, {numbers.GetMean() * times * chance / pause:0.#} a second");
+    }
+}
+```
+
+- **Null means that it is not known** without a use, such as harm that reads the `target`.
+- `Parts` of the numbers has the bounds of each kind of harm, and `GetMeanByKind` its mean with the chances to hit and to be critical. What the target avoids, resists or takes off with armour is not in it, nor is an `ore:harm-bonus`.
+- **Nothing is added up.** How many shots strike the same target, and who stands in an area, is for the game to say. `AtEdge` is the share that is left at the edge of an area.
+- With `"weapons": "alternate"` it is the weapon whose turn is next, and with `all` there is one entry for each.
+
+For an item that is not worn, plan how it would be put on and ask as if that was done:
+
+```csharp
+List<ItemMove> moves = [];
+if (equipment.Plan(world.View, hero, axe, moves) is null)
+{
+    world.View.AsIf(new AsIf { Moves = moves }, view =>
+    {
+        abilities.FindBlows(view, hero, slash, blows);
+        return blows.Count;
+    });
+}
+```
+
 ## Events
 
 An event says what happened, such as `Died`, `LifeChanged` or `WalkEnded`. Listen once for each world, and call `Deliver` after each step:

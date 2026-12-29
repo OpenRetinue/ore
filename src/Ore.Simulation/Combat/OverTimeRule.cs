@@ -133,7 +133,7 @@ internal sealed class HarmOverTimeRule(FactNames names, Life life) : OverTimeRul
     public const string Name = "ore:harm-over-time";
 
     protected override double GetGiven(HarmOverTime parameters, WorldView world, EntityId source, double amount) =>
-        HarmKinds.GetDealtAmount(Life.Kinds, world, source, parameters.Kind ?? default, amount);
+        Life.GetDealt(world, source, parameters.Kind ?? default, amount);
 
     protected override void Change(RuleContext rule, double amount) =>
         rule.Request(Life.Harm, new Harm(rule.Owner, amount, Parameters(rule).Kind ?? default) { Source = rule.Source, Ability = rule.World.GetAbility(rule.Id) }).MayBeRefused();

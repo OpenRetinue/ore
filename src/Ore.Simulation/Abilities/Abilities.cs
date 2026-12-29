@@ -125,14 +125,13 @@ public sealed partial class Abilities
     private sealed record UseWithSwing(AbilityDefinition Ability, WeaponSwing Swing);
 
     /// <summary>Draws the swing of a use that begins, or gives null for an ability without a weapon or a weapon without swings.</summary>
-    internal WeaponSwing? DrawSwing(WorldView world, RandomNumbers random, EntityId user, AbilityDefinition ability)
-    {
-        if (!Weapons.HasSwings || PlanOf(ability) is not { HasWeapon: true } plan)
-        {
-            return null;
-        }
-        return FindWeapon(world, user, plan.Weapons == StrikeWeapons.Alternate ? FindNextWeapon(world, user) : 0) is { } weapon ? Weapons.DrawSwing(world, random, user, weapon) : null;
-    }
+    internal WeaponSwing? DrawSwing(WorldView world, RandomNumbers random, EntityId user, AbilityDefinition ability) =>
+        FindSwingingWeapon(world, user, ability) is { } weapon ? Weapons.DrawSwing(world, random, user, weapon) : null;
+
+    // Whose swings the next use of an ability has, or null if none has any or it strikes without a weapon.
+    private EntityId? FindSwingingWeapon(WorldView world, EntityId user, AbilityDefinition ability) =>
+        !Weapons.HasSwings || PlanOf(ability) is not { HasWeapon: true } plan ? null
+            : FindWeapon(world, user, plan.Weapons == StrikeWeapons.Alternate ? FindNextWeapon(world, user) : 0);
 
     private Func<WorldView, EntityId, int>? _findNextWeapon;
 

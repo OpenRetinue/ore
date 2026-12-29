@@ -19,6 +19,7 @@ using Ore.Simulation.Projectiles;
 using Ore.Simulation.Rules;
 using Ore.Simulation.Setup;
 using Ore.Simulation.State;
+using Ore.Simulation.Things;
 using GameAbilities = Ore.Simulation.Abilities.Abilities;
 
 namespace Ore.Simulation.Tests.Combat;
@@ -46,10 +47,11 @@ public sealed class WeaponNumbersTests
     private readonly List<string> _struck = [];
     private GameAbilities _abilities = null!;
     private EntityDefinitions _entities = null!;
+    private Equipment _equipment = null!;
     private Life _life = null!;
     private World _world = null!;
 
-    private string[] Load(string sword = Sword, string bite = """{ "harm": [{ "least": 3 }], "criticalChance": 1, "criticalFactor": 3 }""", string weapons = "first", string axe = Axe, string more = "", string push = "0")
+    private string[] Load(string sword = Sword, string bite = """{ "harm": [{ "least": 3 }], "criticalChance": 1, "criticalFactor": 3 }""", string weapons = "first", string axe = Axe, string more = "", string push = "0", string abilities = "")
     {
         GameSetup setup = new(new MemoryContentFiles
         {
@@ -59,9 +61,10 @@ public sealed class WeaponNumbersTests
                  { "id": "thrust", "targets": "enemy", "range": { "most": "0.2 + user.weapon(range)" }, "takesPlace": true, "do": [{ "strike": { "weapons": "{{weapons}}" } }] },
                  { "id": "fling", "targets": "enemy", "range": { "most": 9 }, "do": [{ "strike": { "harm": [{ "least": "10 * distance" }] }, "when": "distance > 2" }] },
                  { "id": "throw", "targets": "enemy", "range": { "most": 9 }, "do": [{ "shoot": { "what": "stone" } }], "onHit": [{ "strike": { "push": "{{push}}" } }] },
-                 { "id": "swing", "targets": "enemy", "range": { "most": 2 }, "windUp": "user.weapon(pause) / (1 + user.haste)", "recovery": "0.5 * target.haste", "do": [{ "strike": {} }] }]
+                 { "id": "swing", "targets": "enemy", "range": { "most": 2 }, "windUp": "user.weapon(pause) / (1 + user.haste)", "recovery": "0.5 * target.haste", "do": [{ "strike": {} }] }{{abilities}}]
                 """,
-            ["attributes/all.json"] = """[{ "id": "max_life", "is": 100 }, { "id": "strength", "is": 4 }, { "id": "haste", "is": 0 }]""",
+            ["attributes/all.json"] = """[{ "id": "max_life", "is": 100 }, { "id": "strength", "is": 4 }, { "id": "haste", "is": 0 }, { "id": "heat", "is": 0 }]""",
+            ["harm/kinds.json"] = """[{ "id": "steel" }, { "id": "fire", "dealt": "heat" }]""",
             ["equipment/all.json"] = """[{ "id": "human", "slots": { "main": "hand", "off": "hand", "ring": "finger" } }]""",
             ["items/hands.json"] = """{ "hands": "hand", "grips": ["blade"], "strikes": ["blade"], "fallback": "none" }""",
             ["entities/all.json"] = $$"""
@@ -103,9 +106,11 @@ public sealed class WeaponNumbersTests
             AgentTypes = [new() { Radius = 0.4f, Height = 1.8f, StandingLayers = 1, PathLayers = 1 }],
         });
         _entities = setup.AddEntities(new EntityOptions { GetStates = made => made.Body is null ? [] : [_life.WithFull()] });
-        _life = rules.AddLife(setup.AddAttributes().AsValue<FullLife>("max_life", static question => question.Of));
+        _life = rules.AddLife(setup.AddAttributes().AsValue<FullLife>("max_life", static question => question.Of), kinds: setup.AddHarmKinds());
+        setup.AddLifeEffects(_life);
+        setup.AddClocks();
         setup.AddHarmBonuses(_life);
-        setup.AddEquipment(_entities);
+        _equipment = setup.AddEquipment(_entities);
         setup.AddHands(_entities);
         _abilities = setup.AddAbilities(new AbilityOptions
         {
@@ -173,6 +178,140 @@ public sealed class WeaponNumbersTests
             }
             return least;
         }
+    }
+
+    private const string Blows = """
+        , { "id": "hack", "targets": "enemy", "range": { "most": 2 }, "do": [{ "strike": {} }] },
+          { "id": "bolt", "targets": "enemy", "range": { "most": 9 }, "do": [{ "shoot": { "what": "stone" } }],
+            "onHit": [{ "strike": { "harm": [{ "kind": "fire", "least": "user.strength", "most": "3 * user.strength" }, { "kind": "steel", "least": 2, "most": 6, "chance": 0.5 }],
+                                    "hitChance": 0.8, "criticalChance": 0.3 } }] }
+        """;
+
+    private const string Fencer = """
+        , { "id": "fencer", "body": { "radius": 0.4, "height": 1.8 }, "equipment": "human", "attributes": { "heat": 0.5 }, "holds": [{ "item": "sword", "worn": true }, { "item": "mace" }] },
+          { "id": "mace", "isItem": true, "marks": ["blade"], "takes": { "hand": 1 },
+            "weapon": { "harm": [{ "kind": "steel", "least": 20, "most": "24 + strength" }, { "kind": "fire", "least": 2, "most": 4, "chance": 0.5 }], "hitChance": 0.9 },
+            "rules": { "weak": { "rule": "attributes:change", "of": "strength", "add": -1 } } },
+          { "id": "post", "body": { "radius": 0.4, "height": 1.8 }, "attributes": { "max_life": 1000000 } }
+        """;
+
+    // A sword with a bonus of a rule and of the kind of harm, a spell with harm of its own by a shot, and a mace that is only carried as long as it is asked for.
+    [TestMethod]
+    [DataRow("hack", false)]
+    [DataRow("bolt", false)]
+    [DataRow("hack", true)]
+    public void TheBoundsAndTheMeanOfAnAbilityAreThoseOfItsBlows(string ability, bool changes)
+    {
+        const string Sharpened = """
+            { "harm": [{ "kind": "steel", "least": "8 + 0.5 * strength", "most": "12 + 0.5 * strength" }, { "kind": "fire", "least": 1, "most": 3 }],
+              "hitChance": 0.9, "criticalChance": 0.25, "criticalFactor": 3 }
+            """;
+        Assert.AreEqual("", string.Join('\n', Load(Sharpened, more: Fencer, abilities: Blows)));
+        (EntityId fencer, EntityId post) = (Create("fencer", 0), Create("post", 1.5f));
+        _world.Attach(fencer, new Sharp());
+        _world.Step();
+        List<ItemMove> moves = [];
+        if (changes)
+        {
+            List<EntityId> held = [];
+            _world.View.FindHeld(fencer, held);
+            Assert.IsNull(_equipment.Plan(_world.View, fencer, held[1], moves, "main"));
+        }
+        BlowNumbers numbers = Assert.ContainsSingle(_world.View.AsIf(new AsIf { Moves = moves }, world => FindBlows(world, fencer, ability))).Numbers!.Value;
+        if (changes)
+        {
+            _world.MoveItems(new MoveItems(moves));
+            _world.Step();
+        }
+
+        const int Uses = 1000;
+        Dictionary<DefinitionId, (double Least, double Most, double Sum)> dealt = [];
+        _world.Events.Listen<Attacked>(told =>
+        {
+            foreach (HarmPart part in told.Event.Outcome.Parts)
+            {
+                Note(part.Kind, part.BeforeResistance / (told.Event.Outcome.Result.CriticalFactor ?? 1), told.Event.Outcome.Hits ? part.Left : 0);
+            }
+        });
+        for (int use = 0; use < Uses; use++)
+        {
+            Strike(fencer, post, ability, steps: 3);
+        }
+
+        double all = 0;
+        foreach (DrawnHarm mean in numbers.GetMeanByKind())
+        {
+            HarmRange part = Assert.ContainsSingle(numbers.Parts.AsSpan().ToArray().Where(one => one.Kind == mean.Kind));
+            (double least, double most, double sum) = dealt[mean.Kind];
+            double slack = (part.Most - part.Least) * 0.02;
+            Assert.IsInRange(part.Least - 0.001, part.Least + slack, least);
+            Assert.IsInRange(part.Most - slack, part.Most + 0.001, most);
+            Assert.AreEqual(sum / Uses, mean.Amount, mean.Amount * 0.08, $"{mean.Kind}");
+            all += mean.Amount;
+        }
+        Assert.HasCount(2, dealt);
+        Assert.AreEqual(all, numbers.GetMean(), 0.001);
+
+        void Note(DefinitionId kind, double drawn, double left)
+        {
+            (double least, double most, double sum) = dealt.GetValueOrDefault(kind, (double.PositiveInfinity, 0, 0));
+            dealt[kind] = (Math.Min(least, drawn), Math.Max(most, drawn), sum + left);
+        }
+    }
+
+    [TestMethod]
+    [DataRow("""{ "strike": { "weapons": "all" } }""", "11 sword; 2 knife")]
+    [DataRow("""{ "strike": { "weapons": "alternate" } }""", "11 sword")]
+    [DataRow("""{ "strike": { "harm": [{ "least": "target.strength" }] }, "chance": 0.5 }""", "? 50%")]
+    [DataRow("""{ "strike": { "harm": [{ "least": 5 }], "criticalChance": 0.5, "criticalFactor": "target.strength" } }""", "?")]
+    [DataRow("""{ "strike": { "harm": [{ "least": 5 }], "push": "target.strength" }, "when": "target.strength > 2" }""", "5 ?%")]
+    [DataRow("""{ "strike": { "harm": [{ "least": 5 }] }, "when": "user.strength > 100" }""", "")]
+    [DataRow("""{ "area": { "sphere": 2, "counts": "enemy", "atEdge": 0.5, "do": [{ "strike": { "weapons": "all" } }] } }""", "11 sword Area edge 0.5; 2 knife Area edge 0.5")]
+    [DataRow("""{ "delayed": { "every": 0.5, "times": 3, "do": [{ "strike": { "weapons": "all" } }] } }""", "11 sword x3 Delay")]
+    [DataRow("""{ "delayed": { "every": 0.5, "times": "target.strength", "do": [{ "strike": { "harm": [{ "least": 5 }] } }] } }""", "5 x? Delay")]
+    [DataRow("""{ "chain": { "most": 2, "within": 3, "counts": "enemy", "do": [{ "strike": { "harm": [{ "least": "8 / turn" }] } }] } }""", "8 Chain turn 1; 4 Chain turn 2")]
+    [DataRow("""{ "harms": { "kind": "fire", "amount": "user.strength" }, "to": "target", "over": 3 }""", "9 in 3 s")]
+    [DataRow("""{ "harms": { "amount": "target.strength" }, "to": "user", "over": 3 }""", "? in 3 s to the user")]
+    public void AnAbilitySaysWhatItsBlowsAreAndWhatIsNotKnownOfThem(string effect, string expected)
+    {
+        Assert.AreEqual("", string.Join('\n', Load(abilities: $$""", { "id": "asked", "targets": "enemy", "range": { "most": 2 }, "do": [{{effect}}] }""",
+            more: """, { "id": "duelist", "inherits": "hero", "attributes": { "heat": 0.5 } }""")));
+        EntityId duelist = Create("duelist", 0);
+        List<EntityId> held = [];
+        _world.View.FindHeld(duelist, held);
+
+        Assert.AreEqual(expected, string.Join("; ", FindBlows(_world.View, duelist, "asked").Select(Tell)));
+
+        string Tell(AbilityBlow blow) => string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{(blow.Numbers is { } numbers ? $"{numbers.Parts[0].Least}" : "?")}{(blow.Weapon == default ? "" : blow.Weapon == held[0] ? " sword" : " knife")}{(blow.Times == 1 ? "" : blow.Times is { } times ? $" x{times}" : " x?")}{(blow.Chance == 1 ? "" : blow.Chance is { } chance ? $" {100 * chance}%" : " ?%")}{(blow.By == BlowPath.None ? "" : $" {blow.By}")}{(blow.Turn == 0 ? "" : $" turn {blow.Turn}")}{(blow.AtEdge == 1 ? "" : $" edge {blow.AtEdge}")}{(blow.IsOverTime ? $" in {blow.Seconds} s" : "")}{(blow.IsToUser ? " to the user" : "")}");
+    }
+
+    // The side takes 1 s and the overhead blow, which comes three times as often, 0.2 s. Then both rest for 0.3 s, or for the one step that a recovery has at least.
+    [TestMethod]
+    [DataRow(""", "recovery": 0.3 """, 0.7)]
+    [DataRow("", 0.5)]
+    [DataRow(""", "recovery": 0.3, "cooldown": { "seconds": 0.9 }""", 1.3)]
+    [DataRow(""", "recovery": 0.3, "cooldown": { "seconds": 0.9 }, "paysAt": "start" """, 1.0)]
+    public void TheSecondsBetweenTwoUsesAreTheMeanOfAllSwings(string more, double expected)
+    {
+        Assert.AreEqual("", string.Join('\n', Load(abilities:
+            $$""", { "id": "chop", "targets": "enemy", "range": { "most": 2 }, "windUp": "user.weapon(pause)", "repeats": true, "do": [{ "strike": {} }]{{more}} }""")));
+        (EntityId axeman, EntityId wolf) = (Create("axeman", 0), Create("wolf", 1.5f));
+        List<long> starts = [];
+        _world.Events.Listen<AbilityStarted>(told => starts.Add(told.Tick));
+
+        Strike(axeman, wolf, "chop", steps: 4000);
+
+        Assert.AreEqual(expected, _abilities.GetSecondsBetweenUses(_world.View, axeman, _abilities.Find(new("chop"))!)!.Value, 0.001);
+        Assert.AreEqual(expected, (starts[^1] - starts[0]) / 10.0 / (starts.Count - 1), 0.06);
+        Assert.IsNull(_abilities.GetSecondsBetweenUses(_world.View, axeman, _abilities.Find(new("swing"))!), "Its recovery reads the target.");
+    }
+
+    private List<AbilityBlow> FindBlows(WorldView world, EntityId user, string ability)
+    {
+        List<AbilityBlow> found = [];
+        _abilities.FindBlows(world, user, _abilities.Find(new(ability))!, found);
+        return found;
     }
 
     // The shot is in the air as the sword goes, or whoever threw it.

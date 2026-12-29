@@ -47,11 +47,14 @@ internal sealed class PlannedChain(Abilities abilities, AbilityDefinition abilit
             : _chain.Seconds is { } time && Abilities.TryGetConstant(time, out float seconds) && !(seconds >= 0 && float.IsFinite(seconds)) ? "'seconds' is not below 0."
             : _chain.Speed is null || (_chain.Speed > 0 && float.IsFinite(_chain.Speed.Value)) ? null : "'speed' is above 0.";
 
+    /// <summary>How many turns it has at most.</summary>
+    public int CountTurns(FactScope scope, EntityId user) =>
+        Math.Clamp((int)MathF.Round((float)_abilities.GetNumber(scope.World, user, _ability, AbilityNumbers.Turns, _chain.Most.Evaluate(scope))), 1, AbilityChain.MostTurns);
+
     /// <summary>The numbers that it has now, with those of its effects at each turn.</summary>
     public KeptChain Keep(AbilityPlan plan, IReadOnlyList<PlannedEffect> effects, FactScope scope, EntityId user, bool isReaction, Vector3 from)
     {
-        WorldView world = scope.World;
-        int most = Math.Clamp((int)MathF.Round((float)_abilities.GetNumber(world, user, _ability, AbilityNumbers.Turns, _chain.Most.Evaluate(scope))), 1, AbilityChain.MostTurns);
+        int most = CountTurns(scope, user);
         float seconds = _chain.Seconds is { } time ? PlannedEffect.NotBelowZero(time.Evaluate(scope)) : AbilityChain.UsualSeconds;
         AbilityShot[] turns = _effect.KeepTurns(most, plan, effects, scope, user, isReaction, from);
         return new(most, PlannedEffect.NotBelowZero(_chain.Within.Evaluate(scope)), seconds, turns);

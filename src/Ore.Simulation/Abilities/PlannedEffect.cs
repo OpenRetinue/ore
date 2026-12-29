@@ -391,6 +391,19 @@ internal sealed class PlannedEffect : IActionGiver
         return _effect.When?.Holds(scope) != false;
     }
 
+    /// <summary>How likely it is done, which is 0 if its condition does not hold, or null if that reads somebody or something that is not known yet, such as the target.</summary>
+    internal double? GetChance(FactScope scope)
+    {
+        foreach (string role in WhenRoles)
+        {
+            if (!scope.Has(role))
+            {
+                return null;
+            }
+        }
+        return _effect.When?.Holds(scope) == false ? 0 : Math.Clamp(_effect.Chance?.Evaluate(scope) ?? 1, 0, 1);
+    }
+
     // As a shot does, they fly the way that the user looks if the target is the user.
     private void Release(RuleContext rule, DefinitionId circling, in EffectAim aim)
     {
@@ -450,8 +463,7 @@ internal sealed class PlannedEffect : IActionGiver
         {
             return;
         }
-        // A shot has only the first weapon.
-        StrikeWeapons weapons = strike.Harm is null && aim.Shot is null ? strike.Weapons : StrikeWeapons.First;
+        StrikeWeapons weapons = WeaponsOf(strike, isKept: aim.Shot is not null);
         int index = weapons == StrikeWeapons.Alternate ? _abilities.FindNextWeapon(rule.World, aim.User) : 0;
         if (NumbersOf(strike, scope, index) is not { } blow)
         {
@@ -476,6 +488,9 @@ internal sealed class PlannedEffect : IActionGiver
                 break;
         }
     }
+
+    /// <summary>With which weapons a strike is made. What a shot has kept is the first one.</summary>
+    internal static StrikeWeapons WeaponsOf(AbilityStrike strike, bool isKept) => strike.Harm is null && !isKept ? strike.Weapons : StrikeWeapons.First;
 
     private void StrikeWithEach(RuleContext rule, AbilityStrike strike, in EffectAim aim, in WeaponBlow blow, float push, int index)
     {
@@ -637,13 +652,15 @@ internal sealed class PlannedEffect : IActionGiver
         {
             return default;
         }
-        if (NumbersOf(strike, scope, 0) is not { } blow)
-        {
-            return default;
-        }
-        EntityId user = scope[AbilityPlan.User];
-        return new(_abilities.Options.Life.Release(scope.World, scope.Has(AbilityPlan.Maker) ? scope[AbilityPlan.Maker] : user, blow.Weapon, blow.Numbers, _ability.Id, isReaction), HasNumberOfHit ? null : strike.Push?.Evaluate(scope) ?? 0);
+        return ReleaseBlow(strike, scope, 0, isReaction) is { } blow ? new(blow.Numbers, HasNumberOfHit ? null : strike.Push?.Evaluate(scope) ?? 0) : default;
     }
+
+    /// <summary>The blow of a strike with one of the weapons as it leaves its user, or null if there is no such weapon.</summary>
+    internal WeaponBlow? ReleaseBlow(AbilityStrike strike, FactScope scope, int weapon, bool isReaction) =>
+        NumbersOf(strike, scope, weapon) is { } blow ? blow with { Numbers = _abilities.Options.Life.Release(scope.World, SourceIn(scope), blow.Weapon, blow.Numbers, _ability.Id, isReaction) } : null;
+
+    /// <summary>Whose deed it is.</summary>
+    internal static EntityId SourceIn(FactScope scope) => scope[scope.Has(AbilityPlan.Maker) ? AbilityPlan.Maker : AbilityPlan.User];
 
     private EntityId KeepWeapon(FactScope scope) =>
         _effect.Strike is { Harm: null } ? _abilities.FindWeapon(scope.World, scope[AbilityPlan.User], 0) ?? default : default;

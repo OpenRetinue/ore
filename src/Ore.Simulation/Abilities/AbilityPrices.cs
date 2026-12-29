@@ -105,13 +105,32 @@ internal sealed class AbilityPrices(Abilities abilities)
         if (ability.Cooldown is { } cooldown)
         {
             float seconds = _abilities.GetCooldown(rule.World, user, ability)!.Value;
-            EntityId group = cooldown.Of == AbilityHolder.Group ? Abilities.GroupOf(rule.World, user) : default;
+            EntityId waits = FindWhoWaits(rule.World, user, cooldown);
             for (int index = 0; index <= cooldown.Shared.Count; index++)
             {
-                Cooldowns.Begin(rule, group != default ? group : user, NameOfCooldown(ability, index), seconds);
+                Cooldowns.Begin(rule, waits, NameOfCooldown(ability, index), seconds);
             }
         }
     }
+
+    /// <summary>For how many seconds the ability itself would wait if its cooldowns began now, or 0 without any.</summary>
+    public double GetLongestCooldown(WorldView world, EntityId user, AbilityDefinition ability)
+    {
+        double longest = 0;
+        if (ability.Cooldown is { } cooldown)
+        {
+            float seconds = _abilities.GetCooldown(world, user, ability)!.Value;
+            EntityId waits = FindWhoWaits(world, user, cooldown);
+            for (int index = 0; index <= cooldown.Shared.Count; index++)
+            {
+                longest = Math.Max(longest, world.Get(Cooldowns.Seconds, new CooldownSeconds(waits, NameOfCooldown(ability, index), seconds)));
+            }
+        }
+        return longest;
+    }
+
+    private static EntityId FindWhoWaits(WorldView world, EntityId user, AbilityCooldown cooldown) =>
+        cooldown.Of == AbilityHolder.Group && Abilities.GroupOf(world, user) is var group && group != default ? group : user;
 
     /// <summary>How many of what it leaves behind somebody can have out, or null for any number.</summary>
     public int? LimitOf(WorldView world, EntityId user, AbilityDefinition ability) =>

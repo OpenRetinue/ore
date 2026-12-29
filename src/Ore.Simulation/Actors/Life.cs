@@ -177,6 +177,13 @@ public sealed class Life : Amount
         return _values.Release(world, context, blow);
     }
 
+    /// <summary>What a source makes of an amount of harm without a blow, such as a poison, by what it deals more of the kind. That is what the rule <c>ore:harm-over-time</c> begins with.</summary>
+    /// <param name="world">Reads the state.</param>
+    /// <param name="source">Who does it, or the default for nobody.</param>
+    /// <param name="kind">The kind of harm, or the default for none.</param>
+    /// <param name="amount">How much it is without that.</param>
+    public double GetDealt(WorldView world, EntityId source, DefinitionId kind, double amount) => HarmKinds.GetDealtAmount(Kinds, world, source, kind, amount);
+
     /// <summary>What harm does to an actor that is not dead, after everything that resists and absorbs.</summary>
     /// <param name="world">Reads the state.</param>
     /// <param name="actor">Who is harmed.</param>

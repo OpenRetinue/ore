@@ -67,13 +67,16 @@ internal sealed class PlannedDelay(Abilities abilities, AbilityDefinition abilit
         return new(times, _effect.KeepTurns(most, plan, effects, scope, user, isReaction, from));
     }
 
-    private DelayTimes TimesOf(FactScope scope)
+    /// <summary>How many times it comes, if whoever that reads is there.</summary>
+    public int CountTimes(FactScope scope) => (int)Math.Clamp(MathF.Round(PlannedEffect.NotBelowZero(_delay.Times?.Evaluate(scope) ?? 1)), 1, MostTimes);
+
+    /// <summary>When it comes, if whoever that reads is there.</summary>
+    public DelayTimes TimesOf(FactScope scope)
     {
         float every = _delay.Every is { } between ? MathF.Max(PlannedEffect.NotBelowZero(between.Evaluate(scope)), 1f / scope.World.TicksPerSecond) : 0;
-        float count = _delay.Times?.Evaluate(scope) ?? 1;
         float after = _delay.After is { } first ? PlannedEffect.NotBelowZero(first.Evaluate(scope)) : every;
         float scatter = _delay.Scatter is { } far ? PlannedEffect.NotBelowZero(far.Evaluate(scope)) : 0;
-        return new(MathF.Max(after, _delay.Telegraph?.Seconds ?? 0), every, (int)Math.Clamp(MathF.Round(PlannedEffect.NotBelowZero(count)), 1, MostTimes), scatter);
+        return new(MathF.Max(after, _delay.Telegraph?.Seconds ?? 0), every, CountTimes(scope), scatter);
     }
 
     /// <summary>Creates the entity that is there until all is done.</summary>
