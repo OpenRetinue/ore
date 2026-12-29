@@ -110,6 +110,27 @@ public sealed class SubtreeFreeingTests
         root.Free();
     }
 
+    [GodotTestMethod]
+    public void ALargeTreeIsFreedWithoutAnObjectForEachNode()
+    {
+        // The nodes of a copy have no objects in C# yet, like those of a scene that was loaded.
+        Node3D original = Tree(children: 1000, grandchildren: 2, isInTree: false);
+        Node root = original.Duplicate();
+        original.Free();
+        _tree.Root.AddChild(root);
+        SubtreeFreeing freeing = new(TimeSpan.Zero);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+
+        freeing.Add(root);
+        while (freeing.IsPending)
+        {
+            freeing.Step();
+        }
+
+        Assert.IsLessThan(10_000L, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.IsFalse(GodotObject.IsInstanceValid(root));
+    }
+
     private Node3D Tree(int children, int grandchildren, bool isInTree = true)
     {
         Node3D root = new();

@@ -12,6 +12,8 @@
 
   <ItemGroup>
     <EditorConfigFiles Include="$(MSBuildThisFileDirectory)game.editorconfig" />
+    <!-- In the assembly, since an export of chosen scenes leaves out a script that no scene names. -->
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)Loading/subtree_freeing.gd" LogicalName="Ore.Godot.subtree_freeing.gd" />
   </ItemGroup>
 
   <Target Name="CheckOreGodotAddon" BeforeTargets="CoreCompile" DependsOnTargets="ResolveAssemblyReferences">
