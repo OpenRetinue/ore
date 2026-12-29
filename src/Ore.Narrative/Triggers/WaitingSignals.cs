@@ -14,9 +14,9 @@ namespace Ore.Narrative.Triggers;
 
 /// <summary>A signal for a thing that sleeps or is not in the world now.</summary>
 /// <param name="Thing">The name of the thing.</param>
-/// <param name="By">The name of who gave it, or the default for nobody who has one.</param>
+/// <param name="By">The name of who gave it, or null for nobody who has one.</param>
 /// <param name="ComesAgain">Whether its sender is as new after the load of a save at a waypoint, and gives it once more then.</param>
-internal readonly record struct WaitingSignal(DefinitionId Thing, DefinitionId By, bool ComesAgain);
+internal readonly record struct WaitingSignal(DefinitionId Thing, DefinitionId? By, bool ComesAgain);
 
 /// <summary>The signals of a world that wait until their things are awake, in the order in which they were given.</summary>
 internal sealed class WaitingSignals

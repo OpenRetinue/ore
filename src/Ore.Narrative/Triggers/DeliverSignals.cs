@@ -43,7 +43,7 @@ internal sealed class DeliverSignalsOperation(ListKind<WaitingSignal> kept) : Op
         List<WaitingSignal> waiting = [];
         world.GetList(request.World, _kept, waiting);
         return new(request.Name, [.. waiting.Where(one => one.Thing == name)
-            .Select(one => new Signal(thing, one.By != default && world.TryFind(one.By, out EntityId by) ? by : default))]);
+            .Select(one => new Signal(thing, one.By is { } sender && world.TryFind(sender, out EntityId by) ? by : default))]);
     }
 
     protected override bool CanBeReplaced(in SignalsDelivered outcome) => false;

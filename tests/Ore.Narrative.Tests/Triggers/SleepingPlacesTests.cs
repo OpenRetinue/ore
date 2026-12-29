@@ -507,6 +507,24 @@ public sealed class SleepingPlacesTests : IDisposable
     }
 
     [TestMethod]
+    public void ASignalOfSomebodyWithoutANameWaitsAlsoOverALoad()
+    {
+        RegionOptions options = new() { Awake = ReachShape.Round(20), Regions = Reach() };
+        Start("""{ "id": "enters", "on": [{ "entered": "cell" }], "times": 1, "do": [{ "command": "signal", "thing": "wolf_5", "by": "activator", "whenAwake": true }] }""", options);
+        _regions.SetSource("party", new Vector3(60, 0, 4));
+        Run(10);
+        _world.Create(_entities.Make(new DefinitionId("wolf"), new NavigationPlace(new(60, 0, 4))));
+        Run(5);
+        Assert.AreSequenceEqual([], _told);
+
+        Take(WorldRecord.FromJson(WorldRecord.Take(_world, []).ToJson()).CreateWorld(_schema), options);
+        _regions.SetSource("party", InTheRoom);
+        Run(20);
+
+        Assert.AreSequenceEqual(["wolf_5 by nobody"], _told);
+    }
+
+    [TestMethod]
     [DataRow(false, DisplayName = "their region is not loaded")]
     [DataRow(true, DisplayName = "they are asleep")]
     public void ASceneOfASaveWaitsWithoutAWarningForSomebodyWhoIsElsewhere(bool isLoaded)

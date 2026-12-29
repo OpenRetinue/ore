@@ -67,8 +67,7 @@ public static class TriggerRules
             rule.Attach(new Attach(rule.World.Entity, new KeepTriggers()) { Source = default(EntityId), Lasts = Lasts.ByItself }, out _);
         }
         call.TryGetName("thing", out DefinitionId thing);
-        call.TryGetName("by", out DefinitionId by);
-        giver.Follow(rule.Request(triggers.Waiting.Keep, new KeepSignal(rule.World.Entity, new(thing, by, ComesAgain: giver is TriggerActions { ResetsOnLoad: true }))));
+        giver.Follow(rule.Request(triggers.Waiting.Keep, new KeepSignal(rule.World.Entity, new(thing, call.TryGetName("by", out DefinitionId by) ? by : null, ComesAgain: giver is TriggerActions { ResetsOnLoad: true }))));
     }
 
     private static TriggerTurned Turned(CommandCall call, bool isOff) =>

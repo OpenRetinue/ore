@@ -109,6 +109,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A body with `things:blocks` that loses the ground of a platform, or of a floor that goes, comes to the nearest open ground.
 - `WorldView.AsIf` counts what modifiers give an item that nobody has worn yet.
 - A world with an item that was made without a rarity can be saved.
+- A world in which a `signal` with `whenAwake` waits that somebody without a name gave can be saved.
 
 ## 0.3.0 - 2026-12-28
 
