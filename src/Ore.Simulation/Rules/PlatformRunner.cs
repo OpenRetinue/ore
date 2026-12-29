@@ -58,6 +58,10 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
 
     private bool IsAt(Vector3 point, EntityId platform) => _runner.Volumes.VolumeOf(platform) is var deck && deck.Shape.Contains(deck.Position, point);
 
+    /// <summary>Keeps a place on the deck where it is marked to be, or else in the world.</summary>
+    public KeptPlace Keep(in NavigationPlace place) =>
+        KeptPlace.PlatformOf(place.Region) is var platform && platform != default && IsOnTheWay(platform) ? new(platform, FrameOf(platform).ToDeck(place.Position)) : new(place);
+
     /// <summary>A goal of a walker, which goes along with them if they can walk to it on the deck that carries them.</summary>
     public KeptPlace KeepGoal(EntityId walker, in NavigationPlace goal, float range) =>
         TryGetPlatform(walker, out EntityId platform)

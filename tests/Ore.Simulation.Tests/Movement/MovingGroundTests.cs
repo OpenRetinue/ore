@@ -224,6 +224,37 @@ public sealed class MovingGroundTests
         Assert.IsGreaterThan(0.79f, Vector3.Distance(place.Position, _world.View.GetPlace(queues).Position));
     }
 
+    [TestMethod]
+    [DataRow(0f, false)]
+    [DataRow(0.05f, false)]
+    [DataRow(-0.05f, false)]
+    [DataRow(-0.05f, true, DisplayName = "Loaded after each step")]
+    public void ALeapComesDownWhereItsLandingIsOnTheDeckByThen(float rise, bool isLoaded)
+    {
+        Begin(Vector3.Zero, hasGround: true);
+        EntityId rider = CreateOn(3, 0);
+        EntityId comes = _world.Create(new NewEntity { States = [_life.WithFull()], Body = new CylinderShape(0.4f, 1.8f), Place = new NavigationPlace(new(-7, 0, 0)) });
+        _world.Step();
+        for (int step = 1; step <= 14; step++)
+        {
+            if (step == 3)
+            {
+                _world.Attach(comes, new Jump(new NavigationPlace(At(-3, 0)), 0.4f, 1));
+                _world.Attach(rider, new Jump(new NavigationPlace(At(3, 3)), 0.4f, 1));
+            }
+            _world.MovePlatform(new(_platform, _start + (new Vector3(0.05f, rise, 0) * step), 0));
+            _world.Step();
+            if (isLoaded)
+            {
+                Load();
+            }
+        }
+
+        Assert.IsTrue(_world.View.TryGetPlatform(comes, out _));
+        Assert.AreEqual(0, Vector3.Distance(new(-3, -1, 0), OffsetOf(comes)), 0.1f, $"{OffsetOf(comes)}");
+        Assert.AreEqual(0, Vector3.Distance(new(3, -1, 3), OffsetOf(rider)), 0.1f, $"{OffsetOf(rider)}");
+    }
+
     // All directions are those of the deck. Gives where everybody is on it in the end.
     [TestMethod]
     public void ACreatureThatIsMadeAtTheEdgeOfADeckOnItsWayRides()

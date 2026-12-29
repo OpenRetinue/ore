@@ -47,7 +47,7 @@ internal sealed partial class RuleRunner
         Vector3 toMiddle = Vector3.UnitY * (shape.Height / 2);
         Vector3 end = Store.Get(move.Body, _schema.Place).Position;
         Vector3 start = MovedFrom.GetValueOrDefault(move.Body, end);
-        Vector3 takeoff = Store.Get(move.Use, _schema.Movement!.Jump).Takeoff.Position;
+        Vector3 takeoff = WhereNow(Store.Get(move.Use, _schema.Movement!.Jump).Takeoff, move.Body).Position;
         EntityId source = SourceOf(move.Use);
         float farthest = GetFarthestMove();
         float reach = (Vector3.Distance(start, end) / 2) + shape.Radius + (shape.Height / 2) + OnGround.MostBeyondBody + farthest;

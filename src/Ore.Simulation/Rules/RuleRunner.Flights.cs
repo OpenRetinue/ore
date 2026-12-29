@@ -402,7 +402,7 @@ internal sealed partial class RuleRunner
             }
             JumpState state = Store.Get(jump, _schema.Movement!.Jump);
             var parameters = (Jump)Store.Get(jump, _schema.Rule).Parameters;
-            float down = state.Takeoff.Position.Y - state.Landing.Position.Y;
+            float down = WhereNow(state.Takeoff, body).Position.Y - WhereNow(state.Landing, body).Position.Y;
             float speed = MathF.Max(0, (down + (4 * parameters.Height)) / parameters.Seconds);
             Landing.Begin(JumpRule.Name);
             Landing.AddTarget(body);
@@ -435,8 +435,8 @@ internal sealed partial class RuleRunner
     {
         JumpState state = Store.Get(use, _schema.Movement!.Jump);
         NavigationPlace landing = flight.Steps == 0
-            ? FindLanding(body, agentType, jump, landing: jump.To, takeoff: place)
-            : FindLanding(body, agentType, jump, state.Landing, state.Takeoff);
+            ? FindLanding(body, agentType, jump, FindGoal(body, jump), takeoff: place)
+            : FindLanding(body, agentType, jump, WhereNow(state.Landing, body), WhereNow(state.Takeoff, body));
         long stepsLeft = flight.StepsInTheAir - flight.Steps;
         if (stepsLeft == 1)
         {
@@ -452,19 +452,27 @@ internal sealed partial class RuleRunner
         }
     }
 
+    // Of a platform that is gone nothing is left, and then it is where the body is.
+    private NavigationPlace WhereNow(in KeptPlace kept, EntityId body) => View.TryGetKeptPlace(kept, out NavigationPlace place) ? place : Store.Get(body, _schema.Place);
+
+    // The ground of a deck can have risen or sunk since somebody asked for the jump.
+    private NavigationPlace FindGoal(EntityId body, Jump jump) =>
+        KeptPlace.PlatformOf(Platforms.OnGroundAt(jump.To).Region) != default && OnGround.TryLocate(body, jump.To, out NavigationPlace ground) ? ground : jump.To;
+
     private NavigationPlace FindLanding(EntityId body, int agentType, Jump jump, NavigationPlace landing, NavigationPlace takeoff)
     {
         if (OnGround.Navigator is null || OnGround.Navigator.CanStand(agentType, landing, 0))
         {
             return landing;
         }
-        if (OnGround.TryFindRoom(body, jump.To, MostMetersToAnotherLanding, out NavigationPlace free))
+        NavigationPlace wanted = KeptPlace.PlatformOf(landing.Region) != default ? landing : jump.To;
+        if (OnGround.TryFindRoom(body, wanted, MostMetersToAnotherLanding, out NavigationPlace free))
         {
             return free;
         }
         OnGround.Occupied.Clear();
-        return OnGround.SearchRoom(Store.Get(body, _schema.Body), agentType, jump.To, MostMetersToAnotherLanding)
-            ?? (OnGround.Navigator.CanStand(agentType, takeoff, 0) ? takeoff : jump.To);
+        return OnGround.SearchRoom(Store.Get(body, _schema.Body), agentType, wanted, MostMetersToAnotherLanding)
+            ?? (OnGround.Navigator.CanStand(agentType, takeoff, 0) ? takeoff : wanted);
     }
 
     private Vector3 FindWayOut(EntityId body, int agentType, NavigationPlace place)
@@ -502,8 +510,8 @@ internal sealed partial class RuleRunner
                 Store.Set(move.Use, movement.Jump, state with
                 {
                     Steps = steps,
-                    Takeoff = move.Before.Steps == 0 ? before : state.Takeoff,
-                    Landing = move.Before.IsInTheAir ? move.Landing : state.Landing,
+                    Takeoff = move.Before.Steps == 0 ? Platforms.Keep(before) : state.Takeoff,
+                    Landing = move.Before.IsInTheAir ? Platforms.Keep(move.Landing) : state.Landing,
                 });
                 if (steps == move.Before.StepsInTheAir && !state.IsPut)
                 {
@@ -740,7 +748,7 @@ internal sealed partial class RuleRunner
     internal NavigationPlace? FindLandingOf(EntityId flight) => Store.Get(flight, _schema.Rule).Parameters switch
     {
         Aloft => Store.Get(flight, _schema.Movement!.Aloft).Ground,
-        Jump jump when FlightOf(flight).IsInTheAir => Store.Get(flight, _schema.Movement!.Jump) is { Steps: > 0 } state ? state.Landing : jump.To,
+        Jump jump when FlightOf(flight).IsInTheAir => Store.Get(flight, _schema.Movement!.Jump) is { Steps: > 0 } state ? WhereNow(state.Landing, OwnerOf(flight)) : jump.To,
         _ => null,
     };
 
@@ -855,7 +863,7 @@ internal sealed partial class RuleRunner
             // Along the line to the landing it goes down as well.
             NavigationPlace place = Store.Get(body, _schema.Place);
             float landing = FindLandingOf(use)!.Value.Position.Y;
-            float down = (flight.Steps == 0 ? place : Store.Get(use, _schema.Movement!.Jump).Takeoff).Position.Y - landing;
+            float down = (flight.Steps == 0 ? place : WhereNow(Store.Get(use, _schema.Movement!.Jump).Takeoff, body)).Position.Y - landing;
             rise = ((4 * jump.Height * (1 - (2 * share))) - down) * TicksPerSecond / flight.StepsInTheAir;
             above = MathF.Max(0, place.Position.Y - landing);
         }
