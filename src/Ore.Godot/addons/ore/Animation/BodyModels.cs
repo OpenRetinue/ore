@@ -16,6 +16,7 @@ using Ore.Presentation.Bodies;
 using Ore.Presentation.Debugging;
 using Ore.Simulation;
 using Ore.Simulation.Definitions;
+using Ore.Simulation.Movement;
 using Ore.Simulation.Ragdolls;
 using Ore.Simulation.State;
 
@@ -263,6 +264,7 @@ public sealed class BodyModels : IDisposable
 
     private void ApplyAll(World world)
     {
+        NoteCarried(world);
         foreach ((EntityId who, BodyModel model) in _live)
         {
             if (!GodotObject.IsInstanceValid(model))
@@ -272,6 +274,20 @@ public sealed class BodyModels : IDisposable
             else if ((model.IsSeen || (world.Tick + who.GetHashCode()) % StepsPerReadingUnseen == 0) && model.IsInsideTree())
             {
                 Show(world.View, who, model);
+            }
+        }
+    }
+
+    // In each step, also for bodies that are not seen. Whoever has just come onto a deck is not carried yet, although it has a speed.
+    private void NoteCarried(World world)
+    {
+        IReadOnlyList<BodyChange> changes = world.BodyChanges;
+        for (int index = 0; index < changes.Count; index++)
+        {
+            BodyChange change = changes[index];
+            if (change.Causes.HasFlag(BodyChangeCauses.Riding) && _live.TryGetValue(change.Body, out BodyModel? model))
+            {
+                model.NoteCarried((world.View.GetPlatformVelocity(change.Body) / world.TicksPerSecond).ToGodot());
             }
         }
     }

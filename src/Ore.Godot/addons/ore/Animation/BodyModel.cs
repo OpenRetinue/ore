@@ -15,7 +15,7 @@ using Ore.Simulation.Ragdolls;
 
 namespace Ore.Godot;
 
-/// <summary>The model of a body: stands, walks and runs by how fast its node is drawn to move, and does the rest by what the world says that it does
+/// <summary>The model of a body: stands, walks and runs by how fast its node is drawn to move on the ground or the deck below it, and does the rest by what the world says that it does
 /// (see <see cref="Apply"/>). Put it in the node that the host shows for a body, at its feet.</summary>
 /// <remarks>A clip that is missing is looked for in the other stances of the body, and if no stance has it, the body stays as it is, with one line
 /// in the log.</remarks>
@@ -56,6 +56,10 @@ public sealed partial class BodyModel : Node3D
     private BodyClips? _clips;
     private Vector3 _last;
     private bool _hasLast;
+
+    // By a platform since the last tick, in which the world can have taken several steps.
+    private Vector3 _carried;
+
     private bool _hasRead;
     private bool _isNew = true;
     private bool _isSeen;
@@ -115,7 +119,7 @@ public sealed partial class BodyModel : Node3D
     /// <summary>The model, which is scaled to the height of the body.</summary>
     public Node3D? Model { get; private set; }
 
-    /// <summary>How fast the node is drawn to move, in metres a second, followed over a tenth of a second.</summary>
+    /// <summary>How fast the node is drawn to move, in metres a second, followed over a tenth of a second. What a platform adds that carries the body of a <see cref="WorldHost"/> is left out.</summary>
     public float Speed { get; private set; }
 
     /// <summary>Which clips are blended and how fast they go now.</summary>
@@ -178,11 +182,12 @@ public sealed partial class BodyModel : Node3D
         bool wasPut = false;
         if (_hasLast && seconds > 0)
         {
-            float moved = new Vector2(now.X - _last.X, now.Z - _last.Z).Length() / seconds;
+            Vector3 way = now - _last - _carried;
+            float moved = new Vector2(way.X, way.Z).Length() / seconds;
             wasPut = moved > MostWalkMetersPerSecond;
             drawn = wasPut ? 0 : moved;
         }
-        (_last, _hasLast) = (now, true);
+        (_last, _hasLast, _carried) = (now, true, Vector3.Zero);
         Speed += (drawn - Speed) * (1 - MathF.Exp(-seconds / SecondsToFollowSpeed));
         _modeSeconds += seconds;
         FollowWay(drawn, seconds);
@@ -281,6 +286,9 @@ public sealed partial class BodyModel : Node3D
                 break;
         }
     }
+
+    /// <summary>Notes how far a platform has carried the body in a step, which is no part of its pace.</summary>
+    internal void NoteCarried(Vector3 meters) => _carried += meters;
 
     // Takes the clips of the stance that is now the body's, which it needs to be built with again.
     private void Build()

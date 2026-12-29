@@ -401,6 +401,46 @@ public sealed partial class WorldHostTests
     }
 
     [GodotTestMethod]
+    [DataRow(0f, 0f, DisplayName = "Standing")]
+    [DataRow(0.05f, 0f, DisplayName = "Standing on a deck that turns")]
+    [DataRow(0f, 1f, DisplayName = "Walking onto the deck")]
+    public void WhoeverRidesIsDrawnAtThePaceAtWhichTheyWalkOnTheDeck(float turn, float walks)
+    {
+        const int Leaves = 20, Arrives = 200;
+        EntityId rider = CreateAt(walks > 0 ? -3 : 1);
+        EntityId platform = _world.Create(new NewEntity { Volume = new Volume(VolumeShape.Box(new(4, 2.2f, 4)), new System.Numerics.Vector3(0, 1, 0)) });
+        _world.Step();
+        using PackedScene clips = MakeClips("idle", "walk");
+        using BodyModels models = new(DefinePerson(Armed, AddArms), [clips], _host, new WorldBodyReader(_life));
+        _host.Show(_world, id => models.Create(new("person"), "unarmed", id));
+        _tree.Root.AddChild(_host);
+        Assert.IsTrue(_host.TryGetNode(rider, out Node3D? node));
+        if (walks > 0)
+        {
+            _world.Attach(rider, new Steer(MathF.PI / 2, walks));
+        }
+
+        int ridden = 0;
+        float fastest = 0;
+        for (int step = 1; step < Arrives + 30; step++)
+        {
+            if (step is >= Leaves and <= Arrives)
+            {
+                // To and fro, at 3 m/s.
+                float at = 0.05f * (40 - Math.Abs(((step - Leaves) % 80) - 40));
+                _world.MovePlatform(new(platform, new(0, 1, at), step * turn) { HasArrived = step == Arrives });
+            }
+            Tick();
+            node._PhysicsProcess(1.0 / StepsPerSecond);
+            ridden += _world.View.TryGetPlatform(rider, out _) ? 1 : 0;
+            fastest = MathF.Max(fastest, ((BodyModel)node).Speed);
+        }
+
+        Assert.IsGreaterThan(100, ridden);
+        Assert.AreEqual(walks, fastest, 0.02f);
+    }
+
+    [GodotTestMethod]
     public async Task ARockWithoutAVolumeIsDrawnBetweenTheStepsWhereItsPieceIs()
     {
         EntityId rock = _world.Create(new NewEntity { Rules = [new Sinks()] });
