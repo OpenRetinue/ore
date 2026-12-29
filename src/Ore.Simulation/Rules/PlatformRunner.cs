@@ -76,6 +76,9 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
 
     public bool IsOnTheWay(EntityId platform) => _runner.Store.Has(platform, _schema.OnTheWay);
 
+    /// <summary>Where a platform is now.</summary>
+    public PlatformFrame FrameOf(EntityId platform) => PlatformFrame.Of(_runner.Volumes.VolumeOf(platform));
+
     /// <summary>How fast the deck moves below a rider, in metres per second.</summary>
     public Vector3 GetVelocityBelow(EntityId rider)
     {
@@ -114,7 +117,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         {
             return Vector3.Zero;
         }
-        Vector3 before = last.Before.ToWorld(PlatformFrame.Of(_runner.Volumes.VolumeOf(platform)).ToDeck(place.Position));
+        Vector3 before = last.Before.ToWorld(FrameOf(platform).ToDeck(place.Position));
         return (place.Position - before) * _runner.TicksPerSecond;
     }
 
@@ -156,7 +159,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
             foreach (EntityId rider in riders)
             {
                 Vector3 velocity = GetVelocityOn(moved.Platform, rider);
-                LetGo(rider, hasArrived: true);
+                ChangeGround(rider, default, hasArrived: true);
                 if (_runner.Store.Has(rider, _schema.Volume))
                 {
                     _runner.Volumes.NoteAtRest(rider);
@@ -234,47 +237,53 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         RuleRunner.SortBySerial(near);
         foreach (EntityId entity in near)
         {
-            BoardIfOn(entity, platform);
+            if (entity != platform && IsOn(entity, platform))
+            {
+                Settle(entity, platform);
+            }
         }
         _runner.ReturnList(near);
     }
 
-    /// <summary>Lets something that was not there before ride, if it is on a platform that is on the way, and lets go of what was put elsewhere.</summary>
+    /// <summary>Compares the platform on which something rides with where it is now. Whatever comes onto a platform or leaves it does so here, but for the end of a ride.</summary>
+    /// <param name="entity">A body, an item or a volume.</param>
+    /// <param name="onto">The platform on the way onto which it has come. Without one it rides on while it is still on its own.</param>
+    public void Settle(EntityId entity, EntityId onto = default)
+    {
+        if (onto != default || (TryGetPlatform(entity, out EntityId present) && !IsOn(entity, present)))
+        {
+            ChangeGround(entity, onto);
+        }
+    }
+
+    /// <summary>Settles something that was not there before or was put elsewhere.</summary>
     public void NotePut(EntityId entity)
     {
         MarkPlace(entity);
         _runner.Store.Clear(entity, _schema.VelocityAtArrival);
-        if (_runner.Store.With(_schema.OnTheWay).Count == 0 || _runner.Volumes.IsLoading)
+        if (_runner.Store.With(_schema.OnTheWay).Count > 0 && !_runner.Volumes.IsLoading)
         {
-            return;
+            Settle(entity, FindPlatformAt(entity));
         }
-        LetGoIfOff(entity);
+    }
+
+    private EntityId FindPlatformAt(EntityId entity)
+    {
+        EntityId found = default;
         foreach (EntityId platform in _runner.Store.With(_schema.OnTheWay))
         {
-            BoardIfOn(entity, platform);
+            found = platform != entity && IsOn(entity, platform) ? platform : found;
         }
+        return found;
     }
 
-    public void NoteEntered(EntityId who, EntityId volume)
-    {
-        if (_runner.Store.Has(volume, _schema.OnTheWay))
-        {
-            Board(who, volume);
-        }
-    }
-
-    public void LetGoIfOff(EntityId rider)
-    {
-        if (TryGetPlatform(rider, out EntityId platform) && !IsOn(rider, platform))
-        {
-            LetGo(rider);
-        }
-    }
+    /// <summary>Ends the ride of something that is away and does not only sleep where it is.</summary>
+    public void NoteAway(EntityId entity) => ChangeGround(entity, default);
 
     /// <summary>Ends the ride of something that is removed, and of all that ride on it.</summary>
     public void NoteRemoved(EntityId entity)
     {
-        LetGo(entity);
+        ChangeGround(entity, default);
         _runner.OnGround.ForgetDeck(entity);
         if (!_runner.Store.Has(entity, _schema.OnTheWay))
         {
@@ -283,24 +292,42 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         List<EntityId> riders = _runner.ListSources(entity, _schema.RidesOn);
         foreach (EntityId rider in riders)
         {
-            LetGo(rider);
+            ChangeGround(rider, default);
         }
         _runner.ReturnList(riders);
         _runner.Store.Clear(entity, _schema.OnTheWay);
     }
 
-    public void LetGo(EntityId rider, bool hasArrived = false)
+    // From a platform or the world to another platform or the world, with all that depends on it: the mark of the place, the goals and who is told.
+    private void ChangeGround(EntityId entity, EntityId to, bool hasArrived = false)
     {
-        if (_runner.Store.TryGetTarget(rider, _schema.RidesOn, out EntityId platform))
+        _runner.Store.TryGetTarget(entity, _schema.RidesOn, out EntityId from);
+        if (from == to)
         {
-            var deck = PlatformFrame.Of(_runner.Volumes.VolumeOf(platform));
-            _runner.OnGround.LetGoalsLeave(rider, deck);
-            AskToTell(rider, new(platform, deck, IsOver: true, hasArrived));
+            return;
         }
-        _runner.Store.Clear(rider, _schema.RidesOn);
-        _runner.Store.Clear(rider, _schema.PlaceOnDeck);
-        _runner.Store.Clear(rider, _schema.BoxOnDeck);
-        MarkPlace(rider);
+        if (from != default)
+        {
+            PlatformFrame deck = FrameOf(from);
+            _runner.OnGround.LetGoalsLeave(entity, deck);
+            AskToTell(entity, new(from, deck, IsOver: true, hasArrived));
+            _runner.Store.Clear(entity, _schema.RidesOn);
+            _runner.Store.Clear(entity, _schema.PlaceOnDeck);
+            _runner.Store.Clear(entity, _schema.BoxOnDeck);
+        }
+        if (to != default)
+        {
+            _runner.Store.Link(entity, _schema.RidesOn, to);
+        }
+        MarkPlace(entity);
+        if (IsOnDeck(entity))
+        {
+            _runner.OnGround.TakeGoalsAlong(entity);
+        }
+        if (to != default)
+        {
+            AskToTell(entity, new(to, FrameOf(to), IsOver: false, HasArrived: false));
+        }
     }
 
     // Only bodies ask for ground on the way, so an item that somebody has dropped on the deck lies at a place of the world.
@@ -340,25 +367,6 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         }
     }
 
-    private void Board(EntityId entity, EntityId platform)
-    {
-        if (_runner.Store.TryGetTarget(entity, _schema.RidesOn, out EntityId present))
-        {
-            if (present == platform)
-            {
-                return;
-            }
-            LetGo(entity);
-        }
-        _runner.Store.Link(entity, _schema.RidesOn, platform);
-        MarkPlace(entity);
-        if (IsOnDeck(entity))
-        {
-            _runner.OnGround.TakeGoalsAlong(entity);
-        }
-        AskToTell(entity, new(platform, PlatformFrame.Of(_runner.Volumes.VolumeOf(platform)), IsOver: false, HasArrived: false));
-    }
-
     // Items and volumes ride without a word.
     private void AskToTell(EntityId rider, in RideNews news)
     {
@@ -367,14 +375,6 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
             _news.Add(news);
             _untold++;
             _runner.Ask(new RuleRequest(RuleRequestKind.TellRide, rider, default) { Slot = _news.Count - 1 });
-        }
-    }
-
-    private void BoardIfOn(EntityId entity, EntityId platform)
-    {
-        if (entity != platform && IsOn(entity, platform))
-        {
-            Board(entity, platform);
         }
     }
 

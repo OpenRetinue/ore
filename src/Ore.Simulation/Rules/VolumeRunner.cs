@@ -234,13 +234,16 @@ internal sealed class VolumeRunner : IBodyMechanism
     {
         ListInside(volume).Add(who);
         _runner.Store.Add(who, _schema.Inside, new WeakId(volume));
-        _runner.Platforms.NoteEntered(who, volume);
+        if (_runner.Platforms.IsOnTheWay(volume))
+        {
+            _runner.Platforms.Settle(who, volume);
+        }
         NoteCrossing(who, volume);
     }
 
     private void Leave(EntityId who, EntityId volume)
     {
-        _runner.Platforms.LetGoIfOff(who);
+        _runner.Platforms.Settle(who);
         HashSet<EntityId> inside = _inside[volume];
         inside.Remove(who);
         if (inside.Count == 0)
@@ -746,7 +749,7 @@ internal sealed class VolumeRunner : IBodyMechanism
         else
         {
             LeaveAll(entity, LeftVolumeReason.Away);
-            _runner.Platforms.LetGo(entity);
+            _runner.Platforms.NoteAway(entity);
         }
     }
 

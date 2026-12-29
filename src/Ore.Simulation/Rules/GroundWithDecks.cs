@@ -38,7 +38,7 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
         {
             return;
         }
-        var frame = PlatformFrame.Of(_runner.Volumes.VolumeOf(platform));
+        PlatformFrame frame = _runner.Platforms.FrameOf(platform);
         _runner.Store.Set(platform, _schema.DeckOfPlatform, new(deck.Shape, new(frame.ToDeck(deck.Position), deck.YawRadians - frame.Facing)));
         MakeDeck(platform, deck.Shape);
     }
@@ -74,7 +74,7 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
             deck = default;
             return false;
         }
-        var volume = PlatformFrame.Of(_runner.Volumes.VolumeOf(platform));
+        PlatformFrame volume = _runner.Platforms.FrameOf(platform);
         INavigator? ground = _decks.TryGetValue(platform, out (ulong Shape, INavigator Ground) made) && made.Shape == known.Shape ? made.Ground : null;
         deck = new(ground, new(volume.ToWorld(known.Frame.Position), volume.Facing + known.Frame.Facing), start.Region);
         return true;
