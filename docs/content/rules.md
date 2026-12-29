@@ -114,6 +114,7 @@ These are for content to write. The game can add more, and lacks those of parts 
 | `ore:steer` | [movement](movement.md#oresteer) |
 | `ore:turn-to` | [order-rules](order-rules.md#oreturn-to) |
 | `ore:walk` | [movement](movement.md#orewalk) |
+| `ore:weapon-harm` | [items](items.md#the-rule-oreweapon-harm) |
 | `regions:exit` | [arrivals](arrivals.md#fields) |
 | `regions:keeps-awake` | [pieces](pieces.md#regionskeeps-awake) |
 | `roster:limits` | [party](party.md#rosterlimits) |

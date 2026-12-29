@@ -575,6 +575,7 @@ internal sealed partial class RuleRunner
         Set(rule is IMoveSolidGround ? OnGround.SolidMoves : null, owner);
         Set(rule is IDeflectProjectiles ? Projectiles.Deflectors : null, owner);
         Set(rule is IIntercept ? Questions.Interceptors : null, owner);
+        Set(rule is IAddHarm ? Questions.HarmAdders : null, owner);
         Set(OnGround.MoversLike(use), owner);
         if (rule is LimpRule)
         {

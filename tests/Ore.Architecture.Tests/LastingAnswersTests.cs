@@ -271,6 +271,7 @@ public sealed partial class LastingAnswersTests
         "UseRule",
         "WaitRule",
         "WalkRule",
+        "WeaponHarmRule",
     ];
 
     [GeneratedRegex("""(?:\.Add(?:State|StateUnchecked|SlotState|List|Flag)|\bAddTurns)(?:<[^>(]*>)?\(\s*(?:\$?"(?:\{(\w+)\})?([^"{]*)|([A-Z]\w*)(?:\.Name)?\s*[,)])""")]

@@ -8,7 +8,7 @@ What happens between a blow and the life that it costs. [Abilities](abilities.md
 
 | Step | What counts |
 |---|---|
-| 1. It leaves the source | The numbers of the weapon or of the [strike](ability-effects.md#strike), and what the source has in `dealt` of the [kind](harm.md). A shot keeps these. |
+| 1. It leaves the source | The numbers of the weapon, with what [`ore:weapon-harm`](items.md#the-rule-oreweapon-harm) adds, or of the [strike](ability-effects.md#strike), and what the source has in `dealt` of the [kind](harm.md). A shot keeps these. |
 | 2. It arrives | [`ore:harm-bonus`](harm.md#the-rule-oreharm-bonus), such as from behind. |
 | 3. Does it hit? | `hitChance` |
 | 4. Is it avoided? | [`avoidance`](#avoidance), in its order. The first that holds ends the search. |

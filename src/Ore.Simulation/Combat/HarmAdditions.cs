@@ -23,4 +23,13 @@ public readonly ref struct HarmAdditions
         CheckedAmount.Check(part);
         _parts = HarmValues.Combine(_parts, part);
     }
+
+    /// <summary>Does what <see cref="Add"/> does, but leaves the part out if the blow has no room for it.</summary>
+    internal void TryAdd(HarmRange part)
+    {
+        if (_parts.Count < HarmList<HarmRange>.MostParts || HarmValues.IsAddedUp(_parts, part))
+        {
+            Add(part);
+        }
+    }
 }

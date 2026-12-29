@@ -76,6 +76,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `RideEnded.Velocity` tells how fast the platform carried the body last, also with its turning.
 - `WorldView.Keep(place)` keeps a place on the platform where it lies, or else in the world.
 - `IPlatform` marks the parameters of a rule of your own that makes its owner a platform.
+- The rule `ore:weapon-harm` on an item, such as from a modifier, adds a part to the harm of the blows struck with that very item.
 
 ### Fixed
 

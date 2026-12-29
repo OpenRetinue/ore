@@ -73,6 +73,19 @@ internal sealed class HarmValues(Value<Resistance>? resistance, HarmKinds? kinds
         return isIn ? combined : combined.With(part);
     }
 
+    /// <summary>Whether <see cref="Combine(in HarmList{HarmRange}, in HarmRange)"/> adds a part to one that is there, so that it takes no room.</summary>
+    public static bool IsAddedUp(in HarmList<HarmRange> parts, in HarmRange added)
+    {
+        foreach (HarmRange other in parts)
+        {
+            if (added.IsAlwaysThere && other.IsAlwaysThere && other.Kind == added.Kind)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /// <summary>States whose rules say what a target resists.</summary>
     public static void DescribeLanding(in HarmContext context, QuestionScope scope)
     {

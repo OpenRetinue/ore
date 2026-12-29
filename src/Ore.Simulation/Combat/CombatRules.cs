@@ -26,7 +26,7 @@ public static class CombatRules
     /// <summary>The role of who is struck.</summary>
     public const string Target = "target";
 
-    /// <summary>Adds the rule <c>ore:harm-bonus</c>, the roles <c>source</c> and <c>target</c>, and these names:
+    /// <summary>Adds the rules <c>ore:harm-bonus</c> and <c>ore:weapon-harm</c>, the roles <c>source</c> and <c>target</c>, and these names:
     /// <list type="bullet">
     /// <item><c>bearing</c>: where the source is seen from the target, in radians from 0 in front of it to π behind it;</item>
     /// <item><c>behind</c>: whether the bearing is beyond <paramref name="behindRadians"/>;</item>
@@ -57,6 +57,7 @@ public static class CombatRules
         names.AddName(new ActorName("is_down", FormulaType.Flag, (world, who) => world.Has(who, life) && life.GetCondition(world, who) == LifeCondition.Down ? 1 : 0) { IsSteady = false });
         names.AddName(new ActorName("seconds_since_down", FormulaType.Number, (world, who) => (float)life.GetSecondsSinceDown(world, who)) { IsSteady = false });
         setup.Rules.AddEngineRule(HarmBonusRule.Name, 1, new HarmBonusRule(names, life.Kinds));
+        setup.Rules.AddEngineRule(WeaponHarmRule.Name, 1, new WeaponHarmRule(names));
     }
 
     /// <summary>Adds what harms and heals without a blow: the rules <c>ore:harm-over-time</c> and <c>ore:heal-over-time</c>, those that protect somebody,

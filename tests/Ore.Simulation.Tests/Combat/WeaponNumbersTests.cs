@@ -14,6 +14,7 @@ using Ore.Simulation.Attributes;
 using Ore.Simulation.Combat;
 using Ore.Simulation.Definitions;
 using Ore.Simulation.Items;
+using Ore.Simulation.Items.Modifiers;
 using Ore.Simulation.Movement;
 using Ore.Simulation.Orders;
 using Ore.Simulation.Projectiles;
@@ -67,7 +68,10 @@ public sealed class WeaponNumbersTests
                 """,
             ["attributes/all.json"] = """[{ "id": "max_life", "is": 100 }, { "id": "strength", "is": 4 }, { "id": "haste", "is": 0 }, { "id": "heat", "is": 0 }]""",
             ["harm/kinds.json"] = """[{ "id": "steel" }, { "id": "fire", "dealt": "heat" }]""",
-            ["equipment/all.json"] = """[{ "id": "human", "slots": { "main": "hand", "off": "hand", "ring": "finger" } }]""",
+            ["equipment/all.json"] = """[{ "id": "human", "slots": { "main": "hand", "off": "hand", "ring": "finger" } }, { "id": "socketed", "slots": { "socket": "gem" } }]""",
+            ["modifiers/all.json"] = """
+                [{ "id": "fiery", "slot": "prefix", "rolls": { "amount": 3 }, "gives": { "burns": { "rule": "ore:weapon-harm", "kind": "fire", "least": "roll(amount)", "most": "roll(amount) + strength" } } }]
+                """,
             ["items/hands.json"] = """{ "hands": "hand", "grips": ["blade"], "strikes": ["blade"], "fallback": "none" }""",
             ["entities/all.json"] = $$"""
                 [{ "id": "hero", "body": { "radius": 0.4, "height": 1.8 }, "equipment": "human", "holds": [{ "item": "sword", "worn": true }, { "item": "knife", "worn": true }],
@@ -114,6 +118,7 @@ public sealed class WeaponNumbersTests
         setup.AddHarmBonuses(_life);
         _equipment = setup.AddEquipment(_entities);
         setup.AddHands(_entities);
+        setup.AddModifiers();
         _abilities = setup.AddAbilities(new AbilityOptions
         {
             Life = _life,
@@ -477,6 +482,69 @@ public sealed class WeaponNumbersTests
         Assert.AreEqual(mean, dealt / starts.Count, mean * 0.04);
         Assert.AreEqual(seconds, (starts[^1] - starts[0]) / 10.0 / (starts.Count - 1), 0.04);
     }
+
+    // The brand has a modifier and a gem, and lies in the bag of the one who only thinks of wearing it.
+    private const string Brand = """
+        , { "id": "duelist", "body": { "radius": 0.4, "height": 1.8 }, "equipment": "human", "attributes": { "heat": 0.5 }, "holds": [{ "item": "brand", "worn": true }, { "item": "knife", "worn": true }] },
+          { "id": "owner", "body": { "radius": 0.4, "height": 1.8 }, "equipment": "human", "attributes": { "heat": 0.5 }, "holds": [{ "item": "brand" }] },
+          { "id": "brand", "isItem": true, "marks": ["blade"], "takes": { "hand": 1 }, "equipment": "socketed", "holds": [{ "item": "ember", "worn": true }],
+            "made": { "modifiers": { "fiery": {} } }, "weapon": { "harm": [{ "kind": "steel", "least": 10 }, { "kind": "fire", "least": 1 }] } },
+          { "id": "ember", "isItem": true, "takes": { "gem": 1 }, "rules": { "burns": { "rule": "ore:weapon-harm", "kind": "fire", "least": 2 } } }
+        """;
+
+    // Fire from 1 + 3 + 2 to 1 + 3 + 4 + 2, and half as much again by what the wearer deals of it.
+    private const string BrandDeals = "steel 10-10, fire 9-15";
+
+    [TestMethod]
+    public void WhatAnItemAddsToItsHarmIsInItsOwnBlowsAlone()
+    {
+        Assert.AreEqual("", string.Join('\n', Load(more: Brand, abilities: """, { "id": "spark", "targets": "enemy", "range": { "most": 2 }, "do": [{ "strike": { "harm": [{ "least": 7 }] } }] }""")));
+        (EntityId duelist, EntityId wolf, EntityId owner) = (Create("duelist", 0), Create("wolf", 1.5f), Create("owner", 9));
+        List<EntityId> held = [];
+        _world.View.FindHeld(owner, held);
+        List<ItemMove> moves = [];
+        Assert.IsNull(_equipment.Plan(_world.View, owner, held[0], moves, "main"));
+
+        Assert.AreEqual($"{BrandDeals}; 2-2", Show(FindBlows(_world.View, duelist, "blow")));
+        Assert.AreEqual(BrandDeals, Show(FindBlows(_world.View, duelist, "throw")));
+        Assert.AreEqual("7-7", Show(FindBlows(_world.View, duelist, "spark")));
+        Assert.AreEqual(BrandDeals, _world.View.AsIf(new AsIf { Moves = moves }, world => Show(FindBlows(world, owner, "blow"))));
+        List<WeaponBlow> weapons = [];
+        _world.View.AsIf(new AsIf { Moves = moves }, world => { _abilities.FindWeapons(world, owner, weapons); return 0; });
+        Assert.AreEqual(BrandDeals, Show([.. weapons.Select(static one => new AbilityBlow(one.Weapon, one.Numbers))]));
+
+        List<(EntityId Means, double Fire)> struck = [];
+        _world.Events.Listen<Struck>(told => struck.Add((told.Event.Outcome.Context.Means, told.Event.Outcome.GetLeft(new("fire")))));
+        Strike(duelist, wolf);
+        Assert.HasCount(2, struck);
+        Assert.IsInRange(9, 15, struck[0].Fire);
+        Assert.AreEqual(0, struck[1].Fire);
+
+        static string Show(IEnumerable<AbilityBlow> blows) => string.Join("; ", blows.Select(static blow =>
+        {
+            List<string> parts = [];
+            foreach (HarmRange part in blow.Numbers!.Value.Parts)
+            {
+                parts.Add($"{part.Kind} {part.Least}-{part.Most}".Trim());
+            }
+            return string.Join(", ", parts);
+        }));
+    }
+
+    [TestMethod]
+    public void WhatHasNoRoomInABlowIsLeftOutAndStopsNothing()
+    {
+        string parts = string.Join(", ", Enumerable.Repeat("""{ "kind": "steel", "least": 1, "chance": 0.5 }""", 8));
+        Assert.AreEqual("", string.Join('\n', Load(more: Brand.Replace("""{ "kind": "steel", "least": 10 }, { "kind": "fire", "least": 1 }""", parts, StringComparison.Ordinal))));
+
+        Assert.AreEqual(8, FindBlows(_world.View, Create("duelist", 0), "blow")[0].Numbers!.Value.Parts.Count);
+    }
+
+    [TestMethod]
+    [DataRow("target.strength", "read only whoever strikes")]
+    [DataRow("1", "Only an item gives")]
+    public void AWrongAdditionToTheHarmOfAWeaponIsAProblem(string least, string problem) =>
+        Assert.Contains(problem, string.Join('\n', Load(more: $$""", { "id": "imp", "body": { "radius": 0.4, "height": 1.8 }, "rules": { "burns": { "rule": "ore:weapon-harm", "least": "{{least}}" } } }""")));
 
     private List<AbilityBlow> FindBlows(WorldView world, EntityId user, string ability)
     {

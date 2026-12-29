@@ -77,6 +77,29 @@ They count for an ability whose `strike` has no `harm` of its own.
 - With `"numbers": { "range": 2.2 }` an ability reads `user.weapon(range)`, such as for its own range, so that a spear reaches farther than a dagger. The names are your own, but one has to be there in some weapon. A weapon without it gives 0.
 - With several weapons it is the number of the first, or with `"weapons": "alternate"` of the one whose turn it is. With `"weapons": "all"` the shortest `range` counts.
 
+### The rule ore:weapon-harm
+
+An item with it adds a part to the harm of the blows that are struck with that very item. A weapon in the other hand does not get it:
+
+```json
+{ "id": "fiery", "slot": "prefix", "fits": [["weapon"]], "rolls": { "amount": { "least": 3, "most": 6, "whole": true } },
+  "gives": { "burns": { "rule": "ore:weapon-harm", "kind": "fire", "least": "roll(amount)", "most": "roll(amount) * 2" } } }
+```
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `kind` | [harm kind](harm.md) | none | The kind of harm. |
+| `least` | formula | required | The least that it adds. Below 0 counts as 0. |
+| `most` | formula | `least` | The most. |
+| `chance` | number from 0 to 1 | 1 | How often the part comes with a blow. |
+
+- A [modifier](item-modifiers.md#modifiers) gives it, or the `rules` of the item itself. What is worn in the weapon, such as a gem, gives it to that weapon.
+- The formulas read whoever strikes, without a role. A shot keeps the part as it left.
+- It is harm of the weapon like that in `harm`: `dealt` of the kind, armour and critical blows count, and it is added to a part of the same kind that always comes.
+- A `strike` with `harm` of its own gets nothing, and neither does the bite of a body.
+- A blow has at most 8 parts. A further one is left out.
+- On an item that neither strikes nor is worn in one that does, it does nothing.
+
 ### Swings
 
 A weapon that strikes from the side and from above gives each way its own times. One is drawn for each use:

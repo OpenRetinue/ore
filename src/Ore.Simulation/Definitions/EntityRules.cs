@@ -89,6 +89,9 @@ public static class EntityRules
             FoundValue<T>[] whole = [.. setup.Content.FindAll<T>().Where(one => !built.Contains(one.Value.Id) && all.Contains(one.Value))];
             return whole.Where(static one => one.Value is { Weapon: not null, IsItem: false, Body: null })
                 .Select(static one => one.Problem("Only an item or somebody with a body strikes.", ".weapon"))
+                .Concat(whole.Where(static one => !one.Value.IsItem).SelectMany(
+                    static one => one.Value.Rules.Where(static rule => rule.Value is WeaponHarm),
+                    static (one, rule) => one.Problem("Only an item gives something to the blows that are struck with it.", $".rules.{rule.Key}")))
                 .Concat(whole.Where(static one => !one.Value.IsGroup).SelectMany(
                     static one => one.Value.Rules.Where(static rule => rule.Value is Formation or OffersStances or ChoosesStance or CanBeDefeated),
                     static (one, rule) => one.Problem($"Only a group {(rule.Value is Formation ? "has a formation" : rule.Value is OffersStances or ChoosesStance ? "has stances" : "is defeated")}, and this is no group.", $".rules.{rule.Key}")))
