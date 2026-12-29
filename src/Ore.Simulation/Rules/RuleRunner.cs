@@ -1581,6 +1581,10 @@ internal sealed partial class RuleRunner
             Store.Set(attach.Owner, _schema.Platform);
         }
         OnGround.KeepGoals(use, parameters, attach.Asker);
+        if (parameters is Jump jump)
+        {
+            KeepWay(use, attach.Owner, jump);
+        }
         if (Platforms.Rides(attach.Owner))
         {
             OnGround.TakeGoalsAlong(attach.Owner, use);

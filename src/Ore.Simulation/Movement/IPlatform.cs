@@ -4,7 +4,7 @@
 
 namespace Ore.Simulation.Movement;
 
-/// <summary>The parameters of a rule that makes its owner, a volume, a platform. What rules remember on its deck then goes along from its first ride on. Without such a rule it is known as a
+/// <summary>The parameters of a rule that makes its owner, a volume, a platform. What rules remember on its deck and whoever is in the air above it then go along from its first ride on. Without such a rule it is known as a
 /// platform once <see cref="MovePlatform"/> has moved it.</summary>
 public interface IPlatform
 {

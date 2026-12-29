@@ -79,7 +79,7 @@ Whoever stands at the place itself is not moved, unless there is `along`. Nothin
 
 ## `ore:jump`
 
-Takes a body through the air to a place, also over a gap. It is refused where nobody can stand at the landing. It goes on if the body is stunned or dies. If the landing is closed meanwhile, the body comes down within 2 m of it, or else where it took off.
+Takes a body through the air to a place, also over a gap. It is refused where nobody can stand at the landing. It goes on if the body is stunned or dies. If the landing is closed meanwhile, the body comes down within 2 m of it, or else where it took off. A landing on a [platform](thing-platforms.md) goes along with it.
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
@@ -121,6 +121,7 @@ Holds a body in the air. The commands [`lift`, `carry` and `drop`](command-list.
 - Something solid above stops the rise. Things with a `body` can be lifted too.
 - What they drop, and what an ability leaves there, comes to the ground below.
 - Up to 2 m everybody can strike them. Above that a sword reaches no farther than its range. A volume with `onGround` does not reach them.
+- Whoever is held above a [platform](thing-platforms.md) goes along with it, however high they are. One that comes in below them later leaves them where they are.
 - `carry` moves them straight and stops at walls and edges. A goal beyond `moveRange` is no error: they go as far as it allows. If the source walks away, they stay where they are, and can only be moved back into the range.
 - As it ends they fall, and the source counts for the harm. There is no fall and no harm if they were put elsewhere, a scene moves them, their region sleeps or a moving platform is below.
 

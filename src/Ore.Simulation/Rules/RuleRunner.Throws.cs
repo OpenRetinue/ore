@@ -36,7 +36,7 @@ internal sealed partial class RuleRunner
         }
         Vector3 way = new Vector3(MathF.Sin(direction), 0, MathF.Cos(direction)) * meters;
         NavigationPlace landing = OnGround.Navigator is null ? new(place.Position + way)
-            : OnGround.TryFindAgentType(body, out int agentType) ? MoveAlong(body, agentType, place, way) : place;
+            : OnGround.TryFindAgentType(body, out int agentType) ? MoveAlong(agentType, place, way) : place;
         return new Jump(landing, seconds, height) { Facing = Store.Get(body, _schema.Facing), IsFall = true, IsHarmless = true };
     }
 
@@ -84,13 +84,13 @@ internal sealed partial class RuleRunner
     // The throw ends there, and the body falls to the ground below, or where the throw would have ended if there is none.
     private void StopAt(in FlightMove move, Jump jump, Vector3 point)
     {
-        NavigationPlace landing = move.Landing;
+        NavigationPlace landing = WhereNow(move.Landing, move.Body);
         if (OnGround.Navigator is not { } navigator)
         {
             landing = new(point with { Y = landing.Position.Y });
         }
         else if (OnGround.TryFindAgentType(move.Body, out int agentType)
-            && navigator.TryFindGroundBelow(agentType, new(point), _schema.Movement!.MostMetersToFall, out NavigationPlace below))
+            && navigator.TryFindGroundBelow(agentType, Platforms.AboveDeckOf(move.Body, point), _schema.Movement!.MostMetersToFall, out NavigationPlace below))
         {
             landing = below;
         }

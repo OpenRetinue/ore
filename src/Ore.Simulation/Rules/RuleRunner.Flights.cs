@@ -85,6 +85,7 @@ internal sealed partial class RuleRunner
             if (Falls.IsThrownByBones(body))
             {
                 LetStayWherePut(body);
+                Platforms.Settle(body, Platforms.FindPlatformAt(Store.Get(body, _schema.Place).Position));
                 FinishedFlights.Add(flight);
                 continue;
             }
@@ -118,32 +119,32 @@ internal sealed partial class RuleRunner
             int type = _schema.Movement!.FindAgentType(View, body, Store.Get(body, _schema.Body));
             if (type < 0)
             {
-                return new(use, body, place, facing, flight, place);
+                return new(use, body, place, facing, flight, KeepGround(place));
             }
             agentType = OnGround.AgentTypes[type];
         }
         if (!flight.IsInTheAir)
         {
-            return new(use, body, MoveAlong(body, agentType, place, FindWayOut(body, agentType, place)), facing, flight, place);
+            return new(use, body, MoveAlong(agentType, place, FindWayOut(body, agentType, place)), facing, flight, default);
         }
         if (Store.Get(use, _schema.Rule).Parameters is Jump jump)
         {
-            (NavigationPlace next, NavigationPlace landing) = MoveThroughTheAir(use, body, jump, flight, agentType, place);
+            (NavigationPlace next, NavigationPlace landing, KeptPlace kept) = MoveThroughTheAir(use, body, jump, flight, agentType, place);
             Vector3 toLanding = landing.Position - place.Position;
-            return new(use, body, next, TurnInTheAir(body, facing, jump.Facing, toLanding), flight, landing);
+            return new(use, body, next, TurnInTheAir(body, facing, jump.Facing, toLanding), flight, kept);
         }
         var fling = (Fling)Store.Get(use, _schema.Rule).Parameters;
         // The difference of two points, so that the whole way is the same at every rate.
         double share = ShareOfWay(fling, flight.ShareAfter(1)) - ShareOfWay(fling, flight.ShareAfter(0));
         Vector3 way = new Vector3(MathF.Sin(fling.Direction), 0, MathF.Cos(fling.Direction)) * (float)(fling.Distance * share);
-        NavigationPlace reached = MoveAlong(body, agentType, place, way);
+        NavigationPlace reached = MoveAlong(agentType, place, way);
         float turned = TurnInTheAir(body, facing, fling.Facing, Vector3.Zero);
         if (fling.FallsOverEdges && FindFall(body, agentType, fling, place, reached, way, turned) is { } fall)
         {
             EntityId source = SourceOf(use);
             _overEdges.Add((use, new Attach(body, fall) { Source = Exists(source) ? source : default(EntityId), Ability = AbilityOf(use) }));
         }
-        return new(use, body, reached, turned, flight, place);
+        return new(use, body, reached, turned, flight, default);
     }
 
     // The fall of a body that is stopped at an edge, or null at a wall and where no ground is below. It leaves the edge with the speed of the fling and comes down where that
@@ -181,7 +182,7 @@ internal sealed partial class RuleRunner
                 break;
             }
             from = over + toMiddle;
-            if (!OnGround.Navigator!.TryFindGroundBelow(agentType, new(over), _schema.Movement!.MostMetersToFall, out NavigationPlace ground)
+            if (!OnGround.Navigator!.TryFindGroundBelow(agentType, Platforms.AboveDeckOf(body, over), _schema.Movement!.MostMetersToFall, out NavigationPlace ground)
                 || !OnGround.IsClear(from, ground.Position + toMiddle, except: default, SolidFor.Shots))
             {
                 continue;
@@ -210,15 +211,16 @@ internal sealed partial class RuleRunner
     private FlightMove MoveAloft(EntityId use, EntityId body, Aloft aloft, in Flight flight, in NavigationPlace place, float facing)
     {
         AloftState state = Store.Get(use, _schema.Movement!.Aloft);
-        NavigationPlace ground = state.Ground ?? place;
+        KeptPlace kept = state.Ground ?? KeepGround(place);
+        NavigationPlace ground = WhereNow(kept, body);
         (float rise, bool isStopped) = state.IsStopped ? (0, true) : FindRise(body, aloft, flight, place, ground);
         Vector3 risen = place.Position + (Vector3.UnitY * rise);
         if (!Store.TryGet(body, _schema.Movement.CarriedTo, out NavigationPlace to))
         {
-            return new(use, body, new(risen), facing, flight, ground, isStopped);
+            return new(use, body, new(risen), facing, flight, kept, isStopped);
         }
         (NavigationPlace next, bool hasArrived) = Carry(use, body, aloft, ground, to, risen);
-        return new(use, body, new(risen + next.Position - ground.Position), facing, flight, next, isStopped, hasArrived);
+        return new(use, body, new(risen + next.Position - ground.Position), facing, flight, next == ground ? kept : KeepGround(next), isStopped, hasArrived);
     }
 
     // The next step of somebody who is held in the air, along the ground below them. They have arrived too where they come no further.
@@ -244,7 +246,7 @@ internal sealed partial class RuleRunner
             return (ground, true);
         }
         OnGround.TryFindAgentType(body, out int agentType);
-        NavigationPlace next = MoveAlong(body, agentType, ground, left > step ? way * (step / left) : way);
+        NavigationPlace next = MoveAlong(agentType, ground, left > step ? way * (step / left) : way);
         Vector3 moved = next.Position - ground.Position;
         return GroundRunner.LengthAlongGround(moved) < MathF.Min(left, step) * LeastShareToGoOn || SweepsTop(body, place, moved, out _) ? (ground, true) : (next, left <= step);
     }
@@ -321,26 +323,18 @@ internal sealed partial class RuleRunner
 
     private bool IsAloft(EntityId use) => Store.Get(use, _schema.Rule).Declaration.Rule is AloftRule;
 
-    // Where somebody comes down who is let go in the air. The ground can have changed below them meanwhile.
+    // Where somebody comes down who is let go in the air. The ground can have changed below them meanwhile, and a platform can have come in above it.
     private NavigationPlace FindGroundBelow(EntityId use, EntityId body)
     {
         NavigationPlace place = Store.Get(body, _schema.Place);
-        NavigationPlace ground = Store.Get(use, _schema.Movement!.Aloft).Ground ?? place;
-        return OnGround.Navigator is not { } navigator || Platforms.Rides(body) || !OnGround.TryFindAgentType(body, out int agentType) || navigator.CanStand(agentType, ground, 0) ? ground
-            : navigator.TryFindGroundBelow(agentType, place, _schema.Movement!.MostMetersToFall, out NavigationPlace below) ? below
+        NavigationPlace ground = FindLandingOf(use) ?? place;
+        return OnGround.Navigator is not { } navigator || !OnGround.TryFindAgentType(body, out int agentType) || (!Platforms.IsAny && navigator.CanStand(agentType, ground, 0)) ? ground
+            : navigator.TryFindGroundBelow(agentType, Platforms.AboveDeckOf(body, place.Position), _schema.Movement!.MostMetersToFall, out NavigationPlace below) ? below
             : FindRoomAtLanding(use, body, ground);
     }
 
-    /// <summary>The deck carries whoever is held above it, and the ground below them is the deck.</summary>
-    internal void MoveGroundBelow(EntityId body, Vector3 way)
-    {
-        if (TryFindAloft(body, out EntityId use))
-        {
-            StateKind<AloftState> kind = _schema.Movement!.Aloft;
-            AloftState state = Store.Get(use, kind);
-            Store.Set(use, kind, state with { Ground = state.Ground is { } ground ? ground with { Position = ground.Position + way } : null });
-        }
-    }
+    // Ground that a navigator has found, or on which somebody stands, so it is on no deck that only passes there.
+    private KeptPlace KeepGround(in NavigationPlace ground) => Platforms.Keep(Platforms.InWorld(ground));
 
     // Nobody hangs in the air once nothing holds them there: they fall, or stand on the ground at once if they cannot. It asks as soon as the claim is free.
     private void LetGoInTheAir(EntityId use)
@@ -351,7 +345,7 @@ internal sealed partial class RuleRunner
             return;
         }
         Store.Clear(body, _schema.Movement!.CarriedTo);
-        if (Store.Get(use, _schema.Movement.Aloft) is not { Ground: { } below, IsPut: false })
+        if (Store.Get(use, _schema.Movement.Aloft) is not { Ground: { } kept, IsPut: false })
         {
             return;
         }
@@ -359,12 +353,12 @@ internal sealed partial class RuleRunner
         {
             if (IsAloft(next))
             {
-                Store.Set(next, _schema.Movement!.Aloft, Store.Get(next, _schema.Movement!.Aloft) with { Ground = below });
+                Store.Set(next, _schema.Movement!.Aloft, Store.Get(next, _schema.Movement!.Aloft) with { Ground = kept });
             }
             return;
         }
         NavigationPlace place = Store.Get(body, _schema.Place);
-        NavigationPlace ground = IsAway(body) ? below : FindGroundBelow(use, body);
+        NavigationPlace ground = IsAway(body) ? WhereNow(kept, body) : FindGroundBelow(use, body);
         float height = place.Position.Y - ground.Position.Y;
         if (height > LeastHeightToFall && !IsAway(body) && !Platforms.Rides(body))
         {
@@ -415,9 +409,8 @@ internal sealed partial class RuleRunner
         }
     }
 
-    // Whoever was lifted before the ride hangs above a place that is not marked as one on the deck.
-    private NavigationPlace MoveAlong(EntityId body, int agentType, NavigationPlace place, Vector3 way) =>
-        OnGround.Navigator?.MoveAlong(agentType, Platforms.OnDeckOf(body, place), place.Position + way) ?? new(place.Position + way);
+    private NavigationPlace MoveAlong(int agentType, NavigationPlace place, Vector3 way) =>
+        OnGround.Navigator?.MoveAlong(agentType, place, place.Position + way) ?? place with { Position = place.Position + way };
 
     private float TurnInTheAir(EntityId body, float facing, float? toFace, Vector3 otherwise)
     {
@@ -430,20 +423,20 @@ internal sealed partial class RuleRunner
     }
 
     // The arc lies over a straight line to the landing, which can be another one in each step.
-    private (NavigationPlace Next, NavigationPlace Landing) MoveThroughTheAir(
+    private (NavigationPlace Next, NavigationPlace Landing, KeptPlace Kept) MoveThroughTheAir(
         EntityId use, EntityId body, Jump jump, Flight flight, int agentType, NavigationPlace place)
     {
         JumpState state = Store.Get(use, _schema.Movement!.Jump);
-        NavigationPlace landing = flight.Steps == 0
-            ? FindLanding(body, agentType, jump, FindGoal(body, jump), takeoff: place)
-            : FindLanding(body, agentType, jump, WhereNow(state.Landing, body), WhereNow(state.Takeoff, body));
+        NavigationPlace wanted = WhereNow(state.Landing, body);
+        NavigationPlace landing = FindLanding(body, agentType, jump, wanted, WhereNow(state.Takeoff, body));
+        KeptPlace kept = landing == wanted ? state.Landing : KeepGround(landing);
         long stepsLeft = flight.StepsInTheAir - flight.Steps;
         if (stepsLeft == 1)
         {
-            return (landing, landing);
+            return (landing, landing, kept);
         }
         Vector3 below = place.Position - HeightAfter(0);
-        return (new(below + ((landing.Position - below) / stepsLeft) + HeightAfter(1)), landing);
+        return (new(below + ((landing.Position - below) / stepsLeft) + HeightAfter(1)), landing, kept);
 
         Vector3 HeightAfter(int steps)
         {
@@ -455,9 +448,14 @@ internal sealed partial class RuleRunner
     // Of a platform that is gone nothing is left, and then it is where the body is.
     private NavigationPlace WhereNow(in KeptPlace kept, EntityId body) => View.TryGetKeptPlace(kept, out NavigationPlace place) ? place : Store.Get(body, _schema.Place);
 
-    // The ground of a deck can have risen or sunk since somebody asked for the jump.
-    private NavigationPlace FindGoal(EntityId body, Jump jump) =>
-        Platforms.OnGroundAt(jump.To) is var goal && KeptPlace.PlatformOf(goal.Region) != default && OnGround.TryLocate(body, goal, out NavigationPlace ground) ? ground : goal;
+    // Kept as the jump is attached, since a platform can go on before its first step. The ground of a deck can have risen or sunk since somebody asked for it.
+    internal void KeepWay(EntityId use, EntityId body, Jump jump)
+    {
+        NavigationPlace goal = Platforms.OnGroundAt(jump.To);
+        bool isOnDeck = KeptPlace.PlatformOf(goal.Region) != default;
+        KeptPlace landing = Platforms.Keep(isOnDeck && OnGround.TryLocate(body, goal, out NavigationPlace ground) ? ground : goal);
+        Store.Set(use, _schema.Movement!.Jump, new JumpState(Steps: 0, Takeoff: KeepGround(Store.Get(body, _schema.Place)), landing, IsPut: false));
+    }
 
     private NavigationPlace FindLanding(EntityId body, int agentType, Jump jump, NavigationPlace landing, NavigationPlace takeoff)
     {
@@ -510,10 +508,11 @@ internal sealed partial class RuleRunner
                 Store.Set(move.Use, movement.Jump, state with
                 {
                     Steps = steps,
-                    Takeoff = move.Before.Steps == 0 ? Platforms.KeepMarked(before) : state.Takeoff,
-                    Landing = move.Before.IsInTheAir ? Platforms.KeepMarked(move.Landing) : state.Landing,
+                    Landing = move.Before.IsInTheAir ? move.Landing : state.Landing,
                 });
-                if (steps == move.Before.StepsInTheAir && !state.IsPut)
+                bool hasLanded = steps == move.Before.StepsInTheAir;
+                Platforms.Settle(move.Body, hasLanded ? Platforms.FindPlatformAt(move.Place.Position) : default);
+                if (hasLanded && !state.IsPut)
                 {
                     _landings.Add((move.Body, move.Use));
                 }
@@ -522,6 +521,7 @@ internal sealed partial class RuleRunner
             else if (isAloft)
             {
                 Store.Set(move.Use, movement!.Aloft, new AloftState(steps, move.Landing, move.IsStopped, IsPut: false));
+                Platforms.Settle(move.Body);
                 if (move.HasArrived)
                 {
                     Store.Clear(move.Body, movement.CarriedTo);
@@ -747,10 +747,21 @@ internal sealed partial class RuleRunner
     // Where a jump comes down, or what is below somebody held in the air, or null for a jump that has landed and for a fling.
     internal NavigationPlace? FindLandingOf(EntityId flight) => Store.Get(flight, _schema.Rule).Parameters switch
     {
-        Aloft => Store.Get(flight, _schema.Movement!.Aloft).Ground,
-        Jump jump when FlightOf(flight).IsInTheAir => Store.Get(flight, _schema.Movement!.Jump) is { Steps: > 0 } state ? WhereNow(state.Landing, OwnerOf(flight)) : jump.To,
+        Aloft => Store.Get(flight, _schema.Movement!.Aloft).Ground is { } ground ? WhereNow(ground, OwnerOf(flight)) : null,
+        Jump when FlightOf(flight).IsInTheAir => WhereNow(Store.Get(flight, _schema.Movement!.Jump).Landing, OwnerOf(flight)),
         _ => null,
     };
+
+    /// <summary>The platform on which somebody in the air comes down, also one at rest, or the default for the world. It is false for everybody else, and until their flight has looked for the
+    /// ground.</summary>
+    internal bool TryGetPlatformBelowFlight(EntityId body, out EntityId platform)
+    {
+        KeptPlace? below = !TryFindFlight(body, out EntityId use) ? null
+            : IsAloft(use) ? (Store.Get(use, _schema.Movement!.Aloft) is { IsPut: false } held ? held.Ground : null)
+            : IsJump(use) && FlightOf(use).IsInTheAir && Store.Get(use, _schema.Movement!.Jump) is { IsPut: false } jump ? jump.Landing : null;
+        platform = below?.Platform ?? default;
+        return below is not null;
+    }
 
     // Nobody hangs in the air, above what may be no ground. Whoever is caught there by a lift is held from then on, above what is below them.
     private void PutJumperDown(EntityId use)
@@ -770,8 +781,8 @@ internal sealed partial class RuleRunner
                 NavigationPlace place = Store.Get(body, _schema.Place);
                 bool isFound = GroundRunner.LengthAlongGround(landing.Position - place.Position) > LeastToPush
                     && OnGround.TryFindAgentType(body, out int agentType)
-                    && OnGround.Navigator?.TryFindGroundBelow(agentType, place, _schema.Movement!.MostMetersToFall, out below) == true;
-                Store.Set(holds, _schema.Movement!.Aloft, Store.Get(holds, _schema.Movement!.Aloft) with { Ground = isFound ? below : landing });
+                    && OnGround.Navigator?.TryFindGroundBelow(agentType, Platforms.AboveDeckOf(body, place.Position), _schema.Movement!.MostMetersToFall, out below) == true;
+                Store.Set(holds, _schema.Movement!.Aloft, Store.Get(holds, _schema.Movement!.Aloft) with { Ground = KeepGround(isFound ? below : landing) });
                 return;
             }
             OnGround.SetDown(body, FindRoomAtLanding(use, body, landing), facing: null);
@@ -863,7 +874,7 @@ internal sealed partial class RuleRunner
             // Along the line to the landing it goes down as well.
             NavigationPlace place = Store.Get(body, _schema.Place);
             float landing = FindLandingOf(use)!.Value.Position.Y;
-            float down = (flight.Steps == 0 ? place : WhereNow(Store.Get(use, _schema.Movement!.Jump).Takeoff, body)).Position.Y - landing;
+            float down = WhereNow(Store.Get(use, _schema.Movement!.Jump).Takeoff, body).Position.Y - landing;
             rise = ((4 * jump.Height * (1 - (2 * share))) - down) * TicksPerSecond / flight.StepsInTheAir;
             above = MathF.Max(0, place.Position.Y - landing);
         }
@@ -906,5 +917,5 @@ internal sealed partial class RuleRunner
     }
 
     private readonly record struct FlightMove(
-        EntityId Use, EntityId Body, NavigationPlace Place, float Facing, Flight Before, NavigationPlace Landing, bool IsStopped = false, bool HasArrived = false);
+        EntityId Use, EntityId Body, NavigationPlace Place, float Facing, Flight Before, KeptPlace Landing, bool IsStopped = false, bool HasArrived = false);
 }

@@ -50,6 +50,10 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     public NavigationPlace OnGroundAt(in NavigationPlace place) =>
         place.Region is null && IsAnyOnTheWay ? place with { Region = KeptPlace.RegionOf(FindPlatformAt(place.Position)) } : place;
 
+    /// <summary>A point in the air near a body, marked as one on the deck that carries the body if that is below the point, however high the point is.</summary>
+    public NavigationPlace AboveDeckOf(EntityId body, Vector3 point) =>
+        TryGetPlatform(body, out EntityId platform) && IsAt(point with { Y = _runner.Volumes.VolumeOf(platform).Position.Y }, platform) ? new(point, KeptPlace.RegionOf(platform)) : new(point);
+
     /// <summary>The platform on the way on whose deck a point is, or the default.</summary>
     public EntityId FindPlatformAt(Vector3 point)
     {
@@ -116,7 +120,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
     {
         if (KeptPlace.PlatformOf(place.Region) is var marked && marked != default && IsOnTheWay(marked))
         {
-            return KeepMarked(place);
+            return new(marked, FrameOf(marked).ToDeck(place.Position));
         }
         KeptPlace kept = new(place);
         foreach ((EntityId platform, Volume deck) in _near)
@@ -128,10 +132,6 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         }
         return kept;
     }
-
-    /// <summary>Keeps a place on the deck where it is marked to be, or else in the world, for whoever is in the air. A platform that leaves does not take them along.</summary>
-    public KeptPlace KeepMarked(in NavigationPlace place) =>
-        KeptPlace.PlatformOf(place.Region) is var platform && platform != default && IsOnTheWay(platform) ? new(platform, FrameOf(platform).ToDeck(place.Position)) : new(place);
 
     /// <summary>What marks the places on a platform while it is on the way, so that questions about them are about the deck.</summary>
     public NavigationRegion? RegionOf(EntityId platform) => IsOnTheWay(platform) ? KeptPlace.RegionOf(platform) : null;
@@ -282,9 +282,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         {
             return;
         }
-        Vector3 at = Follow(rider, place.Position, before, after, shift);
-        _runner.OnGround.SetPlace(rider, new(at), Turning.Normalize(_runner.Store.Get(rider, _schema.Facing) + shift.Turn));
-        _runner.MoveGroundBelow(rider, at - place.Position);
+        _runner.OnGround.SetPlace(rider, new(Follow(rider, place.Position, before, after, shift)), Turning.Normalize(_runner.Store.Get(rider, _schema.Facing) + shift.Turn));
         _runner.AddCause(rider, BodyChangeCauses.Riding);
         _runner.Falls.Carry(rider, shift);
     }
@@ -320,15 +318,32 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
                 Settle(entity, platform);
             }
         }
+        // They can be higher than the volume reaches.
+        foreach ((EntityId body, _) in _runner.Flights.Uses)
+        {
+            if (_runner.TryGetPlatformBelowFlight(body, out EntityId below) && below == platform)
+            {
+                ChangeGround(body, platform);
+            }
+        }
         _runner.ReturnList(near);
     }
 
-    /// <summary>Compares the platform on which something rides with where it is now. Whatever comes onto a platform or leaves it does so here, but for the end of a ride.</summary>
+    /// <summary>Compares the platform on which something rides with where it is now. Whatever comes onto a platform or leaves it does so here, but for the end of a ride. Whoever is in the air
+    /// belongs to the ground on which they come down, whatever they pass.</summary>
     /// <param name="entity">A body, an item or a volume.</param>
     /// <param name="onto">The platform on the way onto which it has come. Without one it rides on while it is still on its own.</param>
     public void Settle(EntityId entity, EntityId onto = default)
     {
-        if (onto != default || (TryGetPlatform(entity, out EntityId present) && !IsOn(entity, present)))
+        if (!IsAnyOnTheWay)
+        {
+            return;
+        }
+        if (_runner.TryGetPlatformBelowFlight(entity, out EntityId below))
+        {
+            ChangeGround(entity, below != default && IsOnTheWay(below) ? below : default);
+        }
+        else if (onto != default || (TryGetPlatform(entity, out EntityId present) && !IsOn(entity, present)))
         {
             ChangeGround(entity, onto);
         }
@@ -341,7 +356,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         _runner.Store.Clear(entity, _schema.VelocityAtArrival);
         if (IsAnyOnTheWay && !_runner.Volumes.IsLoading)
         {
-            Settle(entity, FindPlatformAt(entity));
+            ChangeGround(entity, FindPlatformAt(entity));
         }
     }
 

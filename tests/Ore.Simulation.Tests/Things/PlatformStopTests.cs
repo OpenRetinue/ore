@@ -497,6 +497,23 @@ public sealed class PlatformStopTests : IDisposable
     }
 
     [TestMethod]
+    public void WhoeverJumpsOntoADeckThatIsRemovedStandsOnTheGround()
+    {
+        EntityId body = CreateBody(new(4.6f, 6, 4));
+        EntityId lift = Find("lift");
+        Send("lift", "up");
+        Step(RideSteps - 6);
+        _world.Attach(body, new Jump(new NavigationPlace(_world.View.GetVolume(lift).Position - new Vector3(0, 0.95f, 0)), seconds: 1, height: 0.5f));
+        Step(3);
+
+        _world.Remove(lift);
+        Step(2);
+
+        Assert.AreEqual(6, _world.View.GetPlace(body).Position.Y, 0.1f);
+        AssertWalks(body, Above);
+    }
+
+    [TestMethod]
     [DataRow("sent")]
     [DataRow("thing")]
     [DataRow("platform")]

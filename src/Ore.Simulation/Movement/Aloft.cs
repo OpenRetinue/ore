@@ -19,10 +19,10 @@ internal sealed record Aloft(float Height, float RiseSeconds, float MoveSpeed = 
 }
 
 /// <param name="Steps">How many have passed.</param>
-/// <param name="Ground">The ground below, or null before the first step.</param>
+/// <param name="Ground">The ground below, or null before the first step. On a platform it goes along with that, and so does the body.</param>
 /// <param name="IsStopped">Whether something solid above keeps it from rising further.</param>
 /// <param name="IsPut">Whether the body was put somewhere else, so that it does not fall.</param>
-internal readonly record struct AloftState(long Steps, NavigationPlace? Ground, bool IsStopped, bool IsPut);
+internal readonly record struct AloftState(long Steps, KeptPlace? Ground, bool IsStopped, bool IsPut);
 
 internal sealed class AloftRule(ConditionKind moves) : Rule<Aloft, AloftState>, IReactTo<ClaimLost>
 {

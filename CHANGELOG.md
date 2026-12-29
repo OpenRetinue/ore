@@ -35,6 +35,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A throw on a platform that is on the way ends where the ground of the deck does, so also at a hole. In a world with a navigator nobody is thrown along a deck without ground.
 - A position on the deck of a platform that is on the way is a place on that deck for everybody, so whoever is on the landing can be put there, and a creature can be made there.
 - A jump to a place on the deck of a platform that is on the way comes down at that place of the deck, wherever that is by then, and its fall counts from the deck if it began there.
+- Whoever jumps, falls or is held by `ore:lift` belongs to the ground on which they come down. They come down on the deck also if its platform leaves meanwhile, and whoever is held higher than its volume goes along. `RideBegan` and `RideEnded` are told at the takeoff. If the platform is removed, whoever was to land on it is put beside it like those who stand there.
+- An `ore:lift` in a world with platforms ends on the highest ground below, such as a deck that has come in meanwhile.
 - `WorldView.CanWalkTo` with a distance of 0 is false between the deck of a platform that is on the way and other ground, and a walk to somebody there ends without a way.
 - A walk that begins, or an `ore:move-to` that waits for its turn, leads to its place on a platform also if that has moved since the walk or order was given.
 - On a platform that is on the way a walk goes to the goal with the shortest way on the deck, keeps its other goals and `Walk.ArrivesAt`, and chooses anew after the arrival.
@@ -69,6 +71,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - If a rule moves a platform in `StepPhase.RunningOrders`, whoever walks on its deck goes around the crates there also in the step in which it leaves.
 - Whoever stands at the edge of a stop as the platform leaves or arrives goes onto the nearest ground at walking pace and is no longer put there in one step.
 - Whoever stands at the edge of a deck that is on the way, beside its ground, can be steered and pushed along the edge.
+- Whoever is held by `ore:lift` where a platform comes in below them and goes away again comes down on the floor and no longer below it.
 - `Abilities.TryGetProgress` counts the time of shots that leave one after the other in `Lasts` in every stage, so a body no longer plays the clip of such an ability twice.
 - A wait for a step of somebody else no longer fails when that step uses an ability with `isImmediate`.
 - A mood of a worn item hears of `friendDied` and `friendMood`, counts among the moods of its `kind`, and is found by `GameMoods.Find`.

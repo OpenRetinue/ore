@@ -97,7 +97,7 @@ internal sealed class RideRule(Mechanisms mechanisms) : Rule<Ride>, IRunEachStep
                     Place = LootScatter.FindPlaces(rule.World, rider, new(lies.Position + ride.To - deck.Position), 1, 0, LootScatter.DefaultSpacing)[0],
                 });
             }
-            else if (rule.World.TryGetPlace(rider, out NavigationPlace stands))
+            else if (rule.World.TryGetPlaceOnGround(rider, out NavigationPlace stands))
             {
                 bodies.Add(new(rider, FindGround(rule.World, rider, stands.Position - deck.Position, ride, within)));
             }

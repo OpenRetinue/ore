@@ -255,6 +255,65 @@ public sealed class MovingGroundTests
         Assert.AreEqual(0, Vector3.Distance(new(3, -1, 3), OffsetOf(rider)), 0.1f, $"{OffsetOf(rider)}");
     }
 
+    // The floor on which they were lifted is that of the world, so the deck passes below them and leaves them where they are.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true, DisplayName = "Loaded after each step")]
+    public void WhoeverIsHeldWhileADeckComesInBelowThemAndGoesDownAgainComesDownOnTheFloor(bool isLoaded)
+    {
+        Begin(Vector3.Zero, hasGround: true);
+        EntityId held = _world.Create(new NewEntity { States = [_life.WithFull()], Body = new CylinderShape(0.4f, 1.8f), Place = new NavigationPlace(new(-20, 0, 0)) });
+        _world.Step();
+        EntityId lift = _world.Attach(held, new Lift { Height = 1.2f });
+        for (int step = 1; step <= 60; step++)
+        {
+            Vector3 at = step < 20 ? new(-20, 6 - (0.28f * step), 0) : new(-20, 0.68f - (0.1f * (step - 20)), 0);
+            _world.MovePlatform(new(_platform, _start + at, 0));
+            if (step == 40)
+            {
+                _world.End(lift);
+            }
+            _world.Step();
+            if (isLoaded)
+            {
+                Load();
+            }
+        }
+
+        Assert.AreEqual(0, Vector3.Distance(new(-20, 0, 0), _world.View.GetPlace(held).Position), 0.05f, $"{_world.View.GetPlace(held)}");
+    }
+
+    // The lift is higher than the volume of the platform.
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false, DisplayName = "Held")]
+    [DataRow(true, true, DisplayName = "Held, loaded after each step")]
+    public void WhoeverIsInTheAirAsAPlatformLeavesComesDownOnItsDeck(bool isHeld, bool isLoaded)
+    {
+        Begin(Vector3.Zero, hasGround: true);
+        EntityId rider = CreateOn(2, 0);
+        _world.Step();
+        _world.Attach(rider, isHeld ? new Lift { Height = 3.5f, Seconds = 1 } : new Jump(new NavigationPlace(At(2, 0)), 0.8f, 3.5f));
+        for (int step = -8; step <= 40; step++)
+        {
+            if (step > 0)
+            {
+                Move(step, isTurning: true);
+            }
+            else
+            {
+                _world.Step();
+            }
+            if (isLoaded)
+            {
+                Load();
+            }
+        }
+
+        Assert.IsTrue(_world.View.TryGetPlatform(rider, out _));
+        Assert.AreEqual(0, Vector3.Distance(new(2, -1, 0), OffsetOf(rider)), 0.06f, $"{OffsetOf(rider)}");
+    }
+
     // All directions are those of the deck. Gives where everybody is on it in the end.
     [TestMethod]
     public void ACreatureThatIsMadeAtTheEdgeOfADeckOnItsWayRides()
@@ -436,7 +495,10 @@ public sealed class MovingGroundTests
 
     private static Vector3[] Corners(float from, float to, float halfWidth) => [new(from, 0, -halfWidth), new(from, 0, halfWidth), new(to, 0, halfWidth), new(to, 0, -halfWidth)];
 
-    private sealed record Opens : RuleParameters;
+    private sealed record Opens : RuleParameters, IPlatform
+    {
+        public bool Carries => true;
+    }
 
     private sealed class OpensRule : Rule<Opens>, IOpenGround
     {
