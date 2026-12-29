@@ -41,42 +41,53 @@ public static class RarityChoice
         return last;
     }
 
-    /// <summary><paramref name="wanted"/> when <paramref name="itemLevel"/> allows it, else the highest lower rank that the level
-    /// allows and that is not <see cref="ItemRarity.OnlyNamed"/>, or null.</summary>
-    public static ItemRarity? ForLevel(IReadOnlyList<ItemRarity> rarities, ItemRarity wanted, int itemLevel)
+    /// <summary><paramref name="wanted"/> when <paramref name="itemLevel"/> allows it, else the first that takes its place, or null.</summary>
+    /// <inheritdoc cref="InOrder"/>
+    public static ItemRarity? ForLevel(IReadOnlyList<ItemRarity> rarities, ItemRarity wanted, int itemLevel, RandomNumbers random, double luck = 0) =>
+        InOrder(rarities, wanted, itemLevel, random, luck) is [ItemRarity first, ..] ? first : null;
+
+    /// <summary>The rarities to try one after the other: <paramref name="wanted"/>, and then what each gives way to by its <see cref="ItemRarity.Else"/> or the next lower rank.
+    /// Those that the level does not allow are left out.</summary>
+    /// <param name="rarities">All rarities.</param>
+    /// <param name="wanted">The first one. It may be <see cref="ItemRarity.OnlyNamed"/>.</param>
+    /// <param name="itemLevel">The item level.</param>
+    /// <param name="random">The random numbers of the world.</param>
+    /// <param name="luck">What <see cref="ItemRarity.WeightPerLuck"/> counts for where one is drawn.</param>
+    /// <param name="withOnlyNamed">Whether others that are <see cref="ItemRarity.OnlyNamed"/> count too.</param>
+    public static IReadOnlyList<ItemRarity> InOrder(IReadOnlyList<ItemRarity> rarities, ItemRarity wanted, int itemLevel, RandomNumbers random, double luck = 0, bool withOnlyNamed = false)
     {
         ArgumentNullException.ThrowIfNull(rarities);
         ArgumentNullException.ThrowIfNull(wanted);
-        if (itemLevel >= wanted.LeastItemLevel)
+        // Each draw gives one that was not tried, and the content is refused if the others lead in a circle, so this ends.
+        List<ItemRarity> tried = [];
+        ItemRarity? next = wanted;
+        while (next is not null)
         {
-            return wanted;
+            tried.Add(next);
+            next = next.Else is { Drawn: true } ? Draw([.. rarities.Except(tried)], itemLevel, random, luck, withOnlyNamed) : FindElse(rarities, next);
         }
-        ItemRarity? best = null;
-        foreach (ItemRarity rarity in rarities)
-        {
-            if (rarity.Rank < wanted.Rank && !rarity.OnlyNamed && itemLevel >= rarity.LeastItemLevel && (best is null || rarity.Rank > best.Rank))
-            {
-                best = rarity;
-            }
-        }
-        return best;
+        return [.. tried.Distinct().Where(one => itemLevel >= one.LeastItemLevel && (withOnlyNamed || !one.OnlyNamed || one == wanted))];
     }
 
-    /// <summary>The rarity to try when nothing of <paramref name="rarity"/> fits: its <see cref="ItemRarity.Else"/> or the next lower rank, or null.</summary>
-    public static ItemRarity? Next(IReadOnlyList<ItemRarity> rarities, ItemRarity rarity)
+    /// <summary>The one rarity that takes the place of another: the one that it names, or the next lower rank. Null if there is none or if it is drawn.</summary>
+    internal static ItemRarity? FindElse(IReadOnlyList<ItemRarity> rarities, ItemRarity rarity) =>
+        rarity.Else is { } other ? rarities.FirstOrDefault(one => one.Id == other.Rarity)
+            : rarities.Where(one => one.Rank < rarity.Rank).MaxBy(static one => one.Rank);
+
+    /// <summary>All rarities to which some can lead, at any level, with themselves.</summary>
+    internal static IReadOnlyList<ItemRarity> FindReached(IReadOnlyList<ItemRarity> rarities, IEnumerable<ItemRarity> first)
     {
-        ArgumentNullException.ThrowIfNull(rarities);
-        ArgumentNullException.ThrowIfNull(rarity);
-        ItemRarity? best = null;
-        foreach (ItemRarity other in rarities)
+        List<ItemRarity> reached = [.. first];
+        for (int index = 0; index < reached.Count; index++)
         {
-            if (rarity.Else is { } wanted ? other.Id == wanted : other.Rank < rarity.Rank && (best is null || other.Rank > best.Rank))
-            {
-                best = other;
-            }
+            IEnumerable<ItemRarity> next = reached[index].Else is { Drawn: true } ? rarities.Where(CanBeDrawn) : FindElse(rarities, reached[index]) is { } one ? [one] : [];
+            reached.AddRange(next.Except(reached).ToArray());
         }
-        return best;
+        return reached;
     }
+
+    /// <summary>Whether a rarity can be drawn at some level and luck where an entry lists none.</summary>
+    internal static bool CanBeDrawn(ItemRarity rarity) => rarity.Weight > 0 || rarity.WeightPerLuck != 0;
 
     /// <summary>The rarity of the next higher rank that is not <see cref="ItemRarity.OnlyNamed"/>, whatever level it needs, or null. Without a rank it is the lowest.</summary>
     internal static ItemRarity? Above(IReadOnlyList<ItemRarity> rarities, int? rank)

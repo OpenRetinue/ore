@@ -22,13 +22,13 @@ First a rarity is drawn among those that the level allows, then a number from it
 | Field | Type | Default | Meaning |
 |---|---|---|---|
 | `id` | id | required | The name. |
-| `rank` | whole number | required | Its place among the rarities. One that the level does not allow gives way to the next lower rank. |
+| `rank` | whole number | required | Its place among the rarities. One that an item cannot have [gives way](#a-rarity-that-gives-way) to the next lower rank. |
 | `weight` | number | 1 | How likely it is against the others. |
 | `weightPerLuck` | number | 0 | What each point of luck adds to `weight`. It does not count for the weights that a loot entry lists. |
 | `leastItemLevel` | whole number | 0 | The lowest item level that can have it. |
 | `onlyNamed` | flag | false | Whether only an item has it that names it in `loot` or `made`, or whose loot entry lists it, such as for unique items. |
 | `foundOnce` | flag | false | Whether each item is [found only once](#items-that-are-found-once) in it. |
-| `else` | rarity id | the next lower rank | What to try when no item [that fits](loot.md#items-by-what-they-are) can have this one. |
+| `else` | rarity id, or `{ "drawn": true }` | the next lower rank | What an item gets when this one [gives way](#a-rarity-that-gives-way). |
 | `counts` | list of `{ "count": n, "weight": w }` | no modifiers | How many modifiers it gives, each number with its weight. |
 | `luckScale` | number | 0 | By how much each point of luck raises the weights of the counts above 0, such as 0.01. |
 | `mostPrefixes`, `mostSuffixes` | whole number | 1 | How many modifiers of each slot it can have. |
@@ -36,6 +36,19 @@ First a rarity is drawn among those that the level allows, then a number from it
 - At level 0 the `counts` of a rarity give no modifiers.
 - Luck is what the formula of the game gives, such as `killer.luck`. It is 0 without one, and where nobody is the killer, as in a store.
 - Weights, levels and numbers are not below 0.
+
+### A rarity that gives way
+
+A rarity gives way if the item level is too low for it, if no item [that fits](loot.md#items-by-what-they-are) can have it, or if the item was [found once](#items-that-are-found-once) in it. The item then gets what `else` says:
+
+```json
+{ "id": "set", "rank": 3, "weight": 0, "leastItemLevel": 10, "onlyNamed": true, "else": { "drawn": true } }
+```
+
+- A rarity id names the one that takes its place. That one gives way in the same manner.
+- `{ "drawn": true }` draws one for the item level by `weight` and luck, as where a loot entry lists none. Those that have given way already do not count.
+- Rarities that lead back to each other by their ids and ranks are refused.
+- If the level allows none of them, the item has no rarity. If it allows only some with `onlyNamed` and no item names them, an entry with `fits` gives nothing.
 
 ## Modifiers
 
@@ -98,7 +111,7 @@ The command [`upgrade_item`](command-list.md#items) raises an item to the next h
 With `foundOnce` in a rarity, tables find each item only once in a game in that rarity, such as unique items. `foundOnce` in the `loot` of an item says it for that item, and `false` there takes it out.
 
 - An item counts as found as soon as it is drawn, also after a load. What lies in a chest that nobody opens again is lost.
-- After that, an entry with `fits` gives another item, or goes on with the next lower rarity. An entry that names the item gives it in a lower rarity, or nothing if it has only this one.
+- After that, an entry with `fits` gives another item, or the rarity gives way. An entry that names the item gives it in the rarity that takes the place, or nothing if it has only this one.
 - An `amount` gives one. An `endless` item of a store runs out.
 - An item with `made` also counts as found when it is created by name, such as a reward. By name it can be created again and again.
 - An item that is raised to such a rarity does not count as found.

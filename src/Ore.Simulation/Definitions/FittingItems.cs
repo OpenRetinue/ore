@@ -18,39 +18,59 @@ internal sealed class FittingItems(IReadOnlyList<EntityDefinition> items, ItemMo
     /// <summary>What an entry can give that asks for no level.</summary>
     public IEnumerable<EntityDefinition> WithoutLevel => _items.Where(static item => item.OnlyRarity is null);
 
-    // What an entry asks for in one draw. The item level is given if the entry says it, and otherwise moved into the levels of the item.
-    private readonly record struct Wanted(LevelRange Levels, int? Level, bool IsGiven, NearestLevels Nearest, LootLimit<EntityDefinition>? Limit);
+    // What an entry asks for in one draw. The plain item is the one that was found among those that name no rarity.
+    private readonly record struct Wanted(LevelRange Levels, int? Level, bool IsGiven, NearestLevels Nearest, LootLimit<EntityDefinition>? Limit)
+    {
+        public EntityDefinition? Plain { get; init; }
+
+        // The level is as it is if the entry gives it, and otherwise moved into the levels of the item.
+        public int? LevelOf(EntityDefinition? item) => IsGiven || item is null || Level is not { } level ? Level : Math.Clamp(level, item.Loot!.Levels.Least, item.Loot.Levels.Most);
+    }
 
     public override LootDrop<EntityDefinition>? Draw(LootEntry<EntityDefinition> entry, int amount, int? level, IFormulaScope scope, RandomNumbers random, LootLimit<EntityDefinition>? limit)
     {
         LevelRange levels = entry.Levels?.GetRange(scope) is (int least, int most) ? new(least, most) : LevelRange.Any;
         Wanted wanted = new(levels, level ?? (entry.Levels is null ? null : levels.Draw(random)), level is not null, entry.OrNearest ?? NearestLevels.Below, limit);
-        ItemRarity? drawn = _modifiers is not null && wanted.Level is { } at ? _modifiers.DrawRarity(entry.Rarity, at, scope, random) : null;
-        // All rarities at the levels that were asked for go before any at others, or a high level would give only the lowest rarity.
-        return Draw(amount, drawn, wanted, isNear: false, random) ?? (wanted.Nearest == NearestLevels.None ? null : Draw(amount, drawn, wanted, isNear: true, random));
+        // It comes first, so that the shares of the rarities follow the levels of the items and not those of the entry.
+        wanted = wanted with { Plain = Find([null], wanted, random)?.Item };
+        return Find(GetRarities(entry, wanted, scope, random), wanted, random) is var (item, rarity) ? Make(item, amount, rarity, wanted) : null;
     }
 
-    // Goes from the drawn rarity to the next ones until one has an item.
-    private LootDrop<EntityDefinition>? Draw(int amount, ItemRarity? rarity, in Wanted wanted, bool isNear, RandomNumbers random)
+    // The rarities to try one after the other, with null for an item without one.
+    private IReadOnlyList<ItemRarity?> GetRarities(LootEntry<EntityDefinition> entry, in Wanted wanted, IFormulaScope scope, RandomNumbers random)
     {
-        while (true)
+        if (_modifiers is null || wanted.LevelOf(wanted.Plain) is not { } level)
         {
-            if ((isNear ? FindNearest(rarity, wanted) : 0) is { } distance && Choose(rarity, wanted, distance, random) is { } found)
-            {
-                LootDrop<EntityDefinition> drop = Make(found, amount, rarity, wanted);
-                if (wanted.Limit?.IsOnce(found, rarity) != true)
-                {
-                    return drop;
-                }
-                wanted.Limit.Note(found, rarity);
-                return drop with { Amount = 1, IsNoted = true };
-            }
-            if (rarity is null || RarityChoice.Next(_modifiers!.Rarities, rarity) is not { } next)
-            {
-                return null;
-            }
-            rarity = next;
+            return [null];
         }
+        double luck = _modifiers.GetLuck(scope);
+        if (_modifiers.DrawRarity(entry.Rarity, level, luck, random) is not { } drawn)
+        {
+            return [null];
+        }
+        IReadOnlyList<ItemRarity?> allowed = RarityChoice.InOrder(_modifiers.Rarities, drawn, level, random, luck, withOnlyNamed: true);
+        if (allowed.Count == 0)
+        {
+            allowed = [null];
+        }
+        // The level is that of the plain item, so it says nothing about the items that name the rarity.
+        return wanted.IsGiven || level >= drawn.LeastItemLevel ? allowed : [drawn, .. allowed];
+    }
+
+    // All rarities at the levels that were asked for go before any at others, or a high level would give only the lowest rarity.
+    private (EntityDefinition Item, ItemRarity? Rarity)? Find(IReadOnlyList<ItemRarity?> rarities, in Wanted wanted, RandomNumbers random)
+    {
+        foreach (bool isNear in (ReadOnlySpan<bool>)(wanted.Nearest == NearestLevels.None ? [false] : [false, true]))
+        {
+            foreach (ItemRarity? rarity in rarities)
+            {
+                if ((isNear ? FindNearest(rarity, wanted) : 0) is { } distance && Choose(rarity, wanted, distance, random) is { } found)
+                {
+                    return (found, rarity);
+                }
+            }
+        }
+        return null;
     }
 
     private long? FindNearest(ItemRarity? rarity, in Wanted wanted)
@@ -58,9 +78,9 @@ internal sealed class FittingItems(IReadOnlyList<EntityDefinition> items, ItemMo
         long nearest = long.MaxValue;
         foreach (EntityDefinition item in _items)
         {
-            if (GetLevels(item, rarity, wanted) is { } has)
+            if (Fits(item, rarity, wanted))
             {
-                nearest = Math.Min(nearest, GetDistance(has, wanted));
+                nearest = Math.Min(nearest, GetDistance(item.Loot!.Levels, wanted));
             }
         }
         return nearest == long.MaxValue ? null : nearest;
@@ -75,47 +95,33 @@ internal sealed class FittingItems(IReadOnlyList<EntityDefinition> items, ItemMo
             return hasPlain;
         }
         IReadOnlyList<ItemRarity> rarities = _modifiers.Rarities;
-        ItemRarity[] first = [.. entry.Rarity is { Count: > 0 } listed
-            ? rarities.Where(one => listed.TryGetValue(one.Id.Value, out double weight) && weight > 0)
-            : rarities.Where(static one => one.Weight > 0 || one.WeightPerLuck != 0)];
-        // A level can be too low for every rarity, and then the draw goes on without one.
-        if (hasPlain && (entry.Rarity is { Count: > 0 } ? Array.Exists(first, one => RarityChoice.ForLevel(rarities, one, 0) is null) : Array.TrueForAll(first, static one => one.LeastItemLevel > 0)))
+        bool isListed = entry.Rarity is { Count: > 0 };
+        ItemRarity[] first = [.. rarities.Where(one => isListed ? entry.Rarity!.TryGetValue(one.Id.Value, out double weight) && weight > 0 : RarityChoice.CanBeDrawn(one))];
+        IReadOnlyList<ItemRarity> reached = RarityChoice.FindReached(rarities, first);
+        if (reached.Any(rarity => _items.Any(item => item.OnlyRarity == rarity.Id)))
         {
             return true;
         }
-        Queue<ItemRarity> left = new(first);
-        HashSet<DefinitionId> seen = [];
-        while (left.TryDequeue(out ItemRarity? rarity))
-        {
-            if (!seen.Add(rarity.Id))
-            {
-                continue;
-            }
-            if (_items.Any(item => item.OnlyRarity == rarity.Id) || (hasPlain && !rarity.OnlyNamed))
-            {
-                return true;
-            }
-            if (RarityChoice.Next(rarities, rarity) is { } next)
-            {
-                left.Enqueue(next);
-            }
-            // The level can be too low for it.
-            if (RarityChoice.ForLevel(rarities, rarity, rarity.LeastItemLevel - 1) is { } lower)
-            {
-                left.Enqueue(lower);
-            }
-        }
-        return hasPlain && seen.Count == 0;
+        // A level can be too low for every rarity, and then an item comes without one.
+        return hasPlain && (reached.Any(static one => !one.OnlyNamed) || first.Length == 0
+            || (isListed ? Array.Exists(first, one => IsAbove(RarityChoice.FindReached(rarities, [one]))) : IsAbove(first)));
+
+        static bool IsAbove(IReadOnlyList<ItemRarity> some) => some.All(static one => one.LeastItemLevel > 0);
     }
 
     private LootDrop<EntityDefinition> Make(EntityDefinition item, int amount, ItemRarity? rarity, in Wanted wanted)
     {
-        if (_modifiers is null || wanted.Level is not { } level)
+        LootDrop<EntityDefinition> drop = new(item, amount);
+        if (_modifiers is not null && wanted.LevelOf(item) is { } level)
         {
-            return new(item, amount);
+            drop = drop with { Level = level, DrawnRarity = rarity?.Id ?? default(DefinitionId) };
         }
-        LevelRange has = GetLevels(item, rarity, wanted)!.Value;
-        return new(item, amount) { Level = wanted.IsGiven ? level : Math.Clamp(level, has.Least, has.Most), DrawnRarity = rarity?.Id ?? default };
+        if (wanted.Limit?.IsOnce(item, rarity) != true)
+        {
+            return drop;
+        }
+        wanted.Limit.Note(item, rarity);
+        return drop with { Amount = 1, IsNoted = true };
     }
 
     // Items that name the rarity go before those that name none.
@@ -151,35 +157,18 @@ internal sealed class FittingItems(IReadOnlyList<EntityDefinition> items, ItemMo
         return last;
 
         bool Counts(EntityDefinition item, in Wanted wanted) =>
-            item.OnlyRarity is not null == isNamed && GetLevels(item, rarity, wanted) is { } has && GetDistance(has, wanted) == distance;
+            item.OnlyRarity is not null == isNamed && Fits(item, rarity, wanted) && GetDistance(item.Loot!.Levels, wanted) == distance;
     }
 
-    // The levels at which an item is found in a rarity, or null for never. A rarity of its own does not narrow them.
-    private static LevelRange? GetLevels(EntityDefinition item, ItemRarity? rarity, in Wanted wanted)
-    {
-        ItemLoot loot = item.Loot!;
-        if (wanted.Limit?.IsGone(item, rarity) == true)
-        {
-            return null;
-        }
-        if (item.OnlyRarity is { } own)
-        {
-            return own == rarity?.Id ? loot.Levels : null;
-        }
-        if (rarity is null)
-        {
-            return loot.Levels;
-        }
-        if (rarity.OnlyNamed)
-        {
-            return null;
-        }
-        if (wanted.IsGiven)
-        {
-            return wanted.Level >= rarity.LeastItemLevel ? loot.Levels : null;
-        }
-        return loot.Levels.Most >= rarity.LeastItemLevel ? new(Math.Max(loot.Levels.Least, rarity.LeastItemLevel), loot.Levels.Most) : null;
-    }
+    // Whether an item can come in a rarity. Of those that name none it is only the plain item, or others in its place if it is gone in the rarity.
+    private static bool Fits(EntityDefinition item, ItemRarity? rarity, in Wanted wanted) =>
+        wanted.Limit?.IsGone(item, rarity) != true
+        && (item.OnlyRarity is { } own ? own == rarity?.Id
+            : wanted.Plain is not { } plain ? rarity is null
+            : Allows(rarity, item, wanted) && (item == plain || (wanted.Limit?.IsGone(plain, rarity) == true && Allows(rarity, plain, wanted))));
+
+    private static bool Allows(ItemRarity? rarity, EntityDefinition item, in Wanted wanted) =>
+        rarity is null || (!rarity.OnlyNamed && wanted.LevelOf(item) >= rarity.LeastItemLevel);
 
     // How far the levels of an item are from those that the entry asks for, 0 for one in common.
     private static long GetDistance(LevelRange has, in Wanted wanted) =>

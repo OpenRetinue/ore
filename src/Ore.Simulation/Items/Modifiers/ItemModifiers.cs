@@ -47,8 +47,8 @@ public sealed class ItemModifiers
     /// <summary>The rarity with an id, or null if the content has none.</summary>
     public ItemRarity? FindRarity(DefinitionId id) => Rarities.FirstOrDefault(rarity => rarity.Id == id);
 
-    /// <summary>Rolls what an item of a definition is made with: a rarity by weight among those its level allows, or the wanted one, or the
-    /// next lower one if the level does not allow it; then as many modifiers as the rarity draws, of those that fit its marks and level.
+    /// <summary>Rolls what an item of a definition is made with: a rarity by weight among those its level allows, or the wanted one, or what it
+    /// gives way to if the level does not allow it; then as many modifiers as the rarity draws, of those that fit its marks and level.
     /// There are fewer if fewer fit, and none without a rarity.</summary>
     /// <param name="marks">The marks of the item's definition.</param>
     /// <param name="level">The item level.</param>
@@ -59,7 +59,7 @@ public sealed class ItemModifiers
     {
         ArgumentNullException.ThrowIfNull(marks);
         ArgumentNullException.ThrowIfNull(random);
-        return RollAs(marks, level, wanted is null ? RarityChoice.Draw(Rarities, level, random, luck) : RarityChoice.ForLevel(Rarities, wanted, level), luck, random, []);
+        return RollAs(marks, level, wanted is null ? RarityChoice.Draw(Rarities, level, random, luck) : RarityChoice.ForLevel(Rarities, wanted, level, random, luck), luck, random, []);
     }
 
     private MadeItem RollAs(
@@ -172,7 +172,7 @@ public sealed class ItemModifiers
     /// <param name="drop">What was drawn.</param>
     /// <param name="random">The random numbers of the world.</param>
     /// <param name="luck">What <see cref="ItemRarity.WeightPerLuck"/> and <see cref="ItemRarity.LuckScale"/> count for.</param>
-    /// <param name="isGone">Whether an item is not to be had in a rarity any more, or null if each is. It gets a lower rarity then, and null is returned if there is none.</param>
+    /// <param name="isGone">Whether an item is not to be had in a rarity any more, or null if each is. It gets the rarity that takes the place of this one then, and null is returned if there is none.</param>
     public MadeItem? Roll(LootDrop<EntityDefinition> drop, RandomNumbers random, double luck = 0, Func<EntityDefinition, ItemRarity?, bool>? isGone = null)
     {
         ArgumentNullException.ThrowIfNull(random);
@@ -181,28 +181,18 @@ public sealed class ItemModifiers
             return null;
         }
         ItemRarity? rarity = (drop.Item.OnlyRarity ?? drop.DrawnRarity) is { } known ? (known == default ? null : FindRarity(known))
-            : drop.Rarity is { Count: > 0 } listed ? DrawListed(listed, level, random)
+            : drop.Rarity is { Count: > 0 } listed ? (DrawListed(listed, random) is { } wanted ? RarityChoice.ForLevel(Rarities, wanted, level, random, luck) : null)
             : RarityChoice.Draw(Rarities, level, random, luck);
-        while (isGone?.Invoke(drop.Item, rarity) == true)
+        if (isGone?.Invoke(drop.Item, rarity) == true)
         {
-            if (drop.Item.OnlyRarity is not null || rarity is null || FindNext(rarity, level) is not { } next)
+            rarity = drop.Item.OnlyRarity is not null || rarity is null ? null
+                : RarityChoice.InOrder(Rarities, rarity, level, random, luck).FirstOrDefault(one => !isGone(drop.Item, one));
+            if (rarity is null)
             {
                 return null;
             }
-            rarity = next;
         }
         return RollAs(drop.Item.Marks, level, rarity, luck, random, Merge(drop.Item.Made?.Modifiers, drop.Modifiers));
-    }
-
-    // The next rarity that an item can have which names none.
-    private ItemRarity? FindNext(ItemRarity rarity, int level)
-    {
-        ItemRarity? next = RarityChoice.Next(Rarities, rarity);
-        while (next is not null && (next.OnlyNamed || level < next.LeastItemLevel))
-        {
-            next = RarityChoice.Next(Rarities, next);
-        }
-        return next;
     }
 
     private static int? GetLevel(in LootDrop<EntityDefinition> drop) => drop.Item.Made is null ? drop.Level : GetLevel(drop.Item, drop.Level);
@@ -289,20 +279,20 @@ public sealed class ItemModifiers
         return float.IsFinite(luck) ? luck : throw new InvalidOperationException($"The luck '{Luck}' is {luck}.");
     }
 
-    /// <summary>A rarity that the level allows, also one that only named items have, or null.</summary>
+    /// <summary>The rarity that a loot entry asks for, also one that only named items have: by the weights that it lists, whatever the level, or else among those that the level allows. Null for none.</summary>
     /// <param name="listed">The weights that a loot entry lists, or null for those of the rarities.</param>
     /// <param name="level">The item level.</param>
-    /// <param name="scope">What the luck is read from.</param>
+    /// <param name="luck">What <see cref="ItemRarity.WeightPerLuck"/> counts for.</param>
     /// <param name="random">The random numbers of the world.</param>
-    public ItemRarity? DrawRarity(IReadOnlyDictionary<string, double>? listed, int level, IFormulaScope scope, RandomNumbers random)
+    public ItemRarity? DrawRarity(IReadOnlyDictionary<string, double>? listed, int level, double luck, RandomNumbers random)
     {
         ArgumentNullException.ThrowIfNull(random);
-        return listed is { Count: > 0 } ? DrawListed(listed, level, random)
-            : RarityChoice.Draw(Rarities, level, random, GetLuck(scope), withOnlyNamed: true);
+        return listed is { Count: > 0 } ? DrawListed(listed, random)
+            : RarityChoice.Draw(Rarities, level, random, luck, withOnlyNamed: true);
     }
 
-    // Null if all weights are 0, or if the level allows neither the drawn one nor a lower one.
-    private ItemRarity? DrawListed(IReadOnlyDictionary<string, double> weights, int level, RandomNumbers random)
+    // Null if all weights are 0.
+    private ItemRarity? DrawListed(IReadOnlyDictionary<string, double> weights, RandomNumbers random)
     {
         ItemRarity? wanted = null;
         double left = random.NextDouble() * weights.Values.Sum(static weight => Math.Max(weight, 0));
@@ -315,7 +305,7 @@ public sealed class ItemModifiers
                 break;
             }
         }
-        return wanted is null ? null : RarityChoice.ForLevel(Rarities, wanted, level);
+        return wanted;
     }
 
     internal float Read(FactScope scope, string roll)
@@ -348,6 +338,10 @@ public sealed class ItemModifiers
         if (!double.IsFinite(rarity.WeightPerLuck))
         {
             yield return new("$.weightPerLuck", "It is a number.");
+        }
+        if (rarity.Else is { } other && other.Rarity is null != other.Drawn)
+        {
+            yield return new("$.else", "It is the id of a rarity or { \"drawn\": true }.");
         }
         if (rarity.LeastItemLevel < 0 || rarity.MostPrefixes < 0 || rarity.MostSuffixes < 0)
         {

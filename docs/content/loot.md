@@ -31,7 +31,7 @@ A table has an `id` and `pools`. Its pools are drawn one after the other, each b
 | `weight` | formula | 1 | How likely it is beside the others: 2 is twice as likely as 1, and 0 is never. |
 | `when` | condition | always | Whether the entry counts. |
 | `level` | formula | none | The item level, rounded down. With it, the item gets a [rarity and modifiers](item-modifiers.md#rarities-and-modifiers). |
-| `rarity` | object: rarity id to weight | all that the level allows | The rarities that it can have. One that the level does not allow gives way to the next lower one. Needs `level` or `levels`. |
+| `rarity` | object: rarity id to weight | all that the level allows | The rarities that it can have. One that the level does not allow [gives way](item-modifiers.md#a-rarity-that-gives-way). Needs `level` or `levels`. |
 | `modifiers` | object, as in [`made`](item-modifiers.md#an-item-with-modifiers-of-its-own) | none | Modifiers that it always has, besides those of its definition. Needs `level` or `levels`. |
 | `levels` | amount | every level | With `fits`: the item levels, of which the item has to have one. |
 | `orNearest` | `below`, `any`, `none` | `below` | With `fits`: what counts if no item has one of the `levels`. |
@@ -85,10 +85,14 @@ A general kind that is never found itself, such as `weapon`, leaves out `isItem`
 
 How an item is chosen:
 
-1. A level is drawn from `levels`, or is what `level` gives, and then a rarity for that level.
-2. Among the items that fit, those that name this rarity are chosen from first, and then those that name none, unless the rarity is `onlyNamed`. Those that name another one never count.
-3. If there is none, the lower rarities are tried, or the one that the rarity names as `else`.
-4. If there is still none, `orNearest` counts: `below` takes the items whose levels end the least below, `any` the nearest on either side, and `none` gives nothing.
-5. The item level is moved into the levels of the item, unless `level` gave it.
+1. A level is drawn from `levels`, or is what `level` gives.
+2. Among the items that fit and name no rarity, one is chosen by `weight`. The item level is the drawn level, moved into the levels of the item unless `level` gave it.
+3. A rarity is drawn. If the entry lists rarities, its weights count, whatever the level. Otherwise it is one that the item level allows, or the drawn level if step 2 found no item.
+4. If items that fit name this rarity, one of them is given instead. For a rarity that the entry lists, the level of the item from step 2 does not matter, but a `level` does.
+5. Otherwise the item from step 2 gets the rarity, unless its level is too low or the rarity is `onlyNamed`. Then the rarity [gives way](item-modifiers.md#a-rarity-that-gives-way), and steps 4 and 5 are repeated with the next one for the same item.
+
+So the share of a rarity follows the levels of the items, however wide the range is.
+
+If no item has one of the `levels`, `orNearest` counts: `below` takes the items whose levels end the least below, `any` the nearest on either side, and `none` gives nothing. An item that has one of them goes first, also if it names a rarity that comes later.
 
 Without `level` and `levels` the item has no level and no rarity, and one that names a rarity is not found. An `amount` gives several of the one item that was drawn, each with modifiers of its own. For different ones use `times`.

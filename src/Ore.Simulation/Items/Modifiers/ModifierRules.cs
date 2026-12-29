@@ -91,13 +91,13 @@ public static class ModifierRules
         }
         foreach (FoundValue<ItemRarity> found in setup.Content.FindAll<ItemRarity>())
         {
-            if (found.Value.Else is { } other && !rarities.TryGet(other, out _))
+            if (found.Value.Else?.Rarity is { } other && !rarities.TryGet(other, out _))
             {
                 yield return found.Problem($"There is no rarity '{other}'.", ".else");
             }
             else if (LeadsBack(rarities.All, found.Value))
             {
-                yield return found.Problem($"When nothing of '{found.Value.Id}' fits, the rarities to try lead back to it.", ".else");
+                yield return found.Problem($"When '{found.Value.Id}' gives way, the rarities to try lead back to it.", ".else");
             }
         }
         IReadOnlyList<FoundValue<ItemModifier<RuleParameters>>> all = setup.Content.FindAll<ItemModifier<RuleParameters>>();
@@ -184,10 +184,10 @@ public static class ModifierRules
 
     private static bool LeadsBack(IReadOnlyList<ItemRarity> rarities, ItemRarity first)
     {
-        ItemRarity? next = RarityChoice.Next(rarities, first);
+        ItemRarity? next = RarityChoice.FindElse(rarities, first);
         for (int left = rarities.Count; left > 0 && next is not null && next.Id != first.Id; left--)
         {
-            next = RarityChoice.Next(rarities, next);
+            next = RarityChoice.FindElse(rarities, next);
         }
         return next?.Id == first.Id;
     }

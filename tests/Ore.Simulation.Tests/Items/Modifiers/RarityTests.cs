@@ -20,12 +20,22 @@ public sealed class RarityTests
     private readonly RandomNumbers _random = new(1);
 
     [TestMethod]
-    public void ARarityThatTheLevelDoesNotAllowGivesWayToTheNextLower()
+    public void ARarityThatTheLevelDoesNotAllowGivesWayToTheNextLowerOrToItsElse()
     {
-        Assert.AreSame(Rare, RarityChoice.ForLevel(All, Epic, 15));
-        Assert.AreSame(Common, RarityChoice.ForLevel(All, Epic, 5));
-        Assert.AreSame(Epic, RarityChoice.ForLevel(All, Epic, 20));
-        Assert.IsNull(RarityChoice.ForLevel([Rare, Epic], Epic, 5));
+        Assert.AreSame(Rare, RarityChoice.ForLevel(All, Epic, 15, _random));
+        Assert.AreSame(Common, RarityChoice.ForLevel(All, Epic, 5, _random));
+        Assert.AreSame(Epic, RarityChoice.ForLevel(All, Epic, 20, _random));
+        Assert.IsNull(RarityChoice.ForLevel([Rare, Epic], Epic, 5, _random));
+        ItemRarity set = Epic with { Else = new RarityElse { Rarity = Common.Id } };
+        Assert.AreSame(Common, RarityChoice.ForLevel([Common, Rare, set], set, 15, _random));
+    }
+
+    [TestMethod]
+    public void RaritiesThatAreDrawnInPlaceOfEachOtherAreEachTriedOnce()
+    {
+        ItemRarity[] all = [Common with { Else = new RarityElse { Drawn = true } }, Rare with { Else = new RarityElse { Drawn = true } }];
+
+        Assert.AreSequenceEqual([all[1], all[0]], RarityChoice.InOrder(all, all[1], 15, _random));
     }
 
     [TestMethod]

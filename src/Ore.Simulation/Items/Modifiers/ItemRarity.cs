@@ -8,7 +8,7 @@ namespace Ore.Simulation.Items.Modifiers;
 
 /// <summary>A rarity of items, such as common or rare: how likely it is, from which item level, and how many modifiers it gives.</summary>
 /// <param name="Id">Its name in content.</param>
-/// <param name="Rank">Its place among the rarities. A rarity that an item's level does not allow gives way to the next lower rank.</param>
+/// <param name="Rank">Its place among the rarities. A rarity that an item cannot have gives way to the next lower rank, or to its <see cref="Else"/>.</param>
 public sealed record ItemRarity(DefinitionId Id, int Rank) : IDefinition
 {
     /// <summary>How likely it is against the other rarities that the level allows.</summary>
@@ -24,8 +24,8 @@ public sealed record ItemRarity(DefinitionId Id, int Rank) : IDefinition
     /// After that the draw goes on as if the item did not fit.</summary>
     public bool FoundOnce { get; init; }
 
-    /// <summary>The rarity to try when an entry asks for what an item has to be and none of this rarity fits, or null for the next lower rank.</summary>
-    public DefinitionId? Else { get; init; }
+    /// <summary>What takes its place when the item level is too low for it or no item can have it, or null for the next lower rank.</summary>
+    public RarityElse? Else { get; init; }
 
     /// <summary>The lowest item level that may have it.</summary>
     public int LeastItemLevel { get; init; }

@@ -11,6 +11,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - Remove `formerIds` from the content.
 - Call `EntityDefinitions.Find` in place of `FindFormer`, and take the calls listed under "Removed" out of your code.
 - Call `QuestLog.Begin(world)` on the class.
+- Check each `else` of your rarities, which now also counts where the item level is too low.
 
 ### Removed
 
@@ -19,9 +20,14 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `World.LoadProblems`, `LevelScenes.EndChanged`, `Conversations.EndChanged`, `SaveHead.Compare`, `SourceDifference` and `SourceChange`.
 - `RuleSchemaBuilder.AddLoadCheck` and `LoadedState`.
 - The refusal `scenes:content-changed`.
+- `RarityChoice.Next`. `RarityChoice.InOrder` gives all rarities to try.
 
 ### Changed
 
+- An entry with `fits` and `levels` finds its item first, and the level of that item decides which rarity it can have.
+- A rarity that such an entry lists gives an item that names it also if the drawn level is below its `leastItemLevel`.
+- A rarity whose `leastItemLevel` is too high for an item gives way to its `else`.
+- `ItemRarity.Else` is a `RarityElse`, `RarityChoice.ForLevel` takes the random numbers, and `ItemModifiers.DrawRarity` takes the luck and gives a listed rarity whatever the level.
 - A save loads only with the content that wrote it, and ORE neither checks nor adapts one of other content.
 - `World.Load`, `WorldRecord.CreateWorld` and `PartyRecord.CreateIn` throw an `InvalidDataException` for whatever keeps a save from loading.
 - `QuestLog.Begin` is static.
@@ -38,6 +44,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Added
 
+- `"else": { "drawn": true }` of a rarity draws the one that takes its place.
 - `leastDistance` of `ore:approach` says how near somebody may be to strike from where they stand.
 - `range.from` of an ability measures its range between the `edges` of the bodies, as before, or between their `middles`.
 - `AbilityOptions.GetHalfWidth` gives the width that somebody takes up for a range from the edges.
