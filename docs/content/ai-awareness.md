@@ -20,6 +20,7 @@ Lets an actor look around. It also notices whoever strikes at it, hit or not, or
 | `range` | metres | required | How far it sees. Whoever is known already is seen up to 1.1 times as far. |
 | `angle` | radians | all around | The whole angle of view, such as 2.4. It counts only for noticing: whoever is known is followed with the eyes. |
 | `period` | seconds | 0.5 | The time between two looks. Whoever wakes or comes back looks at once, or up to 0.4 seconds later if more than 64 do so in the same step. |
+| `firstAfter` | seconds | at random within `period` | When the first look comes after the actor is made or gets the rule. With 0 it comes in the next step, or up to 0.4 seconds later if more than 64 look then. The second look comes at random within a `period` after `firstAfter`. |
 | `most` | whole number | 10 | How many it can have in sight at once. Those of whom it is told come on top. |
 | `near` | metres | 0 | A distance at which the brain decides anew when somebody in sight comes within it, and when they are 1.1 times as far away again. 0 is none. |
 | `nearMiss` | metres | that of the game, usually 0 | How near a shot that was aimed at the actor has to pass or end for it to notice the shooter. With 0 only harm tells of the shooter. A shot at somebody else is not noticed. |

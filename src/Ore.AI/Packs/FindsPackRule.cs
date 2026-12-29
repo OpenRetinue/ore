@@ -17,16 +17,21 @@ namespace Ore.AI.Packs;
 
 internal enum PackTimer
 {
+    /// <summary>The regular looks begin.</summary>
     First,
     Look,
+
+    /// <summary>They look as soon as it is their turn.</summary>
+    Turn,
 }
 
-internal sealed class FindsPackRule(EntityDefinitions definitions, Func<WorldView, EntityId, EntityId, bool> isHostile, FactNames names)
+internal sealed class FindsPackRule(EntityDefinitions definitions, Func<WorldView, EntityId, EntityId, bool> isHostile, FactNames names, TurnKind looks)
     : Rule<FindsPack>, IReactTo<Attached>, IReactTo<Awoke>, IReactTo<MemberJoined>, IReactTo<MemberLeft>, IReactToTimer<PackTimer>
 {
     private readonly EntityDefinitions _definitions = definitions;
     private readonly Func<WorldView, EntityId, EntityId, bool> _isHostile = isHostile;
     private readonly FactNames _names = names;
+    private readonly TurnKind _looks = looks;
 
     protected override Lifetime? GetLifetime(FindsPack parameters) => Lifetime.UntilRemoved;
 
@@ -41,6 +46,7 @@ internal sealed class FindsPackRule(EntityDefinitions definitions, Func<WorldVie
         !(parameters.Within > 0 && float.IsFinite(parameters.Within)) ? "'within' is above 0"
         : parameters.Most < 2 ? "'most' is 2 or more"
         : !(parameters.Every > 0 && float.IsFinite(parameters.Every)) ? "'every' is above 0"
+        : parameters.FirstAfter is not (null or (>= 0 and < float.PositiveInfinity)) ? "'firstAfter' is 0 or more"
         : !(parameters.RejoinsAfter >= 0 && float.IsFinite(parameters.RejoinsAfter)) ? "'rejoinsAfter' is 0 or more"
         : ReadsAnother(parameters.With) ? "'with' reads only the other, without a role"
         : ReadsAnother(parameters.Leads) ? "'leads' reads only the owner, without a role"
@@ -54,7 +60,14 @@ internal sealed class FindsPackRule(EntityDefinitions definitions, Func<WorldVie
     // Those who come together look one after the other.
     public void React(RuleContext rule, in Attached happened)
     {
-        rule.StartTimer(PackTimer.First, (float)(rule.Random.NextDouble() * Parameters(rule).Every));
+        FindsPack finds = Parameters(rule);
+        float untilRegular = (float)(rule.Random.NextDouble() * finds.Every);
+        if (finds.FirstAfter is { } seconds)
+        {
+            rule.StartTimer(PackTimer.Turn, seconds);
+            untilRegular += seconds;
+        }
+        rule.StartTimer(PackTimer.First, untilRegular);
     }
 
     // Whoever is made again from a record hears only this, and is in no group.
@@ -74,6 +87,7 @@ internal sealed class FindsPackRule(EntityDefinitions definitions, Func<WorldVie
         }
         rule.StopTimer(PackTimer.First);
         rule.StopTimer(PackTimer.Look);
+        rule.StopTimer(PackTimer.Turn);
         FindsPack finds = Parameters(rule);
         WorldView world = rule.World;
         if (finds.Leads is { } leads && IsPackOf(world, happened.Group, finds) && Holds(world, rule.Owner, leads)
@@ -98,10 +112,17 @@ internal sealed class FindsPackRule(EntityDefinitions definitions, Func<WorldVie
             rule.StopTimer(PackTimer.Look);
             return;
         }
+        if (timer == PackTimer.Turn && !rule.TryTakeTurn(_looks))
+        {
+            rule.StartTimer(PackTimer.Turn, 1f / rule.World.TicksPerSecond);
+            return;
+        }
         if (timer == PackTimer.First)
         {
             rule.StartTimer(PackTimer.Look, Parameters(rule).Every, repeat: true);
         }
+        // This is the look that they wait for.
+        rule.StopTimer(PackTimer.Turn);
         Look(rule);
     }
 

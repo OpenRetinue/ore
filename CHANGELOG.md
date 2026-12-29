@@ -55,6 +55,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Added
 
+- `firstAfter` of `ai:sight` and `ai:finds-pack` says when the first look comes, with 0 for at once.
 - The mitigation `share` in `combat/blows.json`, `ShareStep` in code, leaves a share of the harm by a formula.
 - `criticalFactor` of a `strike` with `harm` says what a critical blow multiplies that harm by.
 - `every` beside the `over` of `harms` and `gives` sets the time between two beats.

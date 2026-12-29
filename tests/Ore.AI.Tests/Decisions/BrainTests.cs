@@ -191,6 +191,32 @@ public sealed partial class BrainTests
     }
 
     [TestMethod]
+    public void ManyWhoAreMadeTogetherLookAndDecideAtOnceInTurnsAndSpreadTheirLaterLooks()
+    {
+        Build(delay: null, turns: new TurnOptions { Least = 3 });
+        EntityId enemy = CreateEnemy(0, 5);
+        EntityId[] all = [.. Enumerable.Range(0, 10).Select(index => CreateAt(index, 0, new Sight(30) { Period = 10, FirstAfter = 0 }, new Brain([new CountAsks()]) { Period = 30 }))];
+        _world.Step();
+        Assert.AreEqual(3, all.Count(one => Knows(one, enemy)));
+        Assert.HasCount(3, _askTicks);
+        Run(0.4f, all[0]);
+        Assert.IsTrue(all.All(one => Knows(one, enemy) && _askTicks.Exists(ask => ask.Actor == one)));
+
+        EntityId late = CreateEnemy(3, 5);
+        HashSet<int> counts = [];
+        for (int step = 0; step < 10 * TicksPerSecond; step++)
+        {
+            _world.Step();
+            counts.Add(all.Count(one => Knows(one, late)));
+        }
+        Assert.Contains(10, counts);
+        // In turns of three they would be done in four steps.
+        Assert.IsGreaterThan(5, counts.Count);
+
+        bool Knows(EntityId one, EntityId other) => _awareness.TryGetKnown(_world.View, one, other, out _);
+    }
+
+    [TestMethod]
     public void ALeashOfNothingForNewAttacksLetsTheOneUnderWayGoOn()
     {
         EntityId leader = CreateAt(0, 0);

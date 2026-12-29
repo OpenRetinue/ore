@@ -28,6 +28,7 @@ public sealed partial class LastingAnswersTests
         "ai:threat-halves-in",
         "ai:waits-to-alarm",
         "ai:waits-to-decide",
+        "ai:waits-to-find-pack",
         "ai:waits-to-look",
         "entities:definition",
         "entities:maker",

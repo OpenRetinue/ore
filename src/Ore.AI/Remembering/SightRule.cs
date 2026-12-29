@@ -17,6 +17,7 @@ namespace Ore.AI.Remembering;
 
 internal enum SightTimer
 {
+    /// <summary>The regular looks begin.</summary>
     First,
     Look,
 
@@ -54,6 +55,7 @@ internal sealed class SightRule(AwarenessOptions options, TellOperation<Looked> 
         parameters.Range > 0 && float.IsFinite(parameters.Range) && parameters.Angle > 0 && parameters.Period > 0
             && float.IsFinite(parameters.Period) && parameters.Most > 0 && parameters.Near >= 0
             && parameters.NearMiss is null or (>= 0 and < float.PositiveInfinity)
+            && parameters.FirstAfter is null or (>= 0 and < float.PositiveInfinity)
             ? null
             : Fault(parameters);
 
@@ -67,7 +69,14 @@ internal sealed class SightRule(AwarenessOptions options, TellOperation<Looked> 
     // Those who come into the world together look one after the other.
     public void React(RuleContext rule, in Attached happened)
     {
-        rule.StartTimer(SightTimer.First, (float)(rule.Random.NextDouble() * Parameters(rule).Period));
+        Sight sight = Parameters(rule);
+        float untilRegular = (float)(rule.Random.NextDouble() * sight.Period);
+        if (sight.FirstAfter is { } seconds)
+        {
+            rule.StartTimer(SightTimer.Turn, seconds);
+            untilRegular += seconds;
+        }
+        rule.StartTimer(SightTimer.First, untilRegular);
     }
 
     public void React(RuleContext rule, in Awoke happened) => LookInTurn(rule);

@@ -140,12 +140,48 @@ public sealed partial class AbilityChoiceTests
         Assert.AreSequenceEqual([2, 3, 3], sizes);
     }
 
+    [TestMethod]
+    public void ThoseWhoAreMadeTogetherAndLookAtOnceFormOnePackInTurns()
+    {
+        StartStrays();
+        EntityId[] strays = [.. Enumerable.Range(0, 80).Select(index => CreateStray("hasty_stray", index * 0.09f))];
+        _world.Step();
+        _world.Step();
+        // The first look takes in two, and each of the other turns one.
+        Assert.AreEqual(new TurnOptions().Least + 1, strays.Count(stray => _world.View.TryGetGroup(stray, out _)));
+        _world.Step();
+        Assert.HasCount(1, strays.Select(stray => _world.View.TryGetGroup(stray, out EntityId pack) ? pack : default).Where(static pack => pack != default).Distinct());
+        Assert.IsTrue(strays.All(stray => _world.View.TryGetGroup(stray, out _)));
+    }
+
+    [TestMethod]
+    public void ThoseWhoLookedAtOnceAndFoundNobodyGoOnLookingOneAfterTheOther()
+    {
+        StartStrays();
+        EntityId[] strays = [.. Enumerable.Range(0, 10).Select(index => CreateStray("hasty_stray", index * 20))];
+        Run(0.1f);
+        for (int index = 0; index < strays.Length; index++)
+        {
+            CreateStray("late_stray", (index * 20) + 2);
+        }
+        HashSet<int> counts = [];
+        for (int step = 0; step < 10 * _world.TicksPerSecond; step++)
+        {
+            _world.Step();
+            counts.Add(strays.Count(stray => _world.View.TryGetGroup(stray, out _)));
+        }
+        Assert.Contains(10, counts);
+        Assert.IsGreaterThan(4, counts.Count);
+    }
+
     private void StartStrays(params string[] abilities)
     {
         _moreFiles.Add(("entities/strays.json", """
             [{ "id": "pack", "isGroup": true },
              { "id": "stray", "body": { "radius": 0.4, "height": 1 }, "marks": ["wolf"], "rules": { "pack": {
                  "rule": "ai:finds-pack", "what": "pack", "within": 8, "most": 3, "with": "has_mark(wolf)", "leads": "has_mark(alpha)", "rejoinsAfter": 4 } } },
+             { "id": "hasty_stray", "inherits": "stray", "rules": { "pack": { "rule": "ai:finds-pack", "what": "pack", "within": 8, "most": 100, "every": 10, "firstAfter": 0 } } },
+             { "id": "late_stray", "inherits": "stray", "rules": { "pack": { "rule": "ai:finds-pack", "what": "pack", "within": 8, "most": 100, "firstAfter": 60 } } },
              { "id": "alpha_stray", "inherits": "stray", "marks": ["wolf", "alpha"] },
              { "id": "bear", "inherits": "stray", "marks": ["bear"] }]
             """));

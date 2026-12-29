@@ -28,7 +28,7 @@ public static class PackRules
         {
             throw new InvalidOperationException("Packs are declared after groups.");
         }
-        setup.Rules.AddRule("ai:finds-pack", 1, new FindsPackRule(entities, isHostile, setup.Facts));
+        setup.Rules.AddRule("ai:finds-pack", 1, new FindsPackRule(entities, isHostile, setup.Facts, setup.Rules.AddTurns("ai:waits-to-find-pack")));
         setup.AddLastStep(() => setup.Content.FindAll<FindsPack>().Where(static one => !one.Value.What.Definition.IsGroup)
             .Select(static one => one.Problem($"'{one.Value.What.Id}' is no group, so it is no pack.", ".what")));
     }

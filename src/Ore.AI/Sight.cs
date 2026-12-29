@@ -14,6 +14,10 @@ namespace Ore.AI;
 /// <param name="Most">How many they can have in sight at once, the nearest first. Those whom they are told about come on top.</param>
 public sealed record Sight(float Range, float Angle = MathF.Tau, float Period = 0.5f, int Most = 10) : RuleParameters
 {
+    /// <summary>The seconds until the first look after the rule was attached, or null for a random time within <see cref="Period"/>. With 0 it comes in the next step,
+    /// or soon after if many look then. The look after it falls at random within a period, so that those who were made together do not go on in one step.</summary>
+    public float? FirstAfter { get; init; }
+
     /// <summary>A distance in metres that matters, such as the one at which an animal flees, or 0 for none. <see cref="NearnessChanged"/>
     /// tells when somebody in sight comes within it, and when they are 1.1 times as far away.</summary>
     public float Near { get; init; }

@@ -49,6 +49,7 @@ Whoever has it and is in no group looks for others to form a pack with, such as 
 | `with` | condition | anybody | What has to hold for the other, asked of them without a role. If the other has a `with` too, it has to hold for the owner. |
 | `leads` | condition | whoever came first | What has to hold for the owner to lead. Whoever joins takes the lead if it holds for them and not for the leader. |
 | `every` | seconds | 1 | How often the owner looks about while they are alone. |
+| `firstAfter` | seconds | at random within `every` | When the first look comes after the owner is made or gets the rule. With 0 it comes in the next step, or up to 0.4 seconds later if more than 64 look then. The second look comes at random within `every` after `firstAfter`. |
 | `rejoinsAfter` | seconds | 5 | How long the owner stays alone after they have left a group. |
 
 - They join the pack of the nearest member they see, if it has room and is made from the same `what`. A pack goes before somebody alone who is nearer. Without one they make a pack with the nearest who is alone and looks for the same `what`. Nobody joins an enemy or somebody behind a wall.
