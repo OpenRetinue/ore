@@ -276,12 +276,15 @@ internal sealed class VolumeRunner : IBodyMechanism
     // Everybody else hears of it now, but a rule whose owner is away does not.
     private void NoteMissed(EntityId owner, EntityId other)
     {
-        if (_runner.IsAway(owner) && (Listens(owner) || _runner.ItemsInUse(owner).Exists(Listens)))
+        if (_runner.IsAway(owner) && (Listens(owner) || _runner.ItemsActing(owner).Exists(ListensForWearer)))
         {
             _runner.Store.Add(owner, _schema.EnteredAsleep, new WeakId(other));
         }
 
         bool Listens(EntityId one) => _runner.OwnerRules.Of(one, typeof(IReactTo<EnteredVolume>)) is not null;
+
+        bool ListensForWearer(EntityId item) =>
+            _runner.OwnerRules.Of(item, typeof(IReactTo<EnteredVolume>)) is { } uses && (!_runner.ActsOnlyForItsSet(item) || uses.Exists(_runner.IsOfStep));
     }
 
     private void ForgetMissed(EntityId owner, EntityId other)

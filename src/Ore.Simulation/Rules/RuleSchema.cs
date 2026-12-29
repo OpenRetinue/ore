@@ -511,6 +511,8 @@ public sealed class RuleSchema
 
     internal IRuleGivers? RuleGivers { get; init; }
 
+    internal IItemSets? ItemSets { get; init; }
+
     /// <summary>Marks a use of a rule that was attached asleep and did not wake yet.</summary>
     internal FlagKind NeverAwake { get; }
 

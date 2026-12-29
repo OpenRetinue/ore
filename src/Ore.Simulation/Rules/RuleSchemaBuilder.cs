@@ -727,6 +727,7 @@ public sealed class RuleSchemaBuilder
             MovingHitboxes = MovingHitboxes,
             FindRulesOfDeath = FindRulesOfDeath,
             RuleGivers = RuleGivers,
+            ItemSets = ItemSets,
             ChangeAspects = ChangeAspects,
         };
     }
@@ -763,6 +764,8 @@ public sealed class RuleSchemaBuilder
     internal Func<WorldView, EntityId, EntityId, IReadOnlyList<RuleParameters>>? FindRulesOfDeath { get; set; }
 
     internal IRuleGivers? RuleGivers { get; set; }
+
+    internal IItemSets? ItemSets { get; set; }
 
     private ConditionKind? _animated;
     private ConditionKind? _untargetable;

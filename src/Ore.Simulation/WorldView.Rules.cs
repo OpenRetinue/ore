@@ -287,10 +287,18 @@ public sealed partial class WorldView
         return _runner.OwnerOf(rule);
     }
 
+    /// <summary>Whether a rule of an item comes from a step of its item set. It is one of the wearer then, and the item only carries it.</summary>
+    /// <exception cref="InvalidOperationException">It is not a rule.</exception>
+    public bool IsOfItemSet(EntityId rule)
+    {
+        ThrowIfNoRule(rule);
+        return _runner.IsOfStep(rule);
+    }
+
     /// <summary>What gave a rule, such as a skill or a modifier of its item, or the default.</summary>
     internal DefinitionId GetGiver(EntityId rule) => TryGet(rule, _runner.GivenByKind, out DefinitionId giver) ? giver : default;
 
-    internal EntityId ActsFor(EntityId owner) => _runner.ActsFor(owner);
+    internal EntityId ActsForOf(EntityId rule) => _runner.ActsForOf(rule);
 
     internal Refusal? CheckAttach(in Attach attach) => _runner.CheckAttachToLand(attach);
 

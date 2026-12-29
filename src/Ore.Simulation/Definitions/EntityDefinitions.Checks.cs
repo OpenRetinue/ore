@@ -265,11 +265,15 @@ public sealed partial class EntityDefinitions
         }
     }
 
-    private static IEnumerable<DefinitionFault> CheckItem(EntityDefinition definition)
+    private IEnumerable<DefinitionFault> CheckItem(EntityDefinition definition)
     {
         if (definition.Stack != 1 && (definition.Stack < 1 || !definition.IsItem || definition.Rules.Count > 0 || definition.Holds.Count > 0 || definition.Equipment is not null))
         {
             yield return new("$.stack", "Only an item without 'rules', 'holds' and 'equipment' stacks, and at least one is a pile.");
+        }
+        if (definition.ItemSet is not null && (!definition.IsItem || definition.Stack > 1 || ItemSets is null))
+        {
+            yield return new("$.itemSet", ItemSets is null ? "The game has not called AddItemSets, so there are none." : "Only an item that does not stack belongs to an item set.");
         }
         if (definition.Value is not null && !definition.IsItem)
         {

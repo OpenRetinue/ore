@@ -31,13 +31,15 @@ public sealed class TooltipTests
         GameSetup setup = new(new MemoryContentFiles
         {
             ["attributes/all.json"] = """[{ "id": "max_life", "is": 40 }]""",
-            ["equipment/all.json"] = """[{ "id": "human", "slots": { "main": "hand" } }]""",
+            ["equipment/all.json"] = """[{ "id": "human", "slots": { "main": "hand", "top": "head" } }]""",
             ["items/hands.json"] = """{ "hands": "hand", "grips": ["blade"], "strikes": ["blade"], "fallback": "none" }""",
             ["entities/all.json"] = """
                 [{ "id": "hero", "body": { "radius": 0.4, "height": 1.8 }, "equipment": "human", "holds": [{ "item": "sword", "worn": true }, { "item": "axe" }] },
                  { "id": "sword", "isItem": true, "marks": ["blade"], "takes": { "hand": 1 }, "weapon": { "harm": [{ "least": 4, "most": 8 }], "criticalChance": 0.5 } },
-                 { "id": "axe", "isItem": true, "marks": ["blade"], "takes": { "hand": 1 }, "weapon": { "harm": [{ "least": 10, "most": 14 }] } }]
+                 { "id": "axe", "isItem": true, "marks": ["blade"], "takes": { "hand": 1 }, "itemSet": "wolf", "weapon": { "harm": [{ "least": 10, "most": 14 }] } },
+                 { "id": "helmet", "isItem": true, "itemSet": "wolf", "takes": { "head": 1 } }]
                 """,
+            ["item_sets/all.json"] = """[{ "id": "wolf" }]""",
             ["abilities/all.json"] = """[{ "id": "slash", "targets": "enemy", "range": { "most": 2 }, "windUp": 0.5, "recovery": 1, "do": [{ "strike": {} }] }]""",
         });
         Life life = setup.Rules.AddLife(setup.AddAttributes().AsValue<FullLife>("max_life", question => question.Of));
@@ -60,6 +62,7 @@ public sealed class TooltipTests
         EntityDefinitions entities = setup.AddEntities(new EntityOptions { GetStates = made => made.Body is null ? [] : [life.WithFull()] });
         Equipment equipment = setup.AddEquipment(entities);
         setup.AddHands(entities);
+        ItemSets itemSets = setup.AddItemSets();
         Abilities abilities = setup.AddAbilities(new AbilityOptions
         {
             Life = life,
@@ -76,6 +79,7 @@ public sealed class TooltipTests
         List<EntityId> held = [];
         world.View.FindHeld(hero, held);
         EntityId axe = held[1];
+        DefinitionId wolf = new("wolf");
         AbilityDefinition slash = abilities.Find(new("slash"))!;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         List<string> lines = [];
@@ -105,5 +109,11 @@ public sealed class TooltipTests
         }
 
         Assert.AreEqual(12, Assert.ContainsSingle(blows).Numbers!.Value.GetMean());
+
+        lines.Clear();
+        int worn = world.View.AsIf(new AsIf { Moves = moves }, view => ItemSets.CountWorn(view, hero, wolf));
+        lines.Add($"{worn} of {itemSets.GetPieces(wolf).Count} worn");
+
+        Assert.AreSequenceEqual(["1 of 2 worn"], lines);
     }
 }

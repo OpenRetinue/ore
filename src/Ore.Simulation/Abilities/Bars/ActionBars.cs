@@ -339,7 +339,7 @@ public sealed class ActionBars
         world.FindRules(item, rules.List);
         foreach (EntityId rule in rules.List)
         {
-            if (world.GetParameters(rule) is KnownAbilities { Abilities: [var first, ..] })
+            if (!world.IsOfItemSet(rule) && world.GetParameters(rule) is KnownAbilities { Abilities: [var first, ..] })
             {
                 return first.Definition;
             }

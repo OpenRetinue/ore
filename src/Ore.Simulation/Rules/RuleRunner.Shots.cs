@@ -32,7 +32,7 @@ internal sealed partial class RuleRunner
             {
                 rules[index] = entity.Rules[index];
                 _schema.RuleOf(rules[index]).GetDuration(rules[index]);
-                claims[index] = DeclaredClaims(rules[index], id);
+                claims[index] = DeclaredClaims(rules[index], id, isOfStep: false);
             }
         }
         catch

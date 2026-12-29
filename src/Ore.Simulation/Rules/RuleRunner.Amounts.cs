@@ -49,7 +49,7 @@ internal sealed partial class RuleRunner
             if (owner != _world)
             {
                 NoteMaximum(owner, index, amount);
-                if (_wearers.TryGetValue(owner, out EntityId wearer))
+                if (ActingFor.TryGetValue(owner, out EntityId wearer))
                 {
                     NoteMaximum(wearer, index, amount);
                 }

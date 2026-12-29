@@ -29,7 +29,7 @@ public sealed partial class ContentPagesTests
     [GeneratedRegex(@"\b[Cc]ommands\.Add\(\s*(?:[\w.]+,\s*)*""(?<name>\w+)""|\bAdd\(commands, names, ""(?<name>\w+)""|const string GiveStatus = ""(?<name>\w+)""")]
     private static partial Regex Command();
 
-    [GeneratedRegex(@"string (?:\w*Folder|folder|path)(?: \{ get; init; \})? = ""(?<name>[a-z/.]+)""")]
+    [GeneratedRegex(@"string (?:\w*Folder|folder|path)(?: \{ get; init; \})? = ""(?<name>[a-z_/.]+)""")]
     private static partial Regex Folder();
 
     [TestMethod]

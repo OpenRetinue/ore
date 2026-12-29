@@ -31,7 +31,7 @@ internal sealed partial class RuleRunner
     private readonly List<EntityId> _none = [];
 
     // The items in use as if, found once for each question, since many of its parts ask for them. Those of the question that is answered begin at the number.
-    private readonly List<(EntityId Wearer, List<EntityId> Items)> _inUseAsIf = [];
+    private readonly List<(EntityId Wearer, List<EntityId> Items, List<EntityId> Acting)> _inUseAsIf = [];
     private int _firstInUseAsIf;
 
     // Moves that have not happened, while a question is answered as if they had. Empty while it is only about sets.
@@ -45,7 +45,7 @@ internal sealed partial class RuleRunner
 
     /// <summary>The items whose rules act for somebody, the one that was created first before the others.</summary>
     public List<EntityId> ItemsInUse(EntityId wearer) =>
-        _asIf is null ? _itemsInUse.Of(wearer) ?? _none : FindItemsInUse(wearer);
+        _asIf is null ? _itemsInUse.Of(wearer) ?? _none : FindWornAsIf(wearer).InUse;
 
     public bool TryGetWearer(EntityId item, out EntityId wearer)
     {
@@ -125,6 +125,10 @@ internal sealed partial class RuleRunner
             for (int index = _inUseAsIf.Count - 1; index >= _firstInUseAsIf; index--)
             {
                 ReturnList(_inUseAsIf[index].Items);
+                if (_inUseAsIf[index].Acting != _inUseAsIf[index].Items)
+                {
+                    ReturnList(_inUseAsIf[index].Acting);
+                }
                 _inUseAsIf.RemoveAt(index);
             }
             _firstInUseAsIf = outerFirst;
@@ -270,13 +274,13 @@ internal sealed partial class RuleRunner
         return false;
     }
 
-    private List<EntityId> FindItemsInUse(EntityId wearer)
+    private (List<EntityId> InUse, List<EntityId> Acting) FindWornAsIf(EntityId wearer)
     {
         for (int index = _firstInUseAsIf; index < _inUseAsIf.Count; index++)
         {
             if (_inUseAsIf[index].Wearer == wearer)
             {
-                return _inUseAsIf[index].Items;
+                return (_inUseAsIf[index].Items, _inUseAsIf[index].Acting);
             }
         }
         List<EntityId> all = RentList();
@@ -296,13 +300,25 @@ internal sealed partial class RuleRunner
             }
         }
         SortBySerial(all);
-        _inUseAsIf.Add((wearer, all));
-        return all;
+        List<EntityId> acting = all;
+        if (_pieces is not null)
+        {
+            acting = RentList();
+            FindHeld(wearer, acting, onlyWorn: true);
+            acting.RemoveAll(item => all.Contains(item) || FindActingFor(item) != wearer);
+            acting.AddRange(all);
+            SortBySerial(acting);
+        }
+        _inUseAsIf.Add((wearer, all, acting));
+        return (all, acting);
     }
 
-    /// <summary>Whom the rules of an owner act for: whoever wears it, or the owner itself.</summary>
-    public EntityId ActsFor(EntityId owner) =>
-        TryGetWearer(owner, out EntityId wearer) && !_passing.Contains(owner) ? wearer : owner;
+    /// <summary>Whom a rule acts for: whoever wears its owner, or the owner itself.</summary>
+    public EntityId ActsForOf(EntityId use) => ActsFor(OwnerOf(use), IsOfStep(use));
+
+    // Only a rule of an item set acts for whoever wears its owner while that is not in use.
+    private EntityId ActsFor(EntityId owner, bool isOfStep) =>
+        (isOfStep ? TryGetActingFor(owner, out EntityId wearer) : TryGetWearer(owner, out wearer)) && !_passing.Contains(owner) ? wearer : owner;
 
     private bool IsItem(EntityId entity) => _schema.ItemOptions is not null && Store.Has(entity, _schema.Slots);
 
@@ -449,6 +465,7 @@ internal sealed partial class RuleRunner
     /// <summary>Finds out whom an item acts for, with those worn by it, after it has moved or its holder has.</summary>
     public void UpdateUse(EntityId item)
     {
+        UpdatePiece(item);
         EntityId wearer = FindWearer(item);
         _wearers.TryGetValue(item, out EntityId before);
         if (wearer == before)
@@ -495,6 +512,7 @@ internal sealed partial class RuleRunner
             _itemsInUse.Add(wearer, item);
             _wearers.Add(item, wearer);
         }
+        RegisterPiece(item);
     }
 
     // Lets go of what a rule has claimed for somebody else, and claims it for whom it acts now. That pushes nobody out.
@@ -509,7 +527,7 @@ internal sealed partial class RuleRunner
         ClaimSet claims;
         try
         {
-            claims = DeclaredClaims(ParametersOf(use), OwnerOf(use));
+            claims = DeclaredClaims(ParametersOf(use), OwnerOf(use), IsOfStep(use));
         }
         catch (Exception error)
         {

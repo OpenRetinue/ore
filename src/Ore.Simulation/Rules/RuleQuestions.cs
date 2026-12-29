@@ -584,19 +584,14 @@ internal sealed class RuleQuestions(RuleRunner runner, RuleSchema schema, OwnerR
         where THandler : class
     {
         Role role = RoleOf(owner, participants);
-        if (runner.TryGetWearer(owner, out EntityId wearer) && participants.TakesPart(wearer))
-        {
-            CollectFrom<THandler>(owner, role.With(RoleOf(wearer, participants)), frame);
-        }
-        else
-        {
-            CollectFrom<THandler>(owner, role, frame);
-        }
-        foreach (EntityId item in runner.ItemsInUse(owner))
+        Role withWearer = runner.TryGetActingFor(owner, out EntityId wearer) && participants.TakesPart(wearer) ? role.With(RoleOf(wearer, participants)) : role;
+        CollectFrom<THandler>(owner, withWearer, runner.ActsOnlyForItsSet(owner) ? role : withWearer, frame);
+        foreach (EntityId item in runner.ItemsActing(owner))
         {
             if (!participants.TakesPart(item))
             {
-                CollectFrom<THandler>(item, role.AsWorn(), frame);
+                Role worn = role.AsWorn();
+                CollectFrom<THandler>(item, worn, runner.ActsOnlyForItsSet(item) ? null : worn, frame);
             }
         }
     }
@@ -608,7 +603,8 @@ internal sealed class RuleQuestions(RuleRunner runner, RuleSchema schema, OwnerR
         owner == runner.World || participants.Places.Contains(owner),
         participants.Groups.Contains(owner));
 
-    private void CollectFrom<THandler>(EntityId owner, in Role role, QuestionFrame frame)
+    // The rules of an item set can have another role than the others of its piece, which have none if they do not act for whoever takes part.
+    private void CollectFrom<THandler>(EntityId owner, in Role ofSet, in Role? ofOthers, QuestionFrame frame)
         where THandler : class
     {
         if (ownerRules.Of(owner, typeof(THandler)) is not { } uses)
@@ -618,7 +614,7 @@ internal sealed class RuleQuestions(RuleRunner runner, RuleSchema schema, OwnerR
         foreach (EntityId use in uses)
         {
             AttachedRule attached = runner.Store.Get(use, schema.Rule);
-            if (attached.Declaration.Rule is THandler && runner.MayAnswer(use))
+            if (attached.Declaration.Rule is THandler && (runner.IsOfStep(use) ? ofSet : ofOthers) is { } role && runner.MayAnswer(use))
             {
                 frame.Answerers.Add(new Answerer(use, owner, attached, role, default));
             }
@@ -655,7 +651,7 @@ internal sealed class RuleQuestions(RuleRunner runner, RuleSchema schema, OwnerR
     private long CountRulesWithItems(EntityId owner)
     {
         long count = ownerRules.Of(owner)?.Count ?? 0;
-        foreach (EntityId item in runner.ItemsInUse(owner))
+        foreach (EntityId item in runner.ItemsActing(owner))
         {
             count += ownerRules.Of(item)?.Count ?? 0;
         }

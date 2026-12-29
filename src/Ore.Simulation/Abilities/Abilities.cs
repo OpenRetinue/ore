@@ -267,25 +267,28 @@ public sealed partial class Abilities
         found.Clear();
         using RentedList<(EntityId Rule, EntityId Owner, KnownAbilities Known)> rules = new();
         world.FindActing(user, rules.List);
-        foreach ((_, EntityId giver, KnownAbilities known) in rules.List)
+        foreach ((EntityId rule, EntityId owner, KnownAbilities known) in rules.List)
         {
             for (int index = 0; index < known.Abilities.Count; index++)
             {
-                found.Add(new KnownAbility(known.Abilities[index].Definition, giver));
+                found.Add(new KnownAbility(known.Abilities[index].Definition, GiverOf(world, user, rule, owner)));
             }
         }
     }
+
+    // An item that carries the rules of its item set does not give what they do.
+    private static EntityId GiverOf(WorldView world, EntityId user, EntityId rule, EntityId owner) => world.IsOfItemSet(rule) ? user : owner;
 
     /// <summary>The first rule from which somebody has an ability, and who or what has that: they themselves, or an item in use.</summary>
     internal static (EntityId Rule, EntityId Giver) FindWhoGives(WorldView world, EntityId user, AbilityDefinition ability)
     {
         using RentedList<(EntityId Rule, EntityId Owner, KnownAbilities Known)> rules = new();
         world.FindActing(user, rules.List);
-        foreach ((EntityId rule, EntityId giver, KnownAbilities known) in rules.List)
+        foreach ((EntityId rule, EntityId owner, KnownAbilities known) in rules.List)
         {
             if (known.Find(ability.Id) is not null)
             {
-                return (rule, giver);
+                return (rule, GiverOf(world, user, rule, owner));
             }
         }
         return default;

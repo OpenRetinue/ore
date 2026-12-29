@@ -72,6 +72,7 @@ A claim, as in the tables below, is what a rule holds on an entity under a name,
 | `AddEquipment` | `equipment` | |
 | `AddHands` | `items/hands.json` | |
 | `AddModifiers` | `modifiers`, `rarities` | `upgrade_item` |
+| `AddItemSets` | `item_sets` | `itemSet` of an entity |
 | `AddStores` | | `items:store`, `items:draw-stock` |
 | `Rules.AddPickingUp`, `Rules.AddHandingOver` | | |
 

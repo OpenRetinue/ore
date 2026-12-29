@@ -62,9 +62,9 @@ internal sealed partial class RuleRunner
 
     private EntityId CountedOwner => _maximumOf != default && (_countsSleeping ??= IsOrWasGone(_maximumOf)) ? _maximumOf : default;
 
-    private bool IsOrWasGone(EntityId owner)
+    private bool IsOrWasGone(EntityId owner, bool onlyOfStep = false)
     {
-        if (ReasonsOf(owner) != SleepReasons.None)
+        if (ReasonsOf(owner, onlyOfStep) != SleepReasons.None)
         {
             return true;
         }
@@ -72,15 +72,15 @@ internal sealed partial class RuleRunner
         {
             foreach (EntityId use in uses)
             {
-                if ((SleepReasonsOf(use) & OwnerIsGone) != SleepReasons.None)
+                if ((SleepReasonsOf(use) & OwnerIsGone) != SleepReasons.None && (!onlyOfStep || IsOfStep(use)))
                 {
                     return true;
                 }
             }
         }
-        foreach (EntityId item in ItemsInUse(owner))
+        foreach (EntityId item in ItemsActing(owner))
         {
-            if (IsOrWasGone(item))
+            if (IsOrWasGone(item, ActsOnlyForItsSet(item)))
             {
                 return true;
             }
@@ -224,7 +224,7 @@ internal sealed partial class RuleRunner
         {
             _toSettle.Add(owner);
         }
-        foreach (EntityId item in ItemsInUse(owner))
+        foreach (EntityId item in ItemsActing(owner))
         {
             if (!_toSettle.Contains(item))
             {
@@ -257,7 +257,11 @@ internal sealed partial class RuleRunner
             // Its rules have fallen asleep for the one who had it. Now they may wake for the one who has it.
             if (_passing.Remove(owner))
             {
-                _toReclaim.Add(owner);
+                if (IsInUse(owner))
+                {
+                    _toReclaim.Add(owner);
+                }
+                _pieces?.ToReclaim.Add(owner);
                 SettleLater(owner);
             }
         }
@@ -324,12 +328,12 @@ internal sealed partial class RuleRunner
     [NoAllocation]
     internal LifeCondition ConditionOf(EntityId entity) => _schema.Life?.GetCondition(Store, entity) ?? LifeCondition.Up;
 
-    // Why the rules of an owner sleep now, unless they stay awake all the same.
-    private SleepReasons ReasonsOf(EntityId owner) =>
+    // Why the rules of an owner sleep now, unless they stay awake all the same. Those of an item set go by whether the item is worn, and by nothing else of it.
+    private SleepReasons ReasonsOf(EntityId owner, bool isOfSet = false) =>
         (ConditionOf(owner) == LifeCondition.Dead ? SleepReasons.OwnerDead : SleepReasons.None)
             | (WouldBeAway(owner) ? SleepReasons.OwnerAway : SleepReasons.None)
-            | (!IsItem(owner) ? SleepReasons.None : !IsInUse(owner) ? SleepReasons.NotInUse
-                : ReasonsOf(ActsFor(owner)) | (IsIdleItem(owner) ? SleepReasons.NeedFails : SleepReasons.None));
+            | (!IsItem(owner) ? SleepReasons.None : ActsFor(owner, isOfSet) == owner ? SleepReasons.NotInUse
+                : ReasonsOf(ActsFor(owner, isOfSet)) | (!isOfSet && IsIdleItem(owner) ? SleepReasons.NeedFails : SleepReasons.None));
 
     // Why a rule sleeps now.
     private SleepReasons ReasonsFor(EntityId use)
@@ -348,12 +352,12 @@ internal sealed partial class RuleRunner
 
     private SleepReasons ReasonsFor(in Attach attach)
     {
-        SleepReasons reasons = ReasonsOf(attach.Owner) & ~_schema.RuleOf(attach.Parameters).GetStaysAwakeWhile(attach.Parameters);
+        SleepReasons reasons = ReasonsOf(attach.Owner, IsOfStep(attach)) & ~_schema.RuleOf(attach.Parameters).GetStaysAwakeWhile(attach.Parameters);
         if (attach.GivenBy != default || (attach.Use != default && IsIdle(attach.Use)) || (attach.Parameters.While is not null && !IsRule(attach.Use)))
         {
             reasons |= SleepReasons.NeedFails;
         }
-        return (IsHeld(attach.Owner) || IsHeld(ActsFor(attach.Owner))) && SleepsWhileHeld(attach) ? reasons | SleepReasons.OwnerHeld : reasons;
+        return (IsHeld(attach.Owner) || IsHeld(ActsFor(attach.Owner, IsOfStep(attach)))) && SleepsWhileHeld(attach) ? reasons | SleepReasons.OwnerHeld : reasons;
     }
 
     private bool SleepsWhileHeld(EntityId use)
@@ -430,6 +434,7 @@ internal sealed partial class RuleRunner
         {
             _returning.Remove(owner);
             _toReclaim.Remove(owner);
+            _pieces?.ToReclaim.Remove(owner);
             _cameBack.Remove(owner);
             return;
         }
@@ -447,7 +452,7 @@ internal sealed partial class RuleRunner
         for (int index = 0; isOnlyHeld && index < _schema.Amounts.Count; index++)
         {
             NoteMaximum(owner, index, _schema.Amounts[index]);
-            if (_wearers.TryGetValue(owner, out EntityId wearer))
+            if (ActingFor.TryGetValue(owner, out EntityId wearer))
             {
                 NoteMaximum(wearer, index, _schema.Amounts[index]);
             }
@@ -469,11 +474,13 @@ internal sealed partial class RuleRunner
             }
         }
         _ranks.Clear();
-        if (_toReclaim.Remove(owner))
+        // A piece of an item set that is no longer in use, or is again, keeps what the rules of its set have claimed.
+        (bool reclaims, bool reclaimsOfSet) = (_toReclaim.Remove(owner), _pieces?.ToReclaim.Remove(owner) == true);
+        if (reclaims || reclaimsOfSet)
         {
             foreach (EntityId use in uses)
             {
-                if (Exists(use))
+                if (Exists(use) && (IsOfStep(use) ? reclaimsOfSet : reclaims))
                 {
                     Reclaim(use);
                 }

@@ -87,12 +87,12 @@ internal sealed partial class RuleRunner
             return;
         }
         CallRulesOf(owner, call);
-        foreach (EntityId item in ItemsInUse(owner))
+        foreach (EntityId item in ItemsActing(owner))
         {
             // One that is a target itself is told as such.
             if (!tellsTargets || !Landing.Targets.Contains(item))
             {
-                CallRulesOf(item, call);
+                CallRulesOf(item, call, ActsOnlyForItsSet(item));
             }
         }
     }
@@ -101,13 +101,16 @@ internal sealed partial class RuleRunner
     private bool CanBeHeard<TCall>()
         where TCall : struct, IRuleCall => TCall.Kind is not { } kind || Kinds.HasAny(kind);
 
-    private void CallRulesOf<TCall>(EntityId owner, TCall call)
+    private void CallRulesOf<TCall>(EntityId owner, TCall call, bool onlyOfStep = false)
         where TCall : struct, IRuleCall
     {
         List<EntityId>? uses = TCall.Kind is { } kind ? OwnerRules.Of(owner, kind) : OwnerRules.Of(owner);
         foreach (EntityId use in uses ?? _none)
         {
-            CallAndPassOn(use, call);
+            if (!onlyOfStep || IsOfStep(use))
+            {
+                CallAndPassOn(use, call);
+            }
         }
     }
 
@@ -117,19 +120,19 @@ internal sealed partial class RuleRunner
     {
         Landing.NoteTold(owner);
         TellThoseWhoSlept(owner, call);
-        foreach (EntityId item in ItemsInUse(owner))
+        foreach (EntityId item in ItemsActing(owner))
         {
-            TellThoseWhoSlept(item, call);
+            TellThoseWhoSlept(item, call, ActsOnlyForItsSet(item));
         }
     }
 
-    private void TellThoseWhoSlept<TCall>(EntityId owner, TCall call)
+    private void TellThoseWhoSlept<TCall>(EntityId owner, TCall call, bool onlyOfStep = false)
         where TCall : struct, IRuleCall
     {
         foreach (EntityId use in OwnerRules.Of(owner, TCall.Kind!) ?? _none)
         {
             AttachedRule attached = Store.Get(use, _schema.Rule);
-            if ((attached.Declaration.GetStaysAwakeWhile(attached.Parameters) & SleepReasons.OwnerAway) == 0)
+            if ((attached.Declaration.GetStaysAwakeWhile(attached.Parameters) & SleepReasons.OwnerAway) == 0 && (!onlyOfStep || IsOfStep(use)))
             {
                 CallAndPassOn(use, call);
             }
@@ -149,15 +152,15 @@ internal sealed partial class RuleRunner
     public bool MayAnswer(EntityId use) =>
         Exists(use)
             && (IsAskedAsIf(use) ? WouldBeAwake(use)
-                : CountedOwner != default && CountsFor(OwnerOf(use), CountedOwner) ? CountsForOwner(use)
+                : CountedOwner != default && CountsFor(use, CountedOwner) ? CountsForOwner(use)
                 : !Store.Has(use, _schema.Asleep))
             && (!_ending.Contains(use) || use == OnBehalfOf)
             && use != _hasItsTurn;
 
-    private bool IsAskedAsIf(EntityId use) => (_asIf is not null && IsItem(OwnerOf(use))) || IsJudged(OwnerOf(use));
+    private bool IsAskedAsIf(EntityId use) => (_asIf is not null && IsItem(OwnerOf(use))) || IsJudged(use);
 
-    private bool CountsFor(EntityId owner, EntityId counted) =>
-        owner == counted || (TryGetWearer(owner, out EntityId wearer) && wearer == counted);
+    private bool CountsFor(EntityId use, EntityId counted) =>
+        OwnerOf(use) is var owner && (owner == counted || ((IsOfStep(use) ? TryGetActingFor(owner, out EntityId wearer) : TryGetWearer(owner, out wearer)) && wearer == counted));
 
     private bool WouldBeAwake(EntityId use)
     {
@@ -166,7 +169,7 @@ internal sealed partial class RuleRunner
             return IsFreeToWake(use, SleepReasons.None);
         }
         // Between the questions of a judgement only what counts changes.
-        if (IsIdle(use) || IsIdleItem(OwnerOf(use)))
+        if (IsIdle(use) || (IsIdleItem(OwnerOf(use)) && !IsOfStep(use)))
         {
             return false;
         }
@@ -179,7 +182,7 @@ internal sealed partial class RuleRunner
 
     private bool IsFreeToWake(EntityId use, SleepReasons apartFrom)
     {
-        SleepReasons spared = CountedOwner != default && CountsFor(OwnerOf(use), CountedOwner) ? OwnerIsGone : SleepReasons.None;
+        SleepReasons spared = CountedOwner != default && CountsFor(use, CountedOwner) ? OwnerIsGone : SleepReasons.None;
         return (ReasonsFor(use) & ~(spared | apartFrom)) == SleepReasons.None && !IsOver(use);
     }
 

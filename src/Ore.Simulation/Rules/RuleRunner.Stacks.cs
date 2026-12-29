@@ -239,7 +239,7 @@ internal sealed partial class RuleRunner
             throw new InvalidOperationException(
                 $"'{arriving.Name}' replaces a rule with {parameters.GetType().Name} that belong to another rule or another stack.");
         }
-        return attach with { Parameters = parameters, Claims = DeclaredClaims(parameters, attach.Owner) };
+        return attach with { Parameters = parameters, Claims = DeclaredClaims(parameters, attach.Owner, IsOfStep(attach)) };
     }
 
     private Refusal? CheckNewBond(StackPlan plan) =>

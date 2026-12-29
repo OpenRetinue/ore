@@ -71,6 +71,8 @@ public sealed partial class EntityDefinitions
     /// <summary>Rolls the items that loot tables give an item level, if the game has modifiers.</summary>
     internal ItemModifiers? Modifiers { get; set; }
 
+    internal ItemSets? ItemSets { get; set; }
+
     /// <summary>The definition with an id, or null if there is none.</summary>
     public EntityDefinition? Find(DefinitionId id) => _find(id);
 
@@ -163,7 +165,7 @@ public sealed partial class EntityDefinitions
         RuleParameters[] rules = [.. MakeRules(definition, holds: false)];
         return new(
             [.. definition.Facts.Select(fact => ReadFact(fact.Key, fact.Value))],
-            definition.IsItem ? [] : GetAttributes()?.GetGiven(definition) ?? [],
+            definition.IsItem ? ItemSets.GetGiven(definition) : GetAttributes()?.GetGiven(definition) ?? [],
             definition.Holds.Count > 0 ? [.. MakeRules(definition, holds: true)] : rules,
             rules);
     }

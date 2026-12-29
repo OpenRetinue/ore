@@ -63,6 +63,13 @@ if (equipment.Plan(world.View, hero, axe, moves) is null)
 }
 ```
 
+The [item sets](../content/item-sets.md) count in it as they would. `ItemSets.CountWorn` says how many pieces of one somebody wears, also 0, and `GetPieces` of what `AddItemSets` gave lists them all:
+
+```csharp
+int worn = world.View.AsIf(new AsIf { Moves = moves }, view => ItemSets.CountWorn(view, hero, wolf));
+lines.Add($"{worn} of {itemSets.GetPieces(wolf).Count} worn");
+```
+
 ## Events
 
 An event says what happened, such as `Died`, `LifeChanged` or `WalkEnded`. Listen once for each world, and call `Deliver` after each step:

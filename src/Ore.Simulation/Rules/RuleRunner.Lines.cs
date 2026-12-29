@@ -485,7 +485,7 @@ internal sealed partial class RuleRunner
                 : Store.Has(use, _schema.EndsWith) ? Lasts.WithRule
                 : Lasts.ByItself,
             Placing = Placing.AtEnd,
-            Claims = DeclaredClaims(parameters, owner),
+            Claims = DeclaredClaims(parameters, owner, IsOfStep(use)),
             Use = use,
         };
     }

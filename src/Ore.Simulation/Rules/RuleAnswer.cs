@@ -29,7 +29,7 @@ public readonly ref struct RuleAnswer
     public EntityId Owner { get; }
 
     /// <inheritdoc cref="RuleContext.Wearer"/>
-    public EntityId Wearer => World.ActsFor(Owner);
+    public EntityId Wearer => World.ActsForOf(Id);
 
     /// <inheritdoc cref="RuleContext.Source"/>
     public EntityId Source => World.GetSource(Id);

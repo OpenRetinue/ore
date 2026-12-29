@@ -131,6 +131,7 @@ internal sealed partial class RuleRunner
         OwnerRules = new OwnerRules(use => Store.Get(use, _schema.Rule).Declaration.Rule, Kinds);
         Questions = new RuleQuestions(this, schema, OwnerRules);
         Kept = new KeptValues(this);
+        _pieces = schema.ItemSets is { HasAny: true } sets ? new WornPieces(sets) : null;
         Events = new WorldEvents(this);
         Landing = new Participants(this);
         _asking = new Participants(this);
@@ -636,7 +637,7 @@ internal sealed partial class RuleRunner
                 try
                 {
                     declaration.GetDuration(rules[index]);
-                    claims[kept] = DeclaredClaims(rules[index], id);
+                    claims[kept] = DeclaredClaims(rules[index], id, isOfStep: false);
                 }
                 catch (Exception error) when (recorded is not null)
                 {
@@ -747,15 +748,15 @@ internal sealed partial class RuleRunner
             Source = attach.Source ?? FindSource(asker, owner),
             // A copy, since the caller may change its list before this lands.
             BoundTo = attach.BoundTo is { Count: > 0 } bound ? [.. bound] : null,
-            Claims = DeclaredClaims(attach.Parameters, owner),
+            Claims = DeclaredClaims(attach.Parameters, owner, IsOfStep(attach)),
         };
     }
 
-    private ClaimSet DeclaredClaims(RuleParameters parameters, EntityId owner)
+    private ClaimSet DeclaredClaims(RuleParameters parameters, EntityId owner, bool isOfStep)
     {
         // One that failed on the way has left some.
         _declaredClaims.Clear();
-        _schema.RuleOf(parameters).AddClaims(parameters, ActsFor(owner), _declaredClaims);
+        _schema.RuleOf(parameters).AddClaims(parameters, ActsFor(owner, isOfStep), _declaredClaims);
         ClaimSet claims = _declaredClaims.Take();
         CheckAskedClaims(claims);
         return claims;
@@ -773,7 +774,7 @@ internal sealed partial class RuleRunner
         {
             return source;
         }
-        own = ActsFor(own);
+        own = ActsForOf(asker);
         bool isActor = _schema.Life is { } life && Store.Has(own, life.State);
         return isActor || source == default ? own : source;
     }
@@ -970,7 +971,7 @@ internal sealed partial class RuleRunner
                 }
                 MoveAskedToWaiting();
             }
-            if (!EndUnchosenSetSwitches() && !AskToTellWhatGoesOn())
+            if (!EndUnchosenSetSwitches() && !JudgeWhoGotPieces() && !AskToTellWhatGoesOn())
             {
                 break;
             }
@@ -1222,6 +1223,10 @@ internal sealed partial class RuleRunner
         {
             _groundNews[request.Entity] = (default, IsNew: true);
             UpdateUse(request.Entity);
+            if (request.Record is not null)
+            {
+                NoteNewPiece(request.Entity);
+            }
         }
         OnGround.NoteArrival(request.Entity);
         Volumes.NoteCreated(request.Entity);
@@ -1357,7 +1362,11 @@ internal sealed partial class RuleRunner
         ReturnList(uses);
         foreach ((EntityId use, _) in goOn.List)
         {
-            _goesOn.Add(use);
+            // A rule of an item set begins asleep, and hears that it is awake once its set counts.
+            if (!IsOfStep(use))
+            {
+                _goesOn.Add(use);
+            }
         }
         foreach ((EntityId use, Renewed happened) in renewed.List)
         {

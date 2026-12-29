@@ -35,9 +35,9 @@ public readonly ref struct RuleContext
     /// <summary>What the rule is attached to.</summary>
     public EntityId Owner { get; }
 
-    /// <summary>Whom the rule acts for. This is whoever wears the owner, if that is an item in use, and otherwise the owner itself.
+    /// <summary>Whom the rule acts for. This is whoever wears the owner, if that is an item in use or the rule is of its item set, and otherwise the owner itself.
     /// </summary>
-    public EntityId Wearer => _runner.ActsFor(Owner);
+    public EntityId Wearer => _runner.ActsForOf(Id);
 
     /// <summary>Who attached this use of the rule. They may be gone, and it is the default for nobody.</summary>
     public EntityId Source => _runner.SourceOf(Id);

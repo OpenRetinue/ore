@@ -25,7 +25,7 @@ The other fields are those of the rule.
 | Field | Of | Form |
 |---|---|---|
 | `rules` | an [entity](entities.md), or a thing of a [level](levels.md) | table by name |
-| `gives` | a [status](statuses.md) or a [modifier](item-modifiers.md) | table by name |
+| `gives` | a [status](statuses.md), a [modifier](item-modifiers.md) or a step of an [item set](item-sets.md) | table by name |
 | `gives` | an [attribute](attributes.md) or a [spawner](spawners.md) and its waves | list |
 | `group`, `members`, `leader`, `summoned` | a [stance](stances.md) | tables by name |
 | `attach` | an [action](commands.md), with `to` | one rule |

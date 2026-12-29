@@ -39,7 +39,7 @@ internal sealed partial class RuleRunner
     // The world is judged for its own rules alone. In _toJudge it stands for everybody.
     private bool _hasToJudgeWorld;
 
-    private bool HasParts => _schema.ItemNeeds is not null || _schema.RuleGivers is not null || _underCondition.Count > 0;
+    private bool HasParts => _schema.ItemNeeds is not null || _schema.RuleGivers is not null || _pieces is not null || _underCondition.Count > 0;
 
     private bool HasToJudge => _toJudge.Count > 0 || _hasToJudgeWorld;
 
@@ -71,10 +71,10 @@ internal sealed partial class RuleRunner
         {
             _toJudge.Add(OwnerOf(use));
         }
-        _toJudge.UnionWith(_wearers.Values);
+        _toJudge.UnionWith(ActingFor.Values);
         foreach (EntityId use in _underCondition)
         {
-            JudgeAlone(ActsFor(OwnerOf(use)));
+            JudgeAlone(ActsForOf(use));
         }
     }
 
@@ -114,11 +114,11 @@ internal sealed partial class RuleRunner
     {
         if (HasParts)
         {
-            _toJudge.Add(TryGetWearer(owner, out EntityId wearer) ? wearer : owner);
+            _toJudge.Add(TryGetActingFor(owner, out EntityId wearer) ? wearer : owner);
         }
     }
 
-    private bool IsJudged(EntityId owner) => _judged is not null && _judged.Who.Contains(ActsFor(owner));
+    private bool IsJudged(EntityId use) => _judged is not null && _judged.Who.Contains(ActsForOf(use));
 
     public bool IsIdle(EntityId part) =>
         _judged is not null && _judged.IsIdle.TryGetValue(part, out bool isIdle) ? isIdle : Store.Has(part, _schema.Idle);
@@ -229,10 +229,6 @@ internal sealed partial class RuleRunner
                 Kept.NoteOtherRead();
                 return;
             }
-            if (parts.List.Count == 0)
-            {
-                return;
-            }
             foreach ((EntityId part, bool isIdle) in judgement.IsIdle)
             {
                 if (Store.Has(part, _schema.Idle) != isIdle)
@@ -254,6 +250,7 @@ internal sealed partial class RuleRunner
             }
             _freeJudgements.Push(judgement);
         }
+        KeepCarriers(who, judgement);
         if (changed.List.Count == 0)
         {
             return;
@@ -383,7 +380,7 @@ internal sealed partial class RuleRunner
                 }
             }
         }
-        return HasConditions(who);
+        return HasPiece(who) || HasConditions(who);
     }
 
     // Those of a worn item are judged with its wearer, whom they read.
@@ -397,7 +394,7 @@ internal sealed partial class RuleRunner
         {
             return true;
         }
-        foreach (EntityId item in ItemsInUse(who))
+        foreach (EntityId item in ItemsActing(who))
         {
             if (HasOneOf(item))
             {
@@ -408,9 +405,10 @@ internal sealed partial class RuleRunner
 
         bool HasOneOf(EntityId owner)
         {
+            bool onlyOfStep = ActsOnlyForItsSet(owner);
             foreach (EntityId use in OwnerRules.Of(owner) ?? _none)
             {
-                if (_underCondition.Contains(use))
+                if (_underCondition.Contains(use) && (!onlyOfStep || IsOfStep(use)))
                 {
                     return true;
                 }
@@ -441,7 +439,7 @@ internal sealed partial class RuleRunner
         {
             foreach (EntityId use in OwnerRules.Of(who) ?? _none)
             {
-                if (_underCondition.Contains(use) || !Store.TryGet(use, _schema.GivenBy, out DefinitionId giver))
+                if (_underCondition.Contains(use) || IsOfStep(use) || !Store.TryGet(use, _schema.GivenBy, out DefinitionId giver))
                 {
                     continue;
                 }
@@ -461,12 +459,13 @@ internal sealed partial class RuleRunner
                 AddConditions(item);
             }
         }
+        JudgePieces(who, parts, hasConditions);
 
         void AddConditions(EntityId owner)
         {
             foreach (EntityId use in OwnerRules.Of(owner) ?? _none)
             {
-                if (_underCondition.Contains(use))
+                if (_underCondition.Contains(use) && !IsOfStep(use))
                 {
                     parts.Add(new Part(default, Store.TryGet(use, _schema.GivenBy, out DefinitionId giver) ? giver : default)
                     {
@@ -654,11 +653,15 @@ internal sealed partial class RuleRunner
         /// <summary>Whether nothing else than a need would keep a rule asleep.</summary>
         public Dictionary<EntityId, bool> IsFreeToWake { get; } = [];
 
+        /// <summary>The pieces that let the rules of their item set act.</summary>
+        public List<EntityId> Carriers { get; } = [];
+
         public void Begin(Judgement? outer)
         {
             Who.Clear();
             IsIdle.Clear();
             IsFreeToWake.Clear();
+            Carriers.Clear();
             if (outer is null)
             {
                 return;

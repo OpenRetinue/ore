@@ -64,11 +64,13 @@ public sealed class ActionBarTests
                 [{ "id": "human", "slots": { "main_hand": "hand", "reserve_hand": "hand", "page": "book" }, "sets": [["main_hand"], ["reserve_hand"]] },
                  { "id": "spell_book", "slots": { "first": "ability", "second": "ability" } }]
                 """,
+            ["item_sets/all.json"] = """[{ "id": "storm", "steps": [{ "pieces": 1, "gives": { "known": { "rule": "abilities:known", "abilities": ["shot"] } } }] }]""",
             ["entities/all.json"] = """
                 [{ "id": "hero", "body": { "radius": 0.4, "height": 1.8 }, "equipment": "human", "amounts": ["mana"], "rules": { "bar": { "rule": "abilities:bar", "rows": [3, 1] } } },
                  { "id": "sword", "isItem": true, "takes": { "hand": 1 }, "rules": { "known": { "rule": "abilities:known", "abilities": ["slash", "leap", "smash", "jab", "hex"] } } },
                  { "id": "bow", "isItem": true, "takes": { "hand": 1 }, "rules": { "known": { "rule": "abilities:known", "abilities": ["shot"] } } },
                  { "id": "book", "isItem": true, "equipment": "spell_book", "takes": { "book": 1 } },
+                 { "id": "storm_book", "isItem": true, "itemSet": "storm", "takes": { "book": 1 } },
                  { "id": "bag", "isItem": true },
                  { "id": "rune", "isItem": true, "takes": { "ability": 1 }, "rules": { "known": { "rule": "abilities:known", "abilities": ["mend"] } } },
                  { "id": "potion", "isItem": true, "stack": 5, "use": { "ability": "drink", "uses": 2 } },
@@ -107,6 +109,7 @@ public sealed class ActionBarTests
             GetSpeed = static (_, _) => 3,
         });
         _bars = setup.AddActionBars();
+        setup.AddItemSets();
         Assert.IsTrue(setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems), string.Join("; ", problems.Select(static one => one.Message)));
         _schema = schema!;
         Take(new World(_schema, ticksPerSecond: 20, seed: 1) { ThrowsOnRuleError = true });
@@ -283,6 +286,19 @@ public sealed class ActionBarTests
 
         Refusal? Use(EntityId target) => isCall ? _bars.Use(_world, _hero, action, new(target))
             : orders.Give(_bars.UseOrder, _hero, new BarOrder(action, new(target)) { WaitsForPrice = true }).Refusal;
+    }
+
+    [TestMethod]
+    public void AnAbilityOfAnItemSetIsNotOneOfThePieceThatCarriesIt()
+    {
+        Give("storm_book", _hero, "page");
+        Put(0, BarAction.OfSlot("page"));
+        Put(1, BarAction.OfAttack());
+        Assert.AreEqual((null, "shot"), (WhatWouldBeUsed(0), WhatWouldBeUsed(1)));
+
+        Give("sword", _hero, "main_hand");
+
+        Assert.AreEqual("slash", WhatWouldBeUsed(1));
     }
 
     [TestMethod]

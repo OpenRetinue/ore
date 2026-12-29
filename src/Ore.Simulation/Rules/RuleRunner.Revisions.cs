@@ -123,7 +123,7 @@ internal sealed partial class RuleRunner
             EntityId owner = OwnerOf(use);
             ulong changed = declaration.Rule is ISteadyContributor steady ? Kept.BitOf(steady.GetValueOf(ParametersOf(use))) : KeptValues.Anything;
             NoteChange(owner, changed);
-            if (_wearers.TryGetValue(owner, out EntityId wearer))
+            if (ActingFor.TryGetValue(owner, out EntityId wearer))
             {
                 NoteChange(wearer, changed);
             }

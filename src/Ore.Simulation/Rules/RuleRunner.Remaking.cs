@@ -88,7 +88,7 @@ internal sealed partial class RuleRunner
             }
             if (Store.TryGet(use, _schema.GivenBy, out DefinitionId giver))
             {
-                if (!kept.Contains(giver))
+                if (!kept.Contains(giver) && !IsOfStep(use))
                 {
                     EndRule(use, EndReason.Replaced);
                 }

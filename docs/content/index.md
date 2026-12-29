@@ -30,6 +30,7 @@ A game may give a folder another name.
 | `facts` | [What the game remembers](facts.md) | yes |
 | `harm` | [Kinds of harm](harm.md) | yes |
 | `hitboxes` | [Where somebody is struck in a clip](clip-hitboxes.md) | yes |
+| `item_sets` | [Items that belong together](item-sets.md) | yes |
 | `items/hands.json` | [What fights in an empty hand](items.md#itemshandsjson) | no |
 | `levels` | [What stands where](levels.md) | no |
 | `lights` | [Dusk, a cave and other light](lights.md) | yes |
@@ -56,7 +57,7 @@ A game may give a folder another name.
 - **People:** [entities](entities.md), [their bodies](entity-bodies.md), [hitboxes by clip](clip-hitboxes.md), [attributes](attributes.md), [amounts](amounts.md), [slow time](slow-time.md), [statuses](statuses.md), [movement](movement.md), [walking up and other orders](order-rules.md), [groups](groups.md), [the party](party.md), [stances](stances.md).
 - **Minds:** [AI](ai.md), [brains](ai-brain.md), [choices](ai-choices.md), [abilities that a brain uses](ai-abilities.md), [what somebody knows](ai-awareness.md), [threat](ai-threat.md), [moods](moods.md).
 - **Fighting:** [combat](combat.md), [harm](harm.md), [abilities](abilities.md), [effects](ability-effects.md), [shots](ability-shots.md), [reactions](ability-reactions.md), [rules of abilities](ability-rules.md).
-- **Items:** [items](items.md), [using them](item-use.md), [modifiers](item-modifiers.md), [equipment](equipment.md), [loot](loot.md), [trade](trade.md).
+- **Items:** [items](items.md), [using them](item-use.md), [modifiers](item-modifiers.md), [item sets](item-sets.md), [equipment](equipment.md), [loot](loot.md), [trade](trade.md).
 - **Places:** [levels](levels.md), [things](things.md), [platforms, ground and traps](thing-platforms.md), [spawners](spawners.md), [pieces](pieces.md), [pictures of a map](map-pictures.md), [arrivals](arrivals.md), [terrains](terrains.md).
 - **Story:** [triggers](triggers.md), [scenes](scenes.md), [how a scene starts and ends](scene-runs.md), [who takes part and where](scene-actors.md), [gaze, hands and scripts](scene-bodies.md), [timelines](timelines.md), [staged blows](staged-blows.md), [props](props.md), [camera shots](camera-shots.md), [lamps](lamps.md), [sounds](sounds.md), [quests](quests.md), [talks](talks.md).
 - **What is seen and heard:** [cues](cues.md), [bodies](bodies.md).

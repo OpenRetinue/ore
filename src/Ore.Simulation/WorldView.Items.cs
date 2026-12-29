@@ -176,6 +176,8 @@ public sealed partial class WorldView
     /// kept could not refuse.</summary>
     internal List<EntityId> ItemsInUse(EntityId wearer) => _runner.ItemsInUse(wearer);
 
+    internal int CountPieces(EntityId wearer, DefinitionId set) => _runner.CountPieces(wearer, set);
+
     internal bool IsIdleItem(EntityId item) => _runner.IsIdleItem(item);
 
     /// <summary>The items that somebody wears and that do nothing, since a need fails, each with the reasons. Through <see cref="AsIf{T}(AsIf, Func{WorldView, T})"/> it shows that

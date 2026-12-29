@@ -12,15 +12,21 @@ internal sealed partial class RuleRunner
     private bool IsOrder(RuleParameters parameters) => IsLine(parameters) && !IsAction(parameters);
 
     // Whoever wears the owner, if the owner is an item in use. A hold on that one counts as one on the item.
-    private bool ActsForAnother(EntityId owner, out EntityId wearer)
+    private bool ActsForAnother(in Attach attach, out EntityId wearer)
     {
-        wearer = ActsFor(owner);
-        return wearer != owner;
+        wearer = ActsFor(attach.Owner, IsOfStep(attach));
+        return wearer != attach.Owner;
+    }
+
+    private bool ActsForAnother(EntityId use, out EntityId wearer)
+    {
+        wearer = ActsForOf(use);
+        return wearer != OwnerOf(use);
     }
 
     /// <summary>Why an order or an action cannot begin for somebody who is held, or null.</summary>
     public Refusal? CheckHolds(in Attach attach) =>
-        CheckHolds(attach, attach.Owner) ?? (ActsForAnother(attach.Owner, out EntityId wearer) ? CheckHolds(attach, wearer) : null);
+        CheckHolds(attach, attach.Owner) ?? (ActsForAnother(attach, out EntityId wearer) ? CheckHolds(attach, wearer) : null);
 
     private Refusal? CheckHolds(in Attach attach, EntityId held)
     {
@@ -53,7 +59,7 @@ internal sealed partial class RuleRunner
         {
             return false;
         }
-        return IsHeldBack(attach, attach.Owner) || (ActsForAnother(attach.Owner, out EntityId wearer) && IsHeldBack(attach, wearer));
+        return IsHeldBack(attach, attach.Owner) || (ActsForAnother(attach, out EntityId wearer) && IsHeldBack(attach, wearer));
     }
 
     private bool IsHeldBack(in Attach attach, EntityId held)
@@ -74,7 +80,7 @@ internal sealed partial class RuleRunner
     private bool EndsWhileHeld(EntityId use)
     {
         EntityId owner = OwnerOf(use);
-        return EndsWhileHeld(use, owner) || (ActsForAnother(owner, out EntityId wearer) && EndsWhileHeld(use, wearer));
+        return EndsWhileHeld(use, owner) || (ActsForAnother(use, out EntityId wearer) && EndsWhileHeld(use, wearer));
     }
 
     private bool EndsWhileHeld(EntityId use, EntityId held)
@@ -118,7 +124,7 @@ internal sealed partial class RuleRunner
             // What a starter may do itself counts only if it is held too. One that has ended was marked as it did.
             if (use == top
                 || IsMarkedFree(use, hold.Rule)
-                || (Exists(use) && ActsFor(OwnerOf(use)) == ActsFor(attach.Owner) && MayGoOn(AsAttach(use), true, kind, hold)))
+                || (Exists(use) && ActsForOf(use) == ActsFor(attach.Owner, IsOfStep(attach)) && MayGoOn(AsAttach(use), true, kind, hold)))
             {
                 return true;
             }
@@ -203,7 +209,7 @@ internal sealed partial class RuleRunner
     {
         EntityId owner = OwnerOf(use);
         MarkFree(use, owner);
-        if (ActsForAnother(owner, out EntityId wearer))
+        if (ActsForAnother(use, out EntityId wearer))
         {
             MarkFree(use, wearer);
         }
