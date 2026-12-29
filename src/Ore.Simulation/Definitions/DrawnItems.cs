@@ -46,7 +46,7 @@ internal sealed class DrawnItems(EntityDefinitions definitions)
             AddDrop(drop);
             for (int index = first; index < items.Count && drop.IsEndless; index++)
             {
-                items[index] = items[index] with { IsEndless = !limit.IsOnce(drop.Item, _definitions.Modifiers?.FindRarity(items[index].Made?.Rarity ?? default)) };
+                items[index] = items[index] with { IsEndless = !limit.IsOnce(drop.Item, _definitions.Modifiers?.FindRarity(items[index].Made?.Rarity)) };
             }
         }
 

@@ -157,7 +157,7 @@ public sealed class ChangedItemTests
         Assert.AreEqual("magic: of_beasts", Describe(third));
 
         _columns = 7;
-        Give(new NewItem(_hero) { Cell = new(6, 0) }, new MadeItem(1, default, []));
+        Give(new NewItem(_hero) { Cell = new(6, 0) }, new MadeItem(1, Rarity: null, []));
         Assert.AreEqual("ore:no-room", Upgrade());
         _columns = 9;
         Assert.AreEqual("done", Upgrade());

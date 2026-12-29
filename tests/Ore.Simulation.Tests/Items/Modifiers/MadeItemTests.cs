@@ -93,6 +93,23 @@ public sealed class MadeItemTests
     }
 
     [TestMethod]
+    public void AnItemWithoutARarityStaysSoThroughAReload()
+    {
+        Game game = Build();
+        (World world, EntityId hero, EntityId ring) = Start(game);
+        foreach ((MadeItem made, string values) in (IEnumerable<(MadeItem, string)>)[(Made with { Rarity = null }, "117 11"), (new MadeItem(0, Rarity: null, []), "100 10")])
+        {
+            Assert.IsTrue(world.TryRequest(game.Modifiers.Change, new ChangeMadeItem(ring, made), out _, out Refusal? refusal), refusal?.Reason);
+
+            world = Reload(world, game);
+
+            Assert.IsTrue(ItemModifiers.TryGetMade(world.View, ring, out MadeItem? kept));
+            Assert.AreEqual(made, kept);
+            Assert.AreEqual(values, Values(game, world, hero));
+        }
+    }
+
+    [TestMethod]
     public void WhatAnItemWasMadeWithCountsAsIfItWasWornForTheFirstTime()
     {
         Game game = Build();
@@ -141,6 +158,6 @@ public sealed class MadeItemTests
         world.View.FindHeld(hero, held);
         EntityId ring = Assert.ContainsSingle(held);
         Assert.IsTrue(ItemModifiers.TryGetMade(world.View, ring, out MadeItem? made));
-        Assert.AreEqual((12, rarity is null ? default : new DefinitionId(rarity)), (made.Level, made.Rarity));
+        Assert.AreEqual((12, rarity), (made.Level, made.Rarity?.Value));
     }
 }

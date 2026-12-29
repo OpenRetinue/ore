@@ -11,9 +11,9 @@ namespace Ore.Simulation.Items.Modifiers;
 /// <summary>What an item was made with, which it keeps as the rule <c>items:made</c>. Only <see cref="ItemModifiers.Change"/> gives it another one: its
 /// effects, name and value are worked out from it with the content of the day.</summary>
 /// <param name="Level">Its item level.</param>
-/// <param name="Rarity">Its rarity, or the default for none.</param>
+/// <param name="Rarity">Its rarity, or null for none.</param>
 /// <param name="Modifiers">Its modifiers with what each rolled.</param>
-public sealed record MadeItem(int Level, DefinitionId Rarity, IReadOnlyList<PickedModifier> Modifiers) : RuleParameters
+public sealed record MadeItem(int Level, DefinitionId? Rarity, IReadOnlyList<PickedModifier> Modifiers) : RuleParameters
 {
     /// <summary>Whether the other has the same level and rarity, and the same modifiers in the same order with the same numbers.</summary>
     public bool Equals(MadeItem? other) =>

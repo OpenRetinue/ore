@@ -44,8 +44,8 @@ public sealed class ItemModifiers
     /// <summary>The modifiers of the content. It is known once the game is built.</summary>
     public ModifierCatalog<RuleParameters> Catalog => _catalog.Value;
 
-    /// <summary>The rarity with an id, or null if the content has none.</summary>
-    public ItemRarity? FindRarity(DefinitionId id) => Rarities.FirstOrDefault(rarity => rarity.Id == id);
+    /// <summary>The rarity with an id, or null if the content has none, and for null.</summary>
+    public ItemRarity? FindRarity(DefinitionId? id) => Rarities.FirstOrDefault(rarity => rarity.Id == id);
 
     /// <summary>Rolls what an item of a definition is made with: a rarity by weight among those its level allows, or the wanted one, or what it
     /// gives way to if the level does not allow it; then as many modifiers as the rarity draws, of those that fit its marks and level.
@@ -75,7 +75,7 @@ public sealed class ItemModifiers
         }
         if (rarity is null)
         {
-            return new MadeItem(level, default, picked);
+            return new MadeItem(level, Rarity: null, picked);
         }
         return AddDrawn(marks, level, rarity, rarity.DrawCount(level, luck, random), random, picked);
     }
@@ -100,7 +100,7 @@ public sealed class ItemModifiers
     {
         if (FindUpgrade(rule.World, item, out ItemRarity? next) is { } why)
         {
-            return rule.Request(Change, new ChangeMadeItem(item, new MadeItem(0, default, [])) { By = by, Why = why });
+            return rule.Request(Change, new ChangeMadeItem(item, new MadeItem(0, Rarity: null, [])) { By = by, Why = why });
         }
         _getDefinitions()!.TryGet(rule.World, item, out EntityDefinition? what);
         TryGetMade(rule.World, item, out MadeItem? before);
@@ -251,7 +251,7 @@ public sealed class ItemModifiers
                 return $"'{other.Id}' and '{all[index].Id}' keep each other away by their families.";
             }
         }
-        ItemRarity[] possible = [.. rarities is null ? Rarities : rarities.Select(FindRarity).OfType<ItemRarity>()];
+        ItemRarity[] possible = [.. rarities is null ? Rarities : rarities.Select(id => FindRarity(id)).OfType<ItemRarity>()];
         (int prefixes, int suffixes) = (all.Count(static one => one.Slot == ModifierSlot.Prefix), all.Count(static one => one.Slot == ModifierSlot.Suffix));
         return possible.Length == 0 || Array.Exists(possible, one => prefixes <= one.MostPrefixes && suffixes <= one.MostSuffixes) ? null
             : $"There are {prefixes} prefixes and {suffixes} suffixes, and no rarity that the item can have holds so many.";

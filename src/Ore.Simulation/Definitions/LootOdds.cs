@@ -93,7 +93,7 @@ public sealed class LootOdds
                 }
                 if (item.Made is { } how)
                 {
-                    rarities.Add(how.Rarity);
+                    rarities.Add(how.Rarity ?? default);
                     counts.Add(how.Modifiers.Count);
                     (made, levels, least, most) = (made + 1, levels + how.Level, Math.Min(least, how.Level), Math.Max(most, how.Level));
                 }

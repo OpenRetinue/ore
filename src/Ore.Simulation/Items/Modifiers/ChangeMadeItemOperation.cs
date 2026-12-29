@@ -50,7 +50,7 @@ internal sealed class ChangeMadeItemOperation(ItemModifiers modifiers, Func<Enti
         return _getDefinitions() is not { } definitions || !definitions.TryGet(world, request.Item, out EntityDefinition? what) ? "no definition says what it is"
             : what.Stack > 1 ? "what stacks is made with nothing"
             : made.Level < 0 ? "a level is 0 or more"
-            : made.Rarity != default && _modifiers.FindRarity(made.Rarity) is null ? $"there is no rarity '{made.Rarity}'"
+            : made.Rarity is { } rarity && _modifiers.FindRarity(rarity) is null ? $"there is no rarity '{rarity}'"
             : made.Modifiers.FirstOrDefault(picked => !_modifiers.Catalog.TryGet(picked.Modifier, out _)) is { } missing ? $"there is no modifier '{missing.Modifier}'"
             : made.Modifiers.DistinctBy(static picked => picked.Modifier).Count() < made.Modifiers.Count ? "a modifier is on an item only once"
             : null;
