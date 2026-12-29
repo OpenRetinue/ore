@@ -56,6 +56,7 @@ public sealed class MovingGroundTests
             BlockingOf = (_, body) => _movable.Contains(body) ? BodyBlocking.MayBeMoved : BodyBlocking.KeepsPlace,
         });
         rules.AddRule("opens", 1, new OpensRule());
+        rules.AddRule("closes", 1, new ClosesRule());
         _schema = rules.Build(new ContentReader());
         _world = CreateWorld();
     }
@@ -158,6 +159,29 @@ public sealed class MovingGroundTests
         }
 
         Assert.IsGreaterThan(0.79f, Vector3.Distance(OffsetOf(one), OffsetOf(other)));
+    }
+
+    // The floor of the landing is 3 m below.
+    [TestMethod]
+    public void NobodyIsThrownThroughACrateAndTheDeckOntoTheFloor()
+    {
+        Begin(Vector3.Zero, hasGround: true);
+        EntityId thrown = CreateOn(0, 0);
+        _world.Create(new NewEntity { States = [_life.WithFull()], Body = new CylinderShape(0.4f, 1.8f), Place = new NavigationPlace(At(2, 0)), Rules = [new Closes()] });
+        _world.Step();
+        for (int step = 1; step <= 20; step++)
+        {
+            _world.MovePlatform(new(_platform, _start + new Vector3(-30 + (0.05f * step), 3, 0), 0));
+            if (step == 2)
+            {
+                _world.Attach(thrown, new Fling(MathF.PI / 2, distance: 4, seconds: 0.3f) { FallsOverEdges = true });
+            }
+            _world.Step();
+        }
+
+        Assert.IsTrue(_world.View.TryGetPlatform(thrown, out _));
+        Assert.AreEqual(-1, OffsetOf(thrown).Y, 0.1f);
+        Assert.IsLessThan(1.5f, OffsetOf(thrown).X);
     }
 
     // All directions are those of the deck. Gives where everybody is on it in the end.
@@ -275,6 +299,13 @@ public sealed class MovingGroundTests
     private sealed class OpensRule : Rule<Opens>, IOpenGround
     {
         public ulong? GetOpenGround(RuleAnswer rule) => rule.World.IsOnTheWay(rule.Owner) ? null : 1UL;
+    }
+
+    private sealed record Closes : RuleParameters;
+
+    private sealed class ClosesRule : Rule<Closes>, IBlock
+    {
+        public Blocking GetBlocking(RuleAnswer rule) => Blocking.Ground;
     }
 
     private sealed class Full : Value<FullLife>
