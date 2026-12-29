@@ -29,9 +29,15 @@ internal sealed class DrawnItems(EntityDefinitions definitions)
     /// <summary>Adds what is drawn from a table.</summary>
     public void Draw(LootTable<EntityDefinition> table, IFormulaScope scope, RuleContext rule, List<DrawnItem> items)
     {
-        RandomNumbers random = rule.Random;
-        List<LootDrop<EntityDefinition>> drops = [];
         FoundOnce.Limit limit = _definitions.Found.Begin(rule.World);
+        Draw(table, scope, rule.Random, limit, items);
+        _definitions.Found.Keep(rule, limit);
+    }
+
+    /// <summary>Adds what is drawn from a table, without a world.</summary>
+    public void Draw(LootTable<EntityDefinition> table, IFormulaScope scope, RandomNumbers random, FoundOnce.Limit limit, List<DrawnItem> items)
+    {
+        List<LootDrop<EntityDefinition>> drops = [];
         table.Draw(scope, random, drops, limit);
         double? luck = null;
         foreach (LootDrop<EntityDefinition> drop in drops)
@@ -43,7 +49,6 @@ internal sealed class DrawnItems(EntityDefinitions definitions)
                 items[index] = items[index] with { IsEndless = !limit.IsOnce(drop.Item, _definitions.Modifiers?.FindRarity(items[index].Made?.Rarity ?? default)) };
             }
         }
-        _definitions.Found.Keep(rule, limit);
 
         void AddDrop(in LootDrop<EntityDefinition> drop)
         {

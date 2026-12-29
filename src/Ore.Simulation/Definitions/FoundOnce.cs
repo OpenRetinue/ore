@@ -44,7 +44,12 @@ internal sealed class FoundOnce(ListKind<DefinitionId> found, NoteFoundOperation
     private readonly NoteFoundOperation _note = note;
 
     /// <summary>What a draw may not give again. Give it to <see cref="Keep"/> once all is drawn.</summary>
-    public Limit Begin(WorldView world) => new(this, world);
+    public Limit Begin(WorldView world)
+    {
+        List<DefinitionId> found = [];
+        world.GetList(world.Entity, _found, found);
+        return new(found, world.PerWorld<JustDrawn>());
+    }
 
     /// <summary>Asks the world to remember what was drawn.</summary>
     public void Keep(RuleContext rule, Limit limit)
@@ -58,18 +63,10 @@ internal sealed class FoundOnce(ListKind<DefinitionId> found, NoteFoundOperation
     // What was drawn in this step is not in the state yet, and another rule may draw before it is.
     private sealed class JustDrawn : HashSet<DefinitionId>;
 
-    internal sealed class Limit : LootLimit<EntityDefinition>
+    internal sealed class Limit(IEnumerable<DefinitionId> found, HashSet<DefinitionId> justDrawn) : LootLimit<EntityDefinition>
     {
-        private readonly WorldView _world;
-        private readonly HashSet<DefinitionId> _gone;
-
-        public Limit(FoundOnce items, WorldView world)
-        {
-            _world = world;
-            List<DefinitionId> found = [];
-            world.GetList(world.Entity, items._found, found);
-            _gone = [.. found, .. world.PerWorld<JustDrawn>()];
-        }
+        private readonly HashSet<DefinitionId> _justDrawn = justDrawn;
+        private readonly HashSet<DefinitionId> _gone = [.. found, .. justDrawn];
 
         public List<DefinitionId> Drawn { get; } = [];
 
@@ -81,7 +78,7 @@ internal sealed class FoundOnce(ListKind<DefinitionId> found, NoteFoundOperation
         {
             if (IsOnce(item, rarity) && _gone.Add(item.Id))
             {
-                _world.PerWorld<JustDrawn>().Add(item.Id);
+                _justDrawn.Add(item.Id);
                 Drawn.Add(item.Id);
             }
         }
