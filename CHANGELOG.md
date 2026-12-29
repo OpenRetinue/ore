@@ -23,6 +23,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Fixed
 
+- `Abilities.TryGetProgress` counts the time of shots that leave one after the other in `Lasts` in every stage, so a body no longer plays the clip of such an ability twice.
 - A wait for a step of somebody else no longer fails when that step uses an ability with `isImmediate`.
 - A mood of a worn item hears of `friendDied` and `friendMood`, counts among the moods of its `kind`, and is found by `GameMoods.Find`.
 - With `ai:abilities`, an actor attacks others if none of its abilities could be used on its forced target.

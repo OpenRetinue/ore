@@ -323,6 +323,26 @@ public sealed partial class AbilityTests
     }
 
     [TestMethod]
+    public void TheTimeSinceTheBeginningOfAUseRisesWithShotsInTurnToo()
+    {
+        Start(enemyAt: 5, Salvo.Replace("\"recovery\"", "\"windUp\": 0.3, \"recovery\"", StringComparison.Ordinal));
+        Use("salvo");
+        List<float> since = [];
+        while (Simulation.Abilities.Abilities.TryGetProgress(View, _user, out AbilityProgress progress))
+        {
+            Assert.AreEqual(0.4f, progress.Lasts, 1e-6f, $"{progress}");
+            since.Add(progress.Seconds + (progress.Stage == AbilityStage.WindUp ? 0 : progress.WindUp) + (progress.Stage == AbilityStage.Recovery ? progress.Lasts : 0));
+            Run(1);
+        }
+
+        Assert.HasCount(10, since);
+        for (int step = 0; step < since.Count; step++)
+        {
+            Assert.AreEqual(step / 10f, since[step], 1e-4f);
+        }
+    }
+
+    [TestMethod]
     [DataRow("lives")]
     [DataRow("dies")]
     [DataRow("is removed")]

@@ -91,7 +91,7 @@ internal sealed partial class UseAbilityRule : IPreviewStep<UseAbility>
         double left = Math.Max(0, progress.StageSeconds - progress.Seconds);
         return progress.Stage switch
         {
-            AbilityStage.WindUp => (left, left + action.Lasts + action.Recovery),
+            AbilityStage.WindUp => (left, left + progress.Lasts + action.Recovery),
             AbilityStage.Lasts => (0, left + action.Recovery),
             _ => (0, left),
         };

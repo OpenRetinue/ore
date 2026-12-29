@@ -53,7 +53,7 @@ public enum AbilityStage
 /// <param name="Left">What it has left behind that ends with it.</param>
 /// <param name="TurnsOff">Whether it only ends what an earlier use has left behind, which is decided as it begins.</param>
 /// <param name="Item">The pile that the item was poured into since, or the default.</param>
-/// <param name="Shots">The shots that leave one after the other.</param>
+/// <param name="Shots">The shots that leave one after the other. Until the effect it says how many there will be, with none still to come.</param>
 /// <param name="LastAim">Where the last of them was aimed, or where the target was as it was lost.</param>
 /// <param name="Missed">Why it has no effect, if it goes on without.</param>
 internal readonly record struct AbilityActionState(

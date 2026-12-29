@@ -88,10 +88,11 @@ internal sealed class AbilityActionRule : Rule<AbilityAction, AbilityActionState
             rule.Watch(action.Item);
         }
         bool turnsOff = !action.HasPaid && Abilities.TurnsOff(rule.World, rule.Owner, ability);
-        SetState(rule, State(rule) with { TurnsOff = turnsOff });
+        ShotsInTurn shots = _abilities.CountInTurn(rule.World, rule.Owner, ability) with { Left = 0 };
+        SetState(rule, State(rule) with { TurnsOff = turnsOff, Shots = shots });
         NotePlace(rule);
         Face(rule);
-        rule.Request(_started, new AbilityStarted(rule.Owner, ability.Id, action.Target, action.WindUp, _abilities.GetLasting(rule.World, rule.Owner, ability, action.Lasts), action.Recovery) { IsReaction = action.IsReaction, Item = action.Item, Swing = action.Swing, AttachmentPoint = _abilities.FindAttachmentPoint(rule.World, rule.Owner, ability, action.Item) });
+        rule.Request(_started, new AbilityStarted(rule.Owner, ability.Id, action.Target, action.WindUp, Math.Max(action.Lasts, shots.GetSeconds()), action.Recovery) { IsReaction = action.IsReaction, Item = action.Item, Swing = action.Swing, AttachmentPoint = _abilities.FindAttachmentPoint(rule.World, rule.Owner, ability, action.Item) });
         if (ability.PaysAt == AbilityPayment.Start && !action.HasPaid && !turnsOff)
         {
             rule.Request(_abilities.TakeEffect, new TakeEffect(rule.Owner, ability, action.Target, Pays: true, HasEffect: false, action.IsReaction) { Rule = rule.Id, Group = Abilities.GroupOf(rule.World, rule.Owner), Item = action.Item, Harm = action.Harm })
@@ -255,9 +256,9 @@ internal sealed class AbilityActionRule : Rule<AbilityAction, AbilityActionState
             }
             rule.Release(abilities.Options.Orders.Moves, rule.Owner);
         }
+        SetState(rule, State(rule) with { Shots = shots });
         if (shots.Left > 0)
         {
-            SetState(rule, State(rule) with { Shots = shots });
             NoteAim(rule);
             rule.StartTimer(AbilityActionTimer.Shot, shots.Every, repeat: true);
         }

@@ -796,13 +796,14 @@ public sealed partial class Abilities
             progress = default;
             return false;
         }
+        float lasts = Math.Max(use.Lasts, state.Shots.GetSeconds());
         (AbilityActionTimer timer, float seconds) = state.Stage switch
         {
             AbilityStage.WindUp => (AbilityActionTimer.Effect, use.WindUp),
-            AbilityStage.Lasts => (AbilityActionTimer.Over, Math.Max(use.Lasts, state.Shots.GetSeconds())),
+            AbilityStage.Lasts => (AbilityActionTimer.Over, lasts),
             _ => (AbilityActionTimer.Done, use.Recovery),
         };
-        progress = new(use.Ability.Id, state.Stage, (float)(world.GetSecondsOfTimer(rule, timer) ?? 0), seconds) { WindUp = use.WindUp, Lasts = use.Lasts, Recovery = use.Recovery, Swing = use.Swing };
+        progress = new(use.Ability.Id, state.Stage, (float)(world.GetSecondsOfTimer(rule, timer) ?? 0), seconds) { WindUp = use.WindUp, Lasts = lasts, Recovery = use.Recovery, Swing = use.Swing };
         return true;
     }
 
@@ -1627,5 +1628,9 @@ public sealed partial class Abilities
 
     /// <summary>For how many seconds a use goes on after the effect: for what it holds, or until its last shot has left.</summary>
     internal float GetLasting(WorldView world, EntityId user, AbilityDefinition ability, float lasts) =>
-        PlanOf(ability).InTurn is { } shooting ? Math.Max(lasts, shooting.Shooting!.Count(world, user).GetSeconds()) : lasts;
+        Math.Max(lasts, CountInTurn(world, user, ability).GetSeconds());
+
+    /// <summary>The shots of a use that would leave one after the other now, or none.</summary>
+    internal ShotsInTurn CountInTurn(WorldView world, EntityId user, AbilityDefinition ability) =>
+        PlanOf(ability).InTurn is { } shooting ? shooting.Shooting!.Count(world, user) : default;
 }

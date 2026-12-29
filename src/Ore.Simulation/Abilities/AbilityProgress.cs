@@ -17,7 +17,7 @@ public readonly record struct AbilityProgress(DefinitionId Ability, AbilityStage
     /// <summary>The seconds from the beginning to the effect.</summary>
     public float WindUp { get; init; }
 
-    /// <summary>The seconds for which it goes on after the effect, as it was meant to.</summary>
+    /// <summary>The seconds for which it goes on after the effect, as it was meant to, or until its last shot has left if that is later.</summary>
     public float Lasts { get; init; }
 
     /// <summary>The seconds from there to the end.</summary>
