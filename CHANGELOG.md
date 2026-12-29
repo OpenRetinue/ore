@@ -13,6 +13,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - Call `QuestLog.Begin(world)` on the class.
 - Check each `else` of your rarities, which now also counts where the item level is too low.
 - Build stored navigation meshes again if crates stand on your platforms.
+- Compare `MadeItem.Rarity` with null in place of `default`.
+- Write what you kept in an `ItemSet<TGift>` as an item set of the content.
 
 ### Removed
 
@@ -22,6 +24,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `RuleSchemaBuilder.AddLoadCheck` and `LoadedState`.
 - The refusal `scenes:content-changed`.
 - `RarityChoice.Next`. `RarityChoice.InOrder` gives all rarities to try.
+- `ItemSet<TGift>`, whose place the item sets of the content take.
 
 ### Changed
 
