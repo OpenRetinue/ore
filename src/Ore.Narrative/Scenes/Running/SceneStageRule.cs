@@ -279,7 +279,10 @@ internal sealed class SceneStageRule(LevelScenes scenes)
     // Those without a part whom the stage has to do without, the nearest to a point first, or else to its middle.
     private void FindWhoGoes(WorldView world, ScenePlan plan, Vector3? middle, List<StageEntry> entries, bool isOn, Vector3? from, List<EntityId> found)
     {
-        world.FindNear(from ?? middle ?? default, EverywhereMeters, found);
+        // Nobody's feet are nearer than their surface. The metre more is for the rounding of two distances, since IsBeyond decides.
+        float radius = middle is { } at && plan.Scene.EmptyStage!.Within is { } within
+            ? MathF.Min(EverywhereMeters, Vector3.Distance(from ?? at, at) + within + 1) : EverywhereMeters;
+        world.FindNear(from ?? middle ?? default, radius, found);
         int count = 0;
         for (int index = 0; index < found.Count; index++)
         {
