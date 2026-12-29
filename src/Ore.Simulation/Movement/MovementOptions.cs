@@ -31,7 +31,7 @@ public sealed record MovementOptions
     public float MostMetersToFall { get; init; } = 20;
 
     /// <summary>Whether a platform carries whoever jumps or falls onto its deck already in the air, so that a jump on the deck looks as on still ground. Without it the deck goes on below them.
-    /// They come down at the same place on it either way.</summary>
+    /// They come down at the same place on it either way. Whoever jumps onto a deck that turns is swung around its middle from the takeoff on.</summary>
     public bool CarriesJumpers { get; init; }
 
     /// <summary>The kinds of walkers that the ground is prepared for.</summary>
