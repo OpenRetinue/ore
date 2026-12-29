@@ -29,6 +29,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - After a skip, whoever a timeline sends to an actor that the scene made, or together with one, stands where that leads.
 - A trigger with `foundInside` and `empty` fires for each who is found.
 - Whoever stands on a platform that moves is drawn standing, without footsteps, and keeps the clips that last.
+- `MapGround` and `MapView` load a picture and the shader again without an error in the log, and a `MapGround` that is freed during a load leaves no picture in memory.
 
 ## 0.3.0 - 2026-12-28
 

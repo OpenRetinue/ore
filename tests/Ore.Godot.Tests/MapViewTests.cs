@@ -4,6 +4,7 @@
 
 #nullable enable
 
+using System.Runtime.CompilerServices;
 using System.Threading;
 using Godot;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -158,6 +159,73 @@ public sealed class MapViewTests : IDisposable
         ground._Process(Tick);
         view._Process(Tick);
         Assert.HasCount(1, MeshesIn(view), "the ground was made with that of the street");
+    }
+
+    [GodotTestMethod]
+    public async Task APictureIsThereAgainWhenItsWrapperWasJustCollected()
+    {
+        MapGround ground = Add(new MapGround(_host, _explored, _map, findSurface: null, _pictures.All));
+        MapView view = Add(new MapView(ground) { Size = new(400, 300) });
+        // Another test may have loaded the same image.
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        using ManualResetEventSlim isBlocked = new(), goOn = new();
+        RegionLoaderTests.BlockFinalizers(isBlocked, goOn);
+        GC.Collect();
+        Assert.IsTrue(isBlocked.Wait(5000));
+        ShowPicture(ground, view);
+        view.Layers = [];
+        // Godot lets go of a load after some frames, and then only the wrapper holds the image.
+        for (int frame = 0; frame < 3; frame++)
+        {
+            await _tree.ToSignal(_tree, SceneTree.SignalName.ProcessFrame);
+        }
+        GC.Collect();
+        Assert.IsTrue(ResourceLoader.HasCached(_image));
+
+        using System.Threading.Timer timer = new(_ => goOn.Set(), null, 100, Timeout.Infinite);
+        ShowPicture(ground, view, afterFirst: () =>
+        {
+            goOn.Wait();
+            GC.WaitForPendingFinalizers();
+        });
+
+        IReadOnlyList<string> logged = TestHost.Exceptions.TakeAll();
+        Assert.IsEmpty(logged, string.Join('\n', logged));
+    }
+
+    // Not inlined, so that the test holds nothing of what they make.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ShowPicture(MapGround ground, MapView view, Action? afterFirst = null)
+    {
+        view.Layers = [Yard];
+        ground._Process(Tick);
+        afterFirst?.Invoke();
+        for (int frame = 0; frame < 500 && MeshesIn(view).Count == 0; frame++)
+        {
+            Thread.Sleep(5);
+            ground._Process(Tick);
+            view._Process(Tick);
+        }
+        Assert.HasCount(1, MeshesIn(view));
+    }
+
+    [GodotTestMethod]
+    public void AGroundThatIsFreedDuringALoadLeavesNothingInTheLoaderOfGodot()
+    {
+        MapGround ground = new(_host, _explored, _map, findSurface: null, _pictures.All);
+        _tree.Root.AddChild(ground);
+        ground.Use(Yard);
+        ground._Process(Tick);
+        Assert.AreNotEqual(ResourceLoader.ThreadLoadStatus.InvalidResource, ResourceLoader.LoadThreadedGetStatus(_image));
+
+        ground.Free();
+
+        for (int round = 0; round < 500 && ResourceLoader.LoadThreadedGetStatus(_image) == ResourceLoader.ThreadLoadStatus.InProgress; round++)
+        {
+            Thread.Sleep(5);
+        }
+        Assert.AreEqual(ResourceLoader.ThreadLoadStatus.InvalidResource, ResourceLoader.LoadThreadedGetStatus(_image));
     }
 
     [GodotTestMethod]

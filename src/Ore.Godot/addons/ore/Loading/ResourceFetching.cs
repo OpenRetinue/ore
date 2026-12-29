@@ -140,12 +140,7 @@ internal sealed class ResourceFetching(Action<ResourceOrder> fetched)
             {
                 break;
             }
-            Resource? found = ResourceLoader.LoadThreadedGet(path);
-            if (found is not null)
-            {
-                Known[path] = new(found);
-            }
-            order.Found[order.Fetched++] = found;
+            order.Found[order.Fetched++] = Fetch(path);
             order.Began = Stopwatch.GetTimestamp();
             any = true;
         }
@@ -169,9 +164,32 @@ internal sealed class ResourceFetching(Action<ResourceOrder> fetched)
         order.Asked++;
     }
 
+    /// <summary>Fetches what a threaded load gave, and notes it for <see cref="HoldAgain"/>.</summary>
+    public static Resource? Fetch(string path) => Note(path, ResourceLoader.LoadThreadedGet(path));
+
+    /// <summary>Loads something at once that was perhaps let go of a moment ago.</summary>
+    public static T? Load<T>(string path)
+        where T : Resource
+    {
+        Resource? held = HoldAgain(path);
+        Resource? found = Note(path, ResourceLoader.Load(path));
+        GC.KeepAlive(held);
+        return found as T;
+    }
+
+    private static Resource? Note(string path, Resource? found)
+    {
+        if (found is not null)
+        {
+            Known[path] = new(found);
+        }
+        return found;
+    }
+
+    /// <summary>Gives what an earlier load of a path gave, if it is still there. Ask before the path is loaded again, and hold it until that is fetched.</summary>
     // Godot takes a resource from its cache also when only a wrapper held it that the collector has taken. If the finalizer of that runs before the load is
     // fetched, the binding logs that a handle is not initialized (godotengine/godot issues 124587 and 124498). The wrapper is not disposed of instead, since a part may have kept it.
-    private static Resource? HoldAgain(string path)
+    public static Resource? HoldAgain(string path)
     {
         if (!Known.TryGetValue(path, out WeakReference<Resource>? known))
         {

@@ -576,7 +576,7 @@ public sealed partial class RegionLoaderTests : IDisposable
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void BlockFinalizers(ManualResetEventSlim isBlocked, ManualResetEventSlim goOn) => _ = new Blocker(isBlocked, goOn);
+    internal static void BlockFinalizers(ManualResetEventSlim isBlocked, ManualResetEventSlim goOn) => _ = new Blocker(isBlocked, goOn);
 
     private sealed class Blocker(ManualResetEventSlim isBlocked, ManualResetEventSlim goOn)
     {

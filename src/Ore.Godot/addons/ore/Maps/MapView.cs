@@ -200,7 +200,7 @@ public sealed partial class MapView : Control
         Rect2 rect = shown.Floor.Rect;
         foreach (ShaderMaterial material in (ReadOnlySpan<ShaderMaterial>)[shown.Ground, shown.Pictures])
         {
-            material.Shader = Style.Shader ?? GD.Load<Shader>("res://addons/ore/Maps/map.gdshader");
+            material.Shader = Style.Shader ?? ResourceFetching.Load<Shader>("res://addons/ore/Maps/map.gdshader")!;
             material.SetShaderParameter("degrees", shown.Floor.Degrees!);
             material.SetShaderParameter("squares", new Vector4(rect.Position.X, rect.Position.Y, rect.Size.X, rect.Size.Y));
             material.SetShaderParameter("ground_color", Style.Ground);

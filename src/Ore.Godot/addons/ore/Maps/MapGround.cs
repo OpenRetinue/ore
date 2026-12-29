@@ -43,6 +43,9 @@ public sealed partial class MapGround : Node
     private IDisposable? _listener;
     private string? _loading;
 
+    // What an earlier load of it gave.
+    private Resource? _held;
+
     /// <param name="host">Which shows the world.</param>
     /// <param name="explored">What of the ground was seen.</param>
     /// <param name="map">The pieces of the regions.</param>
@@ -144,6 +147,12 @@ public sealed partial class MapGround : Node
         if (disposing)
         {
             _worker?.Dispose();
+            if (_loading is not null)
+            {
+                // Godot keeps what was asked for until it is fetched.
+                ResourceFetching.Fetch(_loading);
+                _loading = null;
+            }
         }
         base.Dispose(disposing);
     }
@@ -252,6 +261,7 @@ public sealed partial class MapGround : Node
                     if (floor.Uses > 0 && picture is { Texture: null, HasFailed: false })
                     {
                         _loading = picture.Made.Image;
+                        _held = ResourceFetching.HoldAgain(_loading);
                         ResourceLoader.LoadThreadedRequest(_loading, nameof(Texture2D));
                         return false;
                     }
@@ -263,7 +273,7 @@ public sealed partial class MapGround : Node
         {
             return false;
         }
-        var texture = ResourceLoader.LoadThreadedGet(_loading) as Texture2D;
+        var texture = ResourceFetching.Fetch(_loading) as Texture2D;
         foreach (List<MapFloor.Picture> pictures in _pictures.Values)
         {
             foreach (MapFloor.Picture picture in pictures)
@@ -283,7 +293,7 @@ public sealed partial class MapGround : Node
                 }
             }
         }
-        _loading = null;
+        (_loading, _held) = (null, null);
         return true;
     }
 
