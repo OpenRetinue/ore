@@ -10,7 +10,7 @@ Take a [save](world.md#saving) there once and throw it away, since the first one
 
 ## Large levels
 
-A level in [pieces](../content/pieces.md) comes and goes by regions. `WorldRegions` says which are wanted, and `RegionLoader` loads their scenes and frees them over several frames.
+A level in [pieces](../content/pieces.md) comes and goes by regions. `WorldRegions` says which are wanted, and `RegionLoader` loads their scenes and frees them over several frames, one region an update. A large scene that was let go is hidden at once, but for some frames its scripts go on and a ray can still hit its bodies.
 
 1. Call `Begin` after the world is shown, with the regions in which it starts.
 2. In `Stepped`, call `WorldRegions.Update`, then `RegionLoader.Update`, then `Journeys.Update`.

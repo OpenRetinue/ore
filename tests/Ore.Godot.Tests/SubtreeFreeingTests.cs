@@ -34,6 +34,31 @@ public sealed class SubtreeFreeingTests
     }
 
     [GodotTestMethod]
+    public void ALargeTreeIsHiddenAtOnceAndDisabledAPieceAFrame()
+    {
+        Node3D root = Tree(children: 5, grandchildren: 2);
+        Node[] children = [.. root.GetChildren()];
+        SubtreeFreeing freeing = new(TimeSpan.Zero, mostNodes: 2);
+
+        freeing.Add(root);
+        Assert.IsFalse(root.Visible);
+        Assert.IsTrue(children[0].CanProcess());
+
+        freeing.Step();
+        Assert.IsFalse(children[0].GetChild(0).CanProcess());
+        Assert.IsTrue(children[1].CanProcess());
+        Assert.IsFalse(GodotObject.IsInstanceValid(children[4]));
+        freeing.Step();
+        Assert.IsFalse(children[1].CanProcess());
+        Assert.IsTrue(root.CanProcess());
+        while (freeing.IsPending)
+        {
+            freeing.Step();
+        }
+        Assert.IsFalse(GodotObject.IsInstanceValid(root));
+    }
+
+    [GodotTestMethod]
     public void ALargeChildGivesUpItsChildrenFirst()
     {
         Node3D root = Tree(children: 1, grandchildren: 5);

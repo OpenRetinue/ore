@@ -4,6 +4,16 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+### Changed
+
+- After `SubtreeFreeing.Add`, and after `RegionLoader` has let a region go, the scripts and bodies of a large scene go on for some frames. The scene is hidden at once as before.
+- `RegionLoader.Update` lets go of at most one region.
+- `RegionLoader.Begin` takes the scenes of the world before out of the tree.
+
+### Added
+
+- `SubtreeFreeing.RemoveAll` takes all that is still being freed out of the tree at once.
+
 ## 0.3.0 - 2026-12-28
 
 ### Upgrade notes

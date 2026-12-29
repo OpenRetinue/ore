@@ -92,6 +92,42 @@ public sealed partial class RegionLoaderTests : IDisposable
     }
 
     [GodotTestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void OneRegionAnUpdateIsLetGoAndOneThatWaitsStaysIfItIsWantedAgain(bool isWantedAgain)
+    {
+        _loader.Begin(_world, _regions, ["west", "east"]);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            _world.Step();
+            _world.Events.Deliver();
+            _regions.Update();
+        }
+
+        _loader.Update();
+        string waiting = Assert.ContainsSingle(_loader.Attached);
+        if (isWantedAgain)
+        {
+            _regions.SetSource("camera", waiting == "west" ? new(4, 0, 4) : new(90, 0, 4));
+            _regions.Update();
+        }
+        _loader.Update();
+
+        Assert.AreEqual(isWantedAgain, _loader.Attached.Contains(waiting));
+        Assert.AreEqual(isWantedAgain, _regions.IsLoaded(waiting));
+    }
+
+    [GodotTestMethod]
+    public void NothingOfTheOldWorldIsInTheTreeOnceAnotherIsTakenUp()
+    {
+        _loader.Begin(_world, _regions, ["west", "east"]);
+
+        _loader.Begin(_world, _regions, []);
+
+        Assert.AreEqual(0, _parent.GetChildCount());
+    }
+
+    [GodotTestMethod]
     public void ARegionJoinsOnlyOnceItsPartsHaveAddedThemselvesAhead()
     {
         Part large = new() { FramesAhead = 3 };

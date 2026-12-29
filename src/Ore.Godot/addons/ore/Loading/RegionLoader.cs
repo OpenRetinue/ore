@@ -20,7 +20,8 @@ namespace Ore.Godot;
 /// <summary>
 /// Brings and frees the regions of a world as <see cref="WorldRegions"/> wants and lets go. Godot loads the scene of a region and
 /// a worker prepares its parts, and lets them work on the scene, while play goes on. At most one region a frame joins the tree, its parts all or none, and only then does the
-/// world count it as loaded. A part that is too much for one frame adds most of itself over some frames before, see <see cref="IRegionPart.AttachAhead"/>. A region let go gives up its parts at once and its scene over some frames.
+/// world count it as loaded. A part that is too much for one frame adds most of itself over some frames before, see <see cref="IRegionPart.AttachAhead"/>. At most one region an update is let go. It gives up its parts at once and its scene over some frames,
+/// see <see cref="SubtreeFreeing.Add"/>.
 /// </summary>
 /// <remarks>Call <see cref="Update"/> between steps, after <see cref="WorldRegions.Update"/> and before <see cref="Journeys.Update"/>,
 /// such as from <see cref="WorldHost.Stepped"/>. The scene of a region is named after the region.</remarks>
@@ -64,7 +65,7 @@ public sealed class RegionLoader : IDisposable
     /// <param name="parent">Where the scenes of regions join the tree.</param>
     /// <param name="findScene">The path of the scene of a region.</param>
     /// <param name="parts">What comes with each region, attached in this order and detached in the other.</param>
-    /// <param name="freeingBudget">The time in each frame to free the scenes of regions that were let go, and as much again to fetch what was loaded.</param>
+    /// <param name="freeingBudget">The time in each frame to disable and free the scenes of regions that were let go, and as much again to fetch what was loaded.</param>
     public RegionLoader(Node parent, Func<string, string> findScene, IReadOnlyList<IRegionPart> parts, TimeSpan freeingBudget)
     {
         ArgumentNullException.ThrowIfNull(parent);
@@ -118,7 +119,7 @@ public sealed class RegionLoader : IDisposable
     public bool IsLoading => _fetching.IsPending || _worker.Pending > 0 || _arriving is not null;
 
     /// <summary>
-    /// Takes up another world, such as a new one or one loaded from a save: lets go of every region of the world before, and makes the
+    /// Takes up another world, such as a new one or one loaded from a save: lets go of every region of the world before, whose scenes leave the tree at once, and makes the
     /// regions in <paramref name="now"/> and <see cref="WorldRegions.RegionsToBring"/> at once, so that their ground is there before the world steps.
     /// </summary>
     /// <param name="world">The world.</param>
@@ -139,6 +140,7 @@ public sealed class RegionLoader : IDisposable
         {
             LetGo(region);
         }
+        _freeing.RemoveAll();
         _failed.Clear();
         (_world, _regions, _isNeeded) = (world, regions, isNeeded ?? (static _ => false));
         foreach (string region in now.Concat(regions.RegionsToBring).Distinct(StringComparer.Ordinal).ToList())
@@ -152,8 +154,8 @@ public sealed class RegionLoader : IDisposable
         }
     }
 
-    /// <summary>Asks for the regions that are wanted, lets one that arrived join, lets go of those that the world lets go, and frees a
-    /// little of their scenes. A region that fails is logged and goes to <see cref="Failed"/>, and the others go on.</summary>
+    /// <summary>Asks for the regions that are wanted, lets one that arrived join, lets go of the one that has waited longest of those that the world lets go, and frees a
+    /// little of the scenes of those before. A region that fails is logged and goes to <see cref="Failed"/>, and the others go on.</summary>
     public void Update()
     {
         DiscardUndone();
@@ -200,7 +202,7 @@ public sealed class RegionLoader : IDisposable
         {
             Advance(_arriving);
         }
-        while (_regions.TryLetGo(_isNeeded, out string gone))
+        if (_regions.TryLetGo(_isNeeded, out string gone))
         {
             LetGo(gone);
         }

@@ -51,7 +51,8 @@ public interface IRegionPart
     /// <summary>Adds what was prepared, between steps, inside <see cref="World.ChangeGround"/>.</summary>
     void Attach(World world, string region, object? prepared);
 
-    /// <summary>Takes away what <see cref="Attach"/> added, while the scene is still in the tree. It is also called when <see cref="Attach"/> threw, and then takes
+    /// <summary>Takes away what <see cref="Attach"/> added, while the scene is still in the tree. The scene is hidden after it, but the scripts and bodies of a large one
+    /// go on for some frames, see <see cref="SubtreeFreeing.Add"/>. It is also called when <see cref="Attach"/> threw, and then takes
     /// away as much as was added, before <see cref="Discard"/>. The same holds when the region is given up after <see cref="AttachAhead"/>, whose scene has not joined the
     /// tree then. The world may have stopped, see <see cref="World.HasFaulted"/>, and refuses every request then, but another world may share what the part added.</summary>
     void Detach(World world, string region);
