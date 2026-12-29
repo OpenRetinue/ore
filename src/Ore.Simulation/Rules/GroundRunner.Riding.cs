@@ -21,11 +21,12 @@ internal sealed partial class GroundRunner
     private readonly List<KeptPlace> _keptGoals = [];
 
     /// <summary>Keeps all goals of a walk or an order to walk where they lie, if one of them is on a platform.</summary>
-    /// <param name="use">The walk or the order.</param>
+    /// <param name="use">The walk or the order, or any other rule, which has none.</param>
+    /// <param name="parameters">Those of the rule.</param>
     /// <param name="asker">Who asked for it. The walk of an order goes to where the goals of that are by now.</param>
-    public void KeepGoals(EntityId use, EntityId asker = default)
+    public void KeepGoals(EntityId use, RuleParameters parameters, EntityId asker = default)
     {
-        if (!_runner.Platforms.IsAny || GoalsOf(use) is not { } walk || _runner.Store.Entries(use, _schema.KeptGoals).Count > 0)
+        if (!_runner.Platforms.IsAny || GoalsOf(parameters) is not { } walk || _runner.Store.Entries(use, _schema.KeptGoals).Count > 0)
         {
             return;
         }
@@ -47,7 +48,7 @@ internal sealed partial class GroundRunner
         }
     }
 
-    private Walk? GoalsOf(EntityId use) => _runner.Store.Get(use, _schema.Rule).Parameters switch
+    private static Walk? GoalsOf(RuleParameters parameters) => parameters switch
     {
         Walk walk => walk,
         MoveTo order => order.Walk,
@@ -71,7 +72,8 @@ internal sealed partial class GroundRunner
     public void TakeGoalsAlong(EntityId body, EntityId use)
     {
         // They can be older than the platform.
-        KeepGoals(use);
+        RuleParameters parameters = _runner.Store.Get(use, _schema.Rule).Parameters;
+        KeepGoals(use, parameters);
         if (!IsWalk(use) || !_runner.Store.Has(body, _schema.Place))
         {
             return;
@@ -93,7 +95,7 @@ internal sealed partial class GroundRunner
         {
             foreach (ListEntry<KeptPlace> goal in _runner.Store.Entries(use, _schema.KeptGoals))
             {
-                if (!LeadsOffDeck(body, goal.Value, GoalsOf(use)!.Range))
+                if (!LeadsOffDeck(body, goal.Value, ((Walk)parameters).Range))
                 {
                     return;
                 }

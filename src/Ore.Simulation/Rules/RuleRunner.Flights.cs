@@ -457,7 +457,7 @@ internal sealed partial class RuleRunner
 
     // The ground of a deck can have risen or sunk since somebody asked for the jump.
     private NavigationPlace FindGoal(EntityId body, Jump jump) =>
-        KeptPlace.PlatformOf(Platforms.OnGroundAt(jump.To).Region) != default && OnGround.TryLocate(body, jump.To, out NavigationPlace ground) ? ground : jump.To;
+        Platforms.OnGroundAt(jump.To) is var goal && KeptPlace.PlatformOf(goal.Region) != default && OnGround.TryLocate(body, goal, out NavigationPlace ground) ? ground : goal;
 
     private NavigationPlace FindLanding(EntityId body, int agentType, Jump jump, NavigationPlace landing, NavigationPlace takeoff)
     {

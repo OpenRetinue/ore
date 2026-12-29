@@ -73,9 +73,10 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
         return platform != default && _runner.Platforms.IsOnTheWay(platform) ? platform : default;
     }
 
-    private bool TryFindDeck(in NavigationPlace start, out Deck deck)
+    private bool TryFindDeck(in NavigationPlace start, out Deck deck) => TryGetDeck(GroundOf(start), out deck);
+
+    private bool TryGetDeck(EntityId platform, out Deck deck)
     {
-        EntityId platform = GroundOf(start);
         if (platform == default)
         {
             deck = default;
@@ -93,14 +94,12 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
     }
 
     // No way leads onto other ground, but one can lead to within a range of somebody there.
-    private bool IsOnOtherGround(in NavigationPlace start, in NavigationPlace goal) => GroundOf(start) != GroundOf(goal);
-
-    private PathResult FindPathOnGround(in PathRequest request, List<NavigationPlace> corners)
+    private PathResult FindPathOnGround(EntityId platform, in PathRequest request, List<NavigationPlace> corners)
     {
         _goalsOnGround.Clear();
         foreach (ref readonly NavigationPlace goal in request.Goals)
         {
-            if (!IsOnOtherGround(request.Start, goal))
+            if (GroundOf(goal) == platform)
             {
                 _goalsOnGround.Add(goal);
             }
@@ -110,15 +109,15 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
         {
             return new(PathStatus.NoWay, -1, 0, 0);
         }
-        PathResult result = FindPath(request with { Goals = CollectionsMarshal.AsSpan(_goalsOnGround) }, corners);
+        PathResult result = FindPathFrom(platform, request with { Goals = CollectionsMarshal.AsSpan(_goalsOnGround) }, corners);
         return result.Goal < 0 ? result : result with { Goal = request.Goals.IndexOf(_goalsOnGround[result.Goal]) };
     }
 
-    private bool IsAnyOnOtherGround(in NavigationPlace start, ReadOnlySpan<NavigationPlace> places)
+    private bool IsAnyOnOtherGround(EntityId platform, ReadOnlySpan<NavigationPlace> places)
     {
         foreach (ref readonly NavigationPlace place in places)
         {
-            if (IsOnOtherGround(start, place))
+            if (GroundOf(place) != platform)
             {
                 return true;
             }
@@ -181,8 +180,9 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
         TryFindDeck(place, out Deck deck) ? deck.Ground?.IsOpen(agentType, deck.ToDeck(place), radius) == true : _navigator.IsOpen(agentType, KeptPlace.OffDecks(place), radius);
 
     public bool CanReach(int agentType, NavigationPlace start, NavigationPlace goal, float range) =>
-        (range > 0 || !IsOnOtherGround(start, goal))
-        && (TryFindDeck(start, out Deck deck)
+        GroundOf(start) is var platform
+        && (range > 0 || GroundOf(goal) == platform)
+        && (TryGetDeck(platform, out Deck deck)
             ? deck.Ground is { } ground && TryFindStart(ground, agentType, deck.ToDeck(start), out NavigationPlace from, out _) && ground.CanReach(agentType, from, deck.ToDeck(goal), range)
             : _navigator.CanReach(agentType, KeptPlace.OffDecks(start), KeptPlace.OffDecks(goal), range));
 
@@ -226,11 +226,15 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
 
     public PathResult FindPath(in PathRequest request, List<NavigationPlace> corners)
     {
-        if (request is { Range: 0, AllowNearestReachable: false } && IsAnyOnOtherGround(request.Start, request.Goals))
-        {
-            return FindPathOnGround(request, corners);
-        }
-        if (!TryFindDeck(request.Start, out Deck deck))
+        EntityId platform = GroundOf(request.Start);
+        return request is { Range: 0, AllowNearestReachable: false } && IsAnyOnOtherGround(platform, request.Goals)
+            ? FindPathOnGround(platform, request, corners)
+            : FindPathFrom(platform, request, corners);
+    }
+
+    private PathResult FindPathFrom(EntityId platform, in PathRequest request, List<NavigationPlace> corners)
+    {
+        if (!TryGetDeck(platform, out Deck deck))
         {
             return _navigator.FindPath(request with { Start = KeptPlace.OffDecks(request.Start), Goals = OffDecks(request.Goals) }, corners);
         }
@@ -256,11 +260,12 @@ internal sealed partial class GroundWithDecks(INavigator navigator, RuleRunner r
     public bool IsClear(int agentType, ReadOnlySpan<NavigationPlace> corners, out float cost)
     {
         cost = 0;
-        if (!corners.IsEmpty && IsAnyOnOtherGround(corners[0], corners[1..]))
+        EntityId platform = corners.IsEmpty ? default : GroundOf(corners[0]);
+        if (!corners.IsEmpty && IsAnyOnOtherGround(platform, corners[1..]))
         {
             return false;
         }
-        if (corners.IsEmpty || !TryFindDeck(corners[0], out Deck deck))
+        if (!TryGetDeck(platform, out Deck deck))
         {
             return _navigator.IsClear(agentType, OffDecks(corners), out cost);
         }
