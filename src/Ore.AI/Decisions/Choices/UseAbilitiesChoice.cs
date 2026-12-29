@@ -68,25 +68,25 @@ internal sealed class UseAbilitiesChoice(Abilities abilities, Brains brains) : C
         }
         using RentedList<EntityId> enemies = new();
         string why = settings.FindEnemies(context, enemies.List);
-        EntityId only = context.TryGetForcedTarget(out EntityId forced) && enemies.List.Contains(forced) ? forced
-            : settings.KeptOf(context) is var kept && enemies.List.Contains(kept) ? kept
-            : default;
-        if (only != default)
+        // Who comes into question only if nothing can be used on the forced target.
+        using RentedList<EntityId> others = new();
+        bool isForced = context.TryGetForcedTarget(out EntityId forced) && enemies.List.Contains(forced);
+        if (isForced)
         {
-            for (int index = enemies.List.Count - 1; index >= 0; index--)
-            {
-                if (enemies.List[index] != only)
-                {
-                    enemies.List.RemoveAt(index);
-                }
-            }
+            others.List.AddRange(enemies.List);
+            others.List.Remove(forced);
         }
+        LeaveOnly(isForced ? forced : settings.KeptOf(context), enemies.List);
         using RentedList<EntityId> ownFriends = new();
         using RentedList<EntityId> otherFriends = new();
         Friends friends = new(ownFriends.List, otherFriends.List, settings.Friends == AbilityFriends.InSight ? settings.Within : null);
         if (settings.Every is not null)
         {
             bool isFound = TryFindUseAtBeat(context, settings, enemies.List, friends, out Use next);
+            if (next.Who != forced && TurnsToOthers(context, settings, forced, enemies.List, others.List))
+            {
+                isFound = TryFindUseAtBeat(context, settings, enemies.List, friends, out next);
+            }
             Chosen atBeat = isFound
                 ? DecisionContext.Order(OrderOf(_abilities.ReferenceOf(next.Ability), next.Target, isOnce: true, set: null, settings), next.Who == context.Actor ? default : next.Who)
                 : DecisionContext.No("no ability has passed its chance and is of use");
@@ -96,6 +96,11 @@ internal sealed class UseAbilitiesChoice(Abilities abilities, Brains brains) : C
         if (isBusy)
         {
             FindUses(context, settings, enemies.List, friends, FindCommonTarget(context, settings, enemies.List), uses.List, waiting: null, onlyImmediate: true);
+            if (!HasUseOn(forced, uses.List) && TurnsToOthers(context, settings, forced, enemies.List, others.List))
+            {
+                uses.List.Clear();
+                FindUses(context, settings, enemies.List, friends, FindCommonTarget(context, settings, enemies.List), uses.List, waiting: null, onlyImmediate: true);
+            }
             if (uses.List.Count == 0)
             {
                 return DecisionContext.Order(present!, context.Target);
@@ -105,8 +110,13 @@ internal sealed class UseAbilitiesChoice(Abilities abilities, Brains brains) : C
                 OrderOf(_abilities.ReferenceOf(beside.Ability), beside.Target, isOnce: true, set: null, settings), beside.Who == context.Actor ? default : beside.Who, isRenewed: true);
         }
         int? set = FindUsesOfBestSet(context, settings, present, enemies.List, friends, uses.List);
-        if (uses.List.Count == 0 && !(only != default && only == forced && only != context.Target
-            && present is { IsOnce: false } && TryFindUseOnceReady(context, settings, present.Ability.Definition, only, uses.List)))
+        if (!HasUseOn(forced, uses.List) && TurnsToOthers(context, settings, forced, enemies.List, others.List))
+        {
+            uses.List.Clear();
+            set = FindUsesOfBestSet(context, settings, present, enemies.List, friends, uses.List);
+        }
+        if (uses.List.Count == 0 && !(isForced && forced != context.Target
+            && present is { IsOnce: false } && TryFindUseOnceReady(context, settings, present.Ability.Definition, forced, uses.List)))
         {
             // One that repeats goes on all the same, and keeps its place around the target until it is ready again.
             return DecisionContext.No(enemies.List.Count == 0 ? why
@@ -139,21 +149,108 @@ internal sealed class UseAbilitiesChoice(Abilities abilities, Brains brains) : C
         return false;
     }
 
-    // An order that repeats begins again the moment it is ready, before the actor decides, and would go to the one before each time.
-    private bool TryFindUseOnceReady(in DecisionContext context, UseAbilities settings, AbilityDefinition ability, EntityId enemy, List<Use> uses)
+    private static void LeaveOnly(EntityId one, List<EntityId> enemies)
     {
+        if (enemies.Contains(one))
+        {
+            enemies.Clear();
+            enemies.Add(one);
+        }
+    }
+
+    private static bool HasUseOn(EntityId who, List<Use> uses)
+    {
+        foreach (Use use in uses)
+        {
+            if (use.Who == who)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Asked once nothing was found for the forced target. What they only have to wait or pay for is no reason to turn, or a taunt would end with every cooldown.
+    private bool TurnsToOthers(in DecisionContext context, UseAbilities settings, EntityId forced, List<EntityId> enemies, List<EntityId> others)
+    {
+        // While they change their set, what they can do with either is not there.
+        if (others.Count == 0 || context.World.TryGetSetSwitch(context.Actor, out _) || CouldUseAnyWithSomeSet(context, settings, forced))
+        {
+            return false;
+        }
+        enemies.Clear();
+        enemies.AddRange(others);
+        LeaveOnly(settings.KeptOf(context), enemies);
+        return true;
+    }
+
+    private bool CouldUseAnyWithSomeSet(in DecisionContext context, UseAbilities settings, EntityId enemy)
+    {
+        if (CouldUseAny(context, settings, enemy))
+        {
+            return true;
+        }
+        if (settings.OtherSets is null)
+        {
+            return false;
+        }
+        // Also while they keep the set in hand, which is only for a while.
+        using RentedList<int> sets = new();
+        context.World.FindSets(context.Actor, sets.List);
+        sets.List.Remove(context.World.GetChosenSet(context.Actor));
+        foreach (int set in sets.List)
+        {
+            if (context.World.AsIf(With(context.Actor, set), new QuestionAboutOne(this, context with { Set = set }, settings, enemy), static (_, question) => question.Ask()))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private readonly ref struct QuestionAboutOne(UseAbilitiesChoice choice, DecisionContext context, UseAbilities settings, EntityId enemy)
+    {
+        private readonly DecisionContext _context = context;
+
+        public bool Ask() => choice.CouldUseAny(_context, settings, enemy);
+    }
+
+    private bool CouldUseAny(in DecisionContext context, UseAbilities settings, EntityId enemy)
+    {
+        using RentedList<AbilityDefinition> known = new();
+        Abilities.FindKnown(context.World, context.Actor, known.List);
+        foreach (AbilityDefinition ability in known.List)
+        {
+            if (IsAmong(context, settings, ability) && CouldUse(context, settings, ability, enemy, alsoUnpaid: true, out _))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Whether it is of use on an enemy once it is ready.
+    private bool CouldUse(in DecisionContext context, UseAbilities settings, AbilityDefinition ability, EntityId enemy, bool alsoUnpaid, out Use use)
+    {
+        use = default;
         if (ability.Ai.AimsAt == AbilityAimsAt.Self)
         {
             return false;
         }
         using AbilityWeighing weighing = Weigh(context, settings, ability);
         weighing.IgnoresCooldown = true;
-        Use use = default;
+        weighing.IgnoresPrice = alsoUnpaid;
         if (weighing.Check() is null)
         {
             Consider(context with { Notes = null }, ability, weighing, enemy, isEnemy: true, factor: 1, ref use);
         }
-        if (use.Ability is null)
+        return use.Ability is not null;
+    }
+
+    // An order that repeats begins again the moment it is ready, before the actor decides, and would go to the one before each time.
+    private bool TryFindUseOnceReady(in DecisionContext context, UseAbilities settings, AbilityDefinition ability, EntityId enemy, List<Use> uses)
+    {
+        if (!CouldUse(context, settings, ability, enemy, alsoUnpaid: false, out Use use))
         {
             return false;
         }

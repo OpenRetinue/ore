@@ -17,11 +17,13 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `AbilityOptions.GetHalfWidth` gives the width that somebody takes up for a range from the edges.
 - `Abilities.GetRange` with a target tells the range from body to body, whichever way it is measured.
 - `SubtreeFreeing.RemoveAll` takes all that is still being freed out of the tree at once.
+- `AbilityWeighing.IgnoresPrice` weighs an ability as if it was ready and paid for.
 
 ### Fixed
 
 - A wait for a step of somebody else no longer fails when that step uses an ability with `isImmediate`.
 - A mood of a worn item hears of `friendDied` and `friendMood`, counts among the moods of its `kind`, and is found by `GameMoods.Find`.
+- With `ai:abilities`, an actor attacks others if none of its abilities could be used on its forced target.
 
 ## 0.3.0 - 2026-12-28
 

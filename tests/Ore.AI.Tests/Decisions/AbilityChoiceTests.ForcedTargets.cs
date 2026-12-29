@@ -64,6 +64,44 @@ public sealed partial class AbilityChoiceTests
         Assert.AreEqual(struck == "1 1 1" ? "1" : "1 2", string.Join(' ', targets));
     }
 
+    // The jab reaches only the other enemy, and the bolt whoever is within 8 m. What it lacks for the moment is no reason to turn from the forced one.
+    [TestMethod]
+    [DataRow("\"cooldown\": { \"seconds\": 60 }", 6, false, false)]
+    [DataRow("\"costs\": { \"mana\": 40 }", 6, false, false)]
+    [DataRow("\"cooldown\": { \"seconds\": 60 }", 12, false, true)]
+    [DataRow("\"cooldown\": { \"seconds\": 60 }", 12, true, true)]
+    public void WhoeverCanUseNothingOnTheForcedTargetTurnsToOthers(string bolt, float forcedAt, bool isAtBeat, bool turns)
+    {
+        Start(Jab, $$"""
+            "id": "bolt", "targets": "enemy", "range": { "most": 8 }, {{bolt}}, "do": [{ "strike": { "harm": [{ "kind": "fire", "least": 1 }] } }]
+            """);
+        EntityId user = Create(0, 0, MakeRules(new UseAbilities { InPlace = true, Every = isAtBeat ? 0.5f : null }, "jab", "bolt"));
+        EntityId other = CreateEnemy(1.5f);
+        EntityId forced = CreateEnemy(-forcedAt);
+        Force(user, forced);
+        Run(5);
+
+        Assert.IsNotEmpty(_used);
+        Assert.IsTrue(_used.TrueForAll(use => use.Target.Who == (turns ? other : forced)));
+    }
+
+    [TestMethod]
+    public void AnAbilityOfAnotherSetThatCoolsDownKeepsThemAtTheForcedTargetToo()
+    {
+        Start(Jab, """
+            "id": "bolt", "targets": "enemy", "range": { "most": 8 }, "cooldown": { "seconds": 60 }, "do": [{ "strike": { "harm": [{ "kind": "fire", "least": 1 }] } }]
+            """);
+        EntityId ranger = CreateRanger(new UseAbilities { InPlace = true, OtherSets = new() }, "jab", "bolt");
+        Force(ranger, CreateEnemy(-6));
+        Run(3);
+        _world.ChooseSet(new ChooseSet(ranger, 0));
+        CreateEnemy(1.5f);
+        Run(5);
+
+        Assert.AreEqual(0, _world.View.GetChosenSet(ranger));
+        Assert.AreEqual("bolt", string.Join(' ', _used.Select(static use => use.Ability)));
+    }
+
     // They decide by no period within the test, and the enemy is still on the way.
     [TestMethod]
     [DataRow(false)]

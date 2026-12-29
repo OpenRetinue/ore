@@ -97,6 +97,7 @@ public sealed class AbilityWeighing : IDisposable
         _price = null;
         SaysWhy = true;
         IgnoresCooldown = false;
+        IgnoresPrice = false;
         IsHostile = null;
         InPlace = false;
         Item = default;
@@ -125,6 +126,9 @@ public sealed class AbilityWeighing : IDisposable
             _known &= ~Known.Price;
         }
     }
+
+    /// <summary>Whether it is weighed as if it was ready and paid for, such as to know whether it could be used on somebody at all. It is false again when the weighing is used again.</summary>
+    public bool IgnoresPrice { get; set; }
 
     /// <summary>Whom the user holds for hostile, by the user and the other, or null to count everybody whom an area reaches. With it only the
     /// hostile count. If the area counts others than enemies, is not aimed at one of the hostile and reaches none, everybody counts, such as
@@ -157,6 +161,10 @@ public sealed class AbilityWeighing : IDisposable
         if (TurnsOff)
         {
             leftOut |= AbilityChecks.Item | AbilityChecks.Missing | AbilityChecks.Room;
+        }
+        if (IgnoresPrice)
+        {
+            leftOut |= AbilityChecks.Price;
         }
         // Whoever may take steps goes there. Nobody does for an immediate use.
         if (!_ability.IsImmediate && !InPlace)
