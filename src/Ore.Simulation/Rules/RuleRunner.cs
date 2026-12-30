@@ -1405,10 +1405,9 @@ internal sealed partial class RuleRunner
         {
             FindMembers(group, helpers);
         }
-        List<(EntityId Owner, EntityId Use)> uses = Questions.Interceptors.Uses;
-        for (int index = Questions.Interceptors.FindFirst(target); index < uses.Count && uses[index].Owner == target; index++)
+        foreach ((_, EntityId use) in Questions.Interceptors.Of(target))
         {
-            if (View.GetSource(uses[index].Use) is var guard && !helpers.Contains(guard))
+            if (View.GetSource(use) is var guard && !helpers.Contains(guard))
             {
                 helpers.Add(guard);
             }

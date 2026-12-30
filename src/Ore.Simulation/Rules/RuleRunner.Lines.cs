@@ -117,12 +117,11 @@ internal sealed partial class RuleRunner
     public void FindRulesAttachedBy(EntityId by, List<EntityId> found)
     {
         found.Clear();
-        List<(EntityId By, EntityId Use)> all = _attachedBy.Uses;
-        for (int index = _attachedBy.FindFirst(by); index < all.Count && all[index].By == by; index++)
+        foreach ((_, EntityId use) in _attachedBy.Of(by))
         {
-            if (Exists(all[index].Use))
+            if (Exists(use))
             {
-                found.Add(all[index].Use);
+                found.Add(use);
             }
         }
     }

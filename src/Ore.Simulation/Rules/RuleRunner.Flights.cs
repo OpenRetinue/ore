@@ -660,18 +660,21 @@ internal sealed partial class RuleRunner
     }
 
     // One that has ended, such as because another has taken over, is listed until the end of the step.
-    internal bool TryFindFlight(EntityId body, out EntityId flight)
+    internal bool TryFindFlight(EntityId body, out EntityId flight) => TryFindPresent(Flights, body, out flight);
+
+    /// <summary>Finds the first rule of an owner in a list that has not ended.</summary>
+    [NoAllocation]
+    internal bool TryFindPresent(StepRules rules, EntityId owner, out EntityId use)
     {
-        List<(EntityId Owner, EntityId Use)> uses = Flights.Uses;
-        for (int index = Flights.FindFirst(body); index < uses.Count && uses[index].Owner == body; index++)
+        foreach ((_, EntityId one) in rules.Of(owner))
         {
-            flight = uses[index].Use;
-            if (Exists(flight))
+            if (Exists(one))
             {
+                use = one;
                 return true;
             }
         }
-        flight = default;
+        use = default;
         return false;
     }
 

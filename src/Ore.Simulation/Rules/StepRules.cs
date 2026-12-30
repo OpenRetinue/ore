@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Runtime.InteropServices;
 using Ore.Simulation.State;
 
 namespace Ore.Simulation.Rules;
@@ -17,8 +18,23 @@ internal sealed class StepRules
 
     public void Remove(EntityId owner, EntityId use) => _uses.RemoveAt(IndexOf(owner, use));
 
-    /// <summary>The place in <see cref="Uses"/> where the first one of an owner is or would be.</summary>
-    public int FindFirst(EntityId owner) => _uses.Count == 0 ? 0 : ~IndexOf(owner, default);
+    /// <summary>Those of one owner. None may be added or removed while they are gone through.</summary>
+    [NoAllocation]
+    public ReadOnlySpan<(EntityId Owner, EntityId Use)> Of(EntityId owner)
+    {
+        if (_uses.Count == 0)
+        {
+            return [];
+        }
+        ReadOnlySpan<(EntityId Owner, EntityId Use)> all = CollectionsMarshal.AsSpan(_uses);
+        int first = ~IndexOf(owner, default);
+        int end = first;
+        while (end < all.Length && all[end].Owner == owner)
+        {
+            end++;
+        }
+        return all[first..end];
+    }
 
     private int IndexOf(EntityId owner, EntityId use) => _uses.BinarySearch((owner, use), ByAge.Instance);
 

@@ -88,20 +88,7 @@ internal sealed partial class FallRunner
     }
 
     [NoAllocation]
-    private bool TryFindLimp(EntityId body, out EntityId use)
-    {
-        List<(EntityId Owner, EntityId Use)> uses = _limps.Uses;
-        for (int index = _limps.FindFirst(body); index < uses.Count && uses[index].Owner == body; index++)
-        {
-            use = uses[index].Use;
-            if (_runner.Exists(use))
-            {
-                return true;
-            }
-        }
-        use = default;
-        return false;
-    }
+    private bool TryFindLimp(EntityId body, out EntityId use) => _runner.TryFindPresent(_limps, body, out use);
 
     /// <summary>Whether the bones take over what throws the body at the end of this step, so that nothing moves it before.</summary>
     [NoAllocation]

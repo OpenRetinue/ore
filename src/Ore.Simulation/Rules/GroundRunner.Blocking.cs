@@ -125,10 +125,10 @@ internal sealed partial class GroundRunner
     /// <summary>Opens the ground of something that died or is removed, and sight past a body, before anything is laid down or made there in the same step.</summary>
     public void OpenAt(EntityId owner)
     {
-        for (int index = Blocks.FindFirst(owner); index < Blocks.Uses.Count && Blocks.Uses[index].Owner == owner; index++)
+        foreach ((_, EntityId use) in Blocks.Of(owner))
         {
             // Such as a tree that lies in the way once it is dead.
-            AttachedRule attached = _runner.Store.Get(Blocks.Uses[index].Use, _schema.Rule);
+            AttachedRule attached = _runner.Store.Get(use, _schema.Rule);
             if (_runner.Exists(owner) && (attached.Declaration.GetStaysAwakeWhile(attached.Parameters) & SleepReasons.OwnerDead) != SleepReasons.None)
             {
                 return;
@@ -186,18 +186,18 @@ internal sealed partial class GroundRunner
     /// <summary>Moves the solid ground of a volume along with it, before anything falls or flies.</summary>
     public void MoveSolidGroundOf(EntityId volume)
     {
-        for (int index = SolidMoves.FindFirst(volume); index < SolidMoves.Uses.Count && SolidMoves.Uses[index].Owner == volume; index++)
+        foreach ((_, EntityId use) in SolidMoves.Of(volume))
         {
-            MoveSolidGround(volume, SolidMoves.Uses[index].Use);
+            MoveSolidGround(volume, use);
         }
     }
 
     /// <summary>Finds where the piece of the solid ground of an owner is, as its rules say.</summary>
     public bool TryGetSolidGround(EntityId owner, out SolidPiece piece)
     {
-        for (int index = SolidMoves.FindFirst(owner); index < SolidMoves.Uses.Count && SolidMoves.Uses[index].Owner == owner; index++)
+        foreach ((_, EntityId use) in SolidMoves.Of(owner))
         {
-            if (AskForSolidGround(owner, SolidMoves.Uses[index].Use) is { } found)
+            if (AskForSolidGround(owner, use) is { } found)
             {
                 piece = found;
                 return true;
@@ -236,8 +236,7 @@ internal sealed partial class GroundRunner
         {
             return (way.Blocking & Blocking.Shots) != 0;
         }
-        int first = Blocks.FindFirst(volume);
-        return first == Blocks.Uses.Count || Blocks.Uses[first].Owner != volume;
+        return Blocks.Of(volume).IsEmpty;
     }
 
     public bool IsSolidForShots(EntityId volume) => _toClose.TryGetValue(volume, out ClosedWay way) && (way.Blocking & Blocking.Shots) != 0;

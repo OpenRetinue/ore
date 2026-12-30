@@ -159,18 +159,16 @@ internal sealed partial class GroundRunner
 
     private bool IsTurnedFromItsWay(EntityId body)
     {
-        List<(EntityId Owner, EntityId Use)> faces = _faces.Uses;
-        for (int index = _faces.FindFirst(body); index < faces.Count && faces[index].Owner == body; index++)
+        foreach ((_, EntityId face) in _faces.Of(body))
         {
-            if (_runner.IsAwake(faces[index].Use) && FaceOf(faces[index].Use).TurnsWalkers)
+            if (_runner.IsAwake(face) && FaceOf(face).TurnsWalkers)
             {
                 return true;
             }
         }
-        List<(EntityId Owner, EntityId Use)> walks = _walks.Uses;
-        for (int index = _walks.FindFirst(body); index < walks.Count && walks[index].Owner == body; index++)
+        foreach ((_, EntityId walk) in _walks.Of(body))
         {
-            if (_runner.IsAwake(walks[index].Use) && ((Walk)_runner.Store.Get(walks[index].Use, _schema.Rule).Parameters).Faces is not null)
+            if (_runner.IsAwake(walk) && ((Walk)_runner.Store.Get(walk, _schema.Rule).Parameters).Faces is not null)
             {
                 return true;
             }
