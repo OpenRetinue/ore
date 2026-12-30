@@ -72,7 +72,15 @@ internal sealed class CanBeDefeatedRule(GroupDefeats defeats, Life life, FactNam
     protected internal override Refusal? Check(CanBeDefeated parameters, EntityId owner, WorldView world) =>
         world.IsGroup(owner) ? null : Refusal.Mistake("only a group is defeated");
 
-    public void React(RuleContext rule, in Attached happened) => Look(rule);
+    public void React(RuleContext rule, in Attached happened)
+    {
+        // The time of a fall went with the rule that this one replaces.
+        if (_defeats.GetStage(rule.World, rule.Owner) == DefeatStage.Falling)
+        {
+            rule.StartTimer(DefeatTimer.Over, Parameters(rule).Seconds, countsWhileAsleep: true);
+        }
+        Look(rule);
+    }
 
     public void React(RuleContext rule, in Awoke happened) => Look(rule);
 

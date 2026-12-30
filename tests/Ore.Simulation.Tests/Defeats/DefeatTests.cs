@@ -119,6 +119,21 @@ public sealed class DefeatTests
     }
 
     [TestMethod]
+    public void ARuleThatReplacesTheOneOfAFallGivesItItsOwnTime()
+    {
+        Start("party");
+        Kill(_hero);
+        Kill(_friend);
+        Kill(_mule);
+        Run(10);
+        _world.Attach(_party, new CanBeDefeated { Seconds = 1 });
+        Run(5);
+        Assert.AreEqual(DefeatStage.Falling, Stage);
+        Run(10);
+        Assert.AreEqual(DefeatStage.Defeated, Stage);
+    }
+
+    [TestMethod]
     public void WithoutAShareOfLifeNobodyGetsUp()
     {
         Start("party");
