@@ -27,6 +27,9 @@ internal sealed class OwnerRules(Func<EntityId, Rule>? ruleOf = null, RuleKinds?
     private int _ownersMade;
     private int _listsMade;
 
+    /// <summary>A number that rises whenever an owner is given a rule or loses one.</summary>
+    public long Changes { get; private set; }
+
     /// <inheritdoc cref="DictionaryGrowth.GrowAhead"/>
     public bool GrowAhead() => _owners.GrowAhead();
 
@@ -81,6 +84,7 @@ internal sealed class OwnerRules(Func<EntityId, Rule>? ruleOf = null, RuleKinds?
 
     public void Add(EntityId owner, EntityId use)
     {
+        Changes++;
         if (!_owners.TryGetValue(owner, out OwnedRules? owned))
         {
             owned = TakeOwner();
@@ -96,6 +100,7 @@ internal sealed class OwnerRules(Func<EntityId, Rule>? ruleOf = null, RuleKinds?
 
     public void Remove(EntityId owner, EntityId use)
     {
+        Changes++;
         OwnedRules owned = _owners[owner];
         owned.Change();
         owned.All.RemoveAt(owned.All.BinarySearch(use, ByAge.Instance));

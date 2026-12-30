@@ -43,6 +43,9 @@ internal sealed partial class RuleRunner
     private EntityId _maximumOf;
     private bool? _countsSleeping;
 
+    // Who was found to be here, and at which number of changes. Two that share a place only make more be looked at again.
+    private readonly (EntityId Owner, long Changes)[] _here = new (EntityId, long)[64];
+
     // The call that is being made tells of something after which a rule may end or sleep.
     private bool _isFarewell;
 
@@ -60,7 +63,33 @@ internal sealed partial class RuleRunner
         return before;
     }
 
-    private EntityId CountedOwner => _maximumOf != default && (_countsSleeping ??= IsOrWasGone(_maximumOf)) ? _maximumOf : default;
+    private EntityId CountedOwner => _maximumOf != default && (_countsSleeping ??= !IsHere(_maximumOf)) ? _maximumOf : default;
+
+    // To look at all items and rules of somebody takes longer than to find a maximum that is kept.
+    private bool IsHere(EntityId owner)
+    {
+        if (TakesAsGiven)
+        {
+            return !IsOrWasGone(owner);
+        }
+        long changes = CountChangesOfPresence();
+        ref (EntityId Owner, long Changes) here = ref _here[owner.Slot % _here.Length];
+        if (here == (owner, changes))
+        {
+            return true;
+        }
+        if (IsOrWasGone(owner))
+        {
+            return false;
+        }
+        here = (owner, changes);
+        return true;
+    }
+
+    // Rises with everything that can let IsOrWasGone say yes where it said no. An item gets a wearer, or passes to another one, only together with the lists that are counted here.
+    private long CountChangesOfPresence() =>
+        Store.CountChanges(_schema.Asleep) + Store.CountChanges(_schema.Away) + Store.CountChanges(_schema.Idle) + Store.CountChanges(_schema.Slots) + Store.CountChanges(_schema.Holder)
+            + (_schema.Life?.CountChangesOfCondition(Store) ?? 0) + _itemsInUse.Changes + (_pieces?.Items.Changes ?? 0);
 
     private bool IsOrWasGone(EntityId owner, bool onlyOfStep = false)
     {

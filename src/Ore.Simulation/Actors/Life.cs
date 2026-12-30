@@ -119,6 +119,8 @@ public sealed class Life : Amount
     internal LifeCondition GetCondition(EntityStore store, EntityId actor) =>
         store.TryGet(actor, _condition, out LifeCondition condition) ? condition : LifeCondition.Up;
 
+    internal long CountChangesOfCondition(EntityStore store) => store.CountChanges(_condition);
+
     /// <summary>Why nothing can harm or heal it, or null.</summary>
     internal Refusal? CheckThatItCanBeReached(WorldView world, EntityId actor) =>
         CheckThatItLives(world, actor) ?? CheckThatItIsThere(world, actor);

@@ -40,6 +40,7 @@ public sealed class AmountTests
         [
           { "id": "hero", "body": { "radius": 0.4, "height": 1.8 }, "amounts": ["mana", "fury"] },
           { "id": "sage", "inherits": "hero", "attributes": { "intellect": 20 } },
+          { "id": "clever", "inherits": "hero", "rules": { "wits": { "rule": "attributes:change", "of": "intellect", "add": 5 } } },
           { "id": "learner", "inherits": "hero", "learns": true, "rules": { "restore": { "rule": "growth:on-level", "of": "level", "attach": [
             { "rule": "amounts:fill", "amount": "mana" }, { "rule": "amounts:fill", "amount": "life" }, { "rule": "things:end-cooldowns" }] } } }
         ]
@@ -245,6 +246,21 @@ public sealed class AmountTests
         _world.End(calm);
         _world.Step();
         Assert.AreEqual((30, 100), (Get(hero, "fury"), MostOf(hero, "fury")));
+    }
+
+    [TestMethod]
+    public void WhatSleepsWithTheDeadAndTheAwayStillCountsForTheirMaximum()
+    {
+        Assert.IsEmpty(Load());
+        (EntityId dead, EntityId away) = (Create("clever"), Create("clever"));
+        _world.Step();
+        Assert.AreEqual((30, 30), (MostOf(dead, "mana"), MostOf(away, "mana")));
+
+        _world.Request(_life.Kill, new Kill(dead));
+        _world.Leave(away);
+        _world.Step();
+
+        Assert.AreEqual((30, 30), (MostOf(dead, "mana"), MostOf(away, "mana")));
     }
 
     [TestMethod]

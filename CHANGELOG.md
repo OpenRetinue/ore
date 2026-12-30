@@ -20,6 +20,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `LoadProgress.InGame` adds up what the checks took on all threads, so in the stage `Check` its time can be longer than that of `Took`.
 - Problems with the path `commands` are in the order of their texts.
 - Folders are read, and definitions resolved and checked, on several threads, so content loads faster.
+- The maxima of life and other amounts that come from the content take a fraction of the time when many rules are attached or end in one step.
 
 ### Added
 
@@ -27,7 +28,6 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `swings` of a weapon can be a name, for which the definition of whoever strikes has a list in `weaponSwings`.
 - `share` of `ore:weapon-harm` adds a share of the `harm` of the weapon itself.
 - `leastAmount` of the mitigation step `share` is the least harm that is left, as an amount before resistance.
-- The maxima of life and other amounts that come from the content take a fraction of the time when many rules are attached or end in one step.
 
 ### Fixed
 
