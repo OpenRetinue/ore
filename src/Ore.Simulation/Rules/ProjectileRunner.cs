@@ -301,12 +301,7 @@ internal sealed class ProjectileRunner(RuleRunner runner, RuleSchema schema) : I
         if (_runner.OnGround.Navigator?.IsLoaded(start) == false)
         {
             _changes.NoteFlight(new(projectile, ProjectileChangeCauses.None, start, start, state.Velocity, 0, default, default));
-            TellOfFlight(projectile, default, state, new ProjectileExpired(
-                projectile, start, state.Velocity, state.Shooter.Target, state.Target.Target)
-            {
-                IsPastTarget = state.Approach == ProjectileApproach.IsOver,
-            });
-            Remove(projectile);
+            Expire(projectile, state);
             return;
         }
         _isTurned = false;
@@ -438,14 +433,17 @@ internal sealed class ProjectileRunner(RuleRunner runner, RuleSchema schema) : I
         if (_runner.Exists(projectile) && _runner.Store.Get(projectile, _schema.Projectile) is var last
             && (last.TicksLeft <= 0 || _runner.OnGround.Navigator?.IsLoaded(last.Position) == false))
         {
-            state = last;
-            TellOfFlight(projectile, default, state, new ProjectileExpired(
-                projectile, state.Position, state.Velocity, state.Shooter.Target, state.Target.Target)
-            {
-                IsPastTarget = state.Approach == ProjectileApproach.IsOver,
-            });
-            Remove(projectile);
+            Expire(projectile, last);
         }
+    }
+
+    private void Expire(EntityId projectile, in ProjectileState state)
+    {
+        TellOfFlight(projectile, default, state, new ProjectileExpired(projectile, state.Position, state.Velocity, state.Shooter.Target, state.Target.Target)
+        {
+            IsPastTarget = state.Approach == ProjectileApproach.IsOver,
+        });
+        Remove(projectile);
     }
 
     /// <summary>Looks whether it has come nearest to its target in this step, and notes in its state how far it has come with them.</summary>
