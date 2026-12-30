@@ -24,6 +24,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A gain of experience that raises no level works out and judges anew only what reads that experience.
 - A number below 0 as `range.least` of an ability is a problem at load.
 - A `value(name)` that the status does not have is a problem at load also in `ore:absorbs` and `ore:shares-harm`.
+- `animate` with an empty `clip`, or with a constant `startAt` that is not within its `seconds`, is a problem at load.
 
 ### Added
 
@@ -51,8 +52,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `ore:lift`, `ore:ragdoll` and `ore:hold` end when a rule of the game refuses their effect, and no longer stay without one.
 - `walk` with `seconds` no longer fails for whoever is faster by a rule or a terrain in a game without `OrderOptions.GetSpeed`.
 - Followers whose place in the formation is right above or below them walk there.
-- `animate` with an empty `clip`, or with a `startAt` that is not within its `seconds`, is found when content loads.
 - An order of a player for several together, such as a walk in formation, is refused to whoever is controlled by somebody else, as an order to them alone is.
+- `ore:controlled` goes on when it is renewed while the one who controls is away and sure to come back.
 
 ## 0.4.0 - 2026-12-29
 

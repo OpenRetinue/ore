@@ -170,6 +170,23 @@ public sealed partial class AbilityChoiceTests
     }
 
     [TestMethod]
+    public void AControlThatIsRenewedWhileTheControllerIsSureToComeBackGoesOn()
+    {
+        StartControl(Jab);
+        EntityId hero = Create(0);
+        EntityId ogre = CreateEnemy(3);
+        Control(ogre, hero);
+        Run(0.1f);
+        _world.Leave(hero, keepsBonds: true);
+        Run(0.1f);
+
+        Control(ogre, hero);
+        Run(0.1f);
+
+        Assert.AreEqual(hero, _world.View.GetSideOf(ogre));
+    }
+
+    [TestMethod]
     public void ControlEndsWithTheController()
     {
         StartControl(Jab);

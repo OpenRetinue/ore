@@ -97,7 +97,7 @@ internal sealed class ControlledRule(ConditionKind controlled, StackId? line) : 
     }
 
     private static bool HasController(RuleContext rule) =>
-        rule.World.Exists(rule.Source) && !rule.World.IsAway(rule.Source) && !rule.World.IsDead(rule.Source) && rule.World.GetSideOf(rule.Source) != rule.Owner && rule.Source != rule.Owner;
+        rule.World.Exists(rule.Source) && (!rule.World.IsAway(rule.Source) || rule.World.KeepsBonds(rule.Source)) && !rule.World.IsDead(rule.Source) && rule.World.GetSideOf(rule.Source) != rule.Owner && rule.Source != rule.Owner;
 
     private void EndOrders(RuleContext rule)
     {
