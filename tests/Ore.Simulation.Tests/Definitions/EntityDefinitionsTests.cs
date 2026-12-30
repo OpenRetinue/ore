@@ -11,11 +11,13 @@ using Ore.Content;
 using Ore.Content.Formulas;
 using Ore.Content.Tests;
 using Ore.Navigation;
+using Ore.Simulation.Attributes;
 using Ore.Simulation.Commands;
 using Ore.Simulation.Definitions;
 using Ore.Simulation.Facts;
 using Ore.Simulation.Groups;
 using Ore.Simulation.Items;
+using Ore.Simulation.Items.Modifiers;
 using Ore.Simulation.Loot;
 using Ore.Simulation.Movement;
 using Ore.Simulation.Orders;
@@ -23,6 +25,7 @@ using Ore.Simulation.Projectiles;
 using Ore.Simulation.Rules;
 using Ore.Simulation.Setup;
 using Ore.Simulation.State;
+using Ore.Simulation.Statuses;
 using Ore.Simulation.Things;
 using Ore.Simulation.Volumes;
 
@@ -169,6 +172,34 @@ public sealed partial class EntityDefinitionsTests
         string[] problems = Load(content);
         Assert.IsEmpty(problems, string.Join('\n', problems));
         _world = new World(_schema, ticksPerSecond: 10, seed: 1) { ThrowsOnRuleError = true };
+    }
+
+    [TestMethod]
+    [DataRow("statuses", """[{ "id": "x", "values": { "KEY": 1 } }]""", "$[0].values.")]
+    [DataRow("entities", """[{ "id": "x", "isItem": true, "weapon": { "harm": [{ "least": 1 }], "numbers": { "KEY": 1 } } }]""", "$[0].weapon.numbers.")]
+    [DataRow("modifiers", """[{ "id": "x", "slot": "prefix", "rolls": { "KEY": { "least": 1, "most": 2 } } }]""", "$[0].rolls.")]
+    [DataRow("loot", """[{ "id": "x", "pools": [{ "entries": [{ "item": "ring", "level": 1, "rarity": { "KEY": 1 }, "modifiers": { "power": {} } }] }] }]""", "$[0].pools[0].entries[0].rarity")]
+    public void AKeyThatCannotBeAnIdIsAProblemAtItsPlace(string folder, string content, string path)
+    {
+        foreach (string key in (string[])["", "a:b:c"])
+        {
+            GameSetup setup = new(new MemoryContentFiles
+            {
+                ["entities/ring.json"] = """[{ "id": "ring", "isItem": true }]""",
+                ["attributes/all.json"] = """[{ "id": "strength", "is": "1 + 0 * value(power) + 0 * roll(power)" }]""",
+                ["statuses/power.json"] = """[{ "id": "power", "values": { "power": 1 } }]""",
+                ["modifiers/power.json"] = """[{ "id": "power", "slot": "prefix", "rolls": { "power": { "least": 1, "most": 2 } } }]""",
+                [$"{folder}/all.json"] = content.Replace("KEY", key, StringComparison.Ordinal),
+            });
+            setup.Rules.AddItems(new ItemOptions());
+            setup.AddEntities();
+            setup.AddAttributes();
+            setup.AddModifiers();
+            setup.AddStatuses();
+
+            Assert.IsFalse(setup.TryBuild(out _, out IReadOnlyList<ContentProblem> problems));
+            Assert.StartsWith(path, Assert.ContainsSingle(problems, string.Join('\n', problems)).JsonPath);
+        }
     }
 
     [TestMethod]

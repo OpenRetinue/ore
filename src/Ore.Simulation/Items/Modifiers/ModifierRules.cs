@@ -31,7 +31,7 @@ public static class ModifierRules
         setup.Rules.AddOperation("items:change-made", found.Change);
         ModifierCommands.AddTo(setup, found);
         setup.Content.AddNamesOf(
-            modifiers, static modifier => modifier.Rolls.Keys.Select(static name => new DefinitionId(name)), static id => new Roll(id),
+            modifiers, static modifier => IdKeys.Read(modifier.Rolls.Keys), static id => new Roll(id),
             static id => $"No modifier rolls '{id}'.");
         setup.Facts.AddFunction(GameFunction.Of<Roll>("roll", FormulaType.Number, (scope, roll) => found.Read(scope, roll.Id.Value)));
         setup.AddFirstStep(() =>
@@ -157,7 +157,7 @@ public static class ModifierRules
 
     private static IEnumerable<(string Path, string Message)> FindFaults(LootEntry<EntityDefinition> entry, ItemModifiers modifiers)
     {
-        if (entry.Rarity?.Keys.FirstOrDefault(id => modifiers.FindRarity(new(id)) is null) is { } missing)
+        if (entry.Rarity?.Keys.FirstOrDefault(name => !DefinitionId.TryCreate(name, out DefinitionId id) || modifiers.FindRarity(id) is null) is { } missing)
         {
             yield return ("rarity", $"There is no rarity '{missing}'.");
         }
@@ -175,7 +175,7 @@ public static class ModifierRules
             yield return ($"modifiers.{path}", message);
         }
         IReadOnlyList<DefinitionId>? possible = item?.OnlyRarity is { } its ? [its]
-            : entry.Rarity is { } listed ? [.. listed.Where(static one => one.Value > 0).Select(static one => new DefinitionId(one.Key))] : null;
+            : entry.Rarity is { } listed ? [.. IdKeys.Read(listed.Where(static one => one.Value > 0).Select(static one => one.Key))] : null;
         if (modifiers.FindClash(ItemModifiers.Merge(item?.Made?.Modifiers, always).Keys, possible) is { } clash)
         {
             yield return ("modifiers", clash);

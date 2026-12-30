@@ -46,7 +46,7 @@ public static class EntityRules
         setup.Facts.AddFunction(ActorFunction.Of<ItemName>("wears", FormulaType.Flag, (world, who, item) => definitions!.Wears(world, who, item.Id) ? 1 : 0));
         setup.Facts.AddFunction(ActorFunction.Of<ItemName>("holds", FormulaType.Flag, (world, who, item) => definitions!.Holds(world, who, item.Id) ? 1 : 0));
         setup.Content.AddNamesOf(
-            catalog, static definition => definition.Weapon?.Numbers.Keys.Select(static name => new DefinitionId(name)) ?? [], static id => new WeaponNumberName(id), static id => $"No weapon has a number '{id}', and no '{WeaponNumberBonusRule.Name}' adds to one.",
+            catalog, static definition => definition.Weapon is { } weapon ? IdKeys.Read(weapon.Numbers.Keys) : [], static id => new WeaponNumberName(id), static id => $"No weapon has a number '{id}', and no '{WeaponNumberBonusRule.Name}' adds to one.",
             others: () => setup.Content.FindAll<WeaponNumberBonus>(nested: true).Select(static one => one.Value.Of));
         // A formula of a command can ask for a name later, when what was found is let go.
         setup.AddLastStep(() =>

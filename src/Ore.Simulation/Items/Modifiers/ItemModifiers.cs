@@ -362,6 +362,10 @@ public sealed class ItemModifiers
         {
             yield return new("$.weight", "A weight is 0 or more.");
         }
+        foreach (DefinitionFault fault in IdKeys.FindFaults(modifier.Rolls.Keys, "$.rolls"))
+        {
+            yield return fault;
+        }
         foreach ((string name, ModifierRoll roll) in modifier.Rolls)
         {
             if (!roll.IsValid)

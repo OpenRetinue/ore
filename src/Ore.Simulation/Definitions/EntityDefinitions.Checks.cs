@@ -218,7 +218,7 @@ public sealed partial class EntityDefinitions
             {
                 yield return new("$.weapon", wrong);
             }
-            foreach (DefinitionFault fault in CheckSwings(weapon.Swings.Own, "$.weapon.swings"))
+            foreach (DefinitionFault fault in IdKeys.FindFaults(weapon.Numbers.Keys, "$.weapon.numbers").Concat(CheckSwings(weapon.Swings.Own, "$.weapon.swings")))
             {
                 yield return fault;
             }

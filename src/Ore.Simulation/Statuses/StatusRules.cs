@@ -7,6 +7,7 @@ using Ore.Content.Formulas;
 using Ore.Simulation.Attributes;
 using Ore.Simulation.Combat;
 using Ore.Simulation.Commands;
+using Ore.Simulation.Definitions;
 using Ore.Simulation.Facts;
 using Ore.Simulation.Rules;
 using Ore.Simulation.Setup;
@@ -40,7 +41,7 @@ public static class StatusRules
         setup.Rules.AddRule(ActiveStatusRule.Name, 2, new ActiveStatusRule(statuses, names), StatusForms.Default.ActiveStatusState);
 
         setup.Content.AddNamesOf(
-            catalog, static status => status.Values.Keys.Select(static name => new DefinitionId(name)), static id => new StatusValue(id), static id => $"No status has a value '{id}'.");
+            catalog, static status => IdKeys.Read(status.Values.Keys), static id => new StatusValue(id), static id => $"No status has a value '{id}'.");
         // It changes only when the status is renewed, which counts as a change of what the status gave.
         names.AddFunction(GameFunction.Of<StatusValue>(Value, FormulaType.Number, static (scope, value) => GameStatuses.Read(scope, value.Id)).AsSteady());
 
@@ -76,6 +77,10 @@ public static class StatusRules
         if (status.Seconds is { IsConstant: true } seconds && !(seconds.Evaluate(null) > 0))
         {
             yield return new("$.seconds", "A status lasts more than 0 seconds. One without 'seconds' lasts until something ends it.");
+        }
+        foreach (DefinitionFault fault in IdKeys.FindFaults(status.Values.Keys, "$.values"))
+        {
+            yield return fault;
         }
         IEnumerable<(string Path, Formula? Formula)> once = [("$.seconds", status.Seconds), ("$.strength", status.Strength), .. status.Values.Select(static one => ($"$.values.{one.Key}", (Formula?)one.Value))];
         foreach ((string path, Formula? formula) in once)
