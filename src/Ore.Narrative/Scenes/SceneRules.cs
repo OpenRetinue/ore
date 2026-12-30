@@ -113,7 +113,7 @@ public static class SceneRules
             }),
             waits: false,
             findFault: static read => read.ContainsKey(Facing) && !read.ContainsKey(Origin) ? "'facing' goes with 'origin'."
-                : read.ContainsKey(Origin) && read["scene"] is SceneDefinition { Origin: null } scene ? $"The scene '{scene.Id}' has no 'origin', so it cannot be moved." : null);
+                : read.ContainsKey(Origin) && read.GetValueOrDefault("scene") is SceneDefinition { Origin: null } scene ? $"The scene '{scene.Id}' has no 'origin', so it cannot be moved." : null);
         setup.Commands.Add(
             "stop_scene",
             [named, CommandParameter.Somebody("activator").AsOptional()],

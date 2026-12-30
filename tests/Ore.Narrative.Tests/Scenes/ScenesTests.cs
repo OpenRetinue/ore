@@ -145,6 +145,7 @@ public sealed partial class ScenesTests : IDisposable
     private Life _life = null!;
     private Abilities _abilities = null!;
     private FactNames _names = null!;
+    private GameCommands _commands = null!;
     private Levels _levels = null!;
     private LevelTriggers _triggers = null!;
     private LevelScenes _scenes = null!;
@@ -654,6 +655,7 @@ public sealed partial class ScenesTests : IDisposable
         rules.AddGroups(new GroupOptions());
         rules.AddVolumes(new VolumeOptions());
         _names = setup.Facts;
+        _commands = setup.Commands;
         _signals = setup.Signals;
         _map = _yard is null ? null : setup.AddPieces();
         _arrivals = _map is null ? null : setup.AddArrivals(_map);

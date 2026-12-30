@@ -199,6 +199,15 @@ public sealed partial class ScenesTests
     }
 
     [TestMethod]
+    public void AnOriginCanBeGivenToASceneThatIsKnownOnlyLater()
+    {
+        Start("""{ "id": "a", "steps": [{ "wait": 1 }] }""");
+
+        Assert.IsNull(_commands.Check("play", [null, null, "captain"]));
+        Assert.IsNotNull(_commands.Check("play", ["a", null, "captain"]));
+    }
+
+    [TestMethod]
     public void ASceneWithoutAnOriginIsNotMoved()
     {
         Start("""{ "id": "a", "steps": [{ "wait": 1 }] }""");
