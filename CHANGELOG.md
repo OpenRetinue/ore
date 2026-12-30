@@ -12,6 +12,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `FactScope.Evaluate` and `FactScope.Holds` read a formula or a condition for its owner alone.
 - `StateSnapshot.ToJson()` gives a save as bytes.
 - `CommandCall.FindNumber` and `FindText` read an argument that content may leave out.
+- `WorldView.GetOutermostHolder` tells who has something in the end, through all bags.
 
 ## 0.5.1 - 2026-12-30
 

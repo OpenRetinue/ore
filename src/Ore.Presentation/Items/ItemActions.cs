@@ -308,7 +308,7 @@ public sealed class ItemActions
             : first!;
     }
 
-    private static bool CanWaitWith(WorldView world, EntityId by, EntityId holder) => holder == by || !world.AsksForPayment(FindOuter(world, holder));
+    private static bool CanWaitWith(WorldView world, EntityId by, EntityId holder) => holder == by || !world.AsksForPayment(world.GetOutermostHolder(holder));
 
     // Of two that are refused the first says why.
     private static ItemAction OrElse(ItemAction first, ItemAction second) => second.IsPossible ? second : first;
@@ -334,7 +334,7 @@ public sealed class ItemActions
             return ItemAction.Refused(ItemActionNames.Settle, item, ItemActionRefusals.Make(ItemRefusals.Elsewhere, "it does not wait for a place"));
         }
         ItemAction inGrid = Plan(world, ItemActionNames.Settle, by, item, [new ItemMove(item, holder, holder)]);
-        if (inGrid.IsPossible || world.IsAway(FindOuter(world, holder)))
+        if (inGrid.IsPossible || world.IsAway(world.GetOutermostHolder(holder)))
         {
             return inGrid;
         }
@@ -500,7 +500,7 @@ public sealed class ItemActions
     {
         foreach (ItemMove move in moves)
         {
-            (EntityId from, EntityId to) = (FindOuter(world, move.From), FindOuter(world, move.To));
+            (EntityId from, EntityId to) = (world.GetOutermostHolder(move.From), world.GetOutermostHolder(move.To));
             if (from == to)
             {
                 continue;
@@ -515,15 +515,6 @@ public sealed class ItemActions
             }
         }
         return null;
-    }
-
-    internal static EntityId FindOuter(WorldView world, EntityId holder)
-    {
-        while (world.Exists(holder) && world.IsItem(holder) && world.TryGetHolder(holder, out EntityId outer))
-        {
-            holder = outer;
-        }
-        return holder;
     }
 
     private static void FindOccupants(WorldView world, EntityId holder, List<GridOccupant<EntityId>> found)

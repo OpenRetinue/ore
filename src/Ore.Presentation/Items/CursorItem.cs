@@ -204,7 +204,7 @@ public sealed class CursorItem(ItemActions actions, PlayerOrders orders)
             // What an amount has no room for stays where it was.
             bool isLeftByAnAmount = now < before && before - now < (move.Count ?? before)
                 && (!move.Joins || (move.From != move.To && (world.TryGetHolder(Item, out EntityId holder) ? holder : default) == move.From));
-            bool canLeaveSome = move.Into != default || isLeftByAnAmount || (move.Joins && ItemActions.FindOuter(world, move.To) != _carrier);
+            bool canLeaveSome = move.Into != default || isLeftByAnAmount || (move.Joins && world.GetOutermostHolder(move.To) != _carrier);
             int left = Count is { } part ? part - (before - now) : now;
             if (canLeaveSome && left > 0)
             {
@@ -238,5 +238,5 @@ public sealed class CursorItem(ItemActions actions, PlayerOrders orders)
     private static bool IsThere(WorldView world, EntityId who) => world.Exists(who) && !world.IsAway(who) && !world.IsDead(who);
 
     // Who has it in the end, also in a bag, or the default for the ground.
-    private static EntityId FindCarrier(WorldView world, EntityId item) => world.TryGetHolder(item, out EntityId holder) ? ItemActions.FindOuter(world, holder) : default;
+    private static EntityId FindCarrier(WorldView world, EntityId item) => world.TryGetHolder(item, out EntityId holder) ? world.GetOutermostHolder(holder) : default;
 }

@@ -136,12 +136,7 @@ internal sealed class HoldAgainRule(EntityDefinitions definitions, TellOperation
         if (waiting.Count > 0)
         {
             // A bag is told nothing when whoever has it is put somewhere.
-            EntityId who = rule.Owner;
-            while (rule.World.TryGetHolder(who, out EntityId holder))
-            {
-                who = holder;
-            }
-            rule.Attach(who, new HoldAgain(waiting, Parameters(rule).SecondsSince) { When = HoldAgainWhen.OnceSomewhere }, Lasts.ByItself);
+            rule.Attach(rule.World.GetOutermostHolder(rule.Owner), new HoldAgain(waiting, Parameters(rule).SecondsSince) { When = HoldAgainWhen.OnceSomewhere }, Lasts.ByItself);
         }
         rule.Request(_given, new HeldAgain(rule.Owner, rule.Id, tried, attempt));
     }

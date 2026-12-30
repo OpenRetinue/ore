@@ -136,7 +136,7 @@ public sealed partial class Stores
         for (int index = 0; index < request.Moves.Count; index++)
         {
             ItemMove move = request.Moves[index];
-            (EntityId from, EntityId to) = (FindOuter(world, move.From), FindOuter(world, move.To));
+            (EntityId from, EntityId to) = (world.GetOutermostHolder(move.From), world.GetOutermostHolder(move.To));
             if ((from == store) == (to == store))
             {
                 continue;
@@ -192,15 +192,6 @@ public sealed partial class Stores
             }
         }
         return false;
-    }
-
-    private static EntityId FindOuter(WorldView world, EntityId holder)
-    {
-        while (world.IsItem(holder) && world.TryGetHolder(holder, out EntityId outer))
-        {
-            holder = outer;
-        }
-        return holder;
     }
 
     /// <summary>Adds what an item costs, not rounded and with all that is set into it, to what is there of each amount.</summary>
@@ -319,7 +310,7 @@ public sealed partial class Stores
             {
                 if ((sells ? moved.From : moved.To) == traded.With && moved.From != moved.To && world.IsItem(moved.Became))
                 {
-                    EntityId visitor = traded.By != default ? traded.By : FindOuter(world, sells ? moved.To : moved.From);
+                    EntityId visitor = traded.By != default ? traded.By : world.GetOutermostHolder(sells ? moved.To : moved.From);
                     AddOwn(moved.Became, new(moved.Item, moved.Count, traded.With, visitor, side, default!, 0));
                 }
             }

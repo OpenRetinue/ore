@@ -370,11 +370,7 @@ public sealed partial class Abilities
         {
             return HasNoUse;
         }
-        EntityId owner = item;
-        while (world.TryGetHolder(owner, out EntityId holder))
-        {
-            owner = holder;
-        }
+        EntityId owner = world.GetOutermostHolder(item);
         return owner != user && (owner == item || !SharesWith(world, owner, user) || !world.LetsTake(item, user)) ? ItemGone
             : world.GetLeft(item) <= 0 ? ItemEmpty
             : null;

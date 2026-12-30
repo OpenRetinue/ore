@@ -81,6 +81,17 @@ public sealed partial class WorldView
         return holder != default;
     }
 
+    /// <summary>Who has something in the end, through all bags, or itself if nobody holds it.</summary>
+    /// <exception cref="InvalidOperationException">The rule has asked to move it, or a bag that it is in, in this call.</exception>
+    public EntityId GetOutermostHolder(EntityId entity)
+    {
+        while (TryGetHolder(entity, out EntityId holder))
+        {
+            entity = holder;
+        }
+        return entity;
+    }
+
     /// <summary>Where an item lies, if nobody holds it.</summary>
     /// <exception cref="InvalidOperationException">The rule has asked to move it in this call.</exception>
     public bool TryGetGround(EntityId item, out NavigationPlace place) => TryGet(item, _runner.GroundKind, out place);

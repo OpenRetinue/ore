@@ -187,7 +187,8 @@ internal sealed class TriggerRule(LevelTriggers triggers)
     {
         if (happened.Name != default)
         {
-            Note(rule, Happening.Taken, happened.Name, happened.By != default ? happened.By : FindCarrier(rule.World, happened.To));
+            // An item can go into a bag that somebody carries.
+            Note(rule, Happening.Taken, happened.Name, happened.By != default ? happened.By : rule.World.GetOutermostHolder(happened.To));
         }
     }
 
@@ -260,16 +261,6 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         {
             Note(rule, Happening.Harmed, outcome.Context.Target, outcome.Context.Source);
         }
-    }
-
-    // An item can go into a bag that somebody carries.
-    private static EntityId FindCarrier(WorldView world, EntityId holder)
-    {
-        while (world.IsItem(holder) && world.TryGetHolder(holder, out EntityId outer))
-        {
-            holder = outer;
-        }
-        return holder;
     }
 
     private bool HasHappened(WorldView world, TriggerCause cause, Happening what, DefinitionId name, EntityId by, LeftVolumeReason? left) => cause.NameOf(what) == name && what switch

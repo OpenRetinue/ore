@@ -123,10 +123,7 @@ public static class LootScatter
 
     private static bool TryFindMiddle(WorldView world, EntityId who, ref EntityId by, out NavigationPlace middle, out float radius)
     {
-        while (world.TryGetHolder(who, out EntityId holder))
-        {
-            who = holder;
-        }
+        who = world.GetOutermostHolder(who);
         radius = 0;
         if (world.IsVolume(who))
         {
