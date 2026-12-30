@@ -150,6 +150,7 @@ internal sealed class BodyTree : IDisposable
         while (Places[_place].Input == shown || Places[_place].Input == fading);
         AnimationNodeAnimation node = _clips[_place]!;
         node.Animation = ClipNames.GetOrAdd(clip.Name, static name => name);
+        node.TimelineLength = clip.Length;
         node.LoopMode = clip.IsLoop ? Animation.LoopModeEnum.Linear : Animation.LoopModeEnum.None;
         _state!.XfadeTime = MathF.Min(fade, LongestFade);
         _tree.Set(StateRequest, Places[_place].Name);
@@ -259,8 +260,8 @@ internal sealed class BodyTree : IDisposable
         for (int index = 0; index < Places.Length; index++)
         {
             Place place = Places[index];
-            // Until one is played, the clip of standing, which is there.
-            AnimationNodeAnimation clip = _clips[index] = new() { Animation = stance.Idle };
+            // Until one is played, the clip of standing, which is there. Only with a timeline of its own does the node say whether a clip loops.
+            AnimationNodeAnimation clip = _clips[index] = new() { Animation = stance.Idle, UseCustomTimeline = true, TimelineLength = idleSeconds, StretchTimeScale = false };
             tree.AddNode(place.Clip, clip);
             Add(place.Seek, new AnimationNodeTimeSeek());
             Add(place.Scale, new AnimationNodeTimeScale());

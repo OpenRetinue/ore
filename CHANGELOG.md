@@ -11,6 +11,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - Whoever pays with `Payment.PaysWhatFits` pays the whole price, as documented, and what the receiver has no room for is lost. It stayed with the payer.
 - The parameter `turnsLeftFirst` of `FleeSearch.Find` is called `turnsRightFirst`, which is what it does.
 - `ai:avoid-telegraphs` without a `speed` is a problem at load if the game gives neither `OrderOptions.GetSpeed` nor `BrainOptions.Abilities`.
+- A clip that loops only by its animation in Godot, and that neither the body nor content repeats, stops at its end. It began again.
 
 ### Added
 
@@ -47,6 +48,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `status:` without a valid id in the `while` of a cue is a problem when the content loads. The load threw an exception.
 - What an amount has no room for stays on the pointer when an item that becomes that amount is laid down.
 - `BodyClipReader` gives `Repeats` for a clip of `animate` with `loops`.
+- Clips that a body repeats, such as those of `animate` with `loops`, begin again at their end also if their animation in Godot does not loop.
 
 ## 0.5.0 - 2026-12-30
 

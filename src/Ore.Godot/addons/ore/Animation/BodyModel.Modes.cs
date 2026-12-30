@@ -235,7 +235,7 @@ public sealed partial class BodyModel
             Stand();
             return;
         }
-        bool isNew = Mode != BodyMode.Performing || clip.Name != _performed.Name || clip.Seconds != _performed.Seconds;
+        bool isNew = Mode != BodyMode.Performing || clip.Name != _performed.Name || clip.Seconds != _performed.Seconds || clip.Loops != _performed.Loops;
         bool isElsewhere = clip.Elapsed < _performed.Elapsed || clip.Elapsed > _performed.Elapsed + MostAhead || clip.IsOver != _performed.IsOver;
         bool hasOtherRate = clip.Rate != _performed.Rate;
         float? blend = clip.BlendInSeconds ?? (Mode == BodyMode.Performing && clip.Loops ? _performed.BlendOutSeconds : null);
@@ -280,7 +280,7 @@ public sealed partial class BodyModel
     // A name of the reactions of the body comes before a clip that is called so.
     private BodyClip? TakeClip(in CurrentClip wanted)
     {
-        if (_clips!.Perform(wanted.Name) is not { } clip)
+        if ((wanted.Loops ? _clips!.Last(wanted.Name) : _clips!.Perform(wanted.Name)) is not { } clip)
         {
             return null;
         }

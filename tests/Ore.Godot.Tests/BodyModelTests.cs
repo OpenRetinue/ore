@@ -826,6 +826,28 @@ public sealed partial class BodyModelTests : IDisposable
         static BodyReading Performing(string clip, float elapsed) => new(BodyCondition.Up) { Clip = new CurrentClip(clip, 2, elapsed) };
     }
 
+    [GodotTestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AClipBeginsAgainAtItsEndOnlyIfItLoops(bool loops)
+    {
+        LetClipsRun();
+        Animation wave = _clips.GetAnimation("wave");
+        wave.PositionTrackInsertKey(0, 1, Vector3.Up);
+        BodyModel body = Make(height: 2);
+        AnimationTree tree = body.Model!.GetNode<AnimationTree>("Tree");
+        tree.Active = false;
+
+        body.Apply(new BodyReading(BodyCondition.Up) { Clip = new CurrentClip("wave", 1, 0) { Loops = loops } });
+        tree.Advance(0);
+        tree.Advance(0.5);
+        tree.Advance(0.4);
+        tree.Advance(0.2);
+
+        Skeleton3D skeleton = body.Model.GetNode<Skeleton3D>("Rig/Skeleton3D");
+        Assert.AreEqual(loops ? 0.1f : 1, skeleton.GetBonePosePosition(0).Y, 0.01f);
+    }
+
     // The clips that bodies share are kept in collections for one thread.
     [GodotTestMethod]
     public async Task ABodyOnAThreadShowsInEachFrameWhatOneOnTheMainThreadDoesAndAsksForNoClipThere()
