@@ -33,6 +33,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A number below 0 as `range.least` of an ability is a problem at load.
 - A `value(name)` that the status does not have is a problem at load also in `ore:absorbs` and `ore:shares-harm`.
 - `animate` with an empty `clip`, or with a constant `startAt` that is not within its `seconds`, is a problem at load.
+- The dead cost no time in the steps in which amounts come back.
 
 ### Added
 

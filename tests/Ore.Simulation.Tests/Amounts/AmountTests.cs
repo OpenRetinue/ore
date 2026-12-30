@@ -364,6 +364,30 @@ public sealed class AmountTests
     }
 
     [TestMethod]
+    public void WhoeverBecameFullWhileDeadWaitsAWholeSecondAfterTheNextLoss()
+    {
+        Assert.IsEmpty(Load("""[{ "id": "mana", "most": "intellect * 2", "regains": 2 }, { "id": "fury", "most": 1 }]"""));
+        EntityId hero = Create("hero");
+        _world.Attach(hero, new AttributeChange(new DefinitionReference<AttributeDefinition>(_attributes[new("intellect")])) { Add = Formula.FromNumber(5) });
+        _world.Step();
+        _world.ChangeAmount(new ChangeAmount(hero, _amounts[new("mana")], 8));
+        _world.ChangeAmount(new ChangeAmount(hero, _amounts[new("mana")], -2));
+        _world.Step();
+        _world.Request(_life.Kill, new Kill(hero));
+        Step(13);
+        Assert.AreEqual((20, 20), (Get(hero, "mana"), MostOf(hero, "mana")));
+
+        _world.Request(_life.Revive, new Revive(hero, 50));
+        _world.Step();
+        _world.ChangeAmount(new ChangeAmount(hero, _amounts[new("mana")], -10));
+
+        Step(10);
+        Assert.AreEqual(10, Get(hero, "mana"));
+        _world.Step();
+        Assert.AreEqual(12, Get(hero, "mana"));
+    }
+
+    [TestMethod]
     [DataRow("""{ "regains": "target.full_life" }""", "$.regains")]
     [DataRow("""{ "pause": -1 }""", "$.pause")]
     [DataRow("""{ "beat": 0 }""", "$.beat")]

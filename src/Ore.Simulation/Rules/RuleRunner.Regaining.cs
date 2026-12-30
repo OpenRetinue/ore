@@ -83,7 +83,7 @@ internal sealed partial class RuleRunner
             long beat = regaining.GetBeatTicks(TicksPerSecond);
             foreach (EntityId of in Store.With(beatsFrom))
             {
-                if (Tick - Store.Get(of, beatsFrom) is > 0 and var passed && passed % beat == 0 && Exists(of) && !View.IsAway(of))
+                if (Tick - Store.Get(of, beatsFrom) is > 0 and var passed && passed % beat == 0 && MayRegain(of))
                 {
                     _beats.Add((of, index, (double)beat / TicksPerSecond));
                 }
@@ -96,7 +96,7 @@ internal sealed partial class RuleRunner
             }
             foreach (EntityId of in Store.With(_regained[index].State))
             {
-                if (!Store.Has(of, beatsFrom) && Exists(of) && !View.IsAway(of))
+                if (!Store.Has(of, beatsFrom) && MayRegain(of))
                 {
                     _beats.Add((of, index, (double)look / TicksPerSecond));
                 }
@@ -120,6 +120,22 @@ internal sealed partial class RuleRunner
         }
         _beats.Clear();
         LandAll();
+    }
+
+    // The maximum of the dead is never kept, so a field of them would cost more than all who live.
+    private bool MayRegain(EntityId of) => Exists(of) && !View.IsAway(of) && ConditionOf(of) != LifeCondition.Dead;
+
+    // Nobody looks at the dead, so what they have become full of is found as they come back.
+    private void EndBeatsOfFull(EntityId of)
+    {
+        foreach (Amount amount in _regained)
+        {
+            StateKind<long> beatsFrom = amount.Regaining!.BeatsFrom;
+            if (Store.Has(of, beatsFrom) && Store.Get(of, amount.State) >= MaximumOf(of, amount))
+            {
+                Store.Clear(of, beatsFrom);
+            }
+        }
     }
 
     // Nothing if the game cannot say how much.

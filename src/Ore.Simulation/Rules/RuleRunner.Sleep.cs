@@ -456,7 +456,11 @@ internal sealed partial class RuleRunner
     // Who came back from the dead since they were last settled. Their amounts are compared with their maxima as they wake.
     private readonly HashSet<EntityId> _cameBack = [];
 
-    public void NoteCameBack(EntityId owner) => _cameBack.Add(owner);
+    public void NoteCameBack(EntityId owner)
+    {
+        _cameBack.Add(owner);
+        EndBeatsOfFull(owner);
+    }
 
     private void Settle(EntityId owner)
     {
