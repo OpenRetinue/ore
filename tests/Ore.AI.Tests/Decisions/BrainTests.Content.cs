@@ -29,6 +29,7 @@ public sealed partial class BrainTests
             new(""" "rule": "ai:brain", "choices": [{ "choice": "ai:attack-threat", "only": "threat_share > 0.5" }] """, "'only' cannot read 'threat_share'", ".rules.r"),
             new(""" "rule": "ai:brain", "choices": [{ "choice": "ai:flee", "way": { "distance": 4, "leastDistance": 1, "safeDistance": 8 }, "speed": 0, "within": 5 }] """, "'speed'", ".rules.r"),
             new(""" "rule": "ai:brain", "choices": [{ "choice": "ai:flee", "way": { "distance": 4, "leastDistance": 1, "safeDistance": 8 }, "speed": 1, "within": 5, "only": "threat_share > 0.5" }] """, "'only' cannot read 'threat_share'", ".rules.r"),
+            new(""" "rule": "ai:brain", "choices": [{ "choice": "ai:avoid-telegraphs" }] """, "'speed'", ".rules.r.choices[0].speed"),
             new(""" "rule": "ai:brain", "choices": [{ "choice": "ai:follow-orders-only" }], "period": 0 """, "nobody decides", ".rules.r"),
             new(""" "rule": "ai:brain", "choices": [{ "choice": "ai:follow-orders-only" }], "newsDelay": { "freeMeters": -1 } """, "'newsDelay' are 0 or more", ".rules.r"),
             new(""" "rule": "ai:brain", "choices": [{ "choice": "ai:follow-orders-only" }], "newsDelay": { "secondsPerMeter": 0 } """, "delays nothing", ".rules.r"),

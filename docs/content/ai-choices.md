@@ -161,7 +161,7 @@ Walks out of the [signs](ability-effects.md#signs-of-what-comes) of enemies, suc
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `speed` | metres per second | that of the game | The speed of the walk. |
+| `speed` | metres per second | that of the game | The speed of the walk. Required if the game gives none. |
 | `margin` | metres | 0.3 | How far from a sign the edge of the body is in the end. |
 | `waits` | flag | true | Whether the actor waits when a later choice would lead it into a sign. |
 

@@ -10,6 +10,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A party that boards a platform with `boards` stands around the middle of its deck.
 - Whoever pays with `Payment.PaysWhatFits` pays the whole price, as documented, and what the receiver has no room for is lost. It stayed with the payer.
 - The parameter `turnsLeftFirst` of `FleeSearch.Find` is called `turnsRightFirst`, which is what it does.
+- `ai:avoid-telegraphs` without a `speed` is a problem at load if the game gives neither `OrderOptions.GetSpeed` nor `BrainOptions.Abilities`.
 
 ### Added
 

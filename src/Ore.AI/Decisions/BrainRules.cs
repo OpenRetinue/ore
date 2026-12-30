@@ -77,6 +77,11 @@ public static class BrainRules
         }
         brains.AddChoice("ai:flee", new FleeChoice());
         brains.AddChoice("ai:avoid-telegraphs", new AvoidTelegraphsChoice());
+        if (options is { Orders.GetSpeed: null, Abilities: null })
+        {
+            setup.AddLastStep(() => setup.Content.FindAll<AvoidTelegraphs>(nested: true).Where(static one => one.Value.Speed is null)
+                .Select(static one => one.Problem("It needs a 'speed', since the game gives none.", ".speed")));
+        }
         brains.AddChoice("ai:investigate", new InvestigateChoice());
         brains.AddChoice("ai:follow-orders-only", new FollowOrdersOnlyChoice());
         if (options.Abilities is { } abilities)
