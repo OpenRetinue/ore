@@ -74,6 +74,15 @@ public sealed class AmountTests
         }
     }
 
+    private sealed record HurtsWhenItFades(EntityId Whom) : RuleParameters;
+
+    private sealed class HurtsWhenItFadesRule(Func<Life> life) : Rule<HurtsWhenItFades>, IReactTo<AmountChanged>
+    {
+        private readonly Func<Life> _life = life;
+
+        public void React(RuleContext rule, in AmountChanged happened) => rule.Request(_life().Harm, new Harm(Parameters(rule).Whom, 10));
+    }
+
     private sealed record Leak : RuleParameters;
 
     private sealed class LeakRule : Rule<Leak>, IContribute<ChangeAmount>
@@ -127,6 +136,7 @@ public sealed class AmountTests
         setup.Rules.AddRule("spring", 1, new SpringRule());
         setup.Rules.AddRule("calm", 1, new CalmRule());
         setup.Rules.AddRule("die-when-healed", 1, new DieWhenHealedRule(() => _life));
+        setup.Rules.AddRule("hurts-when-it-fades", 1, new HurtsWhenItFadesRule(() => _life));
         setup.Rules.AddRule("leak", 1, new LeakRule());
         if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems))
         {
@@ -460,6 +470,19 @@ public sealed class AmountTests
 
         Assert.AreEqual(LifeCondition.Dead, _life.GetCondition(_world.View, hero));
         Assert.AreEqual(fury, Get(hero, "fury"));
+    }
+
+    [TestMethod]
+    public void NoLifeComesBackToWhoIsHurtInTheBeatOfSomebodyElse()
+    {
+        Assert.IsEmpty(Load(life: """{ "regains": 2, "pause": 4 }"""));
+        (EntityId fading, EntityId hurt) = (Create("hero"), Create("hero"));
+        _world.Step();
+        _world.Attach(fading, new HurtsWhenItFades(hurt));
+
+        Wait(1);
+
+        Assert.AreEqual((42, 30), (_world.View.Get(fading, _life), _world.View.Get(hurt, _life)));
     }
 
     [TestMethod]

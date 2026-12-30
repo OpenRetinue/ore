@@ -22,9 +22,7 @@ internal sealed class RegainOperation : Operation<RegainBeat, LifeChange>
 
     // Whoever heard of an earlier beat may have killed them, sent them away or paused the amount.
     protected internal override Refusal? Check(in RegainBeat request, WorldView world) =>
-        request.Amount is Life life ? life.CheckThatItCanBeReached(world, request.Of)
-            : Math.Sign(world.GetRegained(request.Of, request.Amount)) != Math.Sign(request.By) ? Stopped
-            : null;
+        Math.Sign(world.GetRegained(request.Of, request.Amount)) != Math.Sign(request.By) ? Stopped : null;
 
     protected internal override LifeChange Resolve(in RegainBeat request, OperationRolls rolls) =>
         request.Amount is Life life ? life.WorkOutHealing(rolls.World, request.Of, request.By) with { Reason = LifeChangeReason.Regaining } : default;
