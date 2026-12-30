@@ -28,6 +28,9 @@ internal sealed partial class FallRunner
     // How much farther a body goes for each metre per second once it is on the ground.
     private const float SecondsOfSlide = 0.1f;
 
+    // Whoever has their hips near the ground already, such as a snake, would be there at once, and nothing would limit how fast they turn and slide.
+    private const float LeastSecondsOfThrow = 0.2f;
+
     // In radians.
     private const float TurnToLie = 1.25f;
 
@@ -158,7 +161,7 @@ internal sealed partial class FallRunner
         float height = MathF.Max(0, skeleton.Bones[0].RestPosition.Y - skeleton.Bones[0].RadiusMeters);
         float wanted = MathF.Max(away.Seconds, (away.Meters / MostSpeedAlong) - SecondsOfSlide);
         float rise = away.Height is { } up ? MathF.Sqrt(2 * Pull * up) : Math.Clamp((Pull * wanted / 2) - (height / wanted), -MostSpeedDown, MostSpeedUp);
-        float seconds = (rise + MathF.Sqrt((rise * rise) + (2 * Pull * height))) / Pull;
+        float seconds = MathF.Max(LeastSecondsOfThrow, (rise + MathF.Sqrt((rise * rise) + (2 * Pull * height))) / Pull);
         Vector3 way = new(MathF.Sin(away.Direction), 0, MathF.Cos(away.Direction));
         return ((way * (away.Meters / (seconds + SecondsOfSlide))) + (Vector3.UnitY * rise), Vector3.Cross(Vector3.UnitY, way) * (TurnToLie / seconds));
     }

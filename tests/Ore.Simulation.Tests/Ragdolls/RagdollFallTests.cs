@@ -92,12 +92,16 @@ public sealed partial class RagdollFallTests : IDisposable
             ["entities/all.json"] = """
                 [{ "id": "man", "body": { "radius": 0.3, "height": 1.8 }, "death": { "kind": "ragdoll", "skeleton": "man", "settleSeconds": 5 } },
                  { "id": "archer", "inherits": "man" },
+                 { "id": "snake", "body": { "radius": 0.3, "height": 0.4 }, "death": { "skeleton": "snake" } },
                  { "id": "clerk", "body": { "radius": 0.3, "height": 1.8 }, "death": { "skeleton": "man" } },
                  { "id": "fencer", "inherits": "man", "death": { "skeleton": "fencer" } },
                  { "id": "ghost", "body": { "radius": 0.3, "height": 1.8 }, "death": { "kind": "remove", "removeAfterSeconds": 2 } },
                  { "id": "rat", "body": { "radius": 0.3, "height": 0.4 }, "death": { "kind": "remove", "removeAfterSeconds": 2, "removeSpreadSeconds": 1 } }]
                 """,
-            ["skeletons/all.json"] = $$"""[{ "id": "man", "massKilograms": 70, "bones": {{Bones}} }, { "id": "fencer", "massKilograms": 70, "bones": {{Bones}} }]""",
+            ["skeletons/all.json"] = $$"""
+                [{ "id": "man", "massKilograms": 70, "bones": {{Bones}} }, { "id": "fencer", "massKilograms": 70, "bones": {{Bones}} },
+                 { "id": "snake", "massKilograms": 5, "bones": [{ "name": "body", "radiusMeters": 0.1, "lengthMeters": 0.6, "restPosition": [0, 0.1, 0] }] }]
+                """,
             ["poses/all.json"] = $$"""[{ "id": "fencer", "skeleton": "fencer", "stands": "stand", "clips": { "stand": "{{Turning(0)}}", "swing": "{{Turning(8)}}" } }]""",
             ["pieces/west.json"] = """[{ "id": "hall", "min": [-20, -1, -20], "max": [20, 6, 20] }]""",
             ["statuses/all.json"] = """

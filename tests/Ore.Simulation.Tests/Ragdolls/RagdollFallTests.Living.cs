@@ -416,6 +416,20 @@ public sealed partial class RagdollFallTests
         Assert.Contains(message, Assert.ContainsSingle(problems).ToString());
     }
 
+    [TestMethod]
+    public void WhoeverLiesOnTheGroundAlreadyIsKnockedDownWithoutAHeight()
+    {
+        World world = Create();
+        EntityId snake = world.Create(_entities.Make(new DefinitionId("snake"), new NavigationPlace(Vector3.Zero)));
+        world.Step();
+        world.Attach(snake, new Limp("stunned", null, SettleSeconds: 5) { Away = new(Direction: 0, Meters: 1, Seconds: 0.01f) { Height = 0 }, EndsAfterSeconds = 2 });
+
+        Run(world, TicksPerSecond);
+
+        Assert.IsTrue(world.View.TryGetRagdoll(snake, out CurrentRagdoll ragdoll) && ragdoll.HasBones);
+        Assert.IsLessThan(3, Vector3.Distance(Vector3.Zero, BonesOf(world, snake)[0].Position));
+    }
+
     // How far a leg of each turns within a second, in radians.
     private static float SwingOf(World world, params EntityId[] bodies)
     {
