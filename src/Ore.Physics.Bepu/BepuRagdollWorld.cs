@@ -129,6 +129,10 @@ internal sealed partial class BepuRagdollWorld : IRagdollWorld
                 fall.Bodies[bone],
                 new BallSocket { LocalOffsetA = Vector3.Zero, LocalOffsetB = new(0, -held.LengthMeters / 2, 0), SpringSettings = Stiff });
             fall.HeldBone = bone;
+            if (fall.IsDriven)
+            {
+                Support(fall);
+            }
         }
         fall.HeldAt = at;
     }

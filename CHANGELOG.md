@@ -37,6 +37,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - Many with `ai:finds-pack` who come back in one step no longer all look for a pack in the same steps.
 - A group with `ai:shared-awareness` no longer forgets as soon as the member with the shortest `GetMemorySeconds`.
 - `ai:flee` and `ai:avoid-telegraphs` no longer keep away from places where somebody lies dead.
+- `IRagdollWorld.Hold` holds a body that is driven already as firmly as one that is driven afterwards.
 
 ## 0.5.0 - 2026-12-30
 

@@ -201,6 +201,33 @@ public sealed class BepuRagdollWorldTests : IDisposable
     }
 
     [TestMethod]
+    public void ABodyHangsTheSameWhetherItIsDrivenOrHeldFirst()
+    {
+        (IRagdollWorld first, IRagdollWorld second) = (Create(), Create());
+        RagdollStart start = new(new(0, 3, 0), Quaternion.Identity, default);
+        (RagdollHandle held, RagdollHandle driven) = (first.Start(Body, start), second.Start(Body, start));
+        Vector3 at = Read(first, held)[2].Position;
+        JointDrive[] drives = [.. Body.Bones.Select(bone => new JointDrive(bone.RestOrientation, 1))];
+        drives[3] = new(Down * Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.8f), 1);
+        first.Hold(held, 2, at);
+        first.Drive(held, drives);
+        second.Drive(driven, drives);
+        second.Hold(driven, 2, at);
+        float farthest = 0;
+        for (int step = 0; step < 60; step++)
+        {
+            first.Advance(1 / 30f);
+            second.Advance(1 / 30f);
+            (BonePose[] one, BonePose[] other) = (Read(first, held), Read(second, driven));
+            for (int bone = 0; bone < one.Length; bone++)
+            {
+                farthest = MathF.Max(farthest, Vector3.Distance(one[bone].Position, other[bone].Position));
+            }
+        }
+        Assert.IsLessThan(0.0001f, farthest);
+    }
+
+    [TestMethod]
     public void AHandleOfABodyThatIsGoneIsRefusedAlsoWhereAnotherBodyTookItsPlace()
     {
         IRagdollWorld world = Create();
