@@ -34,7 +34,7 @@ public sealed record Lighting : IDefinition
 
     internal static IEnumerable<DefinitionFault> FindFaults(Lighting light)
     {
-        if (light.Id.Value == Usual)
+        if (light.Id == new DefinitionId(Usual))
         {
             yield return new("$.id", $"'{Usual}' stands for the light without a scene.");
         }

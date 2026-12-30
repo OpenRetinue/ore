@@ -22,6 +22,7 @@ public sealed partial class ScenesTests
     [DataRow("""{ "cameraReturns": { "seconds": 0 } }, { "fade": { "to": "black", "seconds": 1 } }""", "has given the camera back already")]
     [DataRow("""{ "fade": { "to": "black", "seconds": 1 } }""", "Nobody sees it", "")]
     [DataRow("""{ "wait": 1 }""", "stands for the light without a scene", "", """{ "id": "usual" }""")]
+    [DataRow("""{ "wait": 1 }""", "stands for the light without a scene", "", """{ "id": "Usual" }""")]
     [DataRow("""{ "wait": 1 }""", "It is a direction", "", """{ "id": "dusk", "sun": { "from": [0, 0, 0] } }""")]
     [DataRow("""{ "wait": 1 }""", "A colour is 'black'", "", """{ "id": "dusk", "fog": { "color": "#12345" } }""")]
     [DataRow("""{ "wait": 1 }""", "either 'density' or 'end'", "", """{ "id": "dusk", "fog": { "begin": 20, "end": 10 } }""")]

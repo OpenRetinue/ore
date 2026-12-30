@@ -42,6 +42,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A timeline that is within itself by way of another one, of entries without a name or of `steps` is a problem when the content loads. The scene left its entries out.
 - An `audioLevel` for several kinds begins at the level that each of them has, also if they were turned down one after the other.
 - A talk that sets a fact of somebody reads the new value also by another role of the same person.
+- A light with the id `Usual` is a problem when the content loads, as `usual` is.
 
 ## 0.5.0 - 2026-12-30
 
