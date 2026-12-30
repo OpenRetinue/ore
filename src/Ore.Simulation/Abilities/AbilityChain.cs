@@ -209,7 +209,7 @@ internal sealed class ChainRule(Abilities abilities, ChainSetOffOperation setOff
 /// <param name="Had">All who cannot have another turn.</param>
 internal readonly record struct ChainSetsOff(EntityId Chain, ChainSetOff Told, IReadOnlyList<WeakId> Had);
 
-internal sealed class ChainSetOffOperation(ListKind<WeakId> had) : Operation<ChainSetsOff, ChainSetsOff>
+internal sealed class ChainSetOffOperation(ListKind<WeakId> had) : PlainOperation<ChainSetsOff>
 {
     public ListKind<WeakId> Had { get; } = had;
 
@@ -221,10 +221,6 @@ internal sealed class ChainSetOffOperation(ListKind<WeakId> had) : Operation<Cha
         scope.AllowChange(request.Chain, Had);
     }
 
-    protected internal override ChainSetsOff Resolve(in ChainSetsOff request, OperationRolls rolls) => request;
-
-    protected internal override bool CanBeReplaced(in ChainSetsOff outcome) => false;
-
     protected internal override void Apply(in ChainSetsOff request, in ChainSetsOff outcome, OperationChanges changes) =>
         changes.SetList<WeakId>(outcome.Chain, Had, [.. outcome.Had]);
 
@@ -235,17 +231,13 @@ internal sealed class ChainSetOffOperation(ListKind<WeakId> had) : Operation<Cha
 /// <param name="Told">What is told.</param>
 internal readonly record struct ChainArrives(EntityId There, ChainArrived Told);
 
-internal sealed class ChainArrivedOperation : Operation<ChainArrives, ChainArrives>
+internal sealed class ChainArrivedOperation : PlainOperation<ChainArrives>
 {
     protected internal override void Describe(in ChainArrives request, OperationScope scope)
     {
         scope.AddTarget(request.There);
         scope.SetSource(request.Told.User);
     }
-
-    protected internal override ChainArrives Resolve(in ChainArrives request, OperationRolls rolls) => request;
-
-    protected internal override bool CanBeReplaced(in ChainArrives outcome) => false;
 
     protected internal override void Apply(in ChainArrives request, in ChainArrives outcome, OperationChanges changes)
     {

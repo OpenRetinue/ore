@@ -24,7 +24,7 @@ internal readonly record struct ShowStep(EntityId Run, int Number);
 /// <param name="Began">The tick in which the sound or the script of a step with one began, and otherwise that of the step.</param>
 internal readonly record struct ShownStep(int Number, long Since, Vector3? At, Vector3? From, long Began);
 
-internal sealed class ShowStepOperation(LevelScenes scenes) : Operation<ShowStep, ShowStep>
+internal sealed class ShowStepOperation(LevelScenes scenes) : PlainOperation<ShowStep>
 {
     private readonly LevelScenes _scenes = scenes;
 
@@ -33,10 +33,6 @@ internal sealed class ShowStepOperation(LevelScenes scenes) : Operation<ShowStep
         scope.AddTarget(request.Run);
         scope.AllowChange(request.Run, _scenes.ShownSteps);
     }
-
-    protected override ShowStep Resolve(in ShowStep request, OperationRolls rolls) => request;
-
-    protected override bool CanBeReplaced(in ShowStep outcome) => false;
 
     protected override void Apply(in ShowStep request, in ShowStep outcome, OperationChanges changes)
     {
@@ -152,6 +148,4 @@ internal sealed class ShowStepOperation(LevelScenes scenes) : Operation<ShowStep
         }
         return world.Tick;
     }
-
-    protected override void Tell(in ShowStep request, in ShowStep outcome, OperationEvents events) => events.Tell(outcome);
 }

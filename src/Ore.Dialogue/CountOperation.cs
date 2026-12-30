@@ -11,7 +11,7 @@ namespace Ore.Dialogue;
 internal readonly record struct Counted(EntityId World, IReadOnlyDictionary<string, float> Changes);
 
 /// <summary>Keeps what scripts count for themselves.</summary>
-internal sealed class CountOperation(ListKind<ScriptCount> counts) : Operation<Counted, Counted>
+internal sealed class CountOperation(ListKind<ScriptCount> counts) : PlainOperation<Counted>
 {
     public ListKind<ScriptCount> Counts { get; } = counts;
 
@@ -20,10 +20,6 @@ internal sealed class CountOperation(ListKind<ScriptCount> counts) : Operation<C
         scope.AddTarget(request.World);
         scope.AllowChange(request.World, Counts);
     }
-
-    protected override Counted Resolve(in Counted request, OperationRolls rolls) => request;
-
-    protected override bool CanBeReplaced(in Counted outcome) => false;
 
     // A talk counts what it has shown and visited, as a list that is made anew for each step that changes it.
     [IgnoreAllocation]
@@ -38,6 +34,4 @@ internal sealed class CountOperation(ListKind<ScriptCount> counts) : Operation<C
         }
         changes.SetList<ScriptCount>(outcome.World, Counts, [.. counts]);
     }
-
-    protected override void Tell(in Counted request, in Counted outcome, OperationEvents events) => events.Tell(outcome);
 }

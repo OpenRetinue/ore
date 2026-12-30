@@ -11,7 +11,7 @@ namespace Ore.Simulation.Rules;
 /// <param name="getOther">Finds whom it happens to as well, or null if it is one alone. The event is refused if either does not exist.</param>
 /// <param name="getSource">Finds who does it, or null if nobody does. They may be gone.</param>
 public sealed class TellOperation<TEvent>(Func<TEvent, EntityId> getTarget, Func<TEvent, EntityId>? getOther = null, Func<TEvent, EntityId>? getSource = null)
-    : Operation<TEvent, TEvent>
+    : PlainOperation<TEvent>
     where TEvent : struct
 {
     private readonly Func<TEvent, EntityId> _getTarget = getTarget ?? throw new ArgumentNullException(nameof(getTarget));
@@ -34,16 +34,7 @@ public sealed class TellOperation<TEvent>(Func<TEvent, EntityId> getTarget, Func
     }
 
     /// <inheritdoc/>
-    protected internal override TEvent Resolve(in TEvent request, OperationRolls rolls) => request;
-
-    /// <inheritdoc/>
-    protected internal override bool CanBeReplaced(in TEvent outcome) => false;
-
-    /// <inheritdoc/>
     protected internal override void Apply(in TEvent request, in TEvent outcome, OperationChanges changes)
     {
     }
-
-    /// <inheritdoc/>
-    protected internal override void Tell(in TEvent request, in TEvent outcome, OperationEvents events) => events.Tell(outcome);
 }

@@ -13,7 +13,7 @@ namespace Ore.Simulation.Definitions;
 /// <summary>Items that can be found only once in a game have been found.</summary>
 internal readonly record struct ItemsFound(EntityId World, IReadOnlyList<DefinitionId> Items);
 
-internal sealed class NoteFoundOperation(ListKind<DefinitionId> found) : Operation<ItemsFound, ItemsFound>
+internal sealed class NoteFoundOperation(ListKind<DefinitionId> found) : PlainOperation<ItemsFound>
 {
     private readonly ListKind<DefinitionId> _found = found;
 
@@ -23,18 +23,12 @@ internal sealed class NoteFoundOperation(ListKind<DefinitionId> found) : Operati
         scope.AllowChange(request.World, _found);
     }
 
-    protected internal override ItemsFound Resolve(in ItemsFound request, OperationRolls rolls) => request;
-
-    protected internal override bool CanBeReplaced(in ItemsFound outcome) => false;
-
     protected internal override void Apply(in ItemsFound request, in ItemsFound outcome, OperationChanges changes)
     {
         List<DefinitionId> all = [];
         changes.World.GetList(request.World, _found, all);
         changes.SetList(request.World, _found, [.. all.Union(request.Items).OrderBy(static id => id.Value, StringComparer.Ordinal)]);
     }
-
-    protected internal override void Tell(in ItemsFound request, in ItemsFound outcome, OperationEvents events) => events.Tell(outcome);
 }
 
 /// <summary>Which items of <see cref="ItemRarity.FoundOnce"/> and <see cref="ItemLoot.FoundOnce"/> a world has found.</summary>

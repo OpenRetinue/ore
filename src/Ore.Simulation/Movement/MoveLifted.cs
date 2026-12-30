@@ -20,7 +20,7 @@ public readonly record struct MoveLifted(EntityId Body, NavigationPlace To);
 /// <param name="To">Where they were sent, which can be farther than they come.</param>
 public readonly record struct CarryBegan(EntityId Body, NavigationPlace To);
 
-internal sealed class MoveLiftedOperation(StateKind<NavigationPlace> carriedTo) : Operation<MoveLifted, MoveLifted>
+internal sealed class MoveLiftedOperation(StateKind<NavigationPlace> carriedTo) : PlainOperation<MoveLifted>
 {
     public const string Name = "ore:move-lifted";
 
@@ -41,10 +41,6 @@ internal sealed class MoveLiftedOperation(StateKind<NavigationPlace> carriedTo) 
         : world.FindAloft(request.Body) is not { } aloft ? NotAloft
         : aloft.MoveSpeed > 0 ? null
         : NotMovable;
-
-    protected internal override MoveLifted Resolve(in MoveLifted request, OperationRolls rolls) => request;
-
-    protected internal override bool CanBeReplaced(in MoveLifted outcome) => false;
 
     protected internal override void Apply(in MoveLifted request, in MoveLifted outcome, OperationChanges changes) =>
         changes.Set(request.Body, _carriedTo, request.To);

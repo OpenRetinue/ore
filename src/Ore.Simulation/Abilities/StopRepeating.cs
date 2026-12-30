@@ -13,7 +13,7 @@ namespace Ore.Simulation.Abilities;
 /// <param name="IsLetGo">Whether nobody decides about it any more, as <see cref="Abilities.LetGo"/> says.</param>
 internal readonly record struct StopRepeating(EntityId User, EntityId Order, bool IsLetGo = false);
 
-internal sealed class StopRepeatingOperation(FlagKind isLast, FlagKind isLetGo) : Operation<StopRepeating, StopRepeating>
+internal sealed class StopRepeatingOperation(FlagKind isLast, FlagKind isLetGo) : PlainOperation<StopRepeating>
 {
     private readonly FlagKind _isLast = isLast;
     private readonly FlagKind _isLetGo = isLetGo;
@@ -26,10 +26,6 @@ internal sealed class StopRepeatingOperation(FlagKind isLast, FlagKind isLetGo) 
         scope.AllowChange(request.Order, _isLetGo);
     }
 
-    protected internal override StopRepeating Resolve(in StopRepeating request, OperationRolls rolls) => request;
-
-    protected internal override bool CanBeReplaced(in StopRepeating outcome) => false;
-
     protected internal override void Apply(in StopRepeating request, in StopRepeating outcome, OperationChanges changes)
     {
         changes.Set(request.Order, _isLast);
@@ -38,6 +34,4 @@ internal sealed class StopRepeatingOperation(FlagKind isLast, FlagKind isLetGo) 
             changes.Set(request.Order, _isLetGo);
         }
     }
-
-    protected internal override void Tell(in StopRepeating request, in StopRepeating outcome, OperationEvents events) => events.Tell(outcome);
 }

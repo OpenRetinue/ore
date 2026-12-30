@@ -8,17 +8,13 @@ namespace Ore.Simulation.Rules;
 /// <param name="Why">Why not.</param>
 public readonly record struct Refused(Refusal Why);
 
-internal sealed class RefusedOperation : Operation<Refused, Refused>
+internal sealed class RefusedOperation : PlainOperation<Refused>
 {
     protected internal override void Describe(in Refused request, OperationScope scope)
     {
     }
 
     protected internal override Refusal? Check(in Refused request, WorldView world) => request.Why;
-
-    protected internal override Refused Resolve(in Refused request, OperationRolls rolls) => request;
-
-    protected internal override bool CanBeReplaced(in Refused outcome) => false;
 
     protected internal override void Apply(in Refused request, in Refused outcome, OperationChanges changes)
     {

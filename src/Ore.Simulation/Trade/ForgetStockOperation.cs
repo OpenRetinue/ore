@@ -18,7 +18,7 @@ internal readonly record struct StockForgotten(EntityId Store, DefinitionId Grou
 }
 
 /// <summary>Notes that a group is not drawn any more. Its goods stay until it is.</summary>
-internal sealed class ForgetStockOperation(ListKind<DefinitionId> drawn) : Operation<StockForgotten, StockForgotten>
+internal sealed class ForgetStockOperation(ListKind<DefinitionId> drawn) : PlainOperation<StockForgotten>
 {
     private readonly ListKind<DefinitionId> _drawn = drawn;
 
@@ -28,10 +28,6 @@ internal sealed class ForgetStockOperation(ListKind<DefinitionId> drawn) : Opera
         scope.AllowChange(request.Store, _drawn);
     }
 
-    protected internal override StockForgotten Resolve(in StockForgotten request, OperationRolls rolls) => request;
-
-    protected internal override bool CanBeReplaced(in StockForgotten outcome) => false;
-
     protected internal override void Apply(in StockForgotten request, in StockForgotten outcome, OperationChanges changes)
     {
         List<DefinitionId> groups = [];
@@ -39,6 +35,4 @@ internal sealed class ForgetStockOperation(ListKind<DefinitionId> drawn) : Opera
         groups.Remove(request.Group);
         changes.SetList(request.Store, _drawn, [.. groups]);
     }
-
-    protected internal override void Tell(in StockForgotten request, in StockForgotten outcome, OperationEvents events) => events.Tell(outcome);
 }

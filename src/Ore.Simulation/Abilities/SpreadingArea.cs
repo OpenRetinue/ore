@@ -103,7 +103,7 @@ internal sealed class SpreadingAreaRule(Abilities abilities, PassEdgeOperation p
 /// <param name="Reached">Whom its edge passes now, also those whom it does not count.</param>
 internal readonly record struct EdgePasses(EntityId Area, IReadOnlyList<EntityId> Reached);
 
-internal sealed class PassEdgeOperation(ListKind<WeakId> passed) : Operation<EdgePasses, EdgePasses>
+internal sealed class PassEdgeOperation(ListKind<WeakId> passed) : PlainOperation<EdgePasses>
 {
     public ListKind<WeakId> Passed { get; } = passed;
 
@@ -113,10 +113,6 @@ internal sealed class PassEdgeOperation(ListKind<WeakId> passed) : Operation<Edg
         scope.AllowChange(request.Area, Passed);
     }
 
-    protected internal override EdgePasses Resolve(in EdgePasses request, OperationRolls rolls) => request;
-
-    protected internal override bool CanBeReplaced(in EdgePasses outcome) => false;
-
     protected internal override void Apply(in EdgePasses request, in EdgePasses outcome, OperationChanges changes)
     {
         for (int index = 0; index < outcome.Reached.Count; index++)
@@ -124,6 +120,4 @@ internal sealed class PassEdgeOperation(ListKind<WeakId> passed) : Operation<Edg
             changes.AddToList(outcome.Area, Passed, new WeakId(outcome.Reached[index]));
         }
     }
-
-    protected internal override void Tell(in EdgePasses request, in EdgePasses outcome, OperationEvents events) => events.Tell(outcome);
 }

@@ -16,13 +16,9 @@ internal readonly record struct TakeDown(EntityId Who, double At, DepartureReaso
 internal readonly record struct KeepTakenDown(EntityId World);
 
 // It lands with the removal, so that the record has what else was asked for in the same step.
-internal sealed class TakeDownOperation : Operation<TakeDown, TakeDown>
+internal sealed class TakeDownOperation : PlainOperation<TakeDown>
 {
     protected internal override void Describe(in TakeDown request, OperationScope scope) => scope.AddTarget(request.Who);
-
-    protected internal override TakeDown Resolve(in TakeDown request, OperationRolls rolls) => request;
-
-    protected internal override bool CanBeReplaced(in TakeDown outcome) => false;
 
     protected internal override void Apply(in TakeDown request, in TakeDown outcome, OperationChanges changes) => WorldRegions.NoteRemoval(changes.World, request);
 
@@ -32,13 +28,9 @@ internal sealed class TakeDownOperation : Operation<TakeDown, TakeDown>
 }
 
 // It lands after all that the regions remove and make in a step, since all records are written at once, and what is there again needs none.
-internal sealed class KeepTakenDownOperation : Operation<KeepTakenDown, KeepTakenDown>
+internal sealed class KeepTakenDownOperation : PlainOperation<KeepTakenDown>
 {
     protected internal override void Describe(in KeepTakenDown request, OperationScope scope) => scope.AddTarget(request.World);
-
-    protected internal override KeepTakenDown Resolve(in KeepTakenDown request, OperationRolls rolls) => request;
-
-    protected internal override bool CanBeReplaced(in KeepTakenDown outcome) => false;
 
     protected internal override void Apply(in KeepTakenDown request, in KeepTakenDown outcome, OperationChanges changes) => WorldRegions.KeepRemoved(changes.World);
 

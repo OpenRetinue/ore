@@ -17,7 +17,7 @@ public readonly record struct Uncover(EntityId World, string Region)
     public string? Floor { get; init; }
 }
 
-internal sealed class UncoverOperation(ExploredRegions exploration) : Operation<Uncover, Uncover>
+internal sealed class UncoverOperation(ExploredRegions exploration) : PlainOperation<Uncover>
 {
     private readonly ExploredRegions _exploration = exploration;
 
@@ -29,10 +29,6 @@ internal sealed class UncoverOperation(ExploredRegions exploration) : Operation<
 
     protected internal override Refusal? Check(in Uncover request, WorldView world) =>
         request.World != world.Entity ? Refusal.Mistake("only the world has regions") : _exploration.FindFault(request.Region, request.Floor) is { } fault ? Refusal.Mistake(fault) : null;
-
-    protected internal override Uncover Resolve(in Uncover request, OperationRolls rolls) => request;
-
-    protected internal override bool CanBeReplaced(in Uncover outcome) => false;
 
     protected internal override void Apply(in Uncover request, in Uncover outcome, OperationChanges changes) => Write(outcome, changes);
 

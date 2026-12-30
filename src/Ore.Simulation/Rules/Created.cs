@@ -11,17 +11,13 @@ namespace Ore.Simulation.Rules;
 public readonly record struct Created(EntityId Entity);
 
 /// <summary>Lands behind a new entity and what that led to, and says what became of it.</summary>
-internal sealed class CreatedOperation : Operation<Created, Created>
+internal sealed class CreatedOperation : PlainOperation<Created>
 {
     protected internal override void Describe(in Created request, OperationScope scope)
     {
     }
 
     protected internal override Refusal? Check(in Created request, WorldView world) => world.TakeRefusalOfNew(request.Entity);
-
-    protected internal override Created Resolve(in Created request, OperationRolls rolls) => request;
-
-    protected internal override bool CanBeReplaced(in Created outcome) => false;
 
     protected internal override void Apply(in Created request, in Created outcome, OperationChanges changes)
     {

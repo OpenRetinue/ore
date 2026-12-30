@@ -13,7 +13,7 @@ namespace Ore.Narrative.Triggers;
 /// <param name="Signal">The signal. Without the name of a thing it is refused.</param>
 internal readonly record struct KeepSignal(EntityId World, WaitingSignal Signal);
 
-internal sealed class KeepSignalOperation(ListKind<WaitingSignal> kept) : Operation<KeepSignal, KeepSignal>
+internal sealed class KeepSignalOperation(ListKind<WaitingSignal> kept) : PlainOperation<KeepSignal>
 {
     private static readonly Refusal HasNoName = new("a signal waits only for somebody with a name") { Kind = new("narrative:no-name"), IsMistake = true };
 
@@ -26,10 +26,6 @@ internal sealed class KeepSignalOperation(ListKind<WaitingSignal> kept) : Operat
     }
 
     protected override Refusal? Check(in KeepSignal request, WorldView world) => request.Signal.Thing == default ? HasNoName : null;
-
-    protected override KeepSignal Resolve(in KeepSignal request, OperationRolls rolls) => request;
-
-    protected override bool CanBeReplaced(in KeepSignal outcome) => false;
 
     // For a thing far away, and not in each step.
     [IgnoreAllocation]

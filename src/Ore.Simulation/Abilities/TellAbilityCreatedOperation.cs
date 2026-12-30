@@ -7,7 +7,7 @@ using Ore.Simulation.State;
 
 namespace Ore.Simulation.Abilities;
 
-internal sealed class TellAbilityCreatedOperation : Operation<AbilityCreated, AbilityCreated>
+internal sealed class TellAbilityCreatedOperation : PlainOperation<AbilityCreated>
 {
     protected internal override void Describe(in AbilityCreated request, OperationScope scope)
     {
@@ -19,13 +19,7 @@ internal sealed class TellAbilityCreatedOperation : Operation<AbilityCreated, Ab
         scope.SetSource(request.User);
     }
 
-    protected internal override AbilityCreated Resolve(in AbilityCreated request, OperationRolls rolls) => request;
-
-    protected internal override bool CanBeReplaced(in AbilityCreated outcome) => false;
-
     protected internal override void Apply(in AbilityCreated request, in AbilityCreated outcome, OperationChanges changes)
     {
     }
-
-    protected internal override void Tell(in AbilityCreated request, in AbilityCreated outcome, OperationEvents events) => events.Tell(outcome);
 }

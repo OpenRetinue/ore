@@ -61,17 +61,13 @@ internal sealed class DeathEffectRule(Abilities abilities) : Rule<DeathEffect>, 
 internal readonly record struct DeathEffectBegins(EntityId There, AbilityUsed Used);
 
 // Told of what is there, since the user may be gone.
-internal sealed class DeathEffectOperation : Operation<DeathEffectBegins, DeathEffectBegins>
+internal sealed class DeathEffectOperation : PlainOperation<DeathEffectBegins>
 {
     protected internal override void Describe(in DeathEffectBegins request, OperationScope scope)
     {
         scope.AddTarget(request.Used.Target.Who != default ? request.Used.Target.Who : request.There);
         scope.SetSource(request.Used.User);
     }
-
-    protected internal override DeathEffectBegins Resolve(in DeathEffectBegins request, OperationRolls rolls) => request;
-
-    protected internal override bool CanBeReplaced(in DeathEffectBegins outcome) => false;
 
     protected internal override void Apply(in DeathEffectBegins request, in DeathEffectBegins outcome, OperationChanges changes)
     {

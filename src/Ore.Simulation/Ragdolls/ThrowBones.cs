@@ -13,13 +13,9 @@ internal readonly record struct ThrowBones(EntityId Body, LimpThrow Away);
 
 /// <summary>Notes the pose that somebody is thrown from, before the throw ends what they do. Whoever dies in this step is thrown by it as <see cref="Limp"/> would, which a death ends and
 /// which the dead refuse.</summary>
-internal sealed class ThrowBonesOperation : Operation<ThrowBones, ThrowBones>
+internal sealed class ThrowBonesOperation : PlainOperation<ThrowBones>
 {
     protected internal override void Describe(in ThrowBones request, OperationScope scope) => scope.AddTarget(request.Body);
-
-    protected internal override ThrowBones Resolve(in ThrowBones request, OperationRolls rolls) => request;
-
-    protected internal override bool CanBeReplaced(in ThrowBones outcome) => false;
 
     protected internal override void Apply(in ThrowBones request, in ThrowBones outcome, OperationChanges changes) => changes.NoteThrow(request.Body, request.Away);
 

@@ -24,7 +24,7 @@ internal readonly record struct WalkRedirect(EntityId Body, EntityId Walk, Navig
 public readonly record struct WalkRedirected(EntityId Body, EntityId Walk, NavigationPlace Goal);
 
 internal sealed class RedirectWalkOperation(StateKind<WalkState> walk, FlagKind leadsOffDeck)
-    : Operation<WalkRedirect, WalkRedirect>
+    : PlainOperation<WalkRedirect>
 {
     public const string Name = "ore:redirect-walk";
 
@@ -46,10 +46,6 @@ internal sealed class RedirectWalkOperation(StateKind<WalkState> walk, FlagKind 
             || !(request.Speed > 0 && float.IsFinite(request.Speed)) ? NoGoal
         : world.Exists(request.Walk) && world.GetParameters(request.Walk) is Walk ? null
         : Refusal.Gone;
-
-    protected internal override WalkRedirect Resolve(in WalkRedirect request, OperationRolls rolls) => request;
-
-    protected internal override bool CanBeReplaced(in WalkRedirect outcome) => false;
 
     // The progress stays, or somebody whose target walks on would forget how long they have been stuck.
     protected internal override void Apply(in WalkRedirect request, in WalkRedirect outcome, OperationChanges changes)

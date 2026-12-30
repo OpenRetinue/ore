@@ -16,7 +16,7 @@ namespace Ore.Dialogue;
 /// <param name="Answer">The number of the answer from 0, or null after a line.</param>
 public readonly record struct GoOn(EntityId Talk, EntityId Speaker, int Pause, int? Answer = null);
 
-internal sealed class GoOnOperation(Conversations conversations) : Operation<GoOn, GoOn>
+internal sealed class GoOnOperation(Conversations conversations) : PlainOperation<GoOn>
 {
     private readonly Conversations _conversations = conversations;
 
@@ -26,13 +26,7 @@ internal sealed class GoOnOperation(Conversations conversations) : Operation<GoO
 
     protected override Refusal? Check(in GoOn request, WorldView world) => _conversations.CheckGoOn(request, world);
 
-    protected override GoOn Resolve(in GoOn request, OperationRolls rolls) => request;
-
-    protected override bool CanBeReplaced(in GoOn outcome) => false;
-
     protected override void Apply(in GoOn request, in GoOn outcome, OperationChanges changes)
     {
     }
-
-    protected override void Tell(in GoOn request, in GoOn outcome, OperationEvents events) => events.Tell(outcome);
 }

@@ -13,7 +13,7 @@ namespace Ore.Simulation.Regions;
 /// <param name="Who">Somebody whom a level places.</param>
 internal readonly record struct SendHome(EntityId World, EntityId Who);
 
-internal sealed class SendHomeOperation(ListKind<DefinitionId> freed) : Operation<SendHome, SendHome>
+internal sealed class SendHomeOperation(ListKind<DefinitionId> freed) : PlainOperation<SendHome>
 {
     private readonly ListKind<DefinitionId> _freed = freed;
 
@@ -26,10 +26,6 @@ internal sealed class SendHomeOperation(ListKind<DefinitionId> freed) : Operatio
 
     protected internal override Refusal? Check(in SendHome request, WorldView world) =>
         WorldRegions.HasHome(world, request.Who) ? null : Refusal.Mistake("no level places them");
-
-    protected internal override SendHome Resolve(in SendHome request, OperationRolls rolls) => request;
-
-    protected internal override bool CanBeReplaced(in SendHome outcome) => false;
 
     protected internal override void Apply(in SendHome request, in SendHome outcome, OperationChanges changes)
     {
@@ -44,6 +40,4 @@ internal sealed class SendHomeOperation(ListKind<DefinitionId> freed) : Operatio
         }
         WorldRegions.NoteSentHome(world, request.Who, name);
     }
-
-    protected internal override void Tell(in SendHome request, in SendHome outcome, OperationEvents events) => events.Tell(outcome);
 }

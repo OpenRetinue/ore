@@ -11,13 +11,9 @@ namespace Ore.Simulation.Abilities;
 internal readonly record struct EffectTurn(EntityId World);
 
 /// <summary>Changes and tells nothing. The effect that waits for it is done in the answer.</summary>
-internal sealed class EffectTurnOperation : Operation<EffectTurn, EffectTurn>
+internal sealed class EffectTurnOperation : PlainOperation<EffectTurn>
 {
     protected internal override void Describe(in EffectTurn request, OperationScope scope) => scope.AddTarget(request.World);
-
-    protected internal override EffectTurn Resolve(in EffectTurn request, OperationRolls rolls) => request;
-
-    protected internal override bool CanBeReplaced(in EffectTurn outcome) => false;
 
     protected internal override void Apply(in EffectTurn request, in EffectTurn outcome, OperationChanges changes)
     {
