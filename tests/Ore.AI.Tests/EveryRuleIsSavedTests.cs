@@ -129,7 +129,7 @@ public sealed partial class EveryRuleIsSavedTests
         ["ore:turn-to"] = """ "face": { "facing": 1 } """,
         ["ore:vanishing"] = """ "seconds": 5 """,
         ["ore:walk"] = """ "goals": [[5, 0, 0]], "speed": 1 """,
-        ["ore:weapon-harm"] = """ "least": 1 """,
+        ["ore:weapon-harm"] = """ "least": 1, "share": 0.5 """,
         ["ore:weapon-number"] = """ "of": "reach", "add": 1 """,
         ["regions:exit"] = """ "to": "door" """,
         ["stances:chosen"] = """ "from": [{ "stance": "stay" }] """,

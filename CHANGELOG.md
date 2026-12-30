@@ -11,6 +11,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 ### Changed
 
 - `WeaponNumbers.Swings` is a `WeaponSwings` with the list in `Own` or a `Name`, in place of a list.
+- A `most` below the `least` in `ore:weapon-harm` no longer counts as the `least` of that rule. The bounds of all additions are added each for itself and compared once at the end.
+- `WeaponHarm.Least` is a `Formula?` and no longer required.
 - `SceneStep.Seconds` is a `JsonElement?` in place of a `float?`.
 - `LoadReport.Tell` takes what the part that is done is called.
 - `LoadProgress.InGame` adds up what the checks took on all threads, so in the stage `Check` its time can be longer than that of `Took`.
@@ -26,6 +28,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 ### Added
 
 - `swings` of a weapon can be a name, for which the definition of whoever strikes has a list in `weaponSwings`.
+
+### Added
+
+- `share` of `ore:weapon-harm` adds a share of the `harm` of the weapon itself.
 
 ### Fixed
 

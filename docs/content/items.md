@@ -91,12 +91,16 @@ An item with it adds a part to the harm of the blows that are struck with that v
 | Field | Type | Default | Meaning |
 |---|---|---|---|
 | `kind` | [harm kind](harm.md) | none | The kind of harm. |
-| `least` | formula | required | The least that it adds. Below 0 counts as 0. |
-| `most` | formula | `least` | The most. |
+| `least` | formula | required without `share` | What it adds to the least. Below 0 counts as 0. |
+| `most` | formula | `least` | What it adds to the most. Below 0 counts as 0. |
+| `share` | formula | none | The share of the `harm` of the weapon that it adds, such as 0.5 for half as much again. Below 0 counts as 0. |
 | `chance` | number from 0 to 1 | 1 | How often the part comes with a blow. |
 
 - A [modifier](item-modifiers.md#modifiers) gives it, or the `rules` of the item itself. What is worn in the weapon, such as a gem, gives it to that weapon.
 - The formulas read whoever strikes, without a role. A shot keeps the part as it left.
+- The bounds of all additions of a kind are added each for itself. If the most is below the least in the end, it counts as the least. So `"least": 3, "most": 0` makes 5 to 10 of 2 to 10, and 5 to 5 of 2 to 4.
+- `share` counts only what is written for this `kind` in the `harm` of the weapon that strikes, also if a gem in it has the rule. Two rules with a `share` of 0.5 add as much again. The share of the least goes to the least and that of the most to the most, and `least` and `most` come on top.
+- A weapon without harm of this `kind` has no share to give. If its part has a `chance`, the share is a part of its own that comes as often, drawn by itself.
 - It is harm of the weapon like that in `harm`: `dealt` of the kind, armour and critical blows count, and it is added to a part of the same kind that always comes.
 - A `strike` with `harm` of its own gets nothing, and neither does the bite of a body.
 - A blow has at most 8 parts. A further one is left out.

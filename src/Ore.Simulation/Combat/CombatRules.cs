@@ -57,7 +57,7 @@ public static class CombatRules
         names.AddName(new ActorName("is_down", FormulaType.Flag, (world, who) => world.Has(who, life) && life.GetCondition(world, who) == LifeCondition.Down ? 1 : 0) { IsSteady = false });
         names.AddName(new ActorName("seconds_since_down", FormulaType.Number, (world, who) => (float)life.GetSecondsSinceDown(world, who)) { IsSteady = false });
         setup.Rules.AddEngineRule(HarmBonusRule.Name, 1, new HarmBonusRule(names, life.Kinds));
-        setup.Rules.AddEngineRule(WeaponHarmRule.Name, 1, new WeaponHarmRule(names));
+        setup.Rules.AddEngineRule(WeaponHarmRule.Name, 1, new WeaponHarmRule(names, () => setup.Entities));
         setup.Rules.AddEngineRule(WeaponNumberBonusRule.Name, 1, new WeaponNumberBonusRule(names));
     }
 

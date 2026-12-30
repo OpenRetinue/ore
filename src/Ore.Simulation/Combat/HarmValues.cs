@@ -44,20 +44,20 @@ internal sealed class HarmValues(Value<Resistance>? resistance, HarmKinds? kinds
         return parts;
     }
 
-    /// <summary>Adds up the parts of one kind that are always there.</summary>
+    /// <summary>Adds up the parts of one kind that are always there, each with a most that is no less than its least.</summary>
     public static HarmList<HarmRange> Combine(in HarmList<HarmRange> parts)
     {
         HarmList<HarmRange> combined = default;
         foreach (HarmRange part in parts)
         {
-            combined = Combine(combined, part);
+            combined = Combine(combined, part.Raised());
         }
         return combined;
     }
 
-    public static HarmList<HarmRange> Combine(in HarmList<HarmRange> parts, in HarmRange added)
+    /// <summary>Adds a part, each bound for itself, so that the most can be below the least.</summary>
+    public static HarmList<HarmRange> Combine(in HarmList<HarmRange> parts, in HarmRange part)
     {
-        HarmRange part = added.Raised();
         if (!part.IsAlwaysThere)
         {
             return parts.With(part);
@@ -71,6 +71,17 @@ internal sealed class HarmValues(Value<Resistance>? resistance, HarmKinds? kinds
             combined.Add(isSame ? other with { Least = other.Least + part.Least, Most = other.Most + part.Most } : other);
         }
         return isIn ? combined : combined.With(part);
+    }
+
+    /// <summary>The parts, each with a most that is no less than its least.</summary>
+    public static HarmList<HarmRange> Raise(in HarmList<HarmRange> parts)
+    {
+        HarmList<HarmRange> raised = default;
+        foreach (HarmRange part in parts)
+        {
+            raised.Add(part.Raised());
+        }
+        return raised;
     }
 
     /// <summary>Whether <see cref="Combine(in HarmList{HarmRange}, in HarmRange)"/> adds a part to one that is there, so that it takes no room.</summary>

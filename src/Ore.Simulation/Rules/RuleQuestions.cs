@@ -232,7 +232,7 @@ internal sealed class RuleQuestions(RuleRunner runner, RuleSchema schema, OwnerR
                     parts = partsBefore;
                 }
             }
-            return parts;
+            return HarmValues.Raise(parts);
         }
         finally
         {

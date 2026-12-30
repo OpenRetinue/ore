@@ -21,15 +21,16 @@ public readonly ref struct HarmAdditions
     public void Add(HarmRange part)
     {
         CheckedAmount.Check(part);
-        _parts = HarmValues.Combine(_parts, part);
+        _parts = HarmValues.Combine(_parts, part.Raised());
     }
 
-    /// <summary>Does what <see cref="Add"/> does, but leaves the part out if the blow has no room for it.</summary>
+    /// <summary>Adds each bound for itself, so that a most below the least counts as the least only once all rules have added theirs, and leaves the part out if the blow has no room for it.</summary>
     internal void TryAdd(HarmRange part)
     {
         if (_parts.Count < HarmList<HarmRange>.MostParts || HarmValues.IsAddedUp(_parts, part))
         {
-            Add(part);
+            CheckedAmount.Check(part);
+            _parts = HarmValues.Combine(_parts, part);
         }
     }
 }

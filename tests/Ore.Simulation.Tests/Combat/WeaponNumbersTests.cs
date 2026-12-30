@@ -682,6 +682,35 @@ public sealed class WeaponNumbersTests
         Assert.AreEqual(expected, string.Join(", ", told));
     }
 
+    // The rules are those of the blade and of the gem in it, which come one after the other. Its wearer has a strength of 4.
+    [TestMethod]
+    [DataRow(""" "least": 2, "most": 10 """, """ "least": 3, "most": 0 """, "", "5-10")]
+    [DataRow(""" "least": 2, "most": 4 """, """ "least": 3, "most": 0 """, "", "5-5")]
+    [DataRow(""" "least": 2, "most": 4 """, """ "least": 3, "most": 0 """, """ "least": 0, "most": 2 """, "5-6")]
+    [DataRow(""" "least": 2, "most": 4 """, """ "least": 0, "most": 2 """, """ "least": 3, "most": 0 """, "5-6")]
+    [DataRow(""" "least": 2, "most": 4 """, """ "least": 3, "most": 0, "chance": 0.5 """, "", "2-4, 3-3 50%")]
+    [DataRow(""" "least": 2, "most": 4 """, """ "kind": "fire", "least": 3, "most": 0 """, "", "2-4, fire 3-3")]
+    [DataRow(""" "least": 2, "most": "2 * strength" """, """ "share": 0.5 """, """ "share": "strength / 8" """, "4-16")]
+    [DataRow(""" "least": 2, "most": 4 """, """ "share": 0.5, "least": 1 """, """ "kind": "fire", "share": 0.5 """, "4-7")]
+    [DataRow(""" "least": 2, "most": 4, "chance": 0.5 """, """ "share": 0.5, "chance": 0.5 """, "", "2-4 50%, 1-2 25%")]
+    public void EachBoundOfAWeaponIsAddedUpForItself(string harm, string rule, string ruleOfGem, string expected)
+    {
+        string gem = ruleOfGem.Length > 0 ? $$""" "adds": { "rule": "ore:weapon-harm", {{ruleOfGem}} } """ : "";
+        Assert.AreEqual("", string.Join('\n', Load(more: $$"""
+            , { "id": "fencer", "body": { "radius": 0.4, "height": 1.8 }, "equipment": "human", "holds": [{ "item": "blade_of_two", "worn": true }] },
+              { "id": "blade_of_two", "isItem": true, "marks": ["blade"], "takes": { "hand": 1 }, "equipment": "socketed", "holds": [{ "item": "stud", "worn": true }],
+                "weapon": { "harm": [{ {{harm}} }] }, "rules": { "adds": { "rule": "ore:weapon-harm", {{rule}} } } },
+              { "id": "stud", "isItem": true, "takes": { "gem": 1 }, "rules": { {{gem}} } }
+            """)));
+
+        List<string> parts = [];
+        foreach (HarmRange part in Assert.ContainsSingle(FindBlows(_world.View, Create("fencer", 0), "blow")).Numbers!.Value.Parts)
+        {
+            parts.Add($"{part.Kind} {part.Least}-{part.Most}{(part.Chance < 1 ? $" {100 * part.Chance}%" : "")}".Trim());
+        }
+        Assert.AreEqual(expected, string.Join(", ", parts));
+    }
+
     [TestMethod]
     public void WhatHasNoRoomInABlowIsLeftOutAndStopsNothing()
     {
@@ -694,6 +723,7 @@ public sealed class WeaponNumbersTests
     [TestMethod]
     [DataRow(""" "rule": "ore:weapon-harm", "least": "target.strength" """, "reads somebody else than whoever strikes")]
     [DataRow(""" "rule": "ore:weapon-harm", "least": 1 """, "Only an item gives")]
+    [DataRow(""" "rule": "ore:weapon-harm", "most": 1 """, "it needs a 'least' or a 'share'")]
     [DataRow(""" "rule": "ore:weapon-number", "of": "bleed", "add": "user.weapon(bleed)" """, "reads somebody else than whoever strikes")]
     [DataRow(""" "rule": "ore:weapon-number", "of": "bleed", "add": 1 """, "Only an item gives")]
     public void AWrongAdditionToAWeaponIsAProblem(string rule, string problem) =>
