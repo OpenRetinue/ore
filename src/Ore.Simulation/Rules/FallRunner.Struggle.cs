@@ -59,15 +59,8 @@ internal sealed partial class FallRunner
     private float Evaluate(LimpStruggle struggles, EntityId body, EntityId use)
     {
         FactNames names = _schema.Falls!.Names;
-        FactScope scope = FactScope.Rent(names, _runner.View, FactNames.Owner, body, CombatRules.Source, _runner.SourceOf(use));
+        using FactScope scope = FactScope.Rent(names, _runner.View, FactNames.Owner, body, CombatRules.Source, _runner.SourceOf(use));
         (scope.MayLack, scope.Rule) = (CombatRules.Source, use);
-        try
-        {
-            return struggles.Strength.Evaluate(scope);
-        }
-        finally
-        {
-            scope.Return();
-        }
+        return struggles.Strength.Evaluate(scope);
     }
 }

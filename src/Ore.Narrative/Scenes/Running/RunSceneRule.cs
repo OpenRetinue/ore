@@ -483,10 +483,8 @@ internal sealed class RunSceneRule(LevelScenes scenes)
 
     private EntityId? FindWhoGets(RuleContext rule, PlannedStep step)
     {
-        FactScope scope = _scenes.RentScopeOf(rule.World, rule.Id);
-        EntityId? who = step.Action!.FindWhoGets(rule, scope);
-        scope.Return();
-        return who;
+        using FactScope scope = _scenes.RentScopeOf(rule.World, rule.Id);
+        return step.Action!.FindWhoGets(rule, scope);
     }
 
     // A parameter object, until rule parameters are structs. What a round gives ends with it, and nobody gets it once that is over.

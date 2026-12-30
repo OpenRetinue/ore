@@ -63,9 +63,8 @@ public sealed partial class LevelScenes
             }
             if (planned.View is { } view && (aim.Seconds is not { } seconds || world.Tick - shown[index].Since < seconds * world.TicksPerSecond))
             {
-                FactScope scope = RentScopeOf(world, run, planned.NamesInView);
+                using FactScope scope = RentScopeOf(world, run, planned.NamesInView);
                 at = FindPlace(scope, view.At, shown[index].At);
-                scope.Return();
             }
             return at.IsNowhere ? null : planned.Step;
         }

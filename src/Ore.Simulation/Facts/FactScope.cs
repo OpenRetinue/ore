@@ -13,7 +13,7 @@ namespace Ore.Simulation.Facts;
 
 /// <summary>What conditions read: the facts of a world, and who has which role. One that the game is lent while a formula is read is valid
 /// only during that call.</summary>
-public sealed class FactScope : IFormulaScope
+public sealed class FactScope : IFormulaScope, IDisposable
 {
     private readonly FactNames _names;
     private readonly (string Role, EntityId Who)[] _roles;
@@ -53,7 +53,7 @@ public sealed class FactScope : IFormulaScope
     internal static FactScope Rent(FactNames names, WorldView world, string role, EntityId who, string other, EntityId otherWho) =>
         Rent(names, world, [(role, who), (other, otherWho)]);
 
-    /// <summary>A scope with these roles, from the ones that this world has finished with. Give it back with <see cref="Return"/> once the formulas
+    /// <summary>A scope with these roles, from the ones that this world has finished with. Give it back with <c>using</c> or <see cref="Return"/> once the formulas
     /// are evaluated, and keep nothing of it. A scope that is passed on to a command, which may hold it for its callbacks, is made with the constructor, unless it is one of ORE that keeps nothing.
     /// A scope that has been returned may not be used again, and a game function that keeps one it was lent is at fault.</summary>
     public static FactScope Rent(FactNames names, WorldView world, params ReadOnlySpan<(string Role, EntityId Who)> roles)
@@ -82,6 +82,8 @@ public sealed class FactScope : IFormulaScope
         (ReadsBase, Rank, Rule, About, Lent, AlsoLent, Point, Origin, MayLack, _isFree) = (false, null, default, null, null, null, null, null, null, true);
         World.PerWorld<FreeScopes>().Add(this);
     }
+
+    void IDisposable.Dispose() => Return();
 
     private sealed class FreeScopes : List<FactScope>;
 

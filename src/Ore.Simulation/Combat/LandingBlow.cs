@@ -41,7 +41,7 @@ public readonly ref struct LandingBlow
         }
         BlowOrigin origin = World.PerWorld<BlowOrigin>();
         BlowStart? before = origin.Place;
-        FactScope scope = FactScope.Rent(names, World, CombatRules.Source, Context.Source, CombatRules.Target, Context.Target);
+        using FactScope scope = FactScope.Rent(names, World, CombatRules.Source, Context.Source, CombatRules.Target, Context.Target);
         origin.Place = Context.LeftFrom;
         try
         {
@@ -50,7 +50,6 @@ public readonly ref struct LandingBlow
         finally
         {
             origin.Place = before;
-            scope.Return();
         }
     }
 

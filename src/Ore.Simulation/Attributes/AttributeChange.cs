@@ -51,38 +51,31 @@ internal sealed class AttributeChangeRule(FactNames names) : Rule<AttributeChang
     public void Contribute(RuleAnswer rule, in AttributeValue question, Role role, Contributions to)
     {
         AttributeChange change = Parameters(rule);
-        FactScope scope = FactScope.Rent(_names, rule.World, FactNames.Owner, question.Who);
+        using FactScope scope = FactScope.Rent(_names, rule.World, FactNames.Owner, question.Who);
         scope.Rule = rule.Id;
-        try
+        if (change.Add is { } add)
         {
-            if (change.Add is { } add)
-            {
-                to.Add(add.Evaluate(scope));
-            }
-            if (change.Share is { } share)
-            {
-                to.Scale(share.Evaluate(scope));
-            }
-            if (change.Factor is { } factor)
-            {
-                to.Multiply(factor.Evaluate(scope));
-            }
-            if (change.AtLeast is { } least)
-            {
-                to.AtLeast(least.Evaluate(scope));
-            }
-            if (change.AtMost is { } most)
-            {
-                to.AtMost(most.Evaluate(scope));
-            }
-            if (change.Set is { } set)
-            {
-                to.Set(set.Evaluate(scope), change.Priority);
-            }
+            to.Add(add.Evaluate(scope));
         }
-        finally
+        if (change.Share is { } share)
         {
-            scope.Return();
+            to.Scale(share.Evaluate(scope));
+        }
+        if (change.Factor is { } factor)
+        {
+            to.Multiply(factor.Evaluate(scope));
+        }
+        if (change.AtLeast is { } least)
+        {
+            to.AtLeast(least.Evaluate(scope));
+        }
+        if (change.AtMost is { } most)
+        {
+            to.AtMost(most.Evaluate(scope));
+        }
+        if (change.Set is { } set)
+        {
+            to.Set(set.Evaluate(scope), change.Priority);
         }
     }
 }

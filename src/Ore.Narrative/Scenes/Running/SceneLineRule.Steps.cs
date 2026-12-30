@@ -383,7 +383,7 @@ internal sealed partial class SceneLineRule
 
     private bool Holds(RuleContext rule, PlannedStep step)
     {
-        FactScope scope = _scenes.RentScopeOf(rule.World, Parameters(rule).Run);
+        using FactScope scope = _scenes.RentScopeOf(rule.World, Parameters(rule).Run);
         try
         {
             for (int index = 0; index < step.ConditionRoles.Count; index++)
@@ -399,10 +399,6 @@ internal sealed partial class SceneLineRule
         {
             ConditionFailed(rule, step, error);
             return false;
-        }
-        finally
-        {
-            scope.Return();
         }
     }
 

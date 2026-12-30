@@ -96,17 +96,8 @@ internal sealed class AffectsPlans(GameSetup setup) : IActionGiver
             : maker == default
                 ? new(_setup.Facts, world, (Affects.Volume, volume), (Affects.Target, who))
                 : new(_setup.Facts, world, (Affects.Volume, volume), (Affects.Target, who), (Affects.Maker, maker));
-        try
-        {
-            action.Start(rule, scope, maker, this, maker == default ? null : new CommandSetting { Source = maker, Ability = ability }, ability: ability);
-        }
-        finally
-        {
-            if (isRented)
-            {
-                scope.Return();
-            }
-        }
+        using FactScope? rented = isRented ? scope : null;
+        action.Start(rule, scope, maker, this, maker == default ? null : new CommandSetting { Source = maker, Ability = ability }, ability: ability);
     }
 
     public void Follow<TOutcome>(Request<TOutcome> request)

@@ -107,17 +107,10 @@ internal sealed class AbilityReactions(Abilities abilities)
         Vector3 point = shape.Middle;
         BlowStart from = new(point, shape.Bottom.Y);
         AbilityPlan plan = _abilities.PlanOf(ability);
-        FactScope scope = _abilities.RentScopeOf(world, user, default, ability);
-        try
-        {
-            AbilityShot kept = PlannedEffect.Keep(plan, plan.All, scope, user, isReaction: true, from);
-            DeathEffect effect = new(kept, killer, isAtKiller ? killer : default, shape.IsVolume ? new(shape.Bottom) : world.GetPlaceOnGround(user), point);
-            rule.Create(new NewEntity { Rules = [effect, .. CombatRules.CarryBonuses(world, kept.MadeBy ?? user, from)] }, Lasts.ByItself);
-        }
-        finally
-        {
-            scope.Return();
-        }
+        using FactScope scope = _abilities.RentScopeOf(world, user, default, ability);
+        AbilityShot kept = PlannedEffect.Keep(plan, plan.All, scope, user, isReaction: true, from);
+        DeathEffect effect = new(kept, killer, isAtKiller ? killer : default, shape.IsVolume ? new(shape.Bottom) : world.GetPlaceOnGround(user), point);
+        rule.Create(new NewEntity { Rules = [effect, .. CombatRules.CarryBonuses(world, kept.MadeBy ?? user, from)] }, Lasts.ByItself);
     }
 
     /// <summary>Adds the reactions to a hit that a shot of the user with an ability carries, with their numbers now.</summary>
@@ -157,16 +150,9 @@ internal sealed class AbilityReactions(Abilities abilities)
     private ShotReaction Carry(WorldView world, EntityId user, AbilityDefinition ability, BlowStart from)
     {
         AbilityPlan plan = _abilities.PlanOf(ability);
-        FactScope scope = _abilities.RentScopeOf(world, user, target: null, ability);
-        try
-        {
-            AbilityShot kept = PlannedEffect.Keep(plan, plan.All, scope, user, isReaction: true, from);
-            return new(kept, plan.HasChanceOfHarm ? null : _abilities.GetChance(world, user, ability, harm: null));
-        }
-        finally
-        {
-            scope.Return();
-        }
+        using FactScope scope = _abilities.RentScopeOf(world, user, target: null, ability);
+        AbilityShot kept = PlannedEffect.Keep(plan, plan.All, scope, user, isReaction: true, from);
+        return new(kept, plan.HasChanceOfHarm ? null : _abilities.GetChance(world, user, ability, harm: null));
     }
 
     /// <summary>Whether what struck carries a reaction of somebody, who then does not react with it themselves.</summary>

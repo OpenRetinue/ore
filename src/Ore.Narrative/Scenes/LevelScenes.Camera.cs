@@ -48,14 +48,13 @@ public sealed partial class LevelScenes
         foreach (ShownStep look in looks.List)
         {
             PlannedStep planned = plan.Showing[look.Number];
-            FactScope scope = RentScopeOf(world, run, planned.NamesInView);
+            using FactScope scope = RentScopeOf(world, run, planned.NamesInView);
             CameraView[] through = planned.ViewsOnTheWay.Count > 0 ? FindPassed(scope, planned) : [];
             found.Add(new SceneCamera(run, FindView(scope, planned.View!, look), look.Since, planned.Step.SecondsUntilNext, planned.Step.Flight, through, plan.Scene.CameraReturns)
             {
                 Step = look.Number,
                 Start = planned.ViewAtStart is { } start ? FindView(scope, start) : null,
             });
-            scope.Return();
         }
     }
 
@@ -63,10 +62,8 @@ public sealed partial class LevelScenes
     internal ShownStep FindShown(WorldView world, EntityId run, PlannedStep step)
     {
         string? kept = world.TryGetState(run, out RunState state) ? state.Places : null;
-        FactScope scope = RentScopeOf(world, run, step.NamesInView);
-        ShownStep shown = new(step.Number, world.Tick, Find(step.View?.At, PlannedView.Look), Find(step.View?.From, PlannedView.Origin), world.Tick);
-        scope.Return();
-        return shown;
+        using FactScope scope = RentScopeOf(world, run, step.NamesInView);
+        return new(step.Number, world.Tick, Find(step.View?.At, PlannedView.Look), Find(step.View?.From, PlannedView.Origin), world.Tick);
 
         Vector3? Find(WrittenPlace? place, string argument) => place?.IsFoundOnce == true ? FindPoint(scope, place, step.KeptAs(argument), kept) : null;
     }
@@ -74,10 +71,8 @@ public sealed partial class LevelScenes
     /// <summary>Finds where the first of several goes who set out together, or null if that is gone or its moment has not come.</summary>
     internal Vector3? FindGoal(WorldView world, EntityId run, PlannedCompany company, IReadOnlyList<EntityId> all, string? kept)
     {
-        FactScope scope = RentScopeOf(world, run, [.. company.Goal.Names.Distinct()]);
-        Vector3? goal = FindPoint(scope, company.Goal, company.KeptGoal, kept) ?? (company.Goal.Form == PlaceForms.Name ? PlacesTogether.FindEnd(world, all, company.Goal.FindFirst(scope) ?? default) : null);
-        scope.Return();
-        return goal;
+        using FactScope scope = RentScopeOf(world, run, [.. company.Goal.Names.Distinct()]);
+        return FindPoint(scope, company.Goal, company.KeptGoal, kept) ?? (company.Goal.Form == PlaceForms.Name ? PlacesTogether.FindEnd(world, all, company.Goal.FindFirst(scope) ?? default) : null);
     }
 
     private static Vector3? FindPoint(FactScope scope, WrittenPlace place, int? number, string? kept) =>

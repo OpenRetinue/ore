@@ -84,15 +84,8 @@ internal sealed class ThreatBonusRule(FactNames names) : Rule<ThreatBonus>, ICon
         {
             return true;
         }
-        FactScope scope = FactScope.Rent(_names, world, (CombatRules.Source, question.Source), (CombatRules.Target, question.Observer));
+        using FactScope scope = FactScope.Rent(_names, world, (CombatRules.Source, question.Source), (CombatRules.Target, question.Observer));
         scope.About = ThreatAmount.Of(question.Amount);
-        try
-        {
-            return when.Holds(scope);
-        }
-        finally
-        {
-            scope.Return();
-        }
+        return when.Holds(scope);
     }
 }

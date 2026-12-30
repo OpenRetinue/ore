@@ -146,7 +146,7 @@ public sealed class GameStatuses
             {
                 continue;
             }
-            FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, world.GetOwner(rule));
+            using FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, world.GetOwner(rule));
             scope.Rule = rule;
             Add(change.Add, ContributionStage.Add);
             Add(change.Share, ContributionStage.Scale);
@@ -154,7 +154,6 @@ public sealed class GameStatuses
             Add(change.AtLeast, ContributionStage.AtLeast);
             Add(change.AtMost, ContributionStage.AtMost);
             Add(change.Set, ContributionStage.Set);
-            scope.Return();
 
             void Add(Formula? formula, ContributionStage stage)
             {

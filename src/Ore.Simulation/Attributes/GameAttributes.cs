@@ -295,16 +295,9 @@ public sealed class GameAttributes : IRuleGivers
         {
             return value;
         }
-        FactScope scope = ScopeOf(world, who, isBase);
-        try
-        {
-            value = least is null ? value : Math.Max(value, Evaluate(least, attribute, scope));
-            return most is null ? value : Math.Min(value, Evaluate(most, attribute, scope));
-        }
-        finally
-        {
-            scope.Return();
-        }
+        using FactScope scope = ScopeOf(world, who, isBase);
+        value = least is null ? value : Math.Max(value, Evaluate(least, attribute, scope));
+        return most is null ? value : Math.Min(value, Evaluate(most, attribute, scope));
     }
 
     private LimitedFormula? OwnOf(AttributeDefinition attribute, WorldView world, EntityId who) =>
@@ -319,15 +312,8 @@ public sealed class GameAttributes : IRuleGivers
 
     private double EvaluateOf(Formula formula, AttributeDefinition attribute, WorldView world, EntityId who, bool isBase)
     {
-        FactScope scope = ScopeOf(world, who, isBase);
-        try
-        {
-            return Evaluate(formula, attribute, scope);
-        }
-        finally
-        {
-            scope.Return();
-        }
+        using FactScope scope = ScopeOf(world, who, isBase);
+        return Evaluate(formula, attribute, scope);
     }
 
     private static double Evaluate(Formula formula, AttributeDefinition attribute, FactScope scope)

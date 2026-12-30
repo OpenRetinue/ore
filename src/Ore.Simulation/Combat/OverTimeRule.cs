@@ -88,16 +88,9 @@ internal abstract class OverTimeRule<TParameters>(FactNames names, Life life)
 
     protected double WorkOut(TParameters parameters, WorldView world, EntityId owner, EntityId source, EntityId rule)
     {
-        FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, owner, CombatRules.Source, source);
+        using FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, owner, CombatRules.Source, source);
         (scope.MayLack, scope.Rule) = (CombatRules.Source, rule);
-        try
-        {
-            return GetGiven(parameters, world, source, Math.Max(0, parameters.Amount.Evaluate(scope)));
-        }
-        finally
-        {
-            scope.Return();
-        }
+        return GetGiven(parameters, world, source, Math.Max(0, parameters.Amount.Evaluate(scope)));
     }
 
     [IgnoreAllocation]

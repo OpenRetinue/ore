@@ -64,33 +64,26 @@ internal sealed class ContentWeapons(EntityDefinitions entities, FactNames names
     public HarmList<SwungBlow> WorkOutBlows(WorldView world, EntityId user, WeaponSwing swing, bool hasSecond)
     {
         HarmList<SwungBlow> blows = default;
-        FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, user);
-        try
+        using FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, user);
+        long latest = -1;
+        for (int index = 0; index < swing.Blows.Count; index++)
         {
-            long latest = -1;
-            for (int index = 0; index < swing.Blows.Count; index++)
+            SwingBlow blow = swing.Blows[index];
+            // The first takes no time, and what comes with the effect goes by its weapon.
+            if (index > 0 && blow.Weapon == BlowWeapon.Second && !hasSecond)
             {
-                SwingBlow blow = swing.Blows[index];
-                // The first takes no time, and what comes with the effect goes by its weapon.
-                if (index > 0 && blow.Weapon == BlowWeapon.Second && !hasSecond)
-                {
-                    continue;
-                }
-                float after = blow.After?.Evaluate(scope) ?? 0;
-                SwungBlow made = float.IsFinite(after) ? new(index + 1, Math.Max(0, after), blow.Weapon, blow.Share) : throw new InvalidOperationException($"'{blow.After}' of the swing '{swing.Id}' is {after}, which is no time.");
-                if (made.GetStep(world.TicksPerSecond) <= latest)
-                {
-                    made = made with { After = (float)((latest + 1.0) / world.TicksPerSecond) };
-                }
-                latest = made.GetStep(world.TicksPerSecond);
-                blows.Add(made);
+                continue;
             }
-            return blows;
+            float after = blow.After?.Evaluate(scope) ?? 0;
+            SwungBlow made = float.IsFinite(after) ? new(index + 1, Math.Max(0, after), blow.Weapon, blow.Share) : throw new InvalidOperationException($"'{blow.After}' of the swing '{swing.Id}' is {after}, which is no time.");
+            if (made.GetStep(world.TicksPerSecond) <= latest)
+            {
+                made = made with { After = (float)((latest + 1.0) / world.TicksPerSecond) };
+            }
+            latest = made.GetStep(world.TicksPerSecond);
+            blows.Add(made);
         }
-        finally
-        {
-            scope.Return();
-        }
+        return blows;
     }
 
     /// <summary>The swings that somebody has with a weapon, or none if all are alike.</summary>
@@ -154,32 +147,18 @@ internal sealed class ContentWeapons(EntityDefinitions entities, FactNames names
         {
             return 0;
         }
-        FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, user);
-        try
-        {
-            return number!.Evaluate(scope);
-        }
-        finally
-        {
-            scope.Return();
-        }
+        using FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, user);
+        return number!.Evaluate(scope);
     }
 
     private BlowNumbers WorkOut(WorldView world, EntityId user, WeaponNumbers weapon)
     {
-        FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, user);
-        try
+        using FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, user);
+        HarmList<HarmRange> parts = default;
+        for (int index = 0; index < weapon.Harm.Count; index++)
         {
-            HarmList<HarmRange> parts = default;
-            for (int index = 0; index < weapon.Harm.Count; index++)
-            {
-                parts.Add(weapon.Harm[index].WorkOut(scope));
-            }
-            return new(parts, weapon.HitChance?.Evaluate(scope) ?? 1, weapon.CriticalChance?.Evaluate(scope) ?? 0, weapon.CriticalFactor?.Evaluate(scope) ?? 2, weapon.CanBeCritical);
+            parts.Add(weapon.Harm[index].WorkOut(scope));
         }
-        finally
-        {
-            scope.Return();
-        }
+        return new(parts, weapon.HitChance?.Evaluate(scope) ?? 1, weapon.CriticalChance?.Evaluate(scope) ?? 0, weapon.CriticalFactor?.Evaluate(scope) ?? 2, weapon.CanBeCritical);
     }
 }

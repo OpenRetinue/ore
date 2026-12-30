@@ -63,14 +63,13 @@ public sealed partial class LevelScenes
         {
             return;
         }
-        FactScope scope = RentScopeOf(world, run, []);
+        using FactScope scope = RentScopeOf(world, run, []);
         foreach (ShownStep change in changes.List)
         {
             SceneChange light = plan.Showing[change.Number].Step.Light!;
             Lighting? lighting = FindLight(light.To);
             found.Add(new(run, lighting, light, change.Since, plan.Scene.CameraReturns) { SunFrom = lighting?.Sun?.From is { } from ? WrittenPlace.FindDirection(from, scope) : null });
         }
-        scope.Return();
     }
 
     internal Lighting? FindLight(string name) => DefinitionId.TryCreate(name, out DefinitionId id) ? FindLight(id) : null;

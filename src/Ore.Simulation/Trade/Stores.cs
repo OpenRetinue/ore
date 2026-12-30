@@ -46,16 +46,9 @@ public sealed partial class Stores
         {
             return 0;
         }
-        FactScope scope = FactScope.Rent(_names, world, (FactNames.Owner, item));
-        try
-        {
-            float number = formula.Evaluate(scope);
-            return float.IsFinite(number) ? Math.Max(0, number) : double.NaN;
-        }
-        finally
-        {
-            scope.Return();
-        }
+        using FactScope scope = FactScope.Rent(_names, world, (FactNames.Owner, item));
+        float number = formula.Evaluate(scope);
+        return float.IsFinite(number) ? Math.Max(0, number) : double.NaN;
     }
 
     /// <summary>Finds what so many of an item cost together. Each part is a whole number, rounded once, in favour of the store. So nobody gains by buying in one piece and
@@ -240,8 +233,7 @@ public sealed partial class Stores
     {
         using RentedList<double> own = new();
         double sum = 0;
-        FactScope scope = FactScope.Rent(_names, world, (StoreRule.Item, asked.Item), (StoreRule.OfStore, asked.Store), (StoreRule.Visitor, asked.Visitor));
-        try
+        using (FactScope scope = FactScope.Rent(_names, world, (StoreRule.Item, asked.Item), (StoreRule.OfStore, asked.Store), (StoreRule.Visitor, asked.Visitor)))
         {
             for (int index = 0; index < formulas.Count; index++)
             {
@@ -249,10 +241,6 @@ public sealed partial class Stores
                 own.List.Add(double.IsFinite(one) ? Math.Max(0, one) : double.NaN);
                 sum += own.List[index];
             }
-        }
-        finally
-        {
-            scope.Return();
         }
         for (int index = 0; index < formulas.Count && sum > 0; index++)
         {

@@ -35,17 +35,10 @@ internal sealed class SharesHarmRule(FactNames names, Life life) : Rule<SharesHa
         {
             return outcome;
         }
-        FactScope scope = FactScope.Rent(_names, rule.World, FactNames.Owner, owner, CombatRules.Source, helper);
+        using FactScope scope = FactScope.Rent(_names, rule.World, FactNames.Owner, owner, CombatRules.Source, helper);
         scope.Rule = rule.Id;
-        try
-        {
-            float share = Parameters(rule).Share.Evaluate(scope);
-            return share > 0 ? outcome.Absorb(Math.Min(share, 1) * outcome.Left) : outcome;
-        }
-        finally
-        {
-            scope.Return();
-        }
+        float share = Parameters(rule).Share.Evaluate(scope);
+        return share > 0 ? outcome.Absorb(Math.Min(share, 1) * outcome.Left) : outcome;
     }
 
     public void React(RuleContext rule, in Attached happened) => rule.WatchSource();

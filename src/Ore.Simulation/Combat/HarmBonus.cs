@@ -95,7 +95,7 @@ internal sealed class HarmBonusRule(FactNames names, HarmKinds? kinds) : Rule<Ha
         }
         BlowOrigin origin = world.PerWorld<BlowOrigin>();
         BlowStart? before = origin.Place;
-        FactScope scope = FactScope.Rent(_names, world, CombatRules.Source, context.Source, CombatRules.Target, context.Target);
+        using FactScope scope = FactScope.Rent(_names, world, CombatRules.Source, context.Source, CombatRules.Target, context.Target);
         origin.Place = world.TryGetProjectile(carrier, out Projectile shot) && shot.FindBlowOrigin(world) is { } start ? start : bonus.From;
         try
         {
@@ -104,7 +104,6 @@ internal sealed class HarmBonusRule(FactNames names, HarmKinds? kinds) : Rule<Ha
         finally
         {
             origin.Place = before;
-            scope.Return();
         }
     }
 }

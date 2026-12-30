@@ -62,15 +62,10 @@ internal sealed class FallHarms(FactNames names, Life life, ContentRecord<FallHa
             return;
         }
         double amount;
-        FactScope scope = FactScope.Rent(_names, rule.World, FactNames.Owner, landed.Body);
-        try
+        using (FactScope scope = FactScope.Rent(_names, rule.World, FactNames.Owner, landed.Body))
         {
             scope.About = Fall.Of(landed);
             amount = harm.Amount.Evaluate(scope);
-        }
-        finally
-        {
-            scope.Return();
         }
         Ask(rule, landed.Body, amount, harm.Kind, landed.Source);
     }
@@ -92,15 +87,10 @@ internal sealed class FallHarms(FactNames names, Life life, ContentRecord<FallHa
             return;
         }
         double amount;
-        FactScope scope = FactScope.Rent(_names, rule.World, FactNames.Owner, who, OtherRole, other);
-        try
+        using (FactScope scope = FactScope.Rent(_names, rule.World, FactNames.Owner, who, OtherRole, other))
         {
             scope.About = Impact.Of(collided);
             amount = impact.Evaluate(scope);
-        }
-        finally
-        {
-            scope.Return();
         }
         Ask(rule, who, amount, kind, collided.Source);
     }

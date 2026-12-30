@@ -91,7 +91,7 @@ public sealed class QuestLog
         QuestReads[] quests = _quests.Value;
         world.GetList(world.Entity, _entries, looking.Entries);
         looking.SortByQuest(_places.Value);
-        FactScope scope = FactScope.Rent(Names, world);
+        using FactScope scope = FactScope.Rent(Names, world);
         for (int at = 0; at < quests.Length; at++)
         {
             QuestReads reads = quests[at];
@@ -124,7 +124,6 @@ public sealed class QuestLog
         }
         looking.Moving.Clear();
         looking.ClearDue();
-        scope.Return();
     }
 
     // Made when a condition of a quest fails.

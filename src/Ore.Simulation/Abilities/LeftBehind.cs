@@ -90,15 +90,10 @@ internal sealed class LeftBehindRule(Abilities abilities)
         EntityId user = rule.Owner;
         float? seconds = null;
         float after = 0;
-        FactScope scope = _abilities.RentScopeOf(rule.World, user, left.Target.Who, ability);
-        try
+        using (FactScope scope = _abilities.RentScopeOf(rule.World, user, left.Target.Who, ability))
         {
             seconds = leaves.Seconds is { } stays ? Math.Max(0, stays.Evaluate(scope)) : null;
             after = leaves.After is { } delay && delay.Evaluate(scope) is > 0 and < float.PositiveInfinity and var time ? time : 0;
-        }
-        finally
-        {
-            scope.Return();
         }
         (NavigationPlace Place, float Facing)? at = leaves.Placement is null ? PlaceFor(rule.World, user, left.Target)
             : _abilities.TryFindPlacement(rule.World, user, ability, left.Target, rule.Random, out (NavigationPlace, float) drawn) ? drawn

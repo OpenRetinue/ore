@@ -65,10 +65,8 @@ public sealed partial class LevelScenes
             if (one.Name == place)
             {
                 string? kept = one.Kept is not null && world.TryGetState(script.Scene, out RunState state) ? state.Places : null;
-                FactScope scope = RentScopeOf(world, script.Scene, planned.NamesInView);
-                CameraPlace found = FindPlace(scope, one.Place, one.Kept is null ? null : FindPoint(scope, one.Place, one.Kept, kept));
-                scope.Return();
-                return found;
+                using FactScope scope = RentScopeOf(world, script.Scene, planned.NamesInView);
+                return FindPlace(scope, one.Place, one.Kept is null ? null : FindPoint(scope, one.Place, one.Kept, kept));
             }
         }
         return default;

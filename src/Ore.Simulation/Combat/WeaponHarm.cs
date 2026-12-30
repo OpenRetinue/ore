@@ -61,43 +61,36 @@ internal sealed class WeaponHarmRule(FactNames names, Func<EntityDefinitions?> g
             return;
         }
         WeaponHarm harm = Parameters(rule);
-        FactScope scope = FactScope.Rent(_names, rule.World, FactNames.Owner, rule.Wearer);
+        using FactScope scope = FactScope.Rent(_names, rule.World, FactNames.Owner, rule.Wearer);
         scope.Rule = rule.Id;
-        try
+        double least = Math.Max(0, harm.Least?.Evaluate(scope) ?? 0);
+        HarmRange added = new(harm.Kind ?? default, least, Math.Max(0, harm.Most?.Evaluate(scope) ?? least), harm.Chance);
+        bool adds = harm.Least is not null || harm.Most is not null;
+        if (harm.Share is { } share && _getEntities()?.TryGet(rule.World, context.Means, out EntityDefinition? definition) == true && definition.Weapon is { } weapon)
         {
-            double least = Math.Max(0, harm.Least?.Evaluate(scope) ?? 0);
-            HarmRange added = new(harm.Kind ?? default, least, Math.Max(0, harm.Most?.Evaluate(scope) ?? least), harm.Chance);
-            bool adds = harm.Least is not null || harm.Most is not null;
-            if (harm.Share is { } share && _getEntities()?.TryGet(rule.World, context.Means, out EntityDefinition? definition) == true && definition.Weapon is { } weapon)
+            double factor = Math.Max(0, share.Evaluate(scope));
+            for (int index = 0; index < weapon.Harm.Count; index++)
             {
-                double factor = Math.Max(0, share.Evaluate(scope));
-                for (int index = 0; index < weapon.Harm.Count; index++)
+                AbilityHarm part = weapon.Harm[index];
+                if (part.Kind != added.Kind)
                 {
-                    AbilityHarm part = weapon.Harm[index];
-                    if (part.Kind != added.Kind)
-                    {
-                        continue;
-                    }
-                    HarmRange own = part.WorkOut(scope).Raised();
-                    if (own.IsAlwaysThere)
-                    {
-                        added = added with { Least = added.Least + (factor * own.Least), Most = added.Most + (factor * own.Most) };
-                        adds = true;
-                    }
-                    else
-                    {
-                        additions.TryAdd(own with { Least = factor * own.Least, Most = factor * own.Most, Chance = own.Chance * harm.Chance });
-                    }
+                    continue;
+                }
+                HarmRange own = part.WorkOut(scope).Raised();
+                if (own.IsAlwaysThere)
+                {
+                    added = added with { Least = added.Least + (factor * own.Least), Most = added.Most + (factor * own.Most) };
+                    adds = true;
+                }
+                else
+                {
+                    additions.TryAdd(own with { Least = factor * own.Least, Most = factor * own.Most, Chance = own.Chance * harm.Chance });
                 }
             }
-            if (adds)
-            {
-                additions.TryAdd(added);
-            }
         }
-        finally
+        if (adds)
         {
-            scope.Return();
+            additions.TryAdd(added);
         }
     }
 

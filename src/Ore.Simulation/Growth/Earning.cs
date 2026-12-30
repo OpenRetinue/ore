@@ -51,15 +51,8 @@ internal sealed class Earning
 
     private float Evaluate(Formula formula, WorldView world, EntityId who)
     {
-        FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, who);
-        try
-        {
-            return formula.Evaluate(scope);
-        }
-        finally
-        {
-            scope.Return();
-        }
+        using FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, who);
+        return formula.Evaluate(scope);
     }
 
     /// <summary>For whom it counts what somebody does, and what it trains: for whoever has summoned them, if anybody has.</summary>

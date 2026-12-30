@@ -562,15 +562,8 @@ internal sealed partial class RuleRunner
 
     private bool Holds(EntityId who, Condition condition)
     {
-        FactScope scope = FactScope.Rent(_schema.FactNames!, View, FactNames.Owner, who);
-        try
-        {
-            return condition.Holds(scope);
-        }
-        finally
-        {
-            scope.Return();
-        }
+        using FactScope scope = FactScope.Rent(_schema.FactNames!, View, FactNames.Owner, who);
+        return condition.Holds(scope);
     }
 
     private bool HoldsWithoutItself(EntityId who, Part part)

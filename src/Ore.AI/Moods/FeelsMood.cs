@@ -483,9 +483,8 @@ internal sealed class FeelsMoodRule(GameMoods moods)
         double rate = 0;
         if (plan.Definition.PerSecond is { } perSecond && Feels(rule))
         {
-            FactScope scope = RentScope(rule, SourceOf(rule, state));
+            using FactScope scope = RentScope(rule, SourceOf(rule, state));
             rate = Finite(perSecond.Evaluate(scope));
-            scope.Return();
         }
         if (rate != state.Rate)
         {
@@ -539,15 +538,13 @@ internal sealed class FeelsMoodRule(GameMoods moods)
         {
             return formula.Evaluate(null);
         }
-        FactScope scope = FactScope.Rent(_moods.Names, rule.World, (FactNames.Owner, rule.Wearer));
-        float limit = formula.Evaluate(scope);
-        scope.Return();
-        return limit;
+        using FactScope scope = FactScope.Rent(_moods.Names, rule.World, (FactNames.Owner, rule.Wearer));
+        return formula.Evaluate(scope);
     }
 
     private double LevelAfter(RuleContext rule, MoodPlan plan, in MoodState state, MoodRise rise, in Happened happened, out bool raises)
     {
-        FactScope scope = RentScope(rule, happened.Source, happened.Friend);
+        using FactScope scope = RentScope(rule, happened.Source, happened.Friend);
         scope.AlsoLent = happened.Harm;
         double level = state.Level;
         raises = false;
@@ -559,7 +556,6 @@ internal sealed class FeelsMoodRule(GameMoods moods)
             raises = Raises(state, add, to);
             level = Math.Max(level + add, to);
         }
-        scope.Return();
         return Math.Clamp(level, 0, plan.Definition.Most);
     }
 

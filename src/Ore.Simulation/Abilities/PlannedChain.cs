@@ -147,28 +147,14 @@ internal sealed class PlannedChain(Abilities abilities, AbilityDefinition abilit
         {
             return true;
         }
-        FactScope scope = RentScopeOfNext(world, chain, user, who, turn);
-        try
-        {
-            return when.Holds(scope);
-        }
-        finally
-        {
-            scope.Return();
-        }
+        using FactScope scope = RentScopeOfNext(world, chain, user, who, turn);
+        return when.Holds(scope);
     }
 
     private double ScoreNext(WorldView world, ChainUnderWay chain, EntityId user, EntityId who, int turn)
     {
-        FactScope scope = RentScopeOfNext(world, chain, user, who, turn);
-        try
-        {
-            return PlannedEffect.Score(_prefers, scope);
-        }
-        finally
-        {
-            scope.Return();
-        }
+        using FactScope scope = RentScopeOfNext(world, chain, user, who, turn);
+        return PlannedEffect.Score(_prefers, scope);
     }
 
     private FactScope RentScopeOfNext(WorldView world, ChainUnderWay chain, EntityId user, EntityId who, int turn)

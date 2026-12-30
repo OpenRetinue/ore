@@ -55,18 +55,11 @@ public sealed partial class Abilities
     /// <param name="target">Whom it is used on, or null for the user if it is for them.</param>
     internal void FindGifts(WorldView world, EntityId user, AbilityPlan plan, ItemInUse? offer, List<ItemGift> found, EntityId? target)
     {
-        FactScope scope = RentScopeOf(world, user, target ?? (plan.IsForSelf ? user : null), plan.Ability);
+        using FactScope scope = RentScopeOf(world, user, target ?? (plan.IsForSelf ? user : null), plan.Ability);
         scope.Lent = offer;
-        try
+        for (int index = 0; index < plan.Do.Count; index++)
         {
-            for (int index = 0; index < plan.Do.Count; index++)
-            {
-                plan.Do[index].Giving?.FindGifts(scope, user, found);
-            }
-        }
-        finally
-        {
-            scope.Return();
+            plan.Do[index].Giving?.FindGifts(scope, user, found);
         }
     }
 

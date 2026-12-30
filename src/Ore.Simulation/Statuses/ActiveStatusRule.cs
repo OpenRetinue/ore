@@ -165,24 +165,17 @@ internal sealed class ActiveStatusRule(GameStatuses statuses, FactNames names)
     {
         fault = null;
         double[] values = status.Values.Count == 0 ? [] : new double[status.Values.Count];
-        FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, owner, CombatRules.Source, source);
+        using FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, owner, CombatRules.Source, source);
         scope.MayLack = CombatRules.Source;
-        try
+        for (int index = 0; index < values.Length; index++)
         {
-            for (int index = 0; index < values.Length; index++)
-            {
-                values[index] = Finite(status.Values.GetAt(index).Value.Evaluate(scope), ref fault);
-            }
-            ImmutableArray<double> kept = ImmutableCollectionsMarshal.AsImmutableArray(values);
-            scope.About = new StatusNumbers(status, kept);
-            double strength = status.Strength is { } formula ? Finite(formula.Evaluate(scope), ref fault) : 0;
-            float? seconds = status.Seconds is { } time ? Math.Max(LeastSeconds, (float)Finite(time.Evaluate(scope), ref fault)) : null;
-            return new(kept, strength, seconds, IsRenewed: false, HasGiven: false);
+            values[index] = Finite(status.Values.GetAt(index).Value.Evaluate(scope), ref fault);
         }
-        finally
-        {
-            scope.Return();
-        }
+        ImmutableArray<double> kept = ImmutableCollectionsMarshal.AsImmutableArray(values);
+        scope.About = new StatusNumbers(status, kept);
+        double strength = status.Strength is { } formula ? Finite(formula.Evaluate(scope), ref fault) : 0;
+        float? seconds = status.Seconds is { } time ? Math.Max(LeastSeconds, (float)Finite(time.Evaluate(scope), ref fault)) : null;
+        return new(kept, strength, seconds, IsRenewed: false, HasGiven: false);
 
         double Finite(double number, ref string? fault)
         {

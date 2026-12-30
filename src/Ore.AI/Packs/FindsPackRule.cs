@@ -208,9 +208,7 @@ internal sealed class FindsPackRule(EntityDefinitions definitions, Func<WorldVie
 
     private bool Holds(WorldView world, EntityId who, Condition condition)
     {
-        FactScope scope = FactScope.Rent(_names, world, (FactNames.Owner, who));
-        bool holds = condition.Holds(scope);
-        scope.Return();
-        return holds;
+        using FactScope scope = FactScope.Rent(_names, world, (FactNames.Owner, who));
+        return condition.Holds(scope);
     }
 }

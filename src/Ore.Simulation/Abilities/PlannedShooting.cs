@@ -130,16 +130,9 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
     /// <returns>Those that are still to come after it.</returns>
     public ShotsInTurn LooseNext(RuleContext rule, in EffectAim aim, in ShotsInTurn shots)
     {
-        FactScope scope = _abilities.RentScopeOf(rule.World, aim.User, aim.Target, _ability, aim.Maker);
-        try
-        {
-            int index = shots.Count - shots.Left;
-            return shots with { Left = shots.Left - 1, Next = Loose(rule, aim, scope, shots, index, index + 1) };
-        }
-        finally
-        {
-            scope.Return();
-        }
+        using FactScope scope = _abilities.RentScopeOf(rule.World, aim.User, aim.Target, _ability, aim.Maker);
+        int index = shots.Count - shots.Left;
+        return shots with { Left = shots.Left - 1, Next = Loose(rule, aim, scope, shots, index, index + 1) };
     }
 
     /// <summary>How many shots somebody has now, of which all but the first are still to come if they leave one after the other.</summary>
@@ -563,16 +556,9 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
         {
             return 0;
         }
-        FactScope scope = _abilities.RentScopeOf(world, user, who, _ability, aim.Maker);
-        try
-        {
-            aim.LendTo(scope);
-            return PlannedEffect.Score(_prefers, scope);
-        }
-        finally
-        {
-            scope.Return();
-        }
+        using FactScope scope = _abilities.RentScopeOf(world, user, who, _ability, aim.Maker);
+        aim.LendTo(scope);
+        return PlannedEffect.Score(_prefers, scope);
     }
 
     private float FindWithin(WorldView world, in EffectAim aim) => KeptOf(aim)?.Within ?? _abilities.Evaluate(_shoot.Within!, world, aim.User, _ability);

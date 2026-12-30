@@ -112,16 +112,9 @@ internal sealed class DeflectsRule(Abilities abilities) : Rule<Deflects, Deflect
         {
             return 0;
         }
-        FactScope scope = isThere ? FactScope.Rent(_abilities.Names, world, FactNames.Owner, body, CombatRules.Source, shooter)
+        using FactScope scope = isThere ? FactScope.Rent(_abilities.Names, world, FactNames.Owner, body, CombatRules.Source, shooter)
             : FactScope.Rent(_abilities.Names, world, FactNames.Owner, body);
-        try
-        {
-            return formula.Evaluate(scope);
-        }
-        finally
-        {
-            scope.Return();
-        }
+        return formula.Evaluate(scope);
     }
 
     private ProjectileDeflection Turn(WorldView world, Deflects deflects, in ArrivingProjectile arriving, EntityId who, float? seconds)

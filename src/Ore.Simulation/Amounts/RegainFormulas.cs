@@ -43,15 +43,8 @@ internal sealed class RegainFormulas(FactNames names, Func<(Formula? Regains, Fo
 
     public static float Evaluate(FactNames names, WorldView world, EntityId who, Formula formula)
     {
-        FactScope scope = FactScope.Rent(names, world, FactNames.Owner, who);
-        try
-        {
-            return formula.Evaluate(scope);
-        }
-        finally
-        {
-            scope.Return();
-        }
+        using FactScope scope = FactScope.Rent(names, world, FactNames.Owner, who);
+        return formula.Evaluate(scope);
     }
 
     private bool MayPause() => _read().Pause is { } pause && !(pause.IsConstant && pause.Evaluate(null) <= 0);

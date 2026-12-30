@@ -47,9 +47,8 @@ public sealed partial class LevelScenes
                 PlannedStep planned = plan.Showing[one.Number];
                 if (planned.Channel == channel)
                 {
-                    FactScope scope = RentScopeOf(world, run, planned.NamesInView);
+                    using FactScope scope = RentScopeOf(world, run, planned.NamesInView);
                     add(found, run, planned.Step, FindPlace(scope, planned.View?.At, one.At), one);
-                    scope.Return();
                 }
             }
         }

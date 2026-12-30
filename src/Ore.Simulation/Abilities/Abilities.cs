@@ -401,23 +401,16 @@ public sealed partial class Abilities
         // One for each world, since a screen may ask in every frame.
         ItemInUse offer = world.PerWorld<ItemInUse>();
         offer.Read(world, item, use);
-        FactScope scope = RentScopeOf(world, user, target?.Who, ability);
+        using FactScope scope = RentScopeOf(world, user, target?.Who, ability);
         scope.Lent = offer;
-        try
+        for (int index = 0; index < plan.Do.Count; index++)
         {
-            for (int index = 0; index < plan.Do.Count; index++)
+            if (plan.Do[index].Giving?.FindsMissing(scope, target is not null) == true)
             {
-                if (plan.Do[index].Giving?.FindsMissing(scope, target is not null) == true)
-                {
-                    return null;
-                }
+                return null;
             }
-            return NothingMissing;
         }
-        finally
-        {
-            scope.Return();
-        }
+        return NothingMissing;
     }
 
     // One for each use, which its effects share until they have landed.
@@ -706,17 +699,10 @@ public sealed partial class Abilities
             {
                 return seconds;
             }
-            FactScope scope = RentScopeOf(world, user, target, ability);
+            using FactScope scope = RentScopeOf(world, user, target, ability);
             scope.About = about ?? ability;
-            try
-            {
-                float value = scope.Has(AbilityPlan.Target) || !RolesIn(formula).Contains(AbilityPlan.Target) ? formula.Evaluate(scope) : 0;
-                return float.IsFinite(value) ? Math.Max(0, value) : throw new InvalidOperationException($"'{formula}' of the ability '{ability.Id}' is {value}, which is no time.");
-            }
-            finally
-            {
-                scope.Return();
-            }
+            float value = scope.Has(AbilityPlan.Target) || !RolesIn(formula).Contains(AbilityPlan.Target) ? formula.Evaluate(scope) : 0;
+            return float.IsFinite(value) ? Math.Max(0, value) : throw new InvalidOperationException($"'{formula}' of the ability '{ability.Id}' is {value}, which is no time.");
         }
     }
 
@@ -1081,16 +1067,9 @@ public sealed partial class Abilities
         {
             return formula.Evaluate(NoScope.Instance);
         }
-        FactScope scope = RentScopeOf(world, user, target: null, ability);
+        using FactScope scope = RentScopeOf(world, user, target: null, ability);
         (scope.AlsoLent, scope.About) = (harm, about ?? ability);
-        try
-        {
-            return formula.Evaluate(scope);
-        }
-        finally
-        {
-            scope.Return();
-        }
+        return formula.Evaluate(scope);
     }
 
     /// <summary>How likely a reaction is, which is never if it reads a user who is gone.</summary>
@@ -1241,16 +1220,9 @@ public sealed partial class Abilities
         {
             return null;
         }
-        FactScope scope = RentScopeOf(world, user, target?.Who, ability);
+        using FactScope scope = RentScopeOf(world, user, target?.Who, ability);
         scope.AlsoLent = harm;
-        try
-        {
-            return CheckNeeds(ability, scope, target is not null);
-        }
-        finally
-        {
-            scope.Return();
-        }
+        return CheckNeeds(ability, scope, target is not null);
     }
 
     internal bool IsDead(WorldView world, EntityId who) => _options.Life.IsDead(world, who);
@@ -1567,15 +1539,8 @@ public sealed partial class Abilities
         {
             return ability.NeedsSight.IsAlways;
         }
-        FactScope scope = RentScopeOf(world, user, target: null, ability);
-        try
-        {
-            return condition.Holds(scope);
-        }
-        finally
-        {
-            scope.Return();
-        }
+        using FactScope scope = RentScopeOf(world, user, target: null, ability);
+        return condition.Holds(scope);
     }
 
     /// <summary>From where a user who needs to see the target has to, or null for their eyes: an ability that says so or does not shoot, or whose shots have no attachment point.</summary>

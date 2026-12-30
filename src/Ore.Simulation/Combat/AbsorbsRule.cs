@@ -62,16 +62,11 @@ internal sealed class AbsorbsRule(FactNames names, Life life, TellOperation<Shie
     [IgnoreAllocation]
     private void Measure(RuleContext rule)
     {
-        FactScope scope = FactScope.Rent(_names, rule.World, FactNames.Owner, rule.Wearer, CombatRules.Source, rule.Source);
-        (scope.MayLack, scope.Rule) = (CombatRules.Source, rule.Id);
         double amount;
-        try
+        using (FactScope scope = FactScope.Rent(_names, rule.World, FactNames.Owner, rule.Wearer, CombatRules.Source, rule.Source))
         {
+            (scope.MayLack, scope.Rule) = (CombatRules.Source, rule.Id);
             amount = Parameters(rule).Amount.Evaluate(scope);
-        }
-        finally
-        {
-            scope.Return();
         }
         if (!double.IsFinite(amount))
         {

@@ -114,16 +114,9 @@ internal sealed class GuardedRule(Abilities abilities) : Rule<Guarded, GuardedSt
         {
             return 0;
         }
-        FactScope scope = isThere
+        using FactScope scope = isThere
             ? FactScope.Rent(_abilities.Names, world, [(FactNames.Owner, guard), (AbilityPlan.Target, attack.Target), (CombatRules.Source, attack.Attacker)])
             : FactScope.Rent(_abilities.Names, world, FactNames.Owner, guard, AbilityPlan.Target, attack.Target);
-        try
-        {
-            return guarded.Chance.Evaluate(scope);
-        }
-        finally
-        {
-            scope.Return();
-        }
+        return guarded.Chance.Evaluate(scope);
     }
 }

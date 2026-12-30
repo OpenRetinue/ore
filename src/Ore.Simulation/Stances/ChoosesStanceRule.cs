@@ -158,10 +158,13 @@ internal sealed class ChoosesStanceRule(GroupStances stances, FactNames names)
         }
         double share = state.Fallen > 0 ? (double)state.Fallen / (state.Fallen + alive) : 0;
         double seconds = world.GetSecondsOfTimer(rule.Id, StanceTimer.Fell) ?? double.PositiveInfinity;
-        FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, group);
-        scope.About = GroupNumbers.Of(up, share, seconds);
-        DefinitionId chosen = Choose(rule, scope, members.List, state.Drawn, out bool isDrawn);
-        scope.Return();
+        DefinitionId chosen;
+        bool isDrawn;
+        using (FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, group))
+        {
+            scope.About = GroupNumbers.Of(up, share, seconds);
+            chosen = Choose(rule, scope, members.List, state.Drawn, out isDrawn);
+        }
         DefinitionId? drawn = isDrawn ? chosen : null;
         if (drawn != state.Drawn)
         {

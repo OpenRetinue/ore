@@ -33,15 +33,8 @@ public sealed partial class Abilities
         {
             return;
         }
-        FactScope scope = RentScopeOf(world, user, target: null, ability);
-        try
-        {
-            new BlowSearch(this, PlanOf(ability), scope, found).Run();
-        }
-        finally
-        {
-            scope.Return();
-        }
+        using FactScope scope = RentScopeOf(world, user, target: null, ability);
+        new BlowSearch(this, PlanOf(ability), scope, found).Run();
     }
 
     /// <summary>The seconds from the start of one use to the start of the next, if somebody used an ability again and again from where they stand, or null if a time reads a target that is not

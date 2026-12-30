@@ -21,22 +21,15 @@ internal sealed class ItemNeeds(EntityDefinitions definitions) : IItemNeeds
         {
             return [];
         }
-        FactScope scope = FactScope.Rent(definitions.Names, world, FactNames.Owner, wearer);
-        try
+        using FactScope scope = FactScope.Rent(definitions.Names, world, FactNames.Owner, wearer);
+        List<DefinitionId>? unmet = null;
+        for (int index = 0; index < definition.Needs.Count; index++)
         {
-            List<DefinitionId>? unmet = null;
-            for (int index = 0; index < definition.Needs.Count; index++)
+            if (!definition.Needs[index].If.Holds(scope))
             {
-                if (!definition.Needs[index].If.Holds(scope))
-                {
-                    (unmet ??= []).Add(definition.Needs[index].Reason);
-                }
+                (unmet ??= []).Add(definition.Needs[index].Reason);
             }
-            return unmet ?? (IReadOnlyList<DefinitionId>)[];
         }
-        finally
-        {
-            scope.Return();
-        }
+        return unmet ?? (IReadOnlyList<DefinitionId>)[];
     }
 }

@@ -525,16 +525,17 @@ internal sealed class TriggerRule(LevelTriggers triggers)
     // Each action is done in a call of its own, since it may read what the one before has changed.
     private void Act(RuleContext rule, TriggerPlan plan, in TriggerPeople people)
     {
-        FactScope scope = people.Rent(_triggers.Names, rule.World);
-        for (int index = 0; index < plan.Trigger.Sets.Count; index++)
+        using (FactScope scope = people.Rent(_triggers.Names, rule.World))
         {
-            FactChange change = plan.Trigger.Sets[index];
-            if (change.Fact.Role is not { } role || scope.Has(role))
+            for (int index = 0; index < plan.Trigger.Sets.Count; index++)
             {
-                rule.SetFact(change.For(scope, people.Activator)).IfRefused(plan.Actions.Reports);
+                FactChange change = plan.Trigger.Sets[index];
+                if (change.Fact.Role is not { } role || scope.Has(role))
+                {
+                    rule.SetFact(change.For(scope, people.Activator)).IfRefused(plan.Actions.Reports);
+                }
             }
         }
-        scope.Return();
         EntityId world = rule.World.Entity;
         for (int index = 0; index < plan.Actions.All.Count; index++)
         {
@@ -553,7 +554,7 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         {
             return false;
         }
-        FactScope scope = people.Rent(_triggers.Names, rule.World);
+        using FactScope scope = people.Rent(_triggers.Names, rule.World);
         try
         {
             return when.Holds(scope);
@@ -562,10 +563,6 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         {
             ConditionFailed(rule, plan, error);
             return false;
-        }
-        finally
-        {
-            scope.Return();
         }
     }
 

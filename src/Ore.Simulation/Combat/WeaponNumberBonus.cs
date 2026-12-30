@@ -50,15 +50,8 @@ internal sealed class WeaponNumberBonusRule(FactNames names) : Rule<WeaponNumber
         {
             return;
         }
-        FactScope scope = FactScope.Rent(_names, rule.World, FactNames.Owner, rule.Wearer);
+        using FactScope scope = FactScope.Rent(_names, rule.World, FactNames.Owner, rule.Wearer);
         scope.Rule = rule.Id;
-        try
-        {
-            to.Add(bonus.Add.Evaluate(scope));
-        }
-        finally
-        {
-            scope.Return();
-        }
+        to.Add(bonus.Add.Evaluate(scope));
     }
 }

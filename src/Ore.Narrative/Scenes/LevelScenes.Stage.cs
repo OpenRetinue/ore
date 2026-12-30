@@ -32,11 +32,9 @@ public sealed partial class LevelScenes
     [NoAllocation]
     internal Vector3 FindPoint(WorldView world, WrittenPlace place, PlaceOrigin? origin)
     {
-        FactScope scope = FactScope.Rent(Names, world);
+        using FactScope scope = FactScope.Rent(Names, world);
         scope.Origin = origin;
-        Vector3 point = place.Find(scope)?.Point ?? default;
-        scope.Return();
-        return point;
+        return place.Find(scope)?.Point ?? default;
     }
 
     /// <summary>Why the stage of a scene cannot be there while the party is where it is, or null.</summary>

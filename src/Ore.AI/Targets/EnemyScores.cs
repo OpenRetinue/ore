@@ -30,16 +30,8 @@ internal static class EnemyScores
         {
             return true;
         }
-        FactScope scope = RentScope(context, context.GetReach(within), enemy, greatestThreat: 0);
-        bool passes;
-        try
-        {
-            passes = only.Holds(scope);
-        }
-        finally
-        {
-            scope.Return();
-        }
+        using FactScope scope = RentScope(context, context.GetReach(within), enemy, greatestThreat: 0);
+        bool passes = only.Holds(scope);
         if (!passes && context.Enemies is { } notes)
         {
             NoteLeftOut(notes, enemy.Who);
@@ -114,21 +106,14 @@ internal static class EnemyScores
             : GetUsual(enemy.Threat, greatestThreat, enemy.Distance, reach, parts);
         if (settings.Considerations.Length > 0 || context.HasTargetBonus)
         {
-            FactScope scope = RentScope(context, reach, enemy, greatestThreat);
-            try
+            using FactScope scope = RentScope(context, reach, enemy, greatestThreat);
+            foreach ((string name, Formula formula) in settings.Considerations)
             {
-                foreach ((string name, Formula formula) in settings.Considerations)
-                {
-                    score += Count(parts, name, formula.Evaluate(scope));
-                }
-                if (context.HasTargetBonus)
-                {
-                    score += Count(parts, "ai:target-bonus", context.GetTargetBonus(scope));
-                }
+                score += Count(parts, name, formula.Evaluate(scope));
             }
-            finally
+            if (context.HasTargetBonus)
             {
-                scope.Return();
+                score += Count(parts, "ai:target-bonus", context.GetTargetBonus(scope));
             }
         }
         if (parts is not null)

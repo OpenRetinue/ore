@@ -51,17 +51,10 @@ internal sealed class ThreatValue(AwarenessOptions options) : Value<ThreatMade>
 
     private static double Evaluate(FactNames names, WorldView world, in ThreatMade question, Formula formula)
     {
-        FactScope scope = FactScope.Rent(
+        using FactScope scope = FactScope.Rent(
             names, world, (FactNames.Owner, question.Observer), (CombatRules.Source, question.Source), (FeelsThreat.Healed, question.Healed));
         scope.About = ThreatAmount.Of(question.Amount);
-        try
-        {
-            return Math.Max(0, formula.Evaluate(scope));
-        }
-        finally
-        {
-            scope.Return();
-        }
+        return Math.Max(0, formula.Evaluate(scope));
     }
 
     // Text only for the exception that it throws.
