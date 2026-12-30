@@ -893,7 +893,7 @@ public sealed partial class Abilities
 
     internal StateKind<int> Begun { get; set; } = null!;
 
-    internal TellStrikeRefusedOperation TellStrikeRefused { get; } = new();
+    internal TellOperation<StrikeRefused> TellStrikeRefused { get; } = new(static told => told.Target, getSource: static told => told.Source);
 
     internal LastHandOperation RememberHand { get; private set; } = null!;
 
@@ -910,7 +910,7 @@ public sealed partial class Abilities
         LastHandKind = rules.AddSlotState("ore:last-hand");
         RememberHand = new(LastHandKind);
         rules.AddOperation("abilities:last-hand", RememberHand);
-        rules.AddOperation(TellStrikeRefusedOperation.Name, TellStrikeRefused);
+        rules.AddOperation("abilities:tell-strike-refused", TellStrikeRefused);
         Orders.AddTo(rules);
         rules.AddRule("abilities:shot", 2, new AbilityShotRule(this));
         rules.AddRule("abilities:shot-reaction", 2, new ShotReactionRule(this));

@@ -24,7 +24,7 @@ internal sealed class ApproachRule(
     ClaimKind<double> coming,
     ConditionKind waiting,
     ConditionKind waitingForTurn,
-    ReachOperation reach,
+    TellOperation<ReachChanged> reach,
     RedirectWalkOperation redirect,
     ApproachStyleRule styles,
     float? claimDistance,
@@ -77,7 +77,7 @@ internal sealed class ApproachRule(
 
     // Held on the target by those who would be above the limit of attackers.
     private readonly ConditionKind _waitingForTurn = waitingForTurn;
-    private readonly ReachOperation _reach = reach;
+    private readonly TellOperation<ReachChanged> _reach = reach;
     private readonly RedirectWalkOperation _redirect = redirect;
     private readonly ApproachStyleRule _styles = styles;
     private readonly float? _claimDistance = claimDistance;

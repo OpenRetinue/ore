@@ -46,13 +46,13 @@ internal sealed class UseRule : Rule<Use, UseState>, IReactTo<Attached>, IReactT
     private readonly ConditionKind _moves;
     private readonly ActorOrders _orders;
     private readonly Usables _usables;
-    private readonly RefuseUseOperation _refuse;
+    private readonly TellOperation<UseRefused> _refuse;
     private readonly Action<RuleContext, Refusal> _refuseHandler;
     private readonly Action<RuleContext, Refusal> _walkRefused;
 
     // The handler is made once here, not for each use.
     [IgnoreAllocation]
-    public UseRule(UsableOptions options, Usables usables, RefuseUseOperation refuse)
+    public UseRule(UsableOptions options, Usables usables, TellOperation<UseRefused> refuse)
     {
         _line = options.Orders.Line;
         _moves = options.Movement.Moves;

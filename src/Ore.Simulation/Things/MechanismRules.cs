@@ -107,7 +107,7 @@ public static class MechanismRules
         RuleSchemaBuilder rules = setup.Rules;
         setup.Facts.AddRole(Usables.User);
         Usables usables = new(options, setup.Facts, rules.States.AddState("things:use-count", 1, ThingForms.Default.UsableState, isLasting: true, lastsAs: Usables.FindLasting));
-        RefuseUseOperation refuse = new();
+        TellOperation<UseRefused> refuse = new(static told => told.Thing, getSource: static told => told.User);
         rules.AddOperation("things:use", usables.Use);
         rules.AddOperation("things:refuse-use", refuse);
         rules.AddOperation("things:set-lock", usables.Lock);

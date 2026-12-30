@@ -30,6 +30,10 @@ internal sealed class PlannedEffect : IActionGiver
 
     private static readonly IReadOnlyDictionary<string, float?> NoNumbers = new Dictionary<string, float?>();
 
+    // What a blow is refused for without a rule: it came too late, or whoever strikes cannot any more.
+    private static readonly DefinitionId[] NotByRules =
+        [new("ore:dead"), new("ore:away"), new("ore:not-up"), ItemRefusals.NotInUse, Refusal.Gone.Kind, Refusal.NotTargetable.Kind, Refusal.Dropped.Kind, Refusal.Failed.Kind];
+
     private readonly AbilityEffect _effect;
     private readonly AbilityDefinition _ability;
     private readonly Abilities _abilities;
@@ -539,7 +543,7 @@ internal sealed class PlannedEffect : IActionGiver
 
     private bool TellIfByRule(RuleContext rule, in Strike blow, Refusal why)
     {
-        bool isByRule = TellStrikeRefusedOperation.IsByRule(why);
+        bool isByRule = !NotByRules.AsSpan().Contains(why.Kind);
         if (isByRule)
         {
             rule.Request(_abilities.TellStrikeRefused, new StrikeRefused(blow.Source, blow.Target, blow.Means, blow.Ability, blow.IsReaction, why)).MayBeRefused();

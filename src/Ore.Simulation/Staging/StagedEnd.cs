@@ -4,7 +4,6 @@
 
 using System.Numerics;
 using Ore.Content;
-using Ore.Simulation.Rules;
 using Ore.Simulation.State;
 
 namespace Ore.Simulation.Staging;
@@ -23,23 +22,4 @@ public readonly record struct StagedEnd(EntityId User, EntityId Target, Definiti
 
     /// <summary>Whether something came flying, such as a shot or a prop that was thrown. Otherwise it is a blow by hand.</summary>
     public bool IsShot { get; init; }
-}
-
-internal sealed class StagedEndOperation : Operation<StagedEnd, StagedEnd>
-{
-    protected internal override void Describe(in StagedEnd request, OperationScope scope)
-    {
-        scope.AddTarget(request.Target);
-        scope.SetSource(request.User);
-    }
-
-    protected internal override StagedEnd Resolve(in StagedEnd request, OperationRolls rolls) => request;
-
-    protected internal override bool CanBeReplaced(in StagedEnd outcome) => false;
-
-    protected internal override void Apply(in StagedEnd request, in StagedEnd outcome, OperationChanges changes)
-    {
-    }
-
-    protected internal override void Tell(in StagedEnd request, in StagedEnd outcome, OperationEvents events) => events.Tell(outcome);
 }

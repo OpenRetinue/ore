@@ -21,7 +21,7 @@ public static class StagingRules
     {
         ArgumentNullException.ThrowIfNull(setup);
         Abilities.Abilities abilities = setup.Abilities ?? throw new InvalidOperationException("The abilities are added before the staging.");
-        StagedEndOperation ended = new();
+        TellOperation<StagedEnd> ended = new(static told => told.Target, getSource: static told => told.User);
         setup.Rules.AddOperation("abilities:tell-staged-end", ended);
         TellOperation<StagedShotLeft> shotLeft = new(static told => told.User);
         setup.Rules.AddOperation("abilities:tell-staged-shot-left", shotLeft);

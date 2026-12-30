@@ -484,8 +484,8 @@ public sealed class RuleSchemaBuilder
         ClaimOptions marks = new() { TellsRelease = false };
         ConditionKind waiting = AddOwnCondition("ore:waits-for-place", marks);
         ConditionKind waitingForTurn = AddOwnCondition("ore:waits-for-turn", marks);
-        ReachOperation reach = new();
-        _operations.Add(ReachOperation.Name, reach);
+        TellOperation<ReachChanged> reach = new(static told => told.Who);
+        _operations.Add("ore:reach", reach);
         StateKind<OrderedWalk> going = States.AddState(MoveToRule.Name, 1, RuleForms.Default.OrderedWalk);
         StateKind<GatherState> gathering = States.AddState(GatherRule.Name, 1, RuleForms.Default.GatherState);
         _approaching = States.AddState(ApproachRule.Name, 5, RuleForms.Default.ApproachState);

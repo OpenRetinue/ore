@@ -13,10 +13,10 @@ using Ore.Simulation.State;
 namespace Ore.Simulation.Staging;
 
 /// <summary>Ends blows as was decided.</summary>
-internal sealed class StagedBlows(Abilities.Abilities abilities, StagedEndOperation tell)
+internal sealed class StagedBlows(Abilities.Abilities abilities, TellOperation<StagedEnd> tell)
 {
     private readonly Abilities.Abilities _abilities = abilities;
-    private readonly StagedEndOperation _tell = tell;
+    private readonly TellOperation<StagedEnd> _tell = tell;
 
     /// <returns>Whether it met its target.</returns>
     public bool Land(RuleContext rule, EntityId user, StagedBlow blow, Vector3 point, bool isShot)
