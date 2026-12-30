@@ -340,17 +340,11 @@ public sealed class LocalPathPlanner(INavigator navigator)
         }
         _lastOtherEnd = _circles.Count - 1;
         AddCornersOfGround(request);
-        int tangents = 4 * _circles.Count * _circles.Count;
-        if (_tangents.Length < tangents)
+        int rows = 2 * _circles.Count;
+        if (_tangents.Length < rows * rows)
         {
-            _tangents = new Tangent[2 * tangents];
-            _rowSearches = new int[2 * 2 * _circles.Count];
-            _search = 0;
-        }
-        else if (_rowSearches.Length < 2 * _circles.Count)
-        {
-            _rowSearches = new int[2 * 2 * _circles.Count];
-            _search = 0;
+            _tangents = new Tangent[2 * rows * rows];
+            _rowSearches = new int[2 * rows];
         }
         _search++;
 
