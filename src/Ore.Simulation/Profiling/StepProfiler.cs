@@ -18,18 +18,8 @@ public sealed class StepProfiler
     private readonly List<string> _names;
     private readonly List<PartGroup> _groups;
     private readonly Dictionary<(PartGroup Group, string Name), int> _parts;
-    private readonly long[] _startTicks = new long[MostNesting];
-    private readonly long[] _startBytes = new long[MostNesting];
-    private readonly long[] _innerTicks = new long[MostNesting];
-    private readonly long[] _innerBytes = new long[MostNesting];
-    private readonly int[] _open = new int[MostNesting];
-    private long[] _calls = [];
-    private long[] _ticks = [];
-    private long[] _selfTicks = [];
-    private long[] _bytes = [];
-    private long[] _selfBytes = [];
-    private long[] _examined = [];
-    private long[] _matched = [];
+    private readonly Running[] _running = new Running[MostNesting];
+    private Record[] _records = [];
     private int _depth;
     private bool _exceeded;
     private bool _enabled;
@@ -37,8 +27,30 @@ public sealed class StepProfiler
 
     private static readonly Lazy<double> CostOfMarker = new(Measure);
 
+    // A part that has begun and not ended.
+    private struct Running
+    {
+        public int Part;
+        public long StartTicks;
+        public long StartBytes;
+        public long InnerTicks;
+        public long InnerBytes;
+    }
+
+    // What was recorded of a part.
+    private struct Record
+    {
+        public long Calls;
+        public long Ticks;
+        public long SelfTicks;
+        public long Bytes;
+        public long SelfBytes;
+        public long Examined;
+        public long Matched;
+    }
+
     /// <param name="id">See <see cref="Id"/>.</param>
-    /// <param name="room">About how many parts will be registered. More of them make the arrays double.</param>
+    /// <param name="room">About how many parts will be registered. More of them make the array double.</param>
     internal StepProfiler(int id, int room)
     {
         Id = id;
@@ -90,7 +102,7 @@ public sealed class StepProfiler
             _parts.Add((group, name), part);
             _names.Add(name);
             _groups.Add(group);
-            if (part == _calls.Length)
+            if (part == _records.Length)
             {
                 Grow(2 * part);
             }
@@ -98,16 +110,7 @@ public sealed class StepProfiler
         }
     }
 
-    private void Grow(int count)
-    {
-        Array.Resize(ref _calls, count);
-        Array.Resize(ref _ticks, count);
-        Array.Resize(ref _selfTicks, count);
-        Array.Resize(ref _bytes, count);
-        Array.Resize(ref _selfBytes, count);
-        Array.Resize(ref _examined, count);
-        Array.Resize(ref _matched, count);
-    }
+    private void Grow(int count) => Array.Resize(ref _records, count);
 
     /// <summary>Takes away what was recorded.</summary>
     /// <exception cref="InvalidOperationException">A part is running.</exception>
@@ -117,13 +120,7 @@ public sealed class StepProfiler
         {
             throw new InvalidOperationException("The profiler cannot be reset while a part is running.");
         }
-        Array.Clear(_calls);
-        Array.Clear(_ticks);
-        Array.Clear(_selfTicks);
-        Array.Clear(_bytes);
-        Array.Clear(_selfBytes);
-        Array.Clear(_examined);
-        Array.Clear(_matched);
+        Array.Clear(_records);
         _steps = 0;
         _exceeded = false;
     }
@@ -154,8 +151,9 @@ public sealed class StepProfiler
 
     internal void Count(int part, long examined, long matched)
     {
-        _examined[part] += examined;
-        _matched[part] += matched;
+        ref Record record = ref _records[part];
+        record.Examined += examined;
+        record.Matched += matched;
     }
 
     internal void CountStep()
@@ -173,13 +171,13 @@ public sealed class StepProfiler
             _exceeded = true;
             return default;
         }
-        int depth = _depth++;
-        _open[depth] = part;
-        _innerTicks[depth] = 0;
-        _innerBytes[depth] = 0;
-        _startBytes[depth] = GC.GetAllocatedBytesForCurrentThread();
+        ref Running begun = ref _running[_depth++];
+        begun.Part = part;
+        begun.InnerTicks = 0;
+        begun.InnerBytes = 0;
+        begun.StartBytes = GC.GetAllocatedBytesForCurrentThread();
 #pragma warning disable RS0030 // Measuring time is what the profiler does, and nothing it reads goes back into the simulation.
-        _startTicks[depth] = Stopwatch.GetTimestamp();
+        begun.StartTicks = Stopwatch.GetTimestamp();
         return new ProfilerScope(this);
     }
 
@@ -188,18 +186,20 @@ public sealed class StepProfiler
         long ticks = Stopwatch.GetTimestamp();
         long bytes = GC.GetAllocatedBytesForCurrentThread();
         int depth = --_depth;
-        int part = _open[depth];
-        ticks -= _startTicks[depth];
-        bytes -= _startBytes[depth];
-        _calls[part]++;
-        _ticks[part] += ticks;
-        _bytes[part] += bytes;
-        _selfTicks[part] += ticks - _innerTicks[depth];
-        _selfBytes[part] += bytes - _innerBytes[depth];
+        ref Running ended = ref _running[depth];
+        ticks -= ended.StartTicks;
+        bytes -= ended.StartBytes;
+        ref Record record = ref _records[ended.Part];
+        record.Calls++;
+        record.Ticks += ticks;
+        record.Bytes += bytes;
+        record.SelfTicks += ticks - ended.InnerTicks;
+        record.SelfBytes += bytes - ended.InnerBytes;
         if (depth > 0)
         {
-            _innerTicks[depth - 1] += ticks;
-            _innerBytes[depth - 1] += bytes;
+            ref Running outer = ref _running[depth - 1];
+            outer.InnerTicks += ticks;
+            outer.InnerBytes += bytes;
         }
     }
 
@@ -209,7 +209,7 @@ public sealed class StepProfiler
         {
             for (int part = 0; part < _names.Count; part++)
             {
-                if (_calls[part] > 0)
+                if (_records[part].Calls > 0)
                 {
                     into.Add(ReadingOf(part));
                 }
@@ -235,15 +235,19 @@ public sealed class StepProfiler
         return Stopwatch.GetElapsedTime(start).TotalNanoseconds / Rounds;
     }
 
-    private PartReading ReadingOf(int part) => new(
-        _groups[part],
-        _names[part],
-        _calls[part],
-        Stopwatch.GetElapsedTime(0, _ticks[part]),
-        Stopwatch.GetElapsedTime(0, _selfTicks[part]),
-        _bytes[part],
-        _selfBytes[part],
-        _examined[part],
-        _matched[part]);
+    private PartReading ReadingOf(int part)
+    {
+        ref readonly Record record = ref _records[part];
+        return new(
+            _groups[part],
+            _names[part],
+            record.Calls,
+            Stopwatch.GetElapsedTime(0, record.Ticks),
+            Stopwatch.GetElapsedTime(0, record.SelfTicks),
+            record.Bytes,
+            record.SelfBytes,
+            record.Examined,
+            record.Matched);
+    }
 #pragma warning restore RS0030
 }
