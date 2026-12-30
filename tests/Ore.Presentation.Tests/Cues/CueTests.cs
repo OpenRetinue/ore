@@ -139,6 +139,7 @@ public sealed class CueTests
     [DataRow("while", "status:venom", null)]
     [DataRow("while", "status:poison", null)]
     [DataRow("while", "status:other", "'status:other'")]
+    [DataRow("while", "status:", "'status:'")]
     public void NameOfAMomentOrOfWhatLastsThatNobodyGivesIsAProblem(string member, string name, string? message)
     {
         GameSetup setup = new(new MemoryContentFiles { ["cues/all.json"] = $$"""[{ "id": "x", "{{member}}": "{{name}}", "sound": "a" }]""", ["statuses/all.json"] = """[{ "id": "venom", "kind": "poison" }]""" });

@@ -44,6 +44,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A talk that sets a fact of somebody reads the new value also by another role of the same person.
 - A light with the id `Usual` is a problem when the content loads, as `usual` is.
 - `play` in a talk can have a variable for `scene` together with an `origin`. The load threw an exception.
+- `status:` without a valid id in the `while` of a cue is a problem when the content loads. The load threw an exception.
 
 ## 0.5.0 - 2026-12-30
 

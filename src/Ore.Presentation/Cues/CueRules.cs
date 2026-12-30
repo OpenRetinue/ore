@@ -48,6 +48,6 @@ public static class CueRules
 
     private static bool IsOfStatus(string name, ContentCatalog content) =>
         name.StartsWith(StatusCueSource.Prefix, StringComparison.Ordinal)
-            && new DefinitionId(name[StatusCueSource.Prefix.Length..]) is var id
+            && DefinitionId.TryCreate(name[StatusCueSource.Prefix.Length..], out DefinitionId id)
             && content.FindAll<StatusDefinition>().Any(found => found.Value.Id == id || found.Value.Kind == id);
 }
