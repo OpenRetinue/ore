@@ -29,7 +29,7 @@ A human has two sets of two hands, of which one is in use, and wears two rings w
 
 | Field of an [entity](entities.md) | Type | Default | Meaning |
 |---|---|---|---|
-| `equipment` | layout id | none | The slots in which it wears things. Without it, it wears nothing. |
+| `equipment` | layout id | none | The slots in which it wears things. Without it, it wears nothing. Not for a group or what has a `volume`. |
 | `takes` | object: kind or name of a slot to a number | none | For an item: all the slots that it takes at once. Without it, nobody can wear it. |
 
 A sword is `{ "hand": 1 }`, a halberd `{ "hand": 2 }`, a robe `{ "chest": 1, "legs": 1 }`, and a shield for one hand only `{ "off_hand": 1 }`.

@@ -92,6 +92,7 @@ The list of a child replaces that of its parent, so a hero with mana writes `"am
 
 - What is worn needs a slot in the `equipment` of its holder, and is one pile at most.
 - What has no room falls to the ground beside the holder. If the holder stands nowhere, it is lost.
+- A group holds nothing.
 - Nothing can hold itself, also not by way of others or of a table that can draw it by its marks. An entry with `level` or `levels` is not looked at.
 
 ## Drops

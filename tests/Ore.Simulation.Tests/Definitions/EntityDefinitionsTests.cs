@@ -372,6 +372,8 @@ public sealed partial class EntityDefinitionsTests
             new(""" "equipment": "human", "holds": [{ "item": "bow", "slots": ["main_hand"] }, { "item": "bow", "slots": ["main_hand"] }] """, "Another item", ".holds[1].slots"),
             new(""" "holds": [{ "item": "bow", "worn": true }] """, "names no equipment", ".holds[0].worn"),
             new(""" "id": "new", "isItem": true, "holds": [{ "item": "bow" }, { "item": "new" }] """, "hold itself", ".holds[1].item"),
+            new(""" "isGroup": true, "holds": [{ "item": "bow" }] """, "holds no items", ".holds"),
+            new(""" "volume": { "shape": { "kind": "box", "size": [1, 1, 1], "facing": 0 } }, "equipment": "human" """, "wear nothing", ".equipment"),
             new(""" "body": { "radius": 0, "height": 1.8 } """, "a radius above 0", ".body.radius"),
             new(""" "hitbox": { "radius": 1, "height": 1 } """, "a 'body'", ".hitbox"),
             new(""" "attachmentPoints": { "tip": { "up": 1 } } """, "a 'body'", ".attachmentPoints"),

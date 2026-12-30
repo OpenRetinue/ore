@@ -379,6 +379,10 @@ public sealed partial class EntityDefinitions
         {
             yield return new(definition.Takes.Count > 0 ? "$.takes" : "$.equipment", "The game has not called AddEquipment, so nobody has slots.");
         }
+        if (definition.Equipment is not null && (definition.IsGroup || definition.Volume is not null))
+        {
+            yield return new("$.equipment", "A group and what has a 'volume' wear nothing.");
+        }
         foreach ((int index, string fault) in FindSlotsOfHolds(definition).Faults)
         {
             yield return new($"$.holds[{index}].{(definition.Holds[index].Slots.Count > 0 ? "slots" : "worn")}", fault);
@@ -387,6 +391,10 @@ public sealed partial class EntityDefinitions
 
     private IEnumerable<DefinitionFault> CheckHolds(EntityDefinition definition)
     {
+        if (definition.IsGroup && definition.Holds.Count > 0)
+        {
+            yield return new("$.holds", "A group holds no items.");
+        }
         for (int index = 0; index < definition.Holds.Count; index++)
         {
             HeldAtStart held = definition.Holds[index];

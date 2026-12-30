@@ -18,6 +18,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `height` and `distance` in formulas of harm count from the ground under the user to that under the target also for shots, delayed blows, chains and areas with a `speed`.
 - `BrainOptions.DelayByDistance` and `ReactionDelay` are gone. The delay is `newsDelay` of `ai:brain`, and counts the distance to the friend of whom an actor hears.
 - `Rethink` has a `HeardFrom` in place of the `Source`.
+- `holds` of a group and `equipment` of a group or of what has a `volume` are problems when the content loads. Such items were lost or fell to the ground.
 - A `most` below the `least` in `ore:weapon-harm` no longer counts as the `least` of that rule. The bounds of all additions are added each for itself and compared once at the end.
 - `WeaponHarm.Least` is a `Formula?` and no longer required.
 - `WeaponNumbers.Swings` is a `WeaponSwings` with the list in `Own` or a `Name`, in place of a list.
