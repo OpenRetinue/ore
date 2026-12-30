@@ -272,11 +272,7 @@ internal sealed partial class RuleRunner
             {
                 _passedOn.Clear();
             }
-            ReportFailure(attached.Declaration.Name, use, error);
-            if (ThrowsOnError)
-            {
-                throw;
-            }
+            Report(attached.Declaration.Name, use, error);
         }
         OnBehalfOf = outer;
         AskedChanges.Clear();

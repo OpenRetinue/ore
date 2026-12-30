@@ -197,11 +197,7 @@ internal sealed partial class GroundRunner
         }
         catch (Exception error)
         {
-            _runner.ReportFailure(WalkRule.Name, walk, error);
-            if (_runner.ThrowsOnError)
-            {
-                throw;
-            }
+            _runner.Report(WalkRule.Name, walk, error);
             _finishedWalks.Add((walk, WalkResult.Cancelled));
         }
     }

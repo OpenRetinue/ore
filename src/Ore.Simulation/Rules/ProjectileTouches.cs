@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using Ore.Physics;
 using Ore.Physics.Shapes;
@@ -313,11 +312,7 @@ internal sealed class ProjectileTouches(RuleRunner runner, RuleSchema schema)
         }
         catch (Exception error)
         {
-            _runner.ReportFailure("ore:projectile", default, error);
-            if (_runner.ThrowsOnError)
-            {
-                ExceptionDispatchInfo.Throw(error);
-            }
+            _runner.Report("ore:projectile", default, error);
             return false;
         }
     }

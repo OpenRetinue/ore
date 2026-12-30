@@ -4,7 +4,6 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
-using System.Runtime.ExceptionServices;
 using Ore.Physics;
 using Ore.Physics.Shapes;
 using Ore.Simulation.Actors;
@@ -704,11 +703,7 @@ internal sealed class VolumeRunner : IBodyMechanism
         }
         catch (Exception error)
         {
-            _runner.ReportFailure("ore:volume", default, error);
-            if (_runner.ThrowsOnError)
-            {
-                ExceptionDispatchInfo.Throw(error);
-            }
+            _runner.Report("ore:volume", default, error);
             return IsInside(who, volume);
         }
     }

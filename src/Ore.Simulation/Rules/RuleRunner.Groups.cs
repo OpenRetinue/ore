@@ -2,7 +2,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-using System.Runtime.ExceptionServices;
 using Ore.Content;
 using Ore.Simulation.Actors;
 using Ore.Simulation.Groups;
@@ -322,11 +321,7 @@ internal sealed partial class RuleRunner
             }
             catch (Exception error)
             {
-                ReportFailure(MemberRule.Name, default, error);
-                if (ThrowsOnError)
-                {
-                    ExceptionDispatchInfo.Throw(error);
-                }
+                Report(MemberRule.Name, default, error);
             }
         }
         foreach (EntityId member in members)

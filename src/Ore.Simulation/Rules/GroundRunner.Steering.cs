@@ -73,11 +73,7 @@ internal sealed partial class GroundRunner
         }
         catch (Exception error)
         {
-            _runner.ReportFailure(SteerRule.Name, steer, error);
-            if (_runner.ThrowsOnError)
-            {
-                throw;
-            }
+            _runner.Report(SteerRule.Name, steer, error);
             _finishedWalks.Add((steer, WalkResult.Cancelled));
         }
     }

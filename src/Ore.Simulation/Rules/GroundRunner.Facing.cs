@@ -75,11 +75,7 @@ internal sealed partial class GroundRunner
             }
             catch (Exception error)
             {
-                _runner.ReportFailure(FaceRule.Name, face, error);
-                if (_runner.ThrowsOnError)
-                {
-                    throw;
-                }
+                _runner.Report(FaceRule.Name, face, error);
                 _finishedFaces.Add(face);
             }
         }

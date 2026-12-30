@@ -1458,11 +1458,7 @@ internal sealed partial class RuleRunner
         }
         catch (Exception error)
         {
-            ReportFailure(name, default, error);
-            if (ThrowsOnError)
-            {
-                throw;
-            }
+            Report(name, default, error);
         }
         return false;
     }

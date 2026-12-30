@@ -5,7 +5,6 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
-using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using Ore.Navigation;
 using Ore.Physics;
@@ -629,11 +628,7 @@ internal sealed partial class RuleRunner
 
     private void ReportFailedFlight(EntityId flight, Exception error)
     {
-        ReportFailure(Store.Get(flight, _schema.Rule).Declaration.Name, flight, error);
-        if (ThrowsOnError)
-        {
-            ExceptionDispatchInfo.Throw(error);
-        }
+        Report(Store.Get(flight, _schema.Rule).Declaration.Name, flight, error);
         FinishedFlights.Add(flight);
     }
 
@@ -815,11 +810,7 @@ internal sealed partial class RuleRunner
         }
         catch (Exception error)
         {
-            ReportFailure(Store.Get(jump, _schema.Rule).Declaration.Name, jump, error);
-            if (ThrowsOnError)
-            {
-                throw;
-            }
+            Report(Store.Get(jump, _schema.Rule).Declaration.Name, jump, error);
             return landing;
         }
     }

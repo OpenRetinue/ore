@@ -428,11 +428,7 @@ internal sealed partial class RuleRunner
         }
         catch (Exception error)
         {
-            ReportFailure(attached.Declaration.Name, use, error);
-            if (ThrowsOnError)
-            {
-                throw;
-            }
+            Report(attached.Declaration.Name, use, error);
             return Refusal.Failed;
         }
         finally

@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using Ore.Navigation;
 using Ore.Physics;
@@ -101,11 +100,7 @@ internal sealed partial class GroundRunner
         }
         catch (Exception error)
         {
-            _runner.ReportFailure(IsWalk(use) ? WalkRule.Name : SteerRule.Name, use, error);
-            if (_runner.ThrowsOnError)
-            {
-                throw;
-            }
+            _runner.Report(IsWalk(use) ? WalkRule.Name : SteerRule.Name, use, error);
             _finishedWalks.Add((use, WalkResult.Cancelled));
             precedence = 0;
             return false;
@@ -451,11 +446,7 @@ internal sealed partial class GroundRunner
             }
             catch (Exception error)
             {
-                _runner.ReportFailure(walker.IsSteered ? SteerRule.Name : WalkRule.Name, walker.Use, error);
-                if (_runner.ThrowsOnError)
-                {
-                    throw;
-                }
+                _runner.Report(walker.IsSteered ? SteerRule.Name : WalkRule.Name, walker.Use, error);
                 _finishedWalks.Add((walker.Use, WalkResult.Cancelled));
             }
         }
@@ -591,14 +582,7 @@ internal sealed partial class GroundRunner
         }
     }
 
-    private void ReportFailedMove(Exception error)
-    {
-        _runner.ReportFailure(WalkRule.Name, default, error);
-        if (_runner.ThrowsOnError)
-        {
-            ExceptionDispatchInfo.Throw(error);
-        }
-    }
+    private void ReportFailedMove(Exception error) => _runner.Report(WalkRule.Name, default, error);
 
     private void LetBePushed(EntityId body, float seconds)
     {
