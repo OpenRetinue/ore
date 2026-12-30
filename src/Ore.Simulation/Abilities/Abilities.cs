@@ -1084,20 +1084,32 @@ public sealed partial class Abilities
     /// <summary>Who has which role. Whoever is gone has none.</summary>
     internal FactScope ScopeOf(WorldView world, EntityId user, EntityId? target, AbilityDefinition ability, EntityId? maker = null)
     {
-        bool hasUser = world.Exists(user);
+        Span<(string Role, EntityId Who)> roles = [("", default), ("", default), ("", default)];
+        return Prepare(new FactScope(_names, world, roles[..FillRoles(world, user, target, ability, maker, roles)]), ability);
+    }
+
+    private static int FillRoles(WorldView world, EntityId user, EntityId? target, AbilityDefinition ability, EntityId? maker, Span<(string Role, EntityId Who)> roles)
+    {
+        int count = 0;
+        if (world.Exists(user))
+        {
+            roles[count++] = (AbilityPlan.User, user);
+        }
+        if (target is { } who && world.Exists(who))
+        {
+            roles[count++] = (AbilityPlan.Target, who);
+        }
         if (ability.Source == AbilitySource.Maker)
         {
-            (string, EntityId) by = (AbilityPlan.Maker, maker ?? AbilityOrigins.FindMaker(world, user, ability));
-            return target is not { } one || !world.Exists(one)
-                ? hasUser ? new FactScope(_names, world, (AbilityPlan.User, user), by) { MayLack = AbilityPlan.Maker, About = ability } : new FactScope(_names, world, by) { MayLack = AbilityPlan.Maker, About = ability }
-                : hasUser ? new FactScope(_names, world, (AbilityPlan.User, user), (AbilityPlan.Target, one), by) { MayLack = AbilityPlan.Maker, About = ability }
-                : new FactScope(_names, world, (AbilityPlan.Target, one), by) { MayLack = AbilityPlan.Maker, About = ability };
+            // Also one who is gone.
+            roles[count++] = (AbilityPlan.Maker, maker ?? AbilityOrigins.FindMaker(world, user, ability));
         }
-        FactScope scope = target is not { } who || who == default || !world.Exists(who)
-            ? hasUser ? new FactScope(_names, world, (AbilityPlan.User, user)) : new FactScope(_names, world)
-            : hasUser ? new FactScope(_names, world, (AbilityPlan.User, user), (AbilityPlan.Target, who))
-            : new FactScope(_names, world, (AbilityPlan.Target, who));
-        scope.About = ability;
+        return count;
+    }
+
+    private static FactScope Prepare(FactScope scope, AbilityDefinition ability)
+    {
+        (scope.MayLack, scope.About) = (ability.Source == AbilitySource.Maker ? AbilityPlan.Maker : null, ability);
         return scope;
     }
 
@@ -1118,23 +1130,8 @@ public sealed partial class Abilities
     /// <summary>As <see cref="ScopeOf"/>, from the scopes that the world has finished with. Give it back once its formulas are evaluated.</summary>
     internal FactScope RentScopeOf(WorldView world, EntityId user, EntityId? target, AbilityDefinition ability, EntityId? maker = null)
     {
-        bool hasUser = world.Exists(user);
-        if (ability.Source == AbilitySource.Maker)
-        {
-            (string, EntityId) by = (AbilityPlan.Maker, maker ?? AbilityOrigins.FindMaker(world, user, ability));
-            FactScope made = target is not { } one || !world.Exists(one)
-                ? hasUser ? FactScope.Rent(_names, world, (AbilityPlan.User, user), by) : FactScope.Rent(_names, world, by)
-                : hasUser ? FactScope.Rent(_names, world, (AbilityPlan.User, user), (AbilityPlan.Target, one), by)
-                : FactScope.Rent(_names, world, (AbilityPlan.Target, one), by);
-            (made.MayLack, made.About) = (AbilityPlan.Maker, ability);
-            return made;
-        }
-        FactScope scope = target is not { } who || who == default || !world.Exists(who)
-            ? hasUser ? FactScope.Rent(_names, world, AbilityPlan.User, user) : FactScope.Rent(_names, world)
-            : hasUser ? FactScope.Rent(_names, world, AbilityPlan.User, user, AbilityPlan.Target, who)
-            : FactScope.Rent(_names, world, AbilityPlan.Target, who);
-        scope.About = ability;
-        return scope;
+        Span<(string Role, EntityId Who)> roles = [("", default), ("", default), ("", default)];
+        return Prepare(FactScope.Rent(_names, world, roles[..FillRoles(world, user, target, ability, maker, roles)]), ability);
     }
 
     internal static Refusal? CheckThatItIsOrdered(AbilityDefinition ability) => ability.On.Count == 0 ? null : OnlyAnEvent;
