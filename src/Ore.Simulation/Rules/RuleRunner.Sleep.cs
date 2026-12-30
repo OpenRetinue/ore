@@ -87,8 +87,9 @@ internal sealed partial class RuleRunner
     }
 
     // Rises with everything that can let IsOrWasGone say yes where it said no. An item gets a wearer, or passes to another one, only together with the lists that are counted here.
+    // A rule falls asleep with its owner only while that one is dead or away by these numbers, so it is not counted.
     private long CountChangesOfPresence() =>
-        Store.CountChanges(_schema.Asleep) + Store.CountChanges(_schema.Away) + Store.CountChanges(_schema.Idle) + Store.CountChanges(_schema.Slots) + Store.CountChanges(_schema.Holder)
+        Store.CountChanges(_schema.Away) + Store.CountChanges(_schema.Idle) + Store.CountChanges(_schema.Holder)
             + (_schema.Life?.CountChangesOfCondition(Store) ?? 0) + _itemsInUse.Changes + (_pieces?.Items.Changes ?? 0);
 
     private bool IsOrWasGone(EntityId owner, bool onlyOfStep = false)
