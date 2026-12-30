@@ -131,10 +131,7 @@ public sealed class Maze : IScene
             GetSpeed = static (_, _) => 4,
             TargetKinds = new Dictionary<string, Func<WorldView, EntityId, EntityId, bool>> { ["enemy"] = (world, one, other) => one != other && world.Has(other, life) },
         });
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) || schema is null)
-        {
-            throw new InvalidOperationException("The content of the maze has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "maze");
         BepuSpatialIndexProvider indexes = new();
         World world = new(
             schema, SceneParts.TicksPerSecond, (ulong)seed, navigator: new DotRecastNavigator(Mesh), avoidance: new DotRecastAvoidance(1f / SceneParts.TicksPerSecond),

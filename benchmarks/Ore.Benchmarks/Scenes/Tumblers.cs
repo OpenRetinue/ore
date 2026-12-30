@@ -85,10 +85,7 @@ public sealed class Tumblers : IScene
         setup.Rules.AddClaim("stunned", new ClaimOptions { HoldsTarget = true });
         EntityDefinitions entities = setup.AddEntities(new EntityOptions { GetStates = _ => [life.WithFull()] });
         setup.AddRagdolls(mostFalling: MostFalling);
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) || schema is null)
-        {
-            throw new InvalidOperationException("The content of the tumblers has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "tumblers");
         const float Half = SceneParts.FloorHalfSizeMeters;
         BepuSolidGround ground = new();
         ground.Add(1, [new(-Half, 0, -Half), new(-Half, 0, Half), new(Half, 0, Half), new(Half, 0, -Half)], [0, 1, 2, 0, 2, 3], default, Quaternion.Identity);

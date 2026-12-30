@@ -283,8 +283,7 @@ public sealed class Field : IRegionScene
             GetLeash = static (_, _) => 20,
             IgnoreSeconds = 2,
         });
-        return setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) && schema is not null ? schema
-            : throw new InvalidOperationException("The content of the field has problems: " + string.Join(" ", problems));
+        return SceneParts.Build(setup, "field");
     }
 
     private void AddParty()

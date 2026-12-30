@@ -144,10 +144,7 @@ public sealed class Riders : IScene
         });
         setup.AddBrain(new BrainOptions { Life = life, Awareness = awareness, Orders = orders, IsHostile = Hostile, Abilities = abilities });
         Levels levels = setup.AddLevels(entities);
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) || schema is null)
-        {
-            throw new InvalidOperationException("The content of the riders has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "riders");
         Dictionary<ulong, NavigationStop> stops = new(levels.FindStops(Level));
         BepuSolidGround ground = new();
         ground.Add(1, [.. SceneParts.FloorGeometry.Vertices], [.. SceneParts.FloorGeometry.Triangles], default, Quaternion.Identity);

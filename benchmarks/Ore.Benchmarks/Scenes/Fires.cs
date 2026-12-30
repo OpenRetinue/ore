@@ -53,10 +53,7 @@ public sealed class Fires : IScene
         rules.AddVolumes(new VolumeOptions());
         setup.AddMechanisms();
         EntityDefinitions entities = setup.AddEntities();
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) || schema is null)
-        {
-            throw new InvalidOperationException("The content of the fires has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "fires");
         World world = SceneParts.Open(schema, seed, out BepuSpatialIndexProvider indexes);
         Fires fires = new(world, indexes);
         for (int volume = 0; volume < volumes; volume++)

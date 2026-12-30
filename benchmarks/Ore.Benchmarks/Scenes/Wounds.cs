@@ -2,7 +2,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Physics.Bepu;
 using Ore.Physics.Shapes;
@@ -56,10 +55,7 @@ public sealed class Wounds : IScene
         Life life = rules.AddLife(new StandardLife());
         rules.AddRegaining(life, new Regeneration());
         Amount mana = rules.AddAmount("mana", new StandardLife(), static who => new FullLife(who));
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) || schema is null)
-        {
-            throw new InvalidOperationException("The content of the wounds has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "wounds");
         World world = SceneParts.Open(schema, seed, out BepuSpatialIndexProvider indexes);
         Wounds wounds = new(world, indexes, life, mana, setup.Facts["mood"], setup.Facts["alarm"]);
         for (int count = 0; count < people; count++)

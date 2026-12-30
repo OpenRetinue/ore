@@ -112,10 +112,7 @@ public sealed class Company : IScene
         });
         GameStatuses statuses = setup.AddStatuses();
         GameMoods moods = setup.AddMoods(brains, statuses);
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) || schema is null)
-        {
-            throw new InvalidOperationException("The content of the company has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "company");
         World world = SceneParts.Open(schema, seed, out BepuSpatialIndexProvider indexes);
         KnownAbilities knows = new([new DefinitionReference<AbilityDefinition>(abilities.Find(new("blow"))!)]);
         Company company = new(world, indexes, life, red, moods, statuses, knows, seed);

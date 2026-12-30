@@ -140,10 +140,7 @@ public sealed class Camp : IScene
                 ["other"] = (world, one, other) => one != other && world.Has(other, life),
             },
         });
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) || schema is null)
-        {
-            throw new InvalidOperationException("The content of the camp has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "camp");
         World world = SceneParts.Open(schema, seed, out BepuSpatialIndexProvider indexes);
         levels.Create(world, "camp");
         world.Land();

@@ -162,10 +162,7 @@ public sealed class Dungeon : IScene
         });
         GameStatuses statuses = setup.AddStatuses();
         GameMoods moods = setup.AddMoods(brains, statuses);
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) || schema is null)
-        {
-            throw new InvalidOperationException("The content of the dungeon has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "dungeon");
         int count = Math.Max(1, people / PeopleOfOne);
         NavigationGeometry geometry = CreateGeometry(count);
         BepuSolidGround ground = new();

@@ -117,10 +117,7 @@ public sealed class Errands : IScene
         rules.AddHandingOver(new HandOverOptions { Orders = orders, ReachMeters = 1.5f, Seconds = 0.3f });
         Mechanisms mechanisms = setup.AddMechanisms();
         setup.AddUsables(new UsableOptions { Mechanisms = mechanisms, Movement = movement, Orders = orders });
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) || schema is null)
-        {
-            throw new InvalidOperationException("The content of the errands has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "errands");
         World world = SceneParts.Open(schema, seed, out BepuSpatialIndexProvider indexes);
         return new Errands(world, indexes, definitions, stores, orders.Line, people, seed);
     }

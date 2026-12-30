@@ -132,10 +132,7 @@ public sealed class Throng : IScene
             Alarms = static (world, one, other) => !Hostile(world, one, other),
         });
         setup.AddBrain(new BrainOptions { Life = life, Awareness = awareness, Orders = orders, IsHostile = Hostile, Abilities = abilities });
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) || schema is null)
-        {
-            throw new InvalidOperationException("The content of the throng has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "throng");
         World world = SceneParts.Open(schema, seed, out BepuSpatialIndexProvider indexes);
         Throng throng = new(world, indexes, abilities, entities);
         for (int band = 0; band < Math.Max(2, people / InABand); band++)

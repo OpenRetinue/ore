@@ -141,10 +141,7 @@ public sealed class Battle : IScene
         });
         Awareness awareness = rules.AddAwareness(new AwarenessOptions { Life = life, CanNotice = (world, one, other) => world.Has(other, life) && Hostile(world, one, other) });
         setup.AddBrain(new BrainOptions { Life = life, Awareness = awareness, Orders = orders, IsHostile = Hostile, MakeAttack = static (_, _, _) => null, Abilities = abilities });
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems))
-        {
-            throw new InvalidOperationException("The content of the battle has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "battle");
 
         BepuSpatialIndexProvider indexes = new();
         World world = new(schema, TicksPerSecond, (ulong)seed, navigator: new DotRecastNavigator(Floor), physics: new(SpatialIndexes: indexes));

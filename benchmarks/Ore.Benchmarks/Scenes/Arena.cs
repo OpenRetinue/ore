@@ -222,10 +222,7 @@ public sealed class Arena : IScene
                 ["enemy"] = (world, one, other) => one != other && world.Has(other, life),
             },
         });
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems))
-        {
-            throw new InvalidOperationException("The content of the arena has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "arena");
         World world = SceneParts.Open(schema, seed, out BepuSpatialIndexProvider indexes);
         Arena arena = new(world, indexes, life, abilities, definitions, hands, tried);
         for (int index = 0; index < people / Roles.Length * Roles.Length; index++)

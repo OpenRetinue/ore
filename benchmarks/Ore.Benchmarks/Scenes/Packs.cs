@@ -173,10 +173,7 @@ public sealed class Packs : IScene
             GetLeash = static (_, _) => 10,
             IgnoreSeconds = 2,
         });
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) || schema is null)
-        {
-            throw new InvalidOperationException("The content of the packs has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "packs");
         World world = SceneParts.Open(schema, seed, out BepuSpatialIndexProvider indexes);
         Packs scene = new(world, indexes, definitions, kind, isHunter, life);
         for (int place = 0; place < scene._wolves.Length; place++)

@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Navigation;
 using Ore.Navigation.DotRecast;
@@ -79,10 +78,7 @@ public sealed class Movers : IScene
         rules.AddVolumes(new VolumeOptions());
         rules.AddRule(FerryRule.Name, 1, new FerryRule());
         rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) || schema is null)
-        {
-            throw new InvalidOperationException("The content of the movers has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "movers");
         World world = SceneParts.Open(schema, seed, out BepuSpatialIndexProvider indexes, Floor);
         Movers movers = new(world, indexes, seed, people);
         for (int count = 0; count < people; count++)

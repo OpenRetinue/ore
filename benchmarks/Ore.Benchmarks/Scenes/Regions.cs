@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Navigation;
 using Ore.Navigation.DotRecast;
@@ -92,10 +91,7 @@ public sealed class Regions : IRegionScene
         Life life = rules.AddLife(new StandardLife());
         RegionMap map = setup.AddPieces();
         Levels levels = setup.AddLevels(pieces: map);
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) || schema is null)
-        {
-            throw new InvalidOperationException("The content of the regions has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "regions");
         Dictionary<string, NavigationGeometry> geometry = [];
         for (int region = 0; region < RegionCount; region++)
         {

@@ -144,10 +144,7 @@ public sealed class Volley : IScene
             Abilities = abilities,
             IgnoreSeconds = 2,
         });
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) || schema is null)
-        {
-            throw new InvalidOperationException("The content of the volley has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "volley");
         World world = SceneParts.Open(schema, seed, out BepuSpatialIndexProvider indexes);
         KnownAbilities Knows(string id) => new([new DefinitionReference<AbilityDefinition>(abilities.Find(new(id))!)]);
         Volley volley = new(world, indexes, life, entities, red, [Knows("help"), Knows("shot")], answer, perSide * 2);

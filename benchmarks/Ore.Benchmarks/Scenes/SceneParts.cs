@@ -10,6 +10,7 @@ using Ore.Physics.Bepu;
 using Ore.Simulation;
 using Ore.Simulation.Movement;
 using Ore.Simulation.Rules;
+using Ore.Simulation.Setup;
 using Ore.Simulation.State;
 using Ore.Simulation.Statuses;
 
@@ -48,6 +49,9 @@ internal static class SceneParts
 
     public static ChangeMood Taunt(EntityId who, EntityId by, GameStatuses statuses) =>
         new(who, new("anger"), by) { To = 100, Status = new ActiveStatus(new DefinitionReference<StatusDefinition>(statuses.All.First(static status => status.Id == new DefinitionId("taunted")))) };
+
+    public static RuleSchema Build(GameSetup setup, string scene) => setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) ? schema
+        : throw new InvalidOperationException($"The content of the {scene} has problems: " + string.Join(" ", problems));
 
     public static World Open(RuleSchema schema, int seed, out BepuSpatialIndexProvider indexes, NavigationMesh? floor = null)
     {

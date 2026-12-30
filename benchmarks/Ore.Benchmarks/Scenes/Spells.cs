@@ -202,10 +202,7 @@ public sealed class Spells : IScene
             IgnoreSeconds = 2,
         });
         setup.AddMoods(brains, setup.AddStatuses());
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) || schema is null)
-        {
-            throw new InvalidOperationException("The content of the spells has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "spells");
         int fights = Math.Max(1, people / (Roles.Length * 2));
         NavigationGeometry geometry = CreateGeometry(fights);
         BepuSolidGround ground = new();

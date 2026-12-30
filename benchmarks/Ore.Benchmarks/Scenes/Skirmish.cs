@@ -160,10 +160,7 @@ public sealed class Skirmish : IScene
             GetLeash = static (_, _) => 10,
             IgnoreSeconds = 2,
         });
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) || schema is null)
-        {
-            throw new InvalidOperationException("The content of the skirmish has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "skirmish");
         World world = SceneParts.Open(schema, seed, out BepuSpatialIndexProvider indexes);
         Skirmish skirmish = new(world, indexes, definitions, brains, guardDrawsThreat);
         for (int place = 0; place < people / Roles.Length * Roles.Length; place++)

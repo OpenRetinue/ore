@@ -140,10 +140,7 @@ public sealed class Story : IScene
         Levels levels = setup.AddLevels(definitions);
         LevelTriggers triggers = setup.AddTriggers(new TriggerOptions { Levels = levels });
         LevelScenes scenes = setup.AddScenes(new SceneOptions { Levels = levels });
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) || schema is null)
-        {
-            throw new InvalidOperationException("The content of the story has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "story");
         World world = SceneParts.Open(schema, seed, out BepuSpatialIndexProvider indexes);
         EntityId group = world.Create(new NewEntity { IsGroup = true });
         EntityId hero = world.Create(new NewEntity

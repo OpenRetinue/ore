@@ -224,10 +224,7 @@ public sealed class Lair : IRegionScene
             Levels = levels,
             Kinds = new Dictionary<string, Func<WorldView, EntityId, bool>> { ["foe"] = (world, who) => world.Has(who, life) && !world.IsDead(who) && !world.Has(who, isOfParty) },
         });
-        if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems) || schema is null)
-        {
-            throw new InvalidOperationException("The content of the lair has problems: " + string.Join(" ", problems));
-        }
+        RuleSchema schema = SceneParts.Build(setup, "lair");
         Lair lair = new(schema, new Game(life, brains, definitions, map, levels, isOfParty), seed);
         lair.PutParty();
         triggers.Begin(lair.World);
