@@ -46,8 +46,7 @@ public sealed partial class Stores
         {
             return 0;
         }
-        using FactScope scope = FactScope.Rent(_names, world, (FactNames.Owner, item));
-        float number = formula.Evaluate(scope);
+        float number = FactScope.Evaluate(_names, world, item, formula);
         return float.IsFinite(number) ? Math.Max(0, number) : double.NaN;
     }
 

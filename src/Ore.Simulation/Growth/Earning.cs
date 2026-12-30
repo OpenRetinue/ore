@@ -46,14 +46,8 @@ internal sealed class Earning
     public double WorthOf(WorldView world, EntityId who) =>
         world.Exists(who) && _options.Entities.TryGet(world, who, out EntityDefinition? definition) && definition.Worth is { } worth
             && !Abilities.Abilities.TryGetOrigin(world, who, out _) && !world.IsTransient(who)
-            ? Math.Max(0, CheckedAmount.Finite(Evaluate(worth, world, who)))
+            ? Math.Max(0, CheckedAmount.Finite(FactScope.Evaluate(_names, world, who, worth)))
             : 0;
-
-    private float Evaluate(Formula formula, WorldView world, EntityId who)
-    {
-        using FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, who);
-        return formula.Evaluate(scope);
-    }
 
     /// <summary>For whom it counts what somebody does, and what it trains: for whoever has summoned them, if anybody has.</summary>
     public (EntityId Who, AttributeDefinition? Trains) FindDoer(WorldView world, EntityId source, DefinitionId ability, EntityId means)

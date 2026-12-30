@@ -75,6 +75,22 @@ public sealed class FactScope : IFormulaScope, IDisposable
         return new FactScope(names, world, roles);
     }
 
+    /// <summary>The value of a formula that is asked for its owner alone.</summary>
+    public static float Evaluate(FactNames names, WorldView world, EntityId owner, Formula formula)
+    {
+        ArgumentNullException.ThrowIfNull(formula);
+        using FactScope scope = Rent(names, world, FactNames.Owner, owner);
+        return formula.Evaluate(scope);
+    }
+
+    /// <summary>Whether a condition holds that is asked for its owner alone.</summary>
+    public static bool Holds(FactNames names, WorldView world, EntityId owner, Condition condition)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        using FactScope scope = Rent(names, world, FactNames.Owner, owner);
+        return condition.Holds(scope);
+    }
+
     /// <summary>Lets the world hand the scope out again. It may not be used after this, since it is then somebody else's.</summary>
     public void Return()
     {

@@ -110,7 +110,7 @@ public sealed class HarmKinds
         {
             if (one.Most is { } most)
             {
-                share = Math.Min(share, Evaluate(world, target, most));
+                share = Math.Min(share, FactScope.Evaluate(_names, world, target, most));
                 break;
             }
         }
@@ -118,7 +118,7 @@ public sealed class HarmKinds
         {
             if (one.Least is { } least)
             {
-                return Math.Max(share, Evaluate(world, target, least));
+                return Math.Max(share, FactScope.Evaluate(_names, world, target, least));
             }
         }
         return share;
@@ -132,17 +132,9 @@ public sealed class HarmKinds
         double sum = 0;
         for (HarmKind? one = _find(kind); one is not null; one = FamilyOf(one))
         {
-            sum += shareOf(one) is { } share ? Evaluate(world, who, share) : 0;
+            sum += shareOf(one) is { } share ? FactScope.Evaluate(_names, world, who, share) : 0;
         }
         return sum;
-    }
-
-    private float Evaluate(WorldView world, EntityId who, Formula formula)
-    {
-        FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, who);
-        float value = formula.Evaluate(scope);
-        scope.Return();
-        return value;
     }
 
     private sealed class ResistanceOfKinds(HarmKinds kinds) : Value<Resistance>

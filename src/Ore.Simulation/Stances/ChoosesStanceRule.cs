@@ -238,9 +238,7 @@ internal sealed class ChoosesStanceRule(GroupStances stances, FactNames names)
             {
                 continue;
             }
-            FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, member);
-            count += condition.Holds(scope) ? 1 : 0;
-            scope.Return();
+            count += FactScope.Holds(_names, world, member, condition) ? 1 : 0;
         }
         return count;
     }

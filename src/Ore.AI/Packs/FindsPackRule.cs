@@ -95,8 +95,8 @@ internal sealed class FindsPackRule(EntityDefinitions definitions, Func<WorldVie
         rule.StopTimer(PackTimer.Alone);
         FindsPack finds = Parameters(rule);
         WorldView world = rule.World;
-        if (finds.Leads is { } leads && IsPackOf(world, happened.Group, finds) && Holds(world, rule.Owner, leads)
-            && !(world.GetLeader(happened.Group) is var leader && leader != default && leader != rule.Owner && Holds(world, leader, leads)))
+        if (finds.Leads is { } leads && IsPackOf(world, happened.Group, finds) && FactScope.Holds(_names, world, rule.Owner, leads)
+            && !(world.GetLeader(happened.Group) is var leader && leader != default && leader != rule.Owner && FactScope.Holds(_names, world, leader, leads)))
         {
             rule.SetLeader(new SetLeader(happened.Group, rule.Owner)).MayBeRefused();
         }
@@ -182,8 +182,8 @@ internal sealed class FindsPackRule(EntityDefinitions definitions, Func<WorldVie
 
     private bool MayJoin(WorldView world, EntityId owner, EntityId other, FindsPack finds) =>
         !_isHostile(world, owner, other) && !_isHostile(world, other, owner)
-        && (finds.With is not { } with || Holds(world, other, with))
-        && (world.FindParameters<FindsPack>(other)?.With is not { } withOther || Holds(world, owner, withOther))
+        && (finds.With is not { } with || FactScope.Holds(_names, world, other, with))
+        && (world.FindParameters<FindsPack>(other)?.With is not { } withOther || FactScope.Holds(_names, world, owner, withOther))
         && world.IsClear(owner, other, SolidFor.Sight);
 
     private bool IsPackOf(WorldView world, EntityId group, FindsPack finds) =>
@@ -204,11 +204,5 @@ internal sealed class FindsPackRule(EntityDefinitions definitions, Func<WorldVie
             alive += world.IsDead(member) ? 0 : 1;
         }
         return alive < most;
-    }
-
-    private bool Holds(WorldView world, EntityId who, Condition condition)
-    {
-        using FactScope scope = FactScope.Rent(_names, world, (FactNames.Owner, who));
-        return condition.Holds(scope);
     }
 }

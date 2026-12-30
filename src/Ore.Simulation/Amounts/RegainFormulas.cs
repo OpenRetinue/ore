@@ -41,15 +41,9 @@ internal sealed class RegainFormulas(FactNames names, Func<(Formula? Regains, Fo
 
     public static bool ReadsOthers(FactNames names, Formula formula) => names.RolesIn(formula).Any(static role => role != FactNames.Owner);
 
-    public static float Evaluate(FactNames names, WorldView world, EntityId who, Formula formula)
-    {
-        using FactScope scope = FactScope.Rent(names, world, FactNames.Owner, who);
-        return formula.Evaluate(scope);
-    }
-
     private bool MayPause() => _read().Pause is { } pause && !(pause.IsConstant && pause.Evaluate(null) <= 0);
 
-    private float GetPause(WorldView world, EntityId who) => _read().Pause is { } pause ? Evaluate(_names, world, who, pause) : 0;
+    private float GetPause(WorldView world, EntityId who) => _read().Pause is { } pause ? FactScope.Evaluate(_names, world, who, pause) : 0;
 
     private sealed class Rate(RegainFormulas formulas) : Value<Regain>
     {
@@ -58,6 +52,6 @@ internal sealed class RegainFormulas(FactNames names, Func<(Formula? Regains, Fo
         protected internal override void Describe(in Regain question, QuestionScope scope) => scope.AddTarget(question.Of);
 
         protected internal override double GetBase(in Regain question, WorldView world) =>
-            _formulas._read().Regains is { } formula ? Evaluate(_formulas._names, world, question.Of, formula) : 0;
+            _formulas._read().Regains is { } formula ? FactScope.Evaluate(_formulas._names, world, question.Of, formula) : 0;
     }
 }

@@ -538,8 +538,7 @@ internal sealed class FeelsMoodRule(GameMoods moods)
         {
             return formula.Evaluate(null);
         }
-        using FactScope scope = FactScope.Rent(_moods.Names, rule.World, (FactNames.Owner, rule.Wearer));
-        return formula.Evaluate(scope);
+        return FactScope.Evaluate(_moods.Names, rule.World, rule.Wearer, formula);
     }
 
     private double LevelAfter(RuleContext rule, MoodPlan plan, in MoodState state, MoodRise rise, in Happened happened, out bool raises)

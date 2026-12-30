@@ -44,7 +44,6 @@ public sealed class MechanismTests
         [
             "Facts.ActorFunction: Of",
             "Facts.FactNames: AddFunction, IsTaken",
-            "Facts.FactScope: Rent",
             "Rules.Refusal: Mistake, With",
             "Rules.RuleSchemaBuilder: AddEngineRule, AddRegaining, Life",
         ],
@@ -71,7 +70,6 @@ public sealed class MechanismTests
         ],
         ["Defeats"] =
         [
-            "Facts.FactScope: Rent",
             "Rules.Refusal: Mistake",
         ],
         ["Definitions"] =
@@ -96,7 +94,7 @@ public sealed class MechanismTests
         ["Growth"] =
         [
             "Actors.CheckedAmount: Finite, Limit, ThrowIfNegative",
-            "Facts.FactScope: Rank, ReadsBase, Rent",
+            "Facts.FactScope: Rank, ReadsBase",
             "Rules.Refusal: Mistake",
         ],
         ["Hitboxes"] =
@@ -127,7 +125,6 @@ public sealed class MechanismTests
         ],
         ["Parties"] =
         [
-            "Facts.FactScope: Rent",
             "Rules.Refusal: Mistake, With",
             "Rules.RuleSchemaBuilder: Life",
         ],

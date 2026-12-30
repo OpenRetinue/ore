@@ -211,15 +211,6 @@ internal sealed class CanBeDefeatedRule(GroupDefeats defeats, Life life, FactNam
         return doesOneCount && !(isAnotherUp && canOneWake);
     }
 
-    private bool DoesCount(RuleContext rule, EntityId member)
-    {
-        if (Parameters(rule).Counts is not { } counts)
-        {
-            return true;
-        }
-        FactScope scope = FactScope.Rent(_names, rule.World, FactNames.Owner, member);
-        bool holds = counts.Holds(scope);
-        scope.Return();
-        return holds;
-    }
+    private bool DoesCount(RuleContext rule, EntityId member) =>
+        Parameters(rule).Counts is not { } counts || FactScope.Holds(_names, rule.World, member, counts);
 }

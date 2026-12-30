@@ -78,9 +78,7 @@ public sealed partial class Roster
         {
             return null;
         }
-        FactScope scope = FactScope.Rent(Setup.Facts, world, FactNames.Owner, group);
-        double most = limit.Evaluate(scope);
-        scope.Return();
+        double most = FactScope.Evaluate(Setup.Facts, world, group, limit);
         return double.IsNaN(most) ? 0 : (int)Math.Clamp(Math.Floor(most), 0, int.MaxValue);
     }
 
@@ -179,15 +177,9 @@ public sealed partial class Roster
         {
             return NoRoster;
         }
-        if (limits.Stays is { } stays)
+        if (limits.Stays is { } stays && FactScope.Holds(Setup.Facts, world, who, stays))
         {
-            FactScope scope = FactScope.Rent(Setup.Facts, world, FactNames.Owner, who);
-            bool isBound = stays.Holds(scope);
-            scope.Return();
-            if (isBound)
-            {
-                return Stays;
-            }
+            return Stays;
         }
         if (IsLast(world, group, who))
         {

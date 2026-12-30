@@ -54,6 +54,6 @@ public sealed class GameAmounts
         protected internal override void Describe(in AmountMaximum question, QuestionScope scope) => scope.AddTarget(question.Of);
 
         protected internal override double GetBase(in AmountMaximum question, WorldView world) =>
-            RegainFormulas.Evaluate(_names, world, question.Of, _definition.Value.Most);
+            FactScope.Evaluate(_names, world, question.Of, _definition.Value.Most);
     }
 }

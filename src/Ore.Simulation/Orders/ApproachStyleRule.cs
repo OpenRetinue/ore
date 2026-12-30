@@ -44,17 +44,7 @@ internal sealed class ApproachStyleRule(Func<FactNames?> names) : Rule<ApproachS
     /// <summary>How fast somebody runs, or null if the formula gives no speed.</summary>
     internal float? GetRunSpeed(WorldView world, EntityId who, Formula formula)
     {
-        float speed;
-        if (_names() is { } names)
-        {
-            FactScope scope = FactScope.Rent(names, world, FactNames.Owner, who);
-            speed = formula.Evaluate(scope);
-            scope.Return();
-        }
-        else
-        {
-            speed = formula.Evaluate(null);
-        }
+        float speed = _names() is { } names ? FactScope.Evaluate(names, world, who, formula) : formula.Evaluate(null);
         return IsAboveZero(speed) ? speed : null;
     }
 

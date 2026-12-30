@@ -147,8 +147,7 @@ internal sealed class ContentWeapons(EntityDefinitions entities, FactNames names
         {
             return 0;
         }
-        using FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, user);
-        return number!.Evaluate(scope);
+        return FactScope.Evaluate(_names, world, user, number!);
     }
 
     private BlowNumbers WorkOut(WorldView world, EntityId user, WeaponNumbers weapon)

@@ -550,7 +550,7 @@ internal sealed partial class RuleRunner
         if (part.Rule != default)
         {
             return (part.Giver == default || _schema.RuleGivers!.IsGiven(View, OwnerOf(part.Rule), part.Giver))
-                && Holds(who, ParametersOf(part.Rule).While!);
+                && FactScope.Holds(_schema.FactNames!, View, who, ParametersOf(part.Rule).While!);
         }
         if (part.Item == default)
         {
@@ -558,12 +558,6 @@ internal sealed partial class RuleRunner
         }
         part.Unmet = _schema.ItemNeeds!.FindUnmet(View, who, part.Item);
         return part.Unmet.Count == 0;
-    }
-
-    private bool Holds(EntityId who, Condition condition)
-    {
-        using FactScope scope = FactScope.Rent(_schema.FactNames!, View, FactNames.Owner, who);
-        return condition.Holds(scope);
     }
 
     private bool HoldsWithoutItself(EntityId who, Part part)
