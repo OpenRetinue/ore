@@ -446,6 +446,17 @@ public sealed partial class GameEffectTests
             """ "targets": "self", "do": [{ "command": "wound", "who": "user", "amount": 1 }] """, """[{ "id": "point", "what": "post", "at": [0, 0, 0] }]""")).Message);
     }
 
+    [TestMethod]
+    [DataRow("shake_camera", null, "1")]
+    [DataRow("animate", "user", null, "1", "2")]
+    [DataRow("animate", "user", "wave", null, null, null, null, "0.5", null, null, "0.7")]
+    public void ACommandIsCheckedThoughSomeOfItIsKnownOnlyLater(string command, params string?[] arguments)
+    {
+        Start(""" "targets": "self", "do": [{ "command": "wound", "who": "user", "amount": 1 }] """);
+
+        Assert.IsNull(_setup.Commands.Check(command, arguments));
+    }
+
     private IReadOnlyList<ContentProblem> Build(string ability, string level = "[]")
     {
         GameSetup setup = _setup = new(new MemoryContentFiles
@@ -489,6 +500,7 @@ public sealed partial class GameEffectTests
         setup.Rules.AddRule("banishes", 1, new BanishesRule(life));
         CommandParameter who = CommandParameter.Somebody("who");
         setup.AddOrderCommands(orders);
+        setup.AddCameraShakes();
         setup.Commands.Add(
             "drain", [CommandParameter.Somebody("from"), CommandParameter.Somebody("to"), CommandParameter.Formula("amount", 0)],
             static call => new Attach(call["from"], new Drain(call["to"], call.GetNumber("amount"))), waits: false);

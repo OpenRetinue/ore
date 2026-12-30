@@ -50,7 +50,7 @@ public static class CameraShakeRules
         : read.GetValueOrDefault("innerReach") is float inner && read["reach"] is float reach && inner >= reach ? "'innerReach' is below 'reach'."
         : read.ContainsKey("axes") && !read.ContainsKey("move") ? "'axes' goes with 'move'."
         : read.GetValueOrDefault("swells") is float swells && !float.IsInteger(swells) ? "'swells' is a whole number."
-        : read["strength"] is 0f && read.GetValueOrDefault("move") is null or Vector3 { X: 0, Y: 0, Z: 0 } ? "It does nothing with a 'strength' of 0 and no 'move'."
+        : read.GetValueOrDefault("strength") is 0f && read.GetValueOrDefault("move") is null or Vector3 { X: 0, Y: 0, Z: 0 } ? "It does nothing with a 'strength' of 0 and no 'move'."
         : null;
 
     private static CameraShaken Read(CommandCall call)

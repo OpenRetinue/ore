@@ -21,6 +21,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `MoveItems.Takes`, and with it `take_item`, asks whoever loses the items for room as a move does: a worn backpack stays if what it made room for would have no place, and what waits for a cell gets one.
 - A `groups:defeat` that replaces another during a fall counts its own `seconds` from then on, and the group no longer falls for ever.
 - `ChangeDefeat.Life` gets up those who are down also if it is below `LifeSettings.WakesAt` or `LeastLife`, as it does the dead.
+- `shake_camera` and `animate` in a talk can have a variable for `strength`, `clip` or `seconds`. The load threw an exception.
 
 ## 0.5.0 - 2026-12-30
 

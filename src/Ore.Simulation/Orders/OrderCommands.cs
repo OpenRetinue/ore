@@ -89,11 +89,11 @@ public static class OrderCommands
                 BlendInSeconds = call.Has("blendInSeconds") ? call.GetNumber("blendInSeconds") : null,
                 BlendOutSeconds = call.Has("blendOutSeconds") ? call.GetNumber("blendOutSeconds") : null,
             })),
-            findFault: static read => read["clip"] is "" ? "It has a 'clip'."
-                : read.GetValueOrDefault("startAt") is float start && read["seconds"] is float seconds && start >= seconds ? "'startAt' is within the 'seconds' of the clip."
-                : read.GetValueOrDefault("hitAt") is float hit && !(hit >= (read.GetValueOrDefault("startAt") as float? ?? 0) && hit <= (read["seconds"] as float? ?? hit)) ? "'hitAt' lies within the clip and not before 'startAt'."
+            findFault: static read => read.GetValueOrDefault("clip") is "" ? "It has a 'clip'."
+                : read.GetValueOrDefault("startAt") is float start && read.GetValueOrDefault("seconds") is float seconds && start >= seconds ? "'startAt' is within the 'seconds' of the clip."
+                : read.GetValueOrDefault("hitAt") is float hit && !(hit >= (read.GetValueOrDefault("startAt") as float? ?? 0) && hit <= (read.GetValueOrDefault("seconds") as float? ?? hit)) ? "'hitAt' lies within the clip and not before 'startAt'."
                 : read.GetValueOrDefault("hitAt") is float at && read.GetValueOrDefault(Warp) is TimeWarp warp && !(at >= warp.First && at <= warp.Last) ? "'timeWarp' does not come to 'hitAt'."
-                : AnimateRule.FindFault(read.GetValueOrDefault(Warp) as TimeWarp, read["seconds"] as float?, read.Keys.Any(static name => name is "startAt" or "speed" or "times" or "loops")) is { } fault ? fault
+                : AnimateRule.FindFault(read.GetValueOrDefault(Warp) as TimeWarp, read.GetValueOrDefault("seconds") as float?, read.Keys.Any(static name => name is "startAt" or "speed" or "times" or "loops")) is { } fault ? fault
                 : AnimateRule.FindFault(read.GetValueOrDefault("loops") is true, read.ContainsKey("times"), read.GetValueOrDefault("keepsPose") is true),
             onlyShows: true);
         setup.Commands.AddEffectTime(
