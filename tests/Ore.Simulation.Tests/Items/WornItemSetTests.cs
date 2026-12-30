@@ -4,6 +4,7 @@
 
 using System.Text.Json;
 using Ore.Content;
+using Ore.Content.Formulas;
 using Ore.Content.Tests;
 using Ore.Simulation.Actors;
 using Ore.Simulation.Attributes;
@@ -31,6 +32,7 @@ public sealed class WornItemSetTests
          { "id": "fine_coat", "inherits": "coat" },
          { "id": "fine_axe", "inherits": "axe", "setPiece": "axe" },
          { "id": "bow", "isItem": true, "takes": { "hand": 1 }, "rules": { "own": { "rule": "attributes:change", "of": "armour", "add": 1 } } },
+         { "id": "charm", "isItem": true, "takes": { "finger": 1 }, "needs": [{ "if": "strength >= 15", "reason": "weak" }] },
          { "id": "ring", "isItem": true, "takes": { "finger": 1 }, "needs": [{ "if": "strength >= 15", "reason": "weak" }],
            "rules": { "own": { "rule": "attributes:change", "of": "max_life", "add": 7 } } }]
         """;
@@ -113,7 +115,10 @@ public sealed class WornItemSetTests
                 """,
             ["entities/all.json"] = entities,
             ["item_sets/all.json"] = sets,
-            ["modifiers/all.json"] = """[{ "id": "sturdy", "slot": "prefix", "gives": { "armour": { "rule": "attributes:change", "of": "armour", "add": 2 } } }]""",
+            ["modifiers/all.json"] = """
+                [{ "id": "sturdy", "slot": "prefix", "gives": { "armour": { "rule": "attributes:change", "of": "armour", "add": 2 } } },
+                 { "id": "humming", "slot": "suffix", "gives": { "hum": { "rule": "test:hum" } } }]
+                """,
         });
         _attributes = setup.AddAttributes();
         _life = setup.Rules.AddLife(_attributes.AsValue<FullLife>("max_life", static question => question.Of));
@@ -494,6 +499,30 @@ public sealed class WornItemSetTests
     [TestMethod]
     public void AnItemWithoutASetIsNoPiece() =>
         Assert.AreEqual("$[0].setPiece", Assert.ContainsSingle(Load("[]", """[{ "id": "helmet", "isItem": true, "takes": { "chest": 1 }, "setPiece": "helmet" }]""")).JsonPath);
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void ARuleOfAModifierThatAddsToNothingActsOnceItsItemDoes(bool isMadeWhileWorn)
+    {
+        Begin();
+        MadeItem humming = new(1, Rarity: null, [new PickedModifier(new("humming"), new Dictionary<string, float>())]);
+        NewEntity plain = _entities.Make(new DefinitionId("charm"));
+        NewEntity charm = isMadeWhileWorn ? plain : _modifiers.Make(_entities, _entities.Find(new("charm"))!, humming);
+        EntityId item = _world.Create(charm with { Item = new NewItem(_hero) });
+        _world.Step();
+
+        Toggle(item);
+        if (isMadeWhileWorn)
+        {
+            Assert.IsTrue(_world.TryRequest(_modifiers.Change, new ChangeMadeItem(item, humming), out _, out Refusal? refusal), refusal?.Reason);
+        }
+        AssertTold();
+        _world.Attach(_hero, new AttributeChange(new DefinitionReference<AttributeDefinition>(_attributes[new("strength")])) { Add = Formula.FromNumber(10) });
+        _world.Step();
+
+        AssertTold("begins");
+    }
 
     private byte[] Save()
     {

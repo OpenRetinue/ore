@@ -112,7 +112,11 @@ internal sealed partial class RuleRunner
     {
         if (HasParts)
         {
-            _toJudge.Add(TryGetActingFor(owner, out EntityId wearer) ? wearer : owner);
+            _toJudge.Add(owner);
+            if (TryGetActingFor(owner, out EntityId wearer))
+            {
+                _toJudge.Add(wearer);
+            }
         }
     }
 
@@ -157,13 +161,16 @@ internal sealed partial class RuleRunner
             _toJudge.Clear();
             foreach (EntityId who in all.List)
             {
-                if (Exists(who) && ReasonsOf(who) == SleepReasons.None)
+                if (Exists(who) && !IsPutOff(who))
                 {
                     JudgeNow(who);
                 }
             }
         }
     }
+
+    // What is given to an item counts whether or not anybody wears it, so nobody has to judge it anew as it is put on.
+    private bool IsPutOff(EntityId who) => !IsItem(who) && ReasonsOf(who) != SleepReasons.None;
 
     private static int CompareSerials(EntityId left, EntityId right) => left.Serial.CompareTo(right.Serial);
 
@@ -179,7 +186,7 @@ internal sealed partial class RuleRunner
         foreach (EntityId who in all)
         {
             // Nobody tells of all that some have read, so they may be behind.
-            if (!Exists(who) || ReasonsOf(who) != SleepReasons.None || _givenUp.Contains(who) || (_readWhenJudged.GetValueOrDefault(who) & KeptValues.Other) != 0)
+            if (!Exists(who) || IsPutOff(who) || _givenUp.Contains(who) || (_readWhenJudged.GetValueOrDefault(who) & KeptValues.Other) != 0)
             {
                 continue;
             }
@@ -381,10 +388,10 @@ internal sealed partial class RuleRunner
         return HasPiece(who) || HasConditions(who);
     }
 
-    // Those of a worn item are judged with its wearer, whom they read.
+    // Those of an item are judged with its wearer, whom they read.
     private bool HasConditions(EntityId who)
     {
-        if (_underCondition.Count == 0 || TryGetWearer(who, out _))
+        if (_underCondition.Count == 0 || IsItem(who))
         {
             return false;
         }
@@ -592,7 +599,7 @@ internal sealed partial class RuleRunner
         {
             if (all.IndexOf(all[index]) == index && Exists(all[index]))
             {
-                // What is given to an item has not counted yet if nobody has worn it so far.
+                // One that was made or changed in this landing is judged only at its end, and what is given to it would not count yet.
                 foreach (EntityId item in ItemsInUse(all[index]))
                 {
                     if (HasAnyPart(item))
