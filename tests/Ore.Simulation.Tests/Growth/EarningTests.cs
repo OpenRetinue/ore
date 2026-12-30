@@ -491,6 +491,19 @@ public sealed class EarningTests
     }
 
     [TestMethod]
+    public void WhoLearnsAndHasNoLifeGainsToo()
+    {
+        Assert.IsEmpty(Load(entities: Entities.Replace("{ \"id\": \"guard\"", "{ \"id\": \"ghost\", \"learns\": true }, { \"id\": \"guard\"", StringComparison.Ordinal)));
+        EntityId party = _world.Create(new NewEntity { IsGroup = true });
+        (EntityId hero, EntityId ghost) = (Create("hero", 0, party), Create("ghost", 0, party));
+
+        _world.Attach(hero, new ShareExperience(new(_attributes[new("level")]), 30));
+        _world.Step();
+
+        Assert.AreEqual("15 15", string.Join(' ', Gained(hero, "level"), Gained(ghost, "level")));
+    }
+
+    [TestMethod]
     public void WhatSomebodyControlledKillsCountsForWhoeverControlsThem()
     {
         LoadWell();

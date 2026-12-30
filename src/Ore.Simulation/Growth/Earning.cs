@@ -92,7 +92,7 @@ internal sealed class Earning
     }
 
     public bool CanGain(WorldView world, EntityId who) =>
-        world.Exists(who) && _attributes.Learns(world, who) && !world.IsAway(who) && _options.Life.GetCondition(world, who) != LifeCondition.Dead;
+        world.Exists(who) && _attributes.Learns(world, who) && !world.IsAway(who) && !world.IsDead(who);
 
     public void Train(RuleContext rule, EntityId who, AttributeDefinition? attribute, double amount, EntityId source)
     {
