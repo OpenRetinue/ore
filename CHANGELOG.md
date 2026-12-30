@@ -33,6 +33,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A stage of a mood whose `until` comes to no finite number no longer breaks the rule of the mood.
 - `ai:avoid-telegraphs` no longer walks on into a sign that appears on the rest of its way.
 - `ai:forced-target` ends when its giver dies also if the owner does not know them.
+- A rank is refused for lack of points also if it costs them only once it is bought, or makes another bought rank dearer in other points.
 
 ## 0.5.0 - 2026-12-30
 

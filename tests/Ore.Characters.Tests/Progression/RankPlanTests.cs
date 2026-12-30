@@ -76,6 +76,20 @@ public sealed class RankPlanTests
     }
 
     [TestMethod]
+    public void ARankIsRefusedAlsoForPointsThatItCostsOnlyOnceItIsBought()
+    {
+        RankPlan free = new(Nothing, new Rules { Earned = 0, CleaveCosts = static ranks => [new RankCost(Points, ranks.GetValueOrDefault(Cleave))] });
+        Assert.AreSequenceEqual([new RankProblem(Cleave, 1, RankProblemKind.Points, Points, 1)], free.GetProblems(Cleave));
+
+        RankPlan plan = new(Nothing, new Rules { Earned = 1, ThunderCostsCleave = true, CleaveCosts = static _ => [] });
+        Assert.AreSequenceEqual([new RankProblem(Cleave, 2, RankProblemKind.Points, Points, 1)], plan.AddAll([Cleave, Thunder, Cleave]));
+    }
+
+    [TestMethod]
+    public void ARankThatCostsNothingCanBeHadWhilePointsAreMissing() =>
+        Assert.IsTrue(new RankPlan(Nothing.Add(Thunder, 1), new Rules { Earned = 0, CleaveCosts = static _ => [] }).TryAdd(Cleave));
+
+    [TestMethod]
     public void WhatNeedsATakenBackRankGoesWithIt()
     {
         RankPlan plan = new(Nothing.Add(Cleave, 1), new Rules());
@@ -130,11 +144,13 @@ public sealed class RankPlanTests
 
         public bool ThunderCostsCleave { get; init; }
 
+        public Func<ImmutableDictionary<DefinitionId, int>, ImmutableArray<RankCost>> CleaveCosts { get; init; } = static _ => [new RankCost(Points, 1)];
+
         public int GetHighestRank(DefinitionId id, ImmutableDictionary<DefinitionId, int> ranks) =>
             id == Cleave || id == Thunder ? 3 : 0;
 
         public ImmutableArray<RankCost> GetCosts(DefinitionId id, int rank, ImmutableDictionary<DefinitionId, int> ranks) =>
-            id == Cleave ? [new RankCost(Points, 1)]
+            id == Cleave ? CleaveCosts(ranks)
             : id == Thunder ? [new RankCost(Points, ThunderCostsCleave ? ranks.GetValueOrDefault(Cleave) : 2)]
             : [];
 

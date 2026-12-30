@@ -59,40 +59,68 @@ public sealed class RankPlan
     {
         int rank = Bought.GetValueOrDefault(id) + 1;
         ImmutableArray<RankProblem>.Builder problems = ImmutableArray.CreateBuilder<RankProblem>();
-        ImmutableArray<RankCost> costs = _rules.Ask(Bought, rules => FindCosts(id, rank, rules, problems));
-        if (costs.IsEmpty)
+        if (_rules.Ask(Bought, rules => FindCosts(id, rank, rules, problems)) is not { } costs)
         {
             return problems.DrainToImmutable();
         }
-        // A cost can read the ranks, so what was bought can become dearer too.
+        // A cost can read the ranks, so this rank and what was bought can become dearer too, also for other points.
         ImmutableDictionary<DefinitionId, int> after = Bought.SetItem(id, rank);
-        _rules.Ask(after, rules =>
+        Dictionary<DefinitionId, int> missing = _rules.Ask(after, rules => FindMissing(after, rules));
+        foreach (RankCost cost in costs)
         {
-            foreach (RankCost cost in costs)
+            if (cost.Amount is null)
             {
-                int missing = cost.Amount > 0 ? -GetPointsLeft(cost.Points, after, rules) : 0;
-                if (cost.Amount is null)
-                {
-                    problems.Add(new RankProblem(id, rank, RankProblemKind.UnknownCost, cost.Points));
-                }
-                else if (missing > 0)
-                {
-                    problems.Add(new RankProblem(id, rank, RankProblemKind.Points, cost.Points, missing));
-                }
+                problems.Add(new RankProblem(id, rank, RankProblemKind.UnknownCost, cost.Points));
             }
-            return true;
-        });
+            else if (cost.Amount > 0 && missing.Remove(cost.Points, out int points))
+            {
+                problems.Add(new RankProblem(id, rank, RankProblemKind.Points, cost.Points, points));
+            }
+        }
+        foreach ((DefinitionId points, int count) in missing.OrderBy(static one => one.Key.Value, StringComparer.Ordinal))
+        {
+            // Those that were missing before are no reason to refuse what costs none of them.
+            if (count > -GetPointsLeft(points))
+            {
+                problems.Add(new RankProblem(id, rank, RankProblemKind.Points, points, count));
+            }
+        }
         return problems.DrainToImmutable();
     }
 
-    // What the rank costs, or nothing if there is no such rank. Whatever else is in the way goes to the problems.
-    private ImmutableArray<RankCost> FindCosts(DefinitionId id, int rank, IRankRules rules, ImmutableArray<RankProblem>.Builder problems)
+    // Of which points the ranks cost more than there are, and how many more.
+    private static Dictionary<DefinitionId, int> FindMissing(ImmutableDictionary<DefinitionId, int> ranks, IRankRules rules)
+    {
+        Dictionary<DefinitionId, int> missing = [];
+        foreach ((DefinitionId id, int bought) in ranks)
+        {
+            for (int rank = 1; rank <= bought; rank++)
+            {
+                foreach (RankCost cost in rules.GetCosts(id, rank, ranks))
+                {
+                    missing[cost.Points] = missing.GetValueOrDefault(cost.Points) + (cost.Amount ?? 0);
+                }
+            }
+        }
+        foreach (DefinitionId points in missing.Keys.ToArray())
+        {
+            missing[points] -= rules.GetEarnedPoints(points, ranks);
+            if (missing[points] <= 0)
+            {
+                missing.Remove(points);
+            }
+        }
+        return missing;
+    }
+
+    // What the rank costs, or null if there is no such rank. Whatever else is in the way goes to the problems.
+    private ImmutableArray<RankCost>? FindCosts(DefinitionId id, int rank, IRankRules rules, ImmutableArray<RankProblem>.Builder problems)
     {
         int highest = rules.GetHighestRank(id, Bought);
         if (rank > highest)
         {
             problems.Add(new RankProblem(id, rank - 1, highest <= 0 ? RankProblemKind.Unavailable : RankProblemKind.HighestRank));
-            return [];
+            return null;
         }
         foreach (DefinitionId reason in rules.GetUnmetNeeds(id, rank, Bought))
         {
