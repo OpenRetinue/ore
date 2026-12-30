@@ -56,6 +56,12 @@ public sealed class VolumeTests
                         rule.ChangeVolume(new ChangeVolume(volume) { Shape = VolumeShape.Sphere(0.2f) });
                     }
                     break;
+                case "sleep":
+                    foreach (EntityId volume in _volumes)
+                    {
+                        rule.Leave(volume, staysInVolumes: true);
+                    }
+                    break;
                 case "switch":
                     foreach (EntityId volume in _volumes)
                     {
@@ -295,6 +301,19 @@ public sealed class VolumeTests
         _world.Step();
 
         AssertTold("first: in 0", $"first: out 0 {reason}, in 0 more");
+    }
+
+    [TestMethod]
+    public void NobodyEntersAVolumeThatFellAsleepOnTheirWay()
+    {
+        AddVolume(3, "first", "sleep");
+        AddVolume(6, "second");
+        EntityId one = CreateAt(0, new Teller("one"));
+        _world.Step();
+        _world.Attach(one, new Fling(MathF.PI / 2, 10, 0.1f));
+        _world.Step();
+
+        AssertTold("one: in 0", "first: in 0", "one: out 0 Outside, in 0 more");
     }
 
     [TestMethod]

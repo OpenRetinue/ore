@@ -74,6 +74,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A volume rides on a platform that is turned if it fits on the deck as that lies, and one that is too large stays behind.
 - `WorldView.Keep`, walks and `MoveTo` no longer keep a place on a platform that was removed in the same step.
 - `PlayerOrders.Check` no longer refuses to wait for a step whose target is dead, which `Give` accepts.
+- Nobody enters a volume that was sent to sleep earlier in the same step.
 - `OperationChanges.SetFact` with the default of a fact that nobody has set no longer counts as a change in a record.
 
 ## 0.4.0 - 2026-12-29

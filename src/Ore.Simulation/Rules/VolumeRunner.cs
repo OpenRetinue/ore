@@ -827,6 +827,7 @@ internal sealed class VolumeRunner : IBodyMechanism
         if (_interrupted.Contains(who) || _interrupted.Contains(volume)
             || !_runner.Exists(who) || !_runner.Exists(volume)
             || IsInside(who, volume) == isEntering
+            || (isEntering && _runner.IsAway(volume) && !_runner.IsAway(who))
             || (reason is null or LeftVolumeReason.Outside && _reshaped.Contains(volume) && StandsInside(who, volume) != isEntering)
             || (reason != LeftVolumeReason.Outside && IsCounted(who, volume) != isEntering))
         {
