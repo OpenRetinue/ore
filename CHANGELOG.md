@@ -51,6 +51,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `ore:lift`, `ore:ragdoll` and `ore:hold` end when a rule of the game refuses their effect, and no longer stay without one.
 - `walk` with `seconds` no longer fails for whoever is faster by a rule or a terrain in a game without `OrderOptions.GetSpeed`.
 - Followers whose place in the formation is right above or below them walk there.
+- `animate` with an empty `clip`, or with a `startAt` that is not within its `seconds`, is found when content loads.
 
 ## 0.4.0 - 2026-12-29
 

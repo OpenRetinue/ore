@@ -243,6 +243,8 @@ public sealed partial class ScenesTests : IDisposable
             new(""" "roles": { "guard": {} }, "steps": [{ "command": "animate", "who": "guard", "clip": "wave", "seconds": 1, "speed": 2, "timeWarp": [[0, 0], [2, 1]] }] """, "goes without 'startAt', 'speed'"),
             new(""" "roles": { "guard": {} }, "steps": [{ "command": "animate", "who": "guard", "clip": "wave", "seconds": 1, "timeWarp": [[0, 0], [2, 1.5]] }] """, "within the 'seconds'"),
             new(""" "roles": { "guard": {} }, "steps": [{ "command": "animate", "who": "guard", "clip": "wave", "seconds": 1, "hitAt": 0.8, "timeWarp": [[0, 0], [2, 0.5]] }] """, "does not come to 'hitAt'"),
+            new(""" "roles": { "guard": {} }, "steps": [{ "command": "animate", "who": "guard", "clip": "wave", "seconds": 1, "startAt": 1 }] """, "'startAt' is within"),
+            new(""" "roles": { "guard": {} }, "steps": [{ "command": "animate", "who": "guard", "clip": "", "seconds": 1 }] """, "It has a 'clip'"),
             new(""" "roles": { "guard": {} }, "steps": [{ "command": "remove", "who": "guard", "when": "ready" }, { "command": "hide", "who": "guard" }, { "command": "remove", "who": "guard" }, { "command": "show", "who": "guard" }] """, "'guard' is named after"),
             new(""" "roles": { "guard": {} }, "takesControl": "guard", "steps": [{ "command": "remove", "who": "guard" }] """, "'guard' is not taken out"),
             new(""" "roles": { "activator": {} }, "steps": [{ "cameraReturns": { "seconds": 1 } }] """, "'cameraReturns' needs 'takesCamera'"),
