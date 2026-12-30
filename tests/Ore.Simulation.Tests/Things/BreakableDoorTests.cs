@@ -98,6 +98,7 @@ public sealed class BreakableDoorTests
     private EntityId _user;
     private EntityId _door;
     private EntityId _enemy;
+    private bool _hasGround = true;
 
     private WorldView View => _world.View;
 
@@ -170,7 +171,7 @@ public sealed class BreakableDoorTests
         {
             solid.Set((ulong)index + 1, _walls[index].Shape, _walls[index].Center);
         }
-        return (new WorldPhysics(solid), new DotRecastNavigator(Corridor));
+        return (new WorldPhysics(_hasGround ? solid : null), new DotRecastNavigator(Corridor));
     }
 
     private void Take(World world)
@@ -374,8 +375,11 @@ public sealed class BreakableDoorTests
     }
 
     [TestMethod]
-    public void AShotThatARuleTurnsBackFromItFliesOnFromThere()
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AShotThatARuleTurnsBackFromItFliesOnFromThere(bool hasGround)
     {
+        _hasGround = hasGround;
         Start(userAt: -9, enemyAt: 9);
         EntityId shot = _world.Create(new NewEntity { Projectile = new Projectile(new(0, 1.5f, -4), new(0, 0, 20), seconds: 2), Rules = [new TurnsBack()] });
         Run(4);

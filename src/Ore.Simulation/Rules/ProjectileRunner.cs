@@ -665,7 +665,7 @@ internal sealed class ProjectileRunner(RuleRunner runner, RuleSchema schema) : I
         foreach (float distance in (ReadOnlySpan<float>)[Clearance, Clearance / 4])
         {
             Vector3 off = point + (normal * distance);
-            if (!_runner.Ground!.SweepSphere(back, off - back, 0, SolidFor.Shots, out _))
+            if (_runner.Ground?.SweepSphere(back, off - back, 0, SolidFor.Shots, out _) != true)
             {
                 return off;
             }

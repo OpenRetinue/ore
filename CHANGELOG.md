@@ -69,6 +69,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `knock_down` with a `height` of 0 no longer ends the world for a body whose hips are on the ground.
 - Whoever is created with a rule under `while` that raises a maximum begins with all of it if the condition holds.
 - Whoever is hurt just as life comes back to them no longer gets it if their `pause` has begun.
+- A shot that a rule turns back from a closed door no longer ends a world without `WorldPhysics.Ground`.
 - `OperationChanges.SetFact` with the default of a fact that nobody has set no longer counts as a change in a record.
 
 ## 0.4.0 - 2026-12-29
