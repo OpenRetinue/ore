@@ -9,6 +9,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `FormationOptions.SpeedFactor` gets the difference of two ways along the ground. The way of the follower was a straight line.
 - A party that boards a platform with `boards` stands around the middle of its deck.
 - Whoever pays with `Payment.PaysWhatFits` pays the whole price, as documented, and what the receiver has no room for is lost. It stayed with the payer.
+- The parameter `turnsLeftFirst` of `FleeSearch.Find` is called `turnsRightFirst`, which is what it does.
 
 ### Added
 
@@ -27,9 +28,6 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - Harm by what a foe has summoned trains armour and healing by the `worth` of that foe, and harm by a foe whom somebody controls by the `worth` of whoever controls it.
 - Somebody who `learns` and has no life can gain experience. It threw an exception.
 - A `level` of a loot entry that comes out below 0 counts as 0. Such an item could not be upgraded.
-
-### Fixed
-
 - A stage of a mood whose `until` comes to no finite number no longer breaks the rule of the mood.
 - `ai:avoid-telegraphs` no longer walks on into a sign that appears on the rest of its way.
 - `ai:forced-target` ends when its giver dies also if the owner does not know them.

@@ -66,11 +66,12 @@ public sealed class FleeSearchTests
     [TestMethod]
     public void TheGivenSideIsTriedFirst()
     {
-        Find(new Room(1, 50), new(0, 0), new(-1, 0), out Vector2 left, turnsLeftFirst: true);
-        Find(new Room(1, 50), new(0, 0), new(-1, 0), out Vector2 right, turnsLeftFirst: false);
+        Find(new Room(1, 50), new(0, 0), new(-1, 0), out Vector2 right, turnsRightFirst: true);
+        Find(new Room(1, 50), new(0, 0), new(-1, 0), out Vector2 left, turnsRightFirst: false);
 
         Assert.AreEqual(0, Vector2.Distance(left, right with { Y = -right.Y }), 0.01f);
-        Assert.AreNotEqual(left, right);
+        // They run towards +X, and to the right of that is +Z.
+        Assert.IsGreaterThan(0, right.Y);
     }
 
     [TestMethod]
@@ -83,11 +84,11 @@ public sealed class FleeSearchTests
 
     private static FleeAnswer Find(
         INavigator ground, Vector2 from, Vector2 danger, out Vector2 goal, Func<NavigationPlace, bool>? isAcceptable = null,
-        bool turnsLeftFirst = true)
+        bool turnsRightFirst = true)
     {
         NavigationPlace start = new(new(from.X, 0, from.Y));
         FleeAnswer answer = FleeSearch.Find(
-            target => ground.MoveAlong(0, start, target), start, Vector3.UnitZ, new(danger.X, 0, danger.Y), turnsLeftFirst, Settings,
+            target => ground.MoveAlong(0, start, target), start, Vector3.UnitZ, new(danger.X, 0, danger.Y), turnsRightFirst, Settings,
             isAcceptable, out NavigationPlace place);
         goal = new(place.Position.X, place.Position.Z);
         return answer;

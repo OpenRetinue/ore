@@ -23,14 +23,14 @@ public static class FleeSearch
     /// <param name="place">Where they are.</param>
     /// <param name="facing">The way they look, for when they stand right on the danger.</param>
     /// <param name="danger">Where the danger is.</param>
-    /// <param name="turnsLeftFirst">
+    /// <param name="turnsRightFirst">
     /// Which of two ways that are equally good wins. Draw it, or a whole group runs to the same side.
     /// </param>
     /// <param name="settings">The distances.</param>
     /// <param name="isAcceptable">Whether somebody may run to a place, such as because no other enemy is near it.</param>
     /// <param name="goal">Where to run, or the present place.</param>
     public static FleeAnswer Find(
-        Func<Vector3, NavigationPlace> moveAlong, NavigationPlace place, Vector3 facing, Vector3 danger, bool turnsLeftFirst,
+        Func<Vector3, NavigationPlace> moveAlong, NavigationPlace place, Vector3 facing, Vector3 danger, bool turnsRightFirst,
         FleeSettings settings, Func<NavigationPlace, bool>? isAcceptable, out NavigationPlace goal)
     {
         ArgumentNullException.ThrowIfNull(moveAlong);
@@ -40,7 +40,7 @@ public static class FleeSearch
             place,
             facing,
             danger,
-            turnsLeftFirst,
+            turnsRightFirst,
             settings,
             isAcceptable is null ? null : static (ways, end) => ways.isAcceptable!(end),
             out goal);
@@ -54,13 +54,13 @@ public static class FleeSearch
     /// <param name="place">Where they are.</param>
     /// <param name="facing">The way they look, for when they stand right on the danger.</param>
     /// <param name="danger">Where the danger is.</param>
-    /// <param name="turnsLeftFirst">Which of two ways that are equally good wins.</param>
+    /// <param name="turnsRightFirst">Which of two ways that are equally good wins.</param>
     /// <param name="settings">The distances.</param>
     /// <param name="isAcceptable">Whether somebody may run to a place.</param>
     /// <param name="goal">Where to run, or the present place.</param>
     public static FleeAnswer Find<TState>(
         TState state, Func<TState, Vector3, NavigationPlace> moveAlong, NavigationPlace place, Vector3 facing, Vector3 danger,
-        bool turnsLeftFirst, FleeSettings settings, Func<TState, NavigationPlace, bool>? isAcceptable, out NavigationPlace goal)
+        bool turnsRightFirst, FleeSettings settings, Func<TState, NavigationPlace, bool>? isAcceptable, out NavigationPlace goal)
     {
         ArgumentNullException.ThrowIfNull(moveAlong);
         ArgumentNullException.ThrowIfNull(settings);
@@ -88,7 +88,7 @@ public static class FleeSearch
             int sides = step == 0 || step == half ? 1 : 2;
             for (int side = 0; side < sides; side++)
             {
-                float turn = side == 0 == turnsLeftFirst ? angle : -angle;
+                float turn = side == 0 == turnsRightFirst ? angle : -angle;
                 Vector2 direction = Vector2.Transform(away, Matrix3x2.CreateRotation(turn));
                 Vector3 target = place.Position + (new Vector3(direction.X, 0, direction.Y) * settings.Distance);
                 NavigationPlace end = moveAlong(state, target);

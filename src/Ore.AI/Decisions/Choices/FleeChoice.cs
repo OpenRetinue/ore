@@ -62,14 +62,14 @@ internal sealed class FleeChoice : Choice<Flee>
         }
         float facing = world.GetFacing(actor);
         // A whole group does not run to the same side.
-        bool turnsLeftFirst = context.Draw < 0.5;
+        bool turnsRightFirst = context.Draw < 0.5;
         FleeAnswer answer = FleeSearch.Find(
             (world, actor, settings.Way.Distance),
             static (ways, target) => ways.world.MoveAlong(ways.actor, target),
             place,
             new(MathF.Sin(facing), 0, MathF.Cos(facing)),
             from,
-            turnsLeftFirst,
+            turnsRightFirst,
             settings.Way,
             static (ways, goal) => IsFree(ways.world, ways.actor, goal, ways.Distance),
             out NavigationPlace goal);
