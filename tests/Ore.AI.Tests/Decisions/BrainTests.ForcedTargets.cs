@@ -89,6 +89,25 @@ public sealed partial class BrainTests
         AssertOrders("Fight 3");
     }
 
+    // Only the leader sees the giver, and only the actor sees the one who is near.
+    [TestMethod]
+    public void AForcedTargetWhomOnlyTheLeaderKnowsGoesFirst()
+    {
+        _standsStill = true;
+        EntityId leader = CreateAt(0, 8, new Sight(3.8f), new Brain([new AttackThreat()]));
+        EntityId actor = CreateAt(0, 0, new Sight(6), new Guard(leader), new Brain([new AttackThreat()]));
+        _ = CreateEnemy(0, 3.5f);
+        EntityId far = CreateEnemy(0, 12);
+        Run(1, leader);
+        Assert.AreEqual("Fight 3", _orders[^1]);
+        _orders.Clear();
+        Run(0.5f, actor);
+        Assert.AreEqual("Fight 2", _orders[^1]);
+        Force(actor, far);
+        Run(1, actor);
+        Assert.AreEqual("Fight 3", _orders[^1]);
+    }
+
     // Nobody has seen the giver who dies.
     [TestMethod]
     public void AForcedTargetWhoDiesUnseenLeavesTheirPlaceToTheOneBefore()

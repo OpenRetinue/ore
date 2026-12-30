@@ -169,12 +169,12 @@ public abstract record AgainstEnemies : ChoiceSettings
             && !enemies.Contains(common) && !context.Ignores(common) && context.MayBegin(common, world.GetPlace(common), 0)
             && (Only is null || common == forced || PassesAsCommon(context, common, own, friend)))
         {
-            enemies.Add(common);
+            enemies.Insert(common == forced ? 0 : enemies.Count, common);
         }
         LeaveOutFailed(context, enemies);
         if (OnlyFirst && enemies.Count > 1)
         {
-            // The target of the leader comes last in the list, also if it is the forced or the kept one.
+            // The target of the leader comes last in the list, also if it is the kept one.
             EntityId first = enemies.Contains(forced) ? forced : enemies.Contains(lastTarget) ? lastTarget : enemies[0];
             enemies.Clear();
             enemies.Add(first);
