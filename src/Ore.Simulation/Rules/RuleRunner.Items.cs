@@ -385,7 +385,7 @@ internal sealed partial class RuleRunner
         {
             AddIfHeld(item);
         }
-        foreach (ItemMove move in _asIf ?? [])
+        foreach (ItemMove move in _given.Moves ?? [])
         {
             if (!found.Contains(move.Item))
             {

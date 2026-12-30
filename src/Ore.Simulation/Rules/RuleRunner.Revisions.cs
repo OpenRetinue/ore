@@ -53,7 +53,7 @@ internal sealed partial class RuleRunner
             && CountedOwner == default && _hasItsTurn == default && _askedFacts.Count == 0 && !Questions.HasUsedUp && !IsContributorEnding();
 
     /// <summary>Whether a question is under way that takes something as given, so that its answer holds for nothing else.</summary>
-    public bool TakesAsGiven => _asIf is not null || _given is not null || _givenRanks is not null || _givenPlaces is not null || _givenAmounts is not null || _givenMade is not null || _judged is not null;
+    public bool TakesAsGiven => _given.IsAny || _judged is not null;
 
     public long RevisionOf(EntityId entity) => RevisionsOf(entity).OfAll;
 

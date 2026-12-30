@@ -34,22 +34,22 @@ internal sealed partial class RuleRunner
     private readonly List<(EntityId Wearer, List<EntityId> Items, List<EntityId> Acting)> _inUseAsIf = [];
     private int _firstInUseAsIf;
 
-    // Moves that have not happened, while a question is answered as if they had. Empty while it is only about sets.
-    private ItemMove[]? _asIf;
-    private GivenSet[]? _givenSets;
-    private GivenValue[]? _given;
-    private GivenRanks[]? _givenRanks;
-    private GivenPlace[]? _givenPlaces;
-    private GivenAmount[]? _givenAmounts;
-    private (EntityId Item, RuleParameters Made)? _givenMade;
+    // What a question takes as given that has not happened. The moves are empty while it is only about sets.
+    private TakenAsGiven _given;
+
+    private readonly record struct TakenAsGiven(
+        ItemMove[]? Moves, GivenSet[]? Sets, GivenValue[]? Values, GivenRanks[]? Ranks, GivenPlace[]? Places, GivenAmount[]? Amounts, (EntityId Item, RuleParameters Made)? Made)
+    {
+        public bool IsAny => Moves is not null || Values is not null || Ranks is not null || Places is not null || Amounts is not null || Made is not null;
+    }
 
     /// <summary>The items whose rules act for somebody, the one that was created first before the others.</summary>
     public List<EntityId> ItemsInUse(EntityId wearer) =>
-        _asIf is null ? _itemsInUse.Of(wearer) ?? _none : FindWornAsIf(wearer).InUse;
+        _given.Moves is null ? _itemsInUse.Of(wearer) ?? _none : FindWornAsIf(wearer).InUse;
 
     public bool TryGetWearer(EntityId item, out EntityId wearer)
     {
-        if (_asIf is null)
+        if (_given.Moves is null)
         {
             return _wearers.TryGetValue(item, out wearer);
         }
@@ -94,19 +94,12 @@ internal sealed partial class RuleRunner
                 throw new ArgumentException($"There is no attribute '{name}'.", nameof(what));
             }
         }
-        GivenSet[]? outerSets = _givenSets;
-        (GivenPlace[]? outerPlaces, GivenAmount[]? outerAmounts) = (_givenPlaces, _givenAmounts);
-        (EntityId Item, RuleParameters Made)? outerMade = _givenMade;
+        (TakenAsGiven outer, Judgement? outerJudged) = (_given, _judged);
         int outerFirst = _firstInUseAsIf;
         _firstInUseAsIf = _inUseAsIf.Count;
-        (ItemMove[]? outerMoves, GivenValue[]? outerValues, GivenRanks[]? outerRanks, Judgement? outerJudged) = (_asIf, _given, _givenRanks, _judged);
-        _asIf = moves.Count > 0 || what.Sets.Count > 0 ? [.. outerMoves ?? [], .. moves] : outerMoves;
-        _givenSets = what.Sets.Count > 0 ? [.. outerSets ?? [], .. what.Sets] : outerSets;
-        _given = what.Values.Count > 0 ? [.. outerValues ?? [], .. what.Values] : outerValues;
-        _givenRanks = what.Ranks.Count > 0 ? [.. outerRanks ?? [], .. what.Ranks] : outerRanks;
-        _givenPlaces = what.Places.Count > 0 ? [.. outerPlaces ?? [], .. what.Places] : outerPlaces;
-        _givenAmounts = what.Amounts.Count > 0 ? [.. outerAmounts ?? [], .. what.Amounts] : outerAmounts;
-        _givenMade = what.Made ?? outerMade;
+        _given = new(
+            moves.Count > 0 || what.Sets.Count > 0 ? [.. outer.Moves ?? [], .. moves] : outer.Moves, Join(outer.Sets, what.Sets), Join(outer.Values, what.Values),
+            Join(outer.Ranks, what.Ranks), Join(outer.Places, what.Places), Join(outer.Amounts, what.Amounts), what.Made ?? outer.Made);
         try
         {
             JudgeAsIf(what);
@@ -118,10 +111,7 @@ internal sealed partial class RuleRunner
             {
                 _freeJudgements.Push(_judged);
             }
-            (_asIf, _given, _givenRanks, _judged) = (outerMoves, outerValues, outerRanks, outerJudged);
-            _givenSets = outerSets;
-            (_givenPlaces, _givenAmounts) = (outerPlaces, outerAmounts);
-            _givenMade = outerMade;
+            (_given, _judged) = (outer, outerJudged);
             for (int index = _inUseAsIf.Count - 1; index >= _firstInUseAsIf; index--)
             {
                 ReturnList(_inUseAsIf[index].Items);
@@ -134,6 +124,8 @@ internal sealed partial class RuleRunner
             _firstInUseAsIf = outerFirst;
         }
     }
+
+    private static T[]? Join<T>(T[]? outer, IReadOnlyList<T> more) => more.Count > 0 ? [.. outer ?? [], .. more] : outer;
 
     // What piles that are divided and joined change in who has which item. A part has no identity yet, so where it is worn its pile stands for it.
     private List<ItemMove> FindWholeMoves(AsIf what)
@@ -172,11 +164,11 @@ internal sealed partial class RuleRunner
     /// <summary>The set that somebody is taken to have chosen while a question is answered, or null.</summary>
     public int? FindGivenSet(EntityId who)
     {
-        for (int index = (_givenSets?.Length ?? 0) - 1; index >= 0; index--)
+        for (int index = (_given.Sets?.Length ?? 0) - 1; index >= 0; index--)
         {
-            if (_givenSets![index].Who == who)
+            if (_given.Sets![index].Who == who)
             {
-                return _givenSets[index].Number;
+                return _given.Sets[index].Number;
             }
         }
         return null;
@@ -184,11 +176,11 @@ internal sealed partial class RuleRunner
 
     public bool TryGetGiven(EntityId who, DefinitionId name, out double value)
     {
-        for (int index = (_given?.Length ?? 0) - 1; index >= 0; index--)
+        for (int index = (_given.Values?.Length ?? 0) - 1; index >= 0; index--)
         {
-            if (_given![index].Who == who && _given[index].Name == name)
+            if (_given.Values![index].Who == who && _given.Values[index].Name == name)
             {
-                value = _given[index].Value;
+                value = _given.Values[index].Value;
                 return true;
             }
         }
@@ -199,11 +191,11 @@ internal sealed partial class RuleRunner
     [NoAllocation]
     public bool TryGetGivenPlace(EntityId who, out NavigationPlace place)
     {
-        for (int index = (_givenPlaces?.Length ?? 0) - 1; index >= 0; index--)
+        for (int index = (_given.Places?.Length ?? 0) - 1; index >= 0; index--)
         {
-            if (_givenPlaces![index].Who == who)
+            if (_given.Places![index].Who == who)
             {
-                place = _givenPlaces[index].Place;
+                place = _given.Places[index].Place;
                 return true;
             }
         }
@@ -214,11 +206,11 @@ internal sealed partial class RuleRunner
     [NoAllocation]
     public bool TryGetGivenAmount(EntityId who, Amount amount, out double value)
     {
-        for (int index = (_givenAmounts?.Length ?? 0) - 1; index >= 0; index--)
+        for (int index = (_given.Amounts?.Length ?? 0) - 1; index >= 0; index--)
         {
-            if (_givenAmounts![index].Who == who && _givenAmounts[index].Amount == amount)
+            if (_given.Amounts![index].Who == who && _given.Amounts[index].Amount == amount)
             {
-                value = _givenAmounts[index].Value;
+                value = _given.Amounts[index].Value;
                 return true;
             }
         }
@@ -228,11 +220,11 @@ internal sealed partial class RuleRunner
 
     public int? FindGivenRanks(EntityId who, DefinitionId name)
     {
-        for (int index = (_givenRanks?.Length ?? 0) - 1; index >= 0; index--)
+        for (int index = (_given.Ranks?.Length ?? 0) - 1; index >= 0; index--)
         {
-            if (_givenRanks![index].Who == who && _givenRanks[index].Name == name)
+            if (_given.Ranks![index].Who == who && _given.Ranks[index].Name == name)
             {
-                return _givenRanks[index].Bought;
+                return _given.Ranks[index].Bought;
             }
         }
         return null;
@@ -241,11 +233,11 @@ internal sealed partial class RuleRunner
     /// <summary>Who holds an item and in which slots, also while a question is answered as if it had moved.</summary>
     public (EntityId Holder, SlotSet Slots) WhereIs(EntityId item)
     {
-        for (int index = (_asIf?.Length ?? 0) - 1; index >= 0; index--)
+        for (int index = (_given.Moves?.Length ?? 0) - 1; index >= 0; index--)
         {
-            if (_asIf![index].Item == item)
+            if (_given.Moves![index].Item == item)
             {
-                return (_asIf[index].To, _asIf[index].Slots);
+                return (_given.Moves[index].To, _given.Moves[index].Slots);
             }
         }
         return (Store.TryGetTarget(item, _schema.Holder, out EntityId holder) ? holder : default, new(Store.Get(item, _schema.Slots)));
@@ -254,7 +246,7 @@ internal sealed partial class RuleRunner
     // An item is away with its holder, and one that is put on the ground is here.
     private bool WouldBeAway(EntityId entity)
     {
-        if (_asIf is null || !IsItem(entity))
+        if (_given.Moves is null || !IsItem(entity))
         {
             return IsAway(entity);
         }
@@ -264,7 +256,7 @@ internal sealed partial class RuleRunner
 
     private bool IsMovedAsIf(EntityId item)
     {
-        foreach (ItemMove move in _asIf!)
+        foreach (ItemMove move in _given.Moves!)
         {
             if (move.Item == item)
             {

@@ -19,13 +19,13 @@ internal sealed partial class RuleRunner
     /// <summary>The items with a rule that can act for somebody: <see cref="ItemsInUse"/>, and the pieces of item sets that they wear and that are not in use.</summary>
     public List<EntityId> ItemsActing(EntityId wearer) =>
         _pieces is null ? ItemsInUse(wearer)
-            : _asIf is null ? _pieces.Items.Of(wearer) ?? _none
+            : _given.Moves is null ? _pieces.Items.Of(wearer) ?? _none
             : FindWornAsIf(wearer).Acting;
 
     /// <summary>Whom a rule of an item set acts for. The others of its piece go by <see cref="TryGetWearer"/>.</summary>
     public bool TryGetActingFor(EntityId item, out EntityId wearer)
     {
-        if (_asIf is null)
+        if (_given.Moves is null)
         {
             return ActingFor.TryGetValue(item, out wearer);
         }

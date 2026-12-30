@@ -12,7 +12,7 @@ namespace Ore.Simulation.Rules;
 /// <content>Changes what an item that exists was made with: one rule that says it, and those that are given by it.</content>
 internal sealed partial class RuleRunner
 {
-    public RuleParameters? FindMadeAsIf(EntityId item) => _givenMade is { } given && given.Item == item ? given.Made : null;
+    public RuleParameters? FindMadeAsIf(EntityId item) => _given.Made is { } given && given.Item == item ? given.Made : null;
 
     /// <summary>Why an item cannot stay where it is once it is made with something else, or null. What the game would refuse today already is no reason.</summary>
     /// <param name="item">The item.</param>

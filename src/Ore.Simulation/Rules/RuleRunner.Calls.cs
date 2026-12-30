@@ -157,7 +157,7 @@ internal sealed partial class RuleRunner
             && (!_ending.Contains(use) || use == OnBehalfOf)
             && use != _hasItsTurn;
 
-    private bool IsAskedAsIf(EntityId use) => (_asIf is not null && IsItem(OwnerOf(use))) || IsJudged(use);
+    private bool IsAskedAsIf(EntityId use) => (_given.Moves is not null && IsItem(OwnerOf(use))) || IsJudged(use);
 
     private bool CountsFor(EntityId use, EntityId counted) =>
         OwnerOf(use) is var owner && (owner == counted || ((IsOfStep(use) ? TryGetActingFor(owner, out EntityId wearer) : TryGetWearer(owner, out wearer)) && wearer == counted));
