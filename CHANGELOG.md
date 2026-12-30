@@ -4,6 +4,15 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+## 0.5.1 - 2026-12-30
+
+### Upgrade notes
+
+- Rename the argument `turnsLeftFirst` of `FleeSearch.Find` to `turnsRightFirst` where you name it.
+- Give `ai:avoid-telegraphs` a `speed` if your game sets neither `OrderOptions.GetSpeed` nor `BrainOptions.Abilities`.
+- Give `loops` to each clip of `animate` that is to repeat and did so only by its animation in Godot.
+- Look at your `FormationOptions.SpeedFactor`: the metres that it gets are more than before on ways that wind.
+
 ### Changed
 
 - `FormationOptions.SpeedFactor` gets the difference of two ways along the ground. The way of the follower was a straight line.
