@@ -6,6 +6,7 @@ using System.Numerics;
 using Ore.Content.Formulas;
 using Ore.Physics;
 using Ore.Physics.Shapes;
+using Ore.Simulation.Combat;
 using Ore.Simulation.Facts;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
@@ -125,7 +126,7 @@ internal sealed class PlannedArea(Abilities abilities, AbilityDefinition ability
         AreaSize size = aim.Shot?.Areas[_index] ?? GetSize(world, aim.User);
         using RentedList<EntityId> reached = new();
         FindReached(world, aim.User, aim.MadeBy, size, middle, way, reached.List);
-        EffectAim each = aim is { Kept: null, IsLaterBlow: false } && reached.List.Count > 0 && _hasDelayed ? aim with { Kept = _effect.KeepFor(aim, scope, aim.Shot?.From ?? PlannedEffect.MiddleOf(world, aim.User), out _) } : aim;
+        EffectAim each = aim is { Kept: null, IsLaterBlow: false } && reached.List.Count > 0 && _hasDelayed ? aim with { Kept = _effect.KeepFor(aim, scope, aim.Shot?.From ?? PlannedEffect.StartOf(world, aim.User), out _) } : aim;
         foreach (EntityId who in reached.List)
         {
             Reach(rule, who, each, middle, size.Reach);
@@ -135,9 +136,10 @@ internal sealed class PlannedArea(Abilities abilities, AbilityDefinition ability
     // It has left its user, as a shot has. What a shot carries goes on with it.
     private void LeaveSpreading(RuleContext rule, in EffectAim aim, FactScope scope, Vector3 middle, Vector3 way)
     {
-        AbilityShot kept = _effect.KeepFor(aim, scope, middle, out bool isOfHit);
+        BlowStart from = BlowStart.Of(rule.World, aim.User, middle);
+        AbilityShot kept = _effect.KeepFor(aim, scope, from, out bool isOfHit);
         SpreadingArea spreading = new(kept, _index, isOfHit, middle, aim.Aimed, aim.Share, aim.Source, rule.World.Tick, aim.Turn, way, aim.ShootsWith, aim.IsOfDeath);
-        rule.Create(new NewEntity { Rules = [spreading, .. PlannedEffect.Carry(rule, aim, middle)] }, Lasts.ByItself);
+        rule.Create(new NewEntity { Rules = [spreading, .. PlannedEffect.Carry(rule, aim, from)] }, Lasts.ByItself);
     }
 
     /// <summary>Does it for those whom the edge of an area with a speed has come to.</summary>
@@ -211,6 +213,6 @@ internal sealed class PlannedArea(Abilities abilities, AbilityDefinition ability
     private static Vector3 WayBetween(WorldView world, EntityId user, Vector3 from, Vector3 to) => PlannedEffect.TryFindWay(world, user, from, to) ?? Vector3.UnitZ;
 
     private static Vector3? FindMiddleOfUser(WorldView world, in EffectAim aim) =>
-        aim.IsOfDeath ? aim.Shot!.From
+        aim.IsOfDeath ? aim.Shot!.From?.Point
             : world.Exists(aim.User) && world.TryGetTarget(aim.User, out TargetShape shape) ? shape.Middle : null;
 }

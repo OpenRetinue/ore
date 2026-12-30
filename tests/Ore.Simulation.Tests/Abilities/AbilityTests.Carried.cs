@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Globalization;
 using System.Numerics;
 using Ore.Content;
 using Ore.Navigation;
@@ -243,6 +244,41 @@ public sealed partial class AbilityTests
     private sealed class VanishesRule : Rule<Vanishes>, IReactTo<Died>
     {
         public void React(RuleContext rule, in Died happened) => rule.Remove(rule.Owner);
+    }
+
+    // The bonus counts only with both numbers right, whatever the blow left from. The target is 3 m away on the level.
+    [TestMethod]
+    [DataRow("strike", 0, 3f)]
+    [DataRow("strike", 1, 3.162f)]
+    [DataRow("shot", 0, 3f)]
+    [DataRow("shot", 1, 3.162f)]
+    [DataRow("area with a speed", 0, 3f)]
+    [DataRow("area with a speed", 1, 3.162f)]
+    [DataRow("delayed", 0, 3f)]
+    [DataRow("delayed", 1, 3.162f)]
+    [DataRow("chain", 0, 3f)]
+    public void HeightAndDistanceAreFromTheGroundUnderTheUserToThatUnderTheTarget(string what, int up, float distance)
+    {
+        const string Harm = """{ "strike": { "harm": [{ "least": 10 }] } }""";
+        string does = what switch
+        {
+            "shot" => $$""" "do": [{ "shoot": { "what": "ball" } }], "onHit": [{{Harm}}] """,
+            "area with a speed" => $$""" "do": [{ "area": { "around": "user", "sphere": 5, "counts": "enemy", "speed": 10, "do": [{{Harm}}] } }] """,
+            "delayed" => $$""" "do": [{ "delayed": { "after": 0.2, "do": [{{Harm}}] } }] """,
+            "chain" => $$""" "do": [{ "chain": { "most": 1, "within": 5, "counts": "enemy", "do": [{{Harm}}] } }] """,
+            _ => $$""" "do": [{{Harm}}] """,
+        };
+        Start(enemyAt: 3, $$""" "id": "hit", "targets": "enemy", "range": { "most": 9 }, {{does}} """);
+        _world.PutBodies([new(_user, new NavigationPlace(new Vector3(0, up, 0)))]);
+        _world.Attach(_user, new HarmBonus
+        {
+            Share = 1,
+            When = ParseCondition(string.Create(CultureInfo.InvariantCulture, $"height > {up - 0.01f} and height < {up + 0.01f} and distance > {distance - 0.01f} and distance < {distance + 0.01f}")),
+        });
+        Run(1);
+        Assert.IsNull(Use("hit", isOnce: true));
+        RunUntil("harmed by hit");
+        Assert.AreEqual(80, EnemyLife, 1e-6);
     }
 
     // One stands 3 m from whoever is struck, and one 4 m.

@@ -25,7 +25,7 @@ internal readonly record struct Gathered(WeakId To, WeakId Source, Vector3 From,
 }
 
 /// <summary>A <see cref="HarmContext"/> in a form that a save can keep.</summary>
-internal readonly record struct HarmMeans(WeakId Means, DefinitionId? Ability, bool IsStrike, bool IsInHand, Vector3? LeftFrom, bool IsReaction, bool IsPassedOn)
+internal readonly record struct HarmMeans(WeakId Means, DefinitionId? Ability, bool IsStrike, bool IsInHand, BlowStart? LeftFrom, bool IsReaction, bool IsPassedOn)
 {
     public static HarmMeans Of(in HarmContext harm) =>
         new(new WeakId(harm.Means), harm.Ability == default ? null : harm.Ability, harm.IsStrike, harm.IsInHand, harm.LeftFrom, harm.IsReaction, harm.IsPassedOn);

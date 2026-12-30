@@ -17,7 +17,7 @@ namespace Ore.Simulation.Combat;
 /// round <see cref="AtLanding"/>, before resistance. Content calls it <c>ore:harm-bonus</c>, which <see cref="CombatRules.AddHarmBonuses"/>
 /// adds.</summary>
 /// <remarks>A blow that has left its source, such as an arrow, does not ask its source at the landing. A shot carries copies of the bonuses of its
-/// source instead, made with <see cref="CombatRules.CarryBonuses(WorldView, EntityId, Vector3)"/> when it leaves, whose conditions read where it left from.</remarks>
+/// source instead, made with <see cref="CombatRules.CarryBonuses(WorldView, EntityId, BlowStart)"/> when it leaves, whose conditions read where it left from.</remarks>
 public sealed record HarmBonus : RuleParameters, INamesHarmKind
 {
     IEnumerable<(string Member, DefinitionId Kind)> INamesHarmKind.Named => Kind is { } kind ? [(".kind", kind)] : [];
@@ -36,7 +36,7 @@ public sealed record HarmBonus : RuleParameters, INamesHarmKind
 
     /// <summary>Where the blow that carries this copy left from, for <c>bearing</c>, <c>behind</c>, <c>height</c> and <c>distance</c>; null
     /// for the bonus of the source itself.</summary>
-    public Vector3? From { get; init; }
+    public BlowStart? From { get; init; }
 }
 
 internal sealed class HarmBonusRule(FactNames names, HarmKinds? kinds) : Rule<HarmBonus>, IContribute<HarmBound<AtLanding>>
@@ -94,9 +94,9 @@ internal sealed class HarmBonusRule(FactNames names, HarmKinds? kinds) : Rule<Ha
             return false;
         }
         BlowOrigin origin = world.PerWorld<BlowOrigin>();
-        Vector3? before = origin.Place;
+        BlowStart? before = origin.Place;
         FactScope scope = FactScope.Rent(_names, world, CombatRules.Source, context.Source, CombatRules.Target, context.Target);
-        origin.Place = world.TryGetProjectile(carrier, out Projectile shot) && shot.FindBlowOrigin(world) is { } from ? from : bonus.From;
+        origin.Place = world.TryGetProjectile(carrier, out Projectile shot) && shot.FindBlowOrigin(world) is { } start ? start : bonus.From;
         try
         {
             return when.Holds(scope);
@@ -112,5 +112,5 @@ internal sealed class HarmBonusRule(FactNames names, HarmKinds? kinds) : Rule<Ha
 // Where the blow whose condition is read left from, while it is read, in place of where its source stands.
 internal sealed class BlowOrigin
 {
-    public Vector3? Place { get; set; }
+    public BlowStart? Place { get; set; }
 }

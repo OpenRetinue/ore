@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
+using Ore.Simulation.Combat;
 using Ore.Simulation.Movement;
 using Ore.Simulation.State;
 
@@ -107,12 +108,13 @@ public readonly record struct Projectile
     /// <summary>Where it was turned away, has bounced or was let go by whoever held it, whichever was last, in world coordinates, or null if it never was. A blow counts as coming from there.</summary>
     public Vector3? DeflectedAt { get; internal init; }
 
-    /// <summary>Where its blows come from in place of where it was shot, in world coordinates: <see cref="DeflectedAt"/>, or the middle of the body that holds it on its circle. Null for
+    /// <summary>Where its blows come from in place of where it was shot: <see cref="DeflectedAt"/>, or the middle of the body that holds it on its circle. Null for
     /// where it was shot.</summary>
-    public Vector3? FindBlowOrigin(WorldView world)
+    public BlowStart? FindBlowOrigin(WorldView world)
     {
         ArgumentNullException.ThrowIfNull(world);
-        return Circle is { IsHeld: true } circle && world.Exists(circle.Around) && world.TryGetTarget(circle.Around, out TargetShape holder) ? holder.Middle : DeflectedAt;
+        return Circle is { IsHeld: true } circle && world.Exists(circle.Around) && world.TryGetTarget(circle.Around, out TargetShape holder) ? new(holder.Middle, holder.Bottom.Y)
+            : DeflectedAt is { } point ? new(point) : null;
     }
 
     // Its square has to be finite, so that no place on the way is infinite.

@@ -105,13 +105,14 @@ internal sealed class AbilityReactions(Abilities abilities)
             return;
         }
         Vector3 point = shape.Middle;
+        BlowStart from = new(point, shape.Bottom.Y);
         AbilityPlan plan = _abilities.PlanOf(ability);
         FactScope scope = _abilities.RentScopeOf(world, user, default, ability);
         try
         {
-            AbilityShot kept = PlannedEffect.Keep(plan, plan.All, scope, user, isReaction: true, point);
+            AbilityShot kept = PlannedEffect.Keep(plan, plan.All, scope, user, isReaction: true, from);
             DeathEffect effect = new(kept, killer, isAtKiller ? killer : default, shape.IsVolume ? new(shape.Bottom) : world.GetPlaceOnGround(user), point);
-            rule.Create(new NewEntity { Rules = [effect, .. CombatRules.CarryBonuses(world, kept.MadeBy ?? user, point)] }, Lasts.ByItself);
+            rule.Create(new NewEntity { Rules = [effect, .. CombatRules.CarryBonuses(world, kept.MadeBy ?? user, from)] }, Lasts.ByItself);
         }
         finally
         {
@@ -120,7 +121,7 @@ internal sealed class AbilityReactions(Abilities abilities)
     }
 
     /// <summary>Adds the reactions to a hit that a shot of the user with an ability carries, with their numbers now.</summary>
-    public void CarryReactions(WorldView world, EntityId user, DefinitionId shooting, Vector3 from, List<RuleParameters> carried)
+    public void CarryReactions(WorldView world, EntityId user, DefinitionId shooting, BlowStart from, List<RuleParameters> carried)
     {
         if (!world.Exists(user))
         {
@@ -153,7 +154,7 @@ internal sealed class AbilityReactions(Abilities abilities)
         return false;
     }
 
-    private ShotReaction Carry(WorldView world, EntityId user, AbilityDefinition ability, Vector3 from)
+    private ShotReaction Carry(WorldView world, EntityId user, AbilityDefinition ability, BlowStart from)
     {
         AbilityPlan plan = _abilities.PlanOf(ability);
         FactScope scope = _abilities.RentScopeOf(world, user, target: null, ability);
@@ -226,7 +227,7 @@ internal sealed class AbilityReactions(Abilities abilities)
         {
             if (world.GetParameters(rule) is IContinuesUse going)
             {
-                Vector3 from = going.Origin ?? kept.From ?? default;
+                Vector3 from = going.Origin ?? kept.From?.Point ?? default;
                 return (from, from);
             }
         }

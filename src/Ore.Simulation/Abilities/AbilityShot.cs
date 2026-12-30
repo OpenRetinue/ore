@@ -28,7 +28,7 @@ internal sealed record AbilityShot(
     IReadOnlyList<KeptBlow>? Blows,
     IReadOnlyList<AreaSize> Areas,
     EntityId Weapon = default,
-    Vector3? From = null) : RuleParameters
+    BlowStart? From = null) : RuleParameters
 {
     /// <summary>The numbers of the commands that it gives where it ends, by the names of their parameters and in the order of the effects, or null if no command has a formula. One that reads the target is not among them.</summary>
     public IReadOnlyList<IReadOnlyDictionary<string, float?>>? Numbers { get; init; }
@@ -88,7 +88,7 @@ internal sealed record AbilityShot(
 
     /// <summary>The same from somewhere else, such as from where somebody has turned it away.</summary>
     [IgnoreAllocation]
-    public AbilityShot LeavingFrom(Vector3 point) => this with { From = point };
+    public AbilityShot LeavingFrom(BlowStart from) => this with { From = from };
 }
 
 /// <param name="Numbers">What it deals, or null if that depends on who is struck.</param>

@@ -30,8 +30,8 @@ public static class CombatRules
     /// <list type="bullet">
     /// <item><c>bearing</c>: where the source is seen from the target, in radians from 0 in front of it to π behind it;</item>
     /// <item><c>behind</c>: whether the bearing is beyond <paramref name="behindRadians"/>;</item>
-    /// <item><c>height</c>: how far the source stands above the target, in metres;</item>
-    /// <item><c>distance</c>: how far apart they are, in metres;</item>
+    /// <item><c>height</c>: how far the ground under the source is above that under the target, in metres;</item>
+    /// <item><c>distance</c>: how far these two are apart, in metres;</item>
     /// <item><c>life_share</c> of each role and of the owner: the life left, where 1 is full;</item>
     /// <item><c>is_down</c> of each role and of the owner: whether they are down, and not dead.</item>
     /// <item><c>seconds_since_down</c> of each role and of the owner: how long ago they went down for the last time, see <see cref="Life.GetSecondsSinceDown"/>.</item>
@@ -179,8 +179,8 @@ public static class CombatRules
     /// conditions then read the target where the blow lands, and where it left from in place of where the source stands.</summary>
     /// <param name="world">The world.</param>
     /// <param name="source">Who shoots.</param>
-    /// <param name="from">Where the blow leaves from.</param>
-    public static IReadOnlyList<HarmBonus> CarryBonuses(WorldView world, EntityId source, Vector3 from)
+    /// <param name="from">Where the blow leaves from, see <see cref="BlowStart.Of"/>.</param>
+    public static IReadOnlyList<HarmBonus> CarryBonuses(WorldView world, EntityId source, BlowStart from)
     {
         ArgumentNullException.ThrowIfNull(world);
         if (!world.Exists(source))
@@ -214,7 +214,14 @@ public static class CombatRules
         {
             return default;
         }
-        if (scope.World.PerWorld<BlowOrigin>().Place is not { } from)
+        Vector3 from;
+        bool isFromGround = true;
+        if (scope.World.PerWorld<BlowOrigin>().Place is { } start)
+        {
+            isFromGround = start.Ground is not null;
+            from = start.Point with { Y = start.Ground ?? start.Point.Y };
+        }
+        else
         {
             // An ability has a user in place of a source.
             if (!scope.World.TryGetPlace(scope[scope.Has(Source) ? Source : AbilityPlan.User], out NavigationPlace source))
@@ -223,7 +230,7 @@ public static class CombatRules
             }
             from = source.Position;
         }
-        return from - (target.IsVolume ? target.GetClosestPoint(from) : target.Bottom);
+        return from - (isFromGround && !target.IsVolume ? target.Bottom : target.GetStruckPoint(from));
     }
 
     private static float Bearing(FactScope scope)

@@ -254,7 +254,7 @@ A toggle that is on, and an ability whose `limit` is reached, are not chosen.
 
 ## What the formulas read
 
-- The roles are `user` and `target`. `distance`, `bearing`, `behind` and `height` are between the two, and `distance` is from middle to middle.
+- The roles are `user` and `target`. `distance`, `bearing`, `behind` and `height` are between the two, and `distance` and `height` count from the ground under one to that under the other.
 - Only the `user` is read by `range`, `cooldown`, `costs`, `takes`, `limit`, `placement`, `attackWeight`, and the sizes and counts of areas, shots and chains. `chance` beside `on` also reads the harm that it answers.
 - An effect in `do` can read the [`item`](item-use.md#items-in-use) that is used, and a reaction [the harm that it answers](ability-reactions.md#the-harm-that-it-answers).
 

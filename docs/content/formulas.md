@@ -77,7 +77,7 @@ In the columns "whose", "any" means the owner of the formula or, with a role in 
 | `shield_left` | any | How much harm their [shields](harm.md#the-rule-oreabsorbs) still take. |
 | `bearing` | | Where the `source` of a blow is seen from its `target`, from 0 in front to pi behind. |
 | `behind` | | Flag: `bearing` is above 3/4 of pi, or the limit of the game. |
-| `height`, `distance` | | How far the `source` stands above the `target`, and how far apart they are, in metres. |
+| `height`, `distance` | | How far the ground under the `source` is above that under the `target`, and how far these two points are apart, in metres. |
 | `fall_height`, `fall_speed`, `impact_speed` | | A fall or an impact, only in [`combat/falls.json`](combat.md#combatfallsjson). |
 | `harm.done`, `harm.life_lost`, `harm.kept_off`, `harm.critical` | | [The harm that an ability answers](ability-reactions.md#the-harm-that-it-answers). |
 | `item.left`, `item.count`, `item.offered` | | [The item](item-use.md#the-ability-of-an-item) with which an ability is used. |
@@ -88,7 +88,7 @@ In the columns "whose", "any" means the owner of the formula or, with a role in 
 | `threat`, `threat_share`, `nearness`, `seconds_since_threat`, `threat_to_leader`, `attack_room`, `attacked_by_leader`, `in_sight` | | An enemy, only in [choices against enemies](ai-choices.md#choices-against-enemies). The last two are flags. |
 | `members_up`, `fallen_share`, `seconds_since_fall` | | A group, only in [`stances:chosen`](stances.md#stanceschosen). |
 
-- `bearing`, `behind`, `height` and `distance` need somebody as `source` and `target`, or in an ability as `user` and `target`. For a shot they read where it left.
+- `bearing`, `behind`, `height` and `distance` need somebody as `source` and `target`, or in an ability as `user` and `target`. For a shot they read where it left, with the ground that was under its user then. A shot that was turned away, has bounced or was let go from its circle, or that begins at a target or where another shot ended, has no such ground: `height` and `distance` then count from that point to the middle of the target. To a volume they count to its nearest point.
 - In the costs and the highest rank of a purchase an attribute gives its base value, and in the needs its current one.
 - `seconds_to_shot` knows nothing of walls and leaves out shots that circle. `seconds_to_blow` counts only a blow that they have noticed.
 - `life_coming` and its like also count what goes beyond the maximum.

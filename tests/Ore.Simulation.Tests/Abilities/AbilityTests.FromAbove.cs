@@ -51,7 +51,7 @@ public sealed partial class AbilityTests
         AssertNear(new(x, y, 0), flying.Position - (flying.Velocity * ((flying.Position.Y - y) / flying.Velocity.Y)));
         List<EntityId> rules = [];
         View.FindRules(shot, rules);
-        AssertNear(new(0, 1.35f, 0), rules.Select(View.GetParameters).OfType<AbilityShot>().Single().From!.Value);
+        AssertNear(new(0, 1.35f, 0), rules.Select(View.GetParameters).OfType<AbilityShot>().Single().From!.Value.Point);
         Run(20);
 
         Assert.AreEqual(90, EnemyLife);

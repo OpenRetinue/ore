@@ -26,7 +26,7 @@ public readonly record struct Strike(EntityId Target, EntityId Source, BlowNumbe
 
     /// <summary>Where a blow that has left its source left from, for the names <c>behind</c>, <c>bearing</c>, <c>height</c> and <c>distance</c> in the
     /// steps of a blow, or null for where the source stands.</summary>
-    public Vector3? LeftFrom { get; init; }
+    public BlowStart? LeftFrom { get; init; }
 
     /// <summary>The push of the blow, in kilogram metres per second, or zero for none. <see cref="HarmOutcome.PushVelocity"/> tells what
     /// comes of it.</summary>

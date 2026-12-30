@@ -32,7 +32,7 @@ public readonly record struct HarmContext
     public bool IsInHand { get; init; }
 
     /// <inheritdoc cref="Strike.LeftFrom"/>
-    public Vector3? LeftFrom { get; init; }
+    public BlowStart? LeftFrom { get; init; }
 
     /// <inheritdoc cref="Strike.Ability"/>
     public DefinitionId Ability { get; init; }

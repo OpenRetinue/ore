@@ -238,7 +238,7 @@ public sealed class HarmKindTests
 
     private const string Block = """{ "avoidance": [{ "kind": "block", "end": "blocked", "kept": 0.5, "chance": "target.block_chance" }] }""";
 
-    private double Hit(EntityId target, Vector3? leftFrom = null)
+    private double Hit(EntityId target, BlowStart? leftFrom = null)
     {
         double lost = -1;
         _world.Events.Listen<Attacked>(attacked => lost = attacked.Event.Outcome.LifeLost);
@@ -274,7 +274,20 @@ public sealed class HarmKindTests
         Assert.IsEmpty(Load(Kinds, blows: """{ "avoidance": [{ "kind": "block", "end": "blocked", "kept": 0.5, "chance": "behind ? 0 : 1" }] }"""));
         EntityId who = Create("bare");
         _world.Step();
-        Assert.AreEqual(left, Hit(who, new Vector3(0, 0, z)), 0.001);
+        Assert.AreEqual(left, Hit(who, new BlowStart(new(0, 0, z))), 0.001);
+    }
+
+    // A blow that left nobody counts to the middle of the body, at 0.9 m.
+    [TestMethod]
+    [DataRow(null, 1.1f)]
+    [DataRow(0.5f, 0.5f)]
+    public void HeightCountsFromTheGroundOfABlowThatLeftSomebodyAndOtherwiseFromItsPoint(float? ground, float height)
+    {
+        string near = string.Create(CultureInfo.InvariantCulture, $"height > {height - 0.01f} and height < {height + 0.01f}");
+        Assert.IsEmpty(Load(Kinds, blows: $$"""{ "avoidance": [{ "kind": "block", "end": "blocked", "kept": 0.5, "chance": "{{near}} ? 1 : 0" }] }"""));
+        EntityId who = Create("bare");
+        _world.Step();
+        Assert.AreEqual(45, Hit(who, new BlowStart(new(0, 2, 5), ground)), 0.001);
     }
 
     [TestMethod]

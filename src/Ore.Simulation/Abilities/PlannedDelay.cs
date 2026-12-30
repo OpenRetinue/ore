@@ -6,6 +6,7 @@ using System.Numerics;
 using Ore.Content.Formulas;
 using Ore.Navigation;
 using Ore.Physics.Shapes;
+using Ore.Simulation.Combat;
 using Ore.Simulation.Facts;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
@@ -60,7 +61,7 @@ internal sealed class PlannedDelay(Abilities abilities, AbilityDefinition abilit
             : null;
 
     /// <summary>The numbers that it has now, with those of its effects each time.</summary>
-    public KeptDelay Keep(AbilityPlan plan, IReadOnlyList<PlannedEffect> effects, FactScope scope, EntityId user, bool isReaction, Vector3 from)
+    public KeptDelay Keep(AbilityPlan plan, IReadOnlyList<PlannedEffect> effects, FactScope scope, EntityId user, bool isReaction, BlowStart from)
     {
         DelayTimes? times = _effect.HasNumberOfTarget || _effect.HasNumberOfPoint ? null : TimesOf(scope);
         int most = times?.Count ?? (_delay.Times is null ? 1 : MostTimes);
@@ -87,7 +88,7 @@ internal sealed class PlannedDelay(Abilities abilities, AbilityDefinition abilit
             return;
         }
         aim.Item?.UseAll();
-        Vector3 from = aim.Shot?.From ?? PlannedEffect.MiddleOf(rule.World, aim.User);
+        BlowStart from = aim.Shot?.From ?? PlannedEffect.StartOf(rule.World, aim.User);
         AbilityShot kept = _effect.KeepFor(aim, scope, from, out bool isOfHit);
         DelayTimes times = kept.Delays![_index]!.Times ?? TimesOf(read);
         bool endsWithAction = _delay.Until?.Contains(AbilityPlan.Action) == true;

@@ -151,7 +151,7 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
     }
 
     /// <summary>The numbers that they have now, for when they leave later.</summary>
-    public KeptShots Keep(AbilityPlan plan, FactScope scope, EntityId user, bool isReaction, Vector3 from)
+    public KeptShots Keep(AbilityPlan plan, FactScope scope, EntityId user, bool isReaction, BlowStart from)
     {
         float Read(Formula? formula, float otherwise) => formula?.Evaluate(scope) ?? otherwise;
         int count = _shoot.Count is { } many ? Math.Max(1, (int)MathF.Round((float)_abilities.GetNumber(scope.World, user, _ability, AbilityNumbers.Shots, many.Evaluate(scope)))) : 1;
@@ -206,7 +206,7 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
         Vector3 from = FindStart(world, aim.User, own, target, point);
         Vector3 velocity = AimAt(world, aim.User, from, target, point, flight);
         using RentedList<RuleParameters> carried = new();
-        FindCarried(rule, aim, scope, own, carried.List);
+        FindCarried(rule, aim, scope, BlowStart.Of(world, aim.User, own), carried.List);
         ProjectileStraying straying = _shoot.Strays is { } strays ? FindStraying(world, aim, strays) : default;
         for (int index = first; index < end; index++)
         {
@@ -243,7 +243,7 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
         Vector3 middle = PlannedEffect.MiddleOf(world, user);
         float facing = world.GetFacing(user);
         using RentedList<RuleParameters> carried = new();
-        FindCarried(rule, aim, scope, middle, carried.List);
+        FindCarried(rule, aim, scope, BlowStart.Of(world, user, middle), carried.List);
         for (int index = 0; index < count; index++)
         {
             float angle = facing + (index * MathF.Tau / count);
@@ -486,7 +486,7 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
             return;
         }
         using RentedList<RuleParameters> carried = new();
-        FindCarried(rule, aim, scope, from, carried.List);
+        FindCarried(rule, aim, scope, passesOver is null ? BlowStart.Of(world, aim.User, from) : new(from), carried.List);
         ProjectileStraying straying = _shoot.Strays is { } strays ? FindStraying(world, aim, strays) : default;
         foreach ((EntityId who, Vector3 way) in nearest.List)
         {
@@ -578,7 +578,7 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
     private float FindWithin(WorldView world, in EffectAim aim) => KeptOf(aim)?.Within ?? _abilities.Evaluate(_shoot.Within!, world, aim.User, _ability);
 
     // What each of the shots that leave together takes along.
-    private void FindCarried(RuleContext rule, in EffectAim aim, FactScope scope, Vector3 from, List<RuleParameters> carried)
+    private void FindCarried(RuleContext rule, in EffectAim aim, FactScope scope, BlowStart from, List<RuleParameters> carried)
     {
         WorldView world = rule.World;
         if (KeptOf(aim) is { } kept)
@@ -665,10 +665,10 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
         AbilityShot kept = aim.Shot!;
         EntityProjectile flight = _shoot.What.Definition.Projectile!;
         Vector3 from = FindStart(world, aim, flight.Radius);
-        Vector3 velocity = Raise(aim.Point - aim.From, aim.Point - (kept.From ?? aim.Point), _shoot.Elevation ?? 0) * flight.Speed;
+        Vector3 velocity = Raise(aim.Point - aim.From, aim.Point - (kept.From?.Point ?? aim.Point), _shoot.Elevation ?? 0) * flight.Speed;
         using RentedList<RuleParameters> carried = new();
-        carried.List.Add(kept with { From = from, SplitBy = _index });
-        PlannedEffect.FindCarried(world, rule.Owner, aim.User, from, carried.List);
+        carried.List.Add(kept with { From = new(from), SplitBy = _index });
+        PlannedEffect.FindCarried(world, rule.Owner, aim.User, new BlowStart(from), carried.List);
         int count = kept.Counts![_index];
         using RentedList<(EntityId Who, Vector3 Way)> nearest = new();
         if (SeeksNearest)

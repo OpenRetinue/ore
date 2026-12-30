@@ -579,7 +579,7 @@ internal sealed class PlannedEffect : IActionGiver
     /// <param name="isReaction">Whether an event has started it.</param>
     /// <param name="from">Where it leaves from.</param>
     /// <param name="around">The chain or the delay whose effects alone are kept, for one turn, or null for those that are in none.</param>
-    internal static AbilityShot Keep(AbilityPlan plan, IReadOnlyList<PlannedEffect> effects, FactScope scope, EntityId user, bool isReaction, Vector3 from, PlannedEffect? around = null)
+    internal static AbilityShot Keep(AbilityPlan plan, IReadOnlyList<PlannedEffect> effects, FactScope scope, EntityId user, bool isReaction, BlowStart from, PlannedEffect? around = null)
     {
         KeptBlow[]? blows = null;
         AreaSize[]? areas = null;
@@ -654,7 +654,7 @@ internal sealed class PlannedEffect : IActionGiver
     }
 
     // Once for all turns if nothing in them reads which it is.
-    internal AbilityShot[] KeepTurns(int most, AbilityPlan plan, IReadOnlyList<PlannedEffect> effects, FactScope scope, EntityId user, bool isReaction, Vector3 from)
+    internal AbilityShot[] KeepTurns(int most, AbilityPlan plan, IReadOnlyList<PlannedEffect> effects, FactScope scope, EntityId user, bool isReaction, BlowStart from)
     {
         var turns = new AbilityShot[InnerReadTurn ? most : 1];
         ILentRole? lent = scope.Lent;
@@ -691,14 +691,14 @@ internal sealed class PlannedEffect : IActionGiver
 
     private bool IsOfHit => _abilities.PlanOf(_ability).Kept is var kept && _index < kept.Count && kept[_index] == this;
 
-    internal AbilityShot KeepFor(in EffectAim aim, FactScope scope, Vector3 from, out bool isOfHit)
+    internal AbilityShot KeepFor(in EffectAim aim, FactScope scope, BlowStart from, out bool isOfHit)
     {
         AbilityPlan plan = _abilities.PlanOf(_ability);
         isOfHit = IsOfHit;
         return aim.Kept ?? (aim.Shot ?? Keep(plan, plan.All, scope, aim.User, aim.IsReaction, from)).Answering(aim.Harm);
     }
 
-    internal static IReadOnlyList<RuleParameters> Carry(RuleContext rule, in EffectAim aim, Vector3 from) =>
+    internal static IReadOnlyList<RuleParameters> Carry(RuleContext rule, in EffectAim aim, BlowStart from) =>
         aim.Shot is null ? CombatRules.CarryBonuses(rule.World, aim.MadeBy ?? aim.User, from) : FindCarried(rule.World, rule.Owner, aim.User);
 
     /// <summary>How good somebody is, who is the target of the scope.</summary>
@@ -728,11 +728,11 @@ internal sealed class PlannedEffect : IActionGiver
     /// <param name="user">Whose next one it is.</param>
     /// <param name="leavesFrom">Where the next one leaves from, or null if it goes on with that of the shot.</param>
     /// <param name="carried">Gets it.</param>
-    internal static void FindCarried(WorldView world, EntityId shot, EntityId user, Vector3? leavesFrom, List<RuleParameters> carried)
+    internal static void FindCarried(WorldView world, EntityId shot, EntityId user, BlowStart? leavesFrom, List<RuleParameters> carried)
     {
         using RentedList<EntityId> rules = new();
         world.FindRules(shot, rules.List);
-        Vector3? bonusFrom = leavesFrom ?? (world.TryGetProjectile(shot, out Projectile flying) ? flying.FindBlowOrigin(world) : null);
+        BlowStart? bonusFrom = leavesFrom ?? (world.TryGetProjectile(shot, out Projectile flying) ? flying.FindBlowOrigin(world) : null);
         foreach (EntityId rule in rules.List)
         {
             RuleParameters one = world.GetParameters(rule);
@@ -798,4 +798,7 @@ internal sealed class PlannedEffect : IActionGiver
 
     public static Vector3 MiddleOf(WorldView world, EntityId who) =>
         world.TryGetTarget(who, out TargetShape target) ? target.Middle : world.GetPlace(who).Position;
+
+    /// <summary>The start of what leaves somebody at their middle.</summary>
+    internal static BlowStart StartOf(WorldView world, EntityId who) => BlowStart.Of(world, who, MiddleOf(world, who));
 }

@@ -6,6 +6,7 @@ using System.Numerics;
 using Ore.Content.Formulas;
 using Ore.Physics;
 using Ore.Physics.Shapes;
+using Ore.Simulation.Combat;
 using Ore.Simulation.Facts;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
@@ -52,7 +53,7 @@ internal sealed class PlannedChain(Abilities abilities, AbilityDefinition abilit
         Math.Clamp((int)MathF.Round((float)_abilities.GetNumber(scope.World, user, _ability, AbilityNumbers.Turns, _chain.Most.Evaluate(scope))), 1, AbilityChain.MostTurns);
 
     /// <summary>The numbers that it has now, with those of its effects at each turn.</summary>
-    public KeptChain Keep(AbilityPlan plan, IReadOnlyList<PlannedEffect> effects, FactScope scope, EntityId user, bool isReaction, Vector3 from)
+    public KeptChain Keep(AbilityPlan plan, IReadOnlyList<PlannedEffect> effects, FactScope scope, EntityId user, bool isReaction, BlowStart from)
     {
         int most = CountTurns(scope, user);
         float seconds = _chain.Seconds is { } time ? PlannedEffect.NotBelowZero(time.Evaluate(scope)) : AbilityChain.UsualSeconds;
@@ -68,7 +69,7 @@ internal sealed class PlannedChain(Abilities abilities, AbilityDefinition abilit
             return;
         }
         aim.Item?.UseAll();
-        Vector3 from = aim.Shot?.From ?? PlannedEffect.MiddleOf(rule.World, aim.User);
+        BlowStart from = aim.Shot?.From ?? PlannedEffect.StartOf(rule.World, aim.User);
         AbilityShot kept = _effect.KeepFor(aim, scope, from, out bool isOfHit);
         ChainUnderWay chain = new(kept, _index, isOfHit, aim.Target, PlannedEffect.AimOf(rule.World, aim.User, aim.Target), aim.Source);
         rule.Create(new NewEntity { Rules = [chain, .. PlannedEffect.Carry(rule, aim, from)] }, Lasts.ByItself);

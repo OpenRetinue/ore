@@ -7,9 +7,13 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 ### Upgrade notes
 
 - Let these change nothing that another call uses, since a load calls them on several threads at once: the `check` of `ContentCatalog.AddDefinitions`, the `findFault` of `GameCommands.Add`, `EntityOptions.GetStates`, the functions of `ContentCatalog.AddNamesOf` and `AddFreeNames`, and your own `IContentFiles`, converters and record constructors.
+- Lower the thresholds that you set for `height` in the harm of shots, delayed blows, chains and areas with a `speed`: on level ground it is 0, and was about 1.35 for a shot and 0.9 for the others. Check those for `distance` at close range.
+- Pass a `BlowStart` to `CombatRules.CarryBonuses`, `HarmBonus.From`, `Strike.LeftFrom` and `HarmContext.LeftFrom`, made with `BlowStart.Of` for a blow that leaves somebody, and read the `Point` of what `Projectile.FindBlowOrigin` returns.
 
 ### Changed
 
+- `CombatRules.CarryBonuses`, `HarmBonus.From`, `Strike.LeftFrom`, `HarmContext.LeftFrom` and `Projectile.FindBlowOrigin` have a `BlowStart` in place of a `Vector3`.
+- `height` and `distance` in formulas of harm count from the ground under the user to that under the target also for shots, delayed blows, chains and areas with a `speed`.
 - A `most` below the `least` in `ore:weapon-harm` no longer counts as the `least` of that rule. The bounds of all additions are added each for itself and compared once at the end.
 - `WeaponHarm.Least` is a `Formula?` and no longer required.
 - `WeaponNumbers.Swings` is a `WeaponSwings` with the list in `Own` or a `Name`, in place of a list.

@@ -142,10 +142,10 @@ internal sealed class ChainRule(Abilities abilities, ChainSetOffOperation setOff
     public void React(RuleContext rule, in Attached happened)
     {
         ChainUnderWay chain = Parameters(rule);
-        SetState(rule, new(1, default, new WeakId(chain.First), chain.Kept.From ?? chain.At, chain.At));
+        SetState(rule, new(1, default, new WeakId(chain.First), chain.Kept.From?.Point ?? chain.At, chain.At));
         if (rule.World.TryGetTarget(chain.First, out _))
         {
-            PlannedOf(chain).TakeTurn(rule, chain, 1, chain.First, chain.Kept.From ?? chain.At);
+            PlannedOf(chain).TakeTurn(rule, chain, 1, chain.First, chain.Kept.From?.Point ?? chain.At);
         }
         GoOnAfterIt(rule);
     }
