@@ -204,7 +204,7 @@ internal sealed class RunSceneRule(LevelScenes scenes)
         {
             LetGroupGo(rule, plan, cast);
         }
-        if (cast.Find(one => one.Role == role) is not { } member)
+        if (LevelScenes.FindMember(cast, role) is not { } member)
         {
             return;
         }
@@ -246,7 +246,7 @@ internal sealed class RunSceneRule(LevelScenes scenes)
     private static bool IsHeldStill(RuleContext rule, ScenePlan plan, List<SceneMember> cast, List<(EntityId Part, string? Role)> parts)
     {
         UInt128 free = State(rule).Free;
-        return parts.Exists(one => one.Role is { } role ? !IsFree(role) && cast.Exists(other => other.Role == role && other.IsHeld) : !IsFree(plan.Scene.TakesControl!));
+        return parts.Exists(one => one.Role is { } role ? !IsFree(role) && LevelScenes.FindMember(cast, role) is { IsHeld: true } : !IsFree(plan.Scene.TakesControl!));
 
         bool IsFree(string role) => (free & UInt128.One << plan.NumberOfRole(role)) != 0;
     }
@@ -373,7 +373,7 @@ internal sealed class RunSceneRule(LevelScenes scenes)
                 Give(rule, plan, step, found, default, isAbsent: true);
             }
         }
-        else if (cast.Find(one => one.Role == to) is { } member)
+        else if (LevelScenes.FindMember(cast, to) is { } member)
         {
             foreach ((EntityId part, _) in LevelScenes.FindParts(rule.World, rule.Id, member.Who).Where(one => one.Role == to))
             {
@@ -458,16 +458,7 @@ internal sealed class RunSceneRule(LevelScenes scenes)
     [NoAllocation]
     private static List<EntityId> FindGroup(RuleContext rule, ScenePlan plan)
     {
-        IReadOnlyList<SceneMember> cast = Parameters(rule).Cast;
-        EntityId who = default;
-        for (int at = 0; at < cast.Count; at++)
-        {
-            if (cast[at].Role == plan.Scene.TakesControl)
-            {
-                who = cast[at].Who;
-                break;
-            }
-        }
+        EntityId who = LevelScenes.FindMember(Parameters(rule).Cast, plan.Scene.TakesControl)?.Who ?? default;
         List<EntityId> members = SceneLists.Of(rule.World).Group;
         members.Clear();
         if (rule.World.TryGetGroup(who, out EntityId group))

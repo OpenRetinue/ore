@@ -38,6 +38,20 @@ public sealed partial class LevelScenes
         return parts;
     }
 
+    /// <summary>Who has a role in a cast, in which nobody shares one. Null for nobody.</summary>
+    [NoAllocation]
+    internal static SceneMember? FindMember(IReadOnlyList<SceneMember> cast, string? role)
+    {
+        for (int index = 0; index < cast.Count; index++)
+        {
+            if (cast[index].Role == role)
+            {
+                return cast[index];
+            }
+        }
+        return null;
+    }
+
     /// <summary>Whether somebody has a role in a scene, and cannot take part.</summary>
     [NoAllocation]
     internal bool IsMissing(WorldView world, EntityId run, string role)
@@ -46,15 +60,8 @@ public sealed partial class LevelScenes
         {
             return false;
         }
-        IReadOnlyList<SceneMember> cast = ((RunScene)world.GetParameters(run)).Cast;
-        for (int index = 0; index < cast.Count; index++)
-        {
-            if (cast[index].Role == role && HasPart(world, run, cast[index].Who, role))
-            {
-                return false;
-            }
-        }
-        return FindLate(world, run, plan, role) == default;
+        return !(FindMember(((RunScene)world.GetParameters(run)).Cast, role) is { } member && HasPart(world, run, member.Who, role))
+            && FindLate(world, run, plan, role) == default;
     }
 
     /// <summary>Whether a scene at work reaches whoever has an optional role and takes no part, by a command that is no order.</summary>
@@ -78,7 +85,7 @@ public sealed partial class LevelScenes
         }
         if (Names.Roles.Contains(role))
         {
-            who = cast.FirstOrDefault(one => one.Role == role)?.Who ?? FindWho(world, role, activator);
+            who = FindMember(cast, role)?.Who ?? FindWho(world, role, activator);
         }
         else if (DefinitionId.TryCreate(role, out DefinitionId name) && !world.TryFind(name, out who))
         {
@@ -134,7 +141,7 @@ public sealed partial class LevelScenes
                 cast.Add(new SceneMember(role, late, IsHeld: true));
             }
         }
-        cast.AddRange(first.Where(one => !cast.Exists(late => late.Role == one.Role)));
+        cast.AddRange(first.Where(one => FindMember(cast, one.Role) is null));
     }
 
     /// <summary>Who has a role that a step holds, by the part that they have, since the cast has only those of the start. The default for nobody.</summary>
@@ -163,7 +170,7 @@ public sealed partial class LevelScenes
     internal (EntityId Who, Refusal? Why) FindToHold(WorldView world, EntityId run, ScenePlan plan, string role)
     {
         RunScene scene = (RunScene)world.GetParameters(run);
-        EntityId who = scene.Cast.FirstOrDefault(one => one.Role == role)?.Who ?? default;
+        EntityId who = FindMember(scene.Cast, role)?.Who ?? default;
         if (!world.Exists(who))
         {
             who = FindLate(world, run, plan, role) is var late && late != default ? late : FindWho(world, role, scene.Activator);
@@ -347,7 +354,7 @@ public sealed partial class LevelScenes
     /// <summary>Whose camera a scene takes.</summary>
     internal static EntityId FindCamera(ScenePlan plan, WorldView world, List<SceneMember> cast)
     {
-        EntityId who = cast.Find(one => one.Role == plan.Scene.TakesCamera)?.Who ?? default;
+        EntityId who = FindMember(cast, plan.Scene.TakesCamera)?.Who ?? default;
         return who != default && world.TryGetGroup(who, out EntityId group) ? group : who;
     }
 
@@ -372,15 +379,8 @@ public sealed partial class LevelScenes
         {
             return late;
         }
-        IReadOnlyList<SceneMember> cast = ((RunScene)world.GetParameters(run)).Cast;
-        for (int index = 0; index < cast.Count; index++)
-        {
-            if (cast[index].Role == name)
-            {
-                return world.Exists(cast[index].Who) ? cast[index].Who : default;
-            }
-        }
-        return FindWho(world, name, ActivatorOf(world, run)) is var who && world.Exists(who) ? who : default;
+        EntityId who = FindMember(((RunScene)world.GetParameters(run)).Cast, name)?.Who ?? FindWho(world, name, ActivatorOf(world, run));
+        return world.Exists(who) ? who : default;
     }
 
     /// <summary>Whether a scene at work holds somebody.</summary>
