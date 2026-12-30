@@ -30,7 +30,7 @@ A table has an `id` and `pools`. Its pools are drawn one after the other, each b
 | `piles` | amount | as few as `stack` allows | In how many piles of about the same size the `amount` comes. Not with a level. |
 | `weight` | formula | 1 | How likely it is beside the others: 2 is twice as likely as 1, and 0 is never. |
 | `when` | condition | always | Whether the entry counts. |
-| `level` | formula | none | The item level, rounded down. With it, the item gets a [rarity and modifiers](item-modifiers.md#rarities-and-modifiers). |
+| `level` | formula | none | The item level, rounded down. A result below 0 counts as 0. With it, the item gets a [rarity and modifiers](item-modifiers.md#rarities-and-modifiers). |
 | `rarity` | object: rarity id to weight | all that the level allows | The rarities that it can have. One that the level does not allow [gives way](item-modifiers.md#a-rarity-that-gives-way). Needs `level` or `levels`. |
 | `modifiers` | object, as in [`made`](item-modifiers.md#an-item-with-modifiers-of-its-own) | none | Modifiers that it always has, besides those of its definition. Needs `level` or `levels`. |
 | `levels` | amount | every level | With `fits`: the item levels, of which the item has to have one. |

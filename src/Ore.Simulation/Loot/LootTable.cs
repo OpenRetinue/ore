@@ -152,7 +152,7 @@ public sealed record LootTable<TItem>(DefinitionId Id, IReadOnlyList<LootPool<TI
         return last;
     }
 
-    private int? GetLevel(LootEntry<TItem> entry, IFormulaScope scope) => entry.Level is { } level ? (int)Math.Floor(Evaluate(level, scope)) : null;
+    private int? GetLevel(LootEntry<TItem> entry, IFormulaScope scope) => entry.Level is { } level ? (int)Math.Clamp(Evaluate(level, scope), 0, int.MaxValue) : null;
 
     private double GetWeight(LootEntry<TItem> entry, IFormulaScope scope) =>
         entry.When?.Holds(scope) == false ? 0

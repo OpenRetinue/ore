@@ -147,6 +147,17 @@ public sealed class LootTableTests
     }
 
     [TestMethod]
+    [DataRow("luck - 2", 0f, 0)]
+    [DataRow("luck * 1.5", 1f, 1)]
+    [DataRow("luck * 9999999999", 1f, int.MaxValue)]
+    public void ALevelIsAWholeNumberThatIsNotBelow0(string level, float luck, int drawn)
+    {
+        LootTable<Thing> table = Load($$"""[ { "id": "chest", "pools": [ { "entries": [ { "item": "sword", "level": "{{level}}" } ] } ] } ]""");
+
+        Assert.AreEqual(drawn, Assert.ContainsSingle(Draw(table, luck)).Level);
+    }
+
+    [TestMethod]
     public void AFormulaWithoutAUsableNumberThrows()
     {
         LootTable<Thing> chance = Load("""[ { "id": "chest", "pools": [ { "chance": "1 / luck", "entries": [] } ] } ]""");
