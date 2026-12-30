@@ -9,7 +9,6 @@ using Ore.Navigation;
 using Ore.Navigation.DotRecast;
 using Ore.Physics;
 using Ore.Physics.Shapes;
-using Ore.Presentation.Bodies;
 using Ore.Presentation.Debugging;
 using Ore.Presentation.Talking;
 using Ore.Simulation;
@@ -135,28 +134,6 @@ public sealed class ConversationPresenterTests
         Assert.IsNull(presenter.Page);
         Assert.AreEqual("Well met.", presenter.Subtitles[_hero]);
         Assert.IsFalse(presenter.WantsWorldStopped);
-    }
-
-    [TestMethod]
-    public void WhoeverTalksIsLookedAtUntilTheOtherIsBusyOrFarOffOrTheTalkEnds()
-    {
-        using ConversationPresenter presenter = Present();
-        bool isBusy = false;
-        TalkGaze near = new(_conversations, (_, who) => isBusy && who == _smith);
-        TalkGaze nearer = new(_conversations, reach: 0.5f);
-        Assert.IsNull(near.Find(_world.View, _smith));
-        Begin(presenter);
-
-        Assert.AreEqual(new GazeTarget(new BodyTarget(_hero)), near.Find(_world.View, _smith));
-        Assert.AreEqual(new GazeTarget(new BodyTarget(_smith)), near.Find(_world.View, _hero));
-        Assert.IsNull(nearer.Find(_world.View, _smith));
-        isBusy = true;
-        Assert.IsNull(near.Find(_world.View, _smith));
-        isBusy = false;
-        Assert.IsTrue(presenter.BreakOff());
-        Step(presenter);
-
-        Assert.IsNull(near.Find(_world.View, _smith));
     }
 
     [TestMethod]

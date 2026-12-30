@@ -4,6 +4,14 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+### Upgrade notes
+
+- Write an `IGazeSource` of your own if those in a talk are to look at each other.
+
+### Removed
+
+- `TalkGaze`.
+
 ### Added
 
 - `TellOperation` can name a source of its event, by `getSource`.
