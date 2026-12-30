@@ -13,6 +13,9 @@ namespace Ore.Presentation.Scenes;
 /// <remarks>Within a scene it follows from the state of the world and the usual light alone, so it is the same after a load.</remarks>
 public sealed class LightView : IDisposable
 {
+    // A clock that runs is far below it in each picture, also with a day of half a minute.
+    private const double JumpHours = 0.1;
+
     private readonly ScenesView _scenes;
     private readonly List<SceneLight> _lights = [];
     private EntityId _scene;
@@ -22,6 +25,7 @@ public sealed class LightView : IDisposable
     private (LightValues From, SceneFlight Flight, float Elapsed)? _return;
     private DefinitionId? _usual;
     private Lighting? _usualLight;
+    private double? _hour;
     private LightValues _lastUsual;
     private (LightValues From, float Elapsed)? _usualChange;
     private IDisposable? _listening;
@@ -33,7 +37,7 @@ public sealed class LightView : IDisposable
         _scenes = scenes;
     }
 
-    /// <summary>For how long the usual light goes over to another one.</summary>
+    /// <summary>For how long the usual light goes over to another one, and one by the hour after a jump of the hour.</summary>
     public float UsualSeconds { get; init; } = 2;
 
     /// <summary>Begins with the usual light, and listens for scenes that give the view back before they end, in place of the world before, until <see cref="Dispose"/>.</summary>
@@ -52,11 +56,12 @@ public sealed class LightView : IDisposable
     /// <param name="usual">The id of the light without a scene, or null for <paramref name="own"/> alone.</param>
     /// <param name="seconds">Since the last call.</param>
     /// <param name="fraction">How far the picture is on its way from the step before the last to the last one, as for bodies.</param>
+    /// <param name="hour">The hour from 0 to below 24 for a usual light by the hour, or null for none, in which case <paramref name="own"/> is seen in its place.</param>
     /// <exception cref="ArgumentException">There is no light <paramref name="usual"/>. It is told once, and that of the game is seen.</exception>
-    public LightValues Follow(WorldView world, EntityId who, in LightValues own, DefinitionId? usual, float seconds, float fraction = 1)
+    public LightValues Follow(WorldView world, EntityId who, in LightValues own, DefinitionId? usual, float seconds, float fraction = 1, double? hour = null)
     {
         ArgumentNullException.ThrowIfNull(world);
-        LightValues without = FollowUsual(own, usual, seconds);
+        LightValues without = FollowUsual(own, usual, hour, seconds);
         _scenes.FindLights(world, who, _lights);
         LightValues light = _lights.Count == 0 ? Return(without, seconds) : FollowScene(world, without, fraction);
         _last = light;
@@ -70,18 +75,22 @@ public sealed class LightView : IDisposable
         _listening = null;
     }
 
-    private LightValues FollowUsual(in LightValues own, DefinitionId? usual, float seconds)
+    private LightValues FollowUsual(in LightValues own, DefinitionId? usual, double? hour, float seconds)
     {
-        if (usual != _usual)
+        if (usual != _usual || (_usualLight?.Hours is not null && IsJump(_hour, hour)))
         {
             _usualChange = _last is null ? null : (_lastUsual, 0);
+        }
+        _hour = hour;
+        if (usual != _usual)
+        {
             (_usual, _usualLight) = (usual, usual is { } id ? _scenes.FindLight(id) : null);
             if (usual is not null && _usualLight is null)
             {
                 throw new ArgumentException($"There is no light '{usual}'.", nameof(usual));
             }
         }
-        LightValues to = own.With(_usualLight);
+        LightValues to = _usualLight?.Hours is { } hours && hour is { } now ? FindAt(own, hours, now) : own.With(_usualLight);
         if (_usualChange is { } change)
         {
             float elapsed = change.Elapsed + seconds;
@@ -89,6 +98,25 @@ public sealed class LightView : IDisposable
             to = _usualChange is null ? to : change.From.Toward(to, elapsed / UsualSeconds);
         }
         return _lastUsual = to;
+    }
+
+    private static bool IsJump(double? from, double? to) =>
+        from is { } last && to is { } now ? Math.Min(HoursBetween(last, now), HoursBetween(now, last)) > JumpHours : from is null != to is null;
+
+    private static double HoursBetween(double from, double to) => to >= from ? to - from : to - from + 24;
+
+    private static LightValues FindAt(in LightValues own, IReadOnlyList<HourLight> hours, double hour)
+    {
+        // Before the first entry of a day, the last one of the day before counts.
+        int before = hours.Count - 1;
+        for (int index = 0; index < hours.Count && hours[index].At <= hour; index++)
+        {
+            before = index;
+        }
+        HourLight from = hours[before];
+        HourLight to = hours[(before + 1) % hours.Count];
+        LightValues light = own.With(from.Light.Definition);
+        return from == to ? light : light.Toward(own.With(to.Light.Definition), (float)(HoursBetween(from.At, hour) / HoursBetween(from.At, to.At)));
     }
 
     private LightValues FollowScene(WorldView world, in LightValues without, float fraction)

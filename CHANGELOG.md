@@ -4,6 +4,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+### Added
+
+- A light can have `hours`: it goes through other lights in the course of a day, for the hour that `WorldLight.Hour` gives.
+
 ## 0.5.2 - 2026-12-30
 
 ### Upgrade notes

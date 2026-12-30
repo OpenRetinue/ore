@@ -26,6 +26,11 @@ public sealed partial class ScenesTests
     [DataRow("""{ "wait": 1 }""", "It is a direction", "", """{ "id": "dusk", "sun": { "from": [0, 0, 0] } }""")]
     [DataRow("""{ "wait": 1 }""", "A colour is 'black'", "", """{ "id": "dusk", "fog": { "color": "#12345" } }""")]
     [DataRow("""{ "wait": 1 }""", "either 'density' or 'end'", "", """{ "id": "dusk", "fog": { "begin": 20, "end": 10 } }""")]
+    [DataRow("""{ "wait": 1 }""", "later than the one before", "", """{ "id": "dusk" }, { "id": "day", "hours": [{ "at": 8, "light": "dusk" }, { "at": 6, "light": "dusk" }] }""")]
+    [DataRow("""{ "wait": 1 }""", "from 0 to below 24", "", """{ "id": "dusk" }, { "id": "day", "hours": [{ "at": 24, "light": "dusk" }] }""")]
+    [DataRow("""{ "wait": 1 }""", "and nothing else", "", """{ "id": "dusk" }, { "id": "day", "exposure": 1, "hours": [{ "at": 8, "light": "dusk" }] }""")]
+    [DataRow("""{ "wait": 1 }""", "goes by the hour itself", "", """{ "id": "day", "hours": [{ "at": 8, "light": "day" }] }""")]
+    [DataRow("""{ "light": { "to": "day", "seconds": 1 } }""", "only the usual light does", """ "takesCamera": "activator", """, """{ "id": "dusk" }, { "id": "day", "hours": [{ "at": 8, "light": "dusk" }] }""")]
     public void WhatIsWrongInAFadeOrALightIsToldAtLoad(string steps, string expected, string camera = """ "takesCamera": "activator", """, string? light = null)
     {
         _lights = light ?? _lights;
@@ -241,6 +246,68 @@ public sealed partial class ScenesTests
             _world.Step();
             _world.Events.Deliver();
             return view.Follow(_world.View, _hero, Own, usual, 0.1f).SunStrength;
+        }
+    }
+
+    private const string Outside = """
+        , { "id": "morning", "sun": { "from": [1, 0, 0], "strength": 1 } }, { "id": "evening", "sun": { "from": [-1, 0, 0], "strength": 3 } },
+        { "id": "outside", "hours": [{ "at": 4, "light": "morning" }, { "at": 20, "light": "evening" }] }
+        """;
+
+    [TestMethod]
+    [DataRow(4.0, 1f, 1f, 0f)]
+    [DataRow(8.0, 1.5f, 0.7071f, 0.7071f)]
+    [DataRow(12.0, 2f, 0f, 1f)]
+    [DataRow(22.0, 2.5f, -0.7071f, 0.7071f)]
+    [DataRow(0.0, 2f, 0f, 1f)]
+    [DataRow(2.0, 1.5f, 0.7071f, 0.7071f)]
+    public void ALightByTheHourBlendsAcrossMidnightAndItsSunGoesOverTheSky(double hour, float strength, float east, float up)
+    {
+        _lights += Outside;
+        Start("""{ "id": "a", "roles": { "activator": {} }, "steps": [{ "wait": 1 }] }""");
+
+        LightValues light = new LightView(new ScenesView(_scenes, static (_, _) => null)).Follow(_world.View, _hero, Own, new("outside"), 0.1f, hour: hour);
+
+        Assert.AreEqual(strength, light.SunStrength, 1e-3f);
+        Assert.AreEqual(0, Vector3.Distance(new(east, up, 0), light.SunFrom), 1e-3f);
+        Assert.AreEqual(Own.AmbientStrength, light.AmbientStrength);
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void ASceneLiesOverTheLightOfTheHourAndAJumpOfTheHourGoesStraightToTheNewOne()
+    {
+        _lights += Outside;
+        Start("""{ "id": "a", "roles": { "activator": {} }, "takesCamera": "activator", "steps": [{ "light": { "to": "dusk", "seconds": 0 } }, { "wait": 0.5 }] }""");
+        LightView view = new(new ScenesView(_scenes, static (_, _) => null)) { UsualSeconds = 1 };
+        view.Attach(_world);
+        Assert.AreEqual(2, Step(12));
+        Play("a");
+        double hour = 12;
+        List<float> strengths = [];
+        for (int step = 0; step < 20; step++)
+        {
+            strengths.Add(Step(hour += 0.08));
+        }
+        Assert.Contains(0.5f, strengths);
+        Assert.AreEqual(2.2f, strengths[^1], 1e-3f);
+
+        // Past the evening and midnight, where the sun is stronger.
+        Assert.AreEqual(2.08f, Step(4), 1e-3f);
+        Assert.AreEqual(1.96f, Step(4), 1e-3f);
+        for (int step = 0; step < 8; step++)
+        {
+            Step(4);
+        }
+        Assert.AreEqual(1, Step(4));
+        WorldView world = _world.View;
+        Assert.AreEqual(0, Allocations.WhenWarm(() => view.Follow(world, _hero, Own, new("outside"), 0.1f, hour: 5)));
+
+        float Step(double now)
+        {
+            _world.Step();
+            _world.Events.Deliver();
+            return view.Follow(_world.View, _hero, Own, new("outside"), 0.1f, hour: now).SunStrength;
         }
     }
 }

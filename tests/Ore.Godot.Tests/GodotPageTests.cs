@@ -131,7 +131,7 @@ public partial class Stage(World world, EntityId hero, EntityDefinitions entitie
     }
 }
 
-public partial class Evening(World world, EntityId hero, ScenesView scenes, DirectionalLight3D sun, global::Godot.Environment environment, Func<World, bool> isInCave, DefinitionId cave) : Node3D
+public partial class Evening(World world, EntityId hero, ScenesView scenes, DirectionalLight3D sun, global::Godot.Environment environment, Func<World, bool> isInCave, DefinitionId cave, DefinitionId outside, Func<World, double?> findHour) : Node3D
 {
     private readonly WorldHost _host = new();
 
@@ -142,7 +142,7 @@ public partial class Evening(World world, EntityId hero, ScenesView scenes, Dire
         Func<WorldView, EntityId> findParty = _ => hero;
 
         AddChild(new SceneFade(_host, scenes, findParty));
-        AddChild(new WorldLight(_host, scenes, findParty) { Sun = sun, Environment = environment, Usual = world => isInCave(world) ? cave : null });
+        AddChild(new WorldLight(_host, scenes, findParty) { Sun = sun, Environment = environment, Usual = world => isInCave(world) ? cave : outside, Hour = findHour });
     }
 }
 
@@ -523,6 +523,7 @@ public sealed class GodotPageTests
             ["levels/cave.json"] = "[]",
             ["lights/all.json"] = """
                 [{ "id": "cave", "sun": { "strength": 0 }, "exposure": 0.5 },
+                 { "id": "morning", "sun": { "strength": 2 } }, { "id": "outside", "hours": [{ "at": 6, "light": "morning" }] },
                  { "id": "dusk", "sun": { "from": [1, 0, 0], "color": "#ff0000" }, "ambient": { "strength": 0.2 }, "background": { "color": "#0000ff" }, "fog": { "begin": 5, "end": 30 } }]
                 """,
             ["scenes/all.json"] = """
@@ -535,10 +536,11 @@ public sealed class GodotPageTests
         World world = new(schema, Engine.PhysicsTicksPerSecond, seed: 1);
         EntityId hero = world.Create(new NewEntity());
         bool isInCave = false;
+        double? hour = null;
         DirectionalLight3D sun = new() { Rotation = new(-1, -0.6f, 0), LightEnergy = 1.1f };
         global::Godot.Environment environment = new() { FogDensity = 0.5f, AmbientLightEnergy = 0.45f };
         Basis before = sun.Basis;
-        Evening evening = new(world, hero, new ScenesView(scenes, static (_, _) => null), sun, environment, _ => isInCave, new("cave"));
+        Evening evening = new(world, hero, new ScenesView(scenes, static (_, _) => null), sun, environment, _ => isInCave, new("cave"), new("outside"), _ => hour);
         Node root = ((SceneTree)Engine.GetMainLoop()).Root;
         root.AddChild(sun);
         root.AddChild(evening);
@@ -555,6 +557,13 @@ public sealed class GodotPageTests
             Assert.IsFalse(fade.Visible);
             Assert.AreEqual((before, 1.1f, 0f), (sun.Basis, sun.LightEnergy, environment.FogDensity));
             Assert.IsTrue(environment.FogEnabled, "It is switched on at once, since that makes a frame long.");
+            hour = 7;
+            Frame();
+            Frame(2);
+            Assert.AreEqual(2f, sun.LightEnergy);
+            sun.LightEnergy = 3;
+            Frame();
+            Assert.AreEqual(3f, sun.LightEnergy, "While the hour stands still, nothing is written.");
             isInCave = true;
             Frame();
             Frame(2);

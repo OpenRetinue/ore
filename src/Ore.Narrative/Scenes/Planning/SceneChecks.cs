@@ -158,9 +158,16 @@ internal sealed class SceneChecks(FactNames names, GameCommands commands, SceneO
             {
                 faults.Add(new(path, "Nobody sees it, since the scene has no 'takesCamera'."));
             }
-            if (step.Step.Light is { To: not Lighting.Usual } light && !(DefinitionId.TryCreate(light.To, out DefinitionId id) && _lights.TryGet(id, out _)))
+            if (step.Step.Light is { To: not Lighting.Usual } light)
             {
-                faults.Add(new(path + ".light.to", $"There is no light '{light.To}'."));
+                if (!DefinitionId.TryCreate(light.To, out DefinitionId id) || !_lights.TryGet(id, out Lighting? lighting))
+                {
+                    faults.Add(new(path + ".light.to", $"There is no light '{light.To}'."));
+                }
+                else if (lighting.Hours is not null)
+                {
+                    faults.Add(new(path + ".light.to", $"'{light.To}' goes by the hour, which only the usual light does. Name one without 'hours', or '{Lighting.Usual}'."));
+                }
             }
             if (step.Channel == SceneChannel.Camera)
             {

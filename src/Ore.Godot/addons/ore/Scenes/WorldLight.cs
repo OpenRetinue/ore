@@ -45,6 +45,9 @@ public sealed partial class WorldLight : Node
     /// <summary>Finds the id of the light without a scene, in each frame, such as by the region of the party. Without it and for null, it is what the game has made.</summary>
     public Func<World, DefinitionId?>? Usual { get; init; }
 
+    /// <summary>Finds the hour for a usual light by the hour, in each frame: from 0 to below 24, or null for none. Without it and for null, such a light is what the game has made.</summary>
+    public Func<World, double?>? Hour { get; init; }
+
     // The light that the game has made, and what only Godot knows of it.
     private readonly record struct Before(LightValues Values, Basis SunBasis, PhysicsInterpolationModeEnum SunInterpolation, bool HasFog, float FogDensity, global::Godot.Environment.FogModeEnum FogMode, float FogBegin, float FogEnd);
 
@@ -76,7 +79,7 @@ public sealed partial class WorldLight : Node
         }
         LightValues own = (_before ??= Read()).Values;
         WorldView view = world.View;
-        LightValues light = _view.Follow(view, _findViewer(view), own, Usual?.Invoke(world), (float)delta, _fraction.Follow(view));
+        LightValues light = _view.Follow(view, _findViewer(view), own, Usual?.Invoke(world), (float)delta, _fraction.Follow(view), Hour?.Invoke(world));
         if (!_hasPreparedFog && GetViewport().GetCamera3D() is not null)
         {
             _hasPreparedFog = true;

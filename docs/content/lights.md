@@ -55,10 +55,45 @@ The picture comes out of black, turns to dusk from second 5 to 9, and is black a
 | `background` | `color`, `strength` | What is seen behind everything. A sky keeps its colours and has only `strength`. |
 | `fog` | `color` and either `density`, or `begin` and `end` | The fog. A `density` of 0.01 is a haze, and 0.1 hides what is 30 metres away. With `end` it begins `begin` metres from the camera, or at the camera without it, and hides everything from `end` on. |
 | `exposure` | number | How bright the whole picture is. 1 is as it is. |
+| `hours` | list of `at` and `light` | In place of all else: [a light by the hour](#light-by-the-hour). |
 
 What a light leaves out is as in the usual light. No number is below 0.
 
 The game chooses the usual light, such as that of a cave, in [its code](../programming/godot-scenes.md#light-and-fade).
+
+## Light by the hour
+
+A light with `hours` goes through other lights in a day. The game chooses it as the usual light and says which hour it is.
+
+`lights/outside.json`
+
+```json
+[
+  { "id": "sunrise", "sun": { "from": [6, 1, 2], "color": "#ff9a5c", "strength": 0 }, "ambient": { "color": "#5a6a9c", "strength": 0.2 } },
+  { "id": "noon", "sun": { "from": [0, 6, 3], "color": "white", "strength": 1.2 }, "ambient": { "color": "#c8d8ff", "strength": 0.5 } },
+  { "id": "sunset", "sun": { "from": [-6, 1, 2], "color": "#ff9a5c", "strength": 0 }, "ambient": { "color": "#5a6a9c", "strength": 0.2 } },
+  { "id": "outside", "hours": [
+    { "at": 6, "light": "sunrise" },
+    { "at": 12, "light": "noon" },
+    { "at": 20, "light": "sunset" }
+  ] }
+]
+```
+
+The sun rises at 6, is strongest at 12 and is gone at 20. From then until 6 only the light from all sides is left.
+
+| Entry of `hours` | Type | Meaning |
+|---|---|---|
+| `at` | number from 0 to below 24, required | The hour, with a fraction: 6.5 is half past six. Each is later than the one before. |
+| `light` | id of a light without `hours`, required | The light at that hour. |
+
+- Between two entries the light changes evenly, also from the last one across midnight to the first. To keep it the same for a while, name one light at both ends. A single entry holds all day.
+- **The sun** goes along an arc, the shorter way, and overhead between two opposite sides. So it stays above the ground between two directions that are above it. For a longer way, put an entry in between.
+- **Below the horizon** the sun keeps its strength and shines from below. Let its `strength` be 0 by the time it sets.
+- **At night** the same light can be the moon. Let it change sides while its strength is 0, by two entries close together: with a light `moon`, the example has `moon` at 1, `sunset` at 5.9, `sunrise` at 6, `noon` at 12, `sunset` at 20 and `sunrise` at 20.1. The moon then comes up where the sun does.
+- **When the hour jumps**, such as after sleeping, the light goes from what is seen to that of the new hour in 2 seconds, or as long as the game says, and shows nothing of the hours between. A jump is more than 0.1 hours from one picture to the next.
+- While the hour stands still, so does the light. Without an hour the light is what the game has made.
+- A scene cannot go to a light with `hours`. It lays its own light over it, and `usual` goes back to what the hour then gives.
 
 ## How they behave
 

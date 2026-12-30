@@ -8,7 +8,7 @@ using Ore.Content;
 
 namespace Ore.Narrative.Scenes;
 
-/// <summary>The light of the world, such as that of an evening or a cave. What it leaves out is as in the usual light.</summary>
+/// <summary>The light of the world, such as that of an evening, a cave or a whole day. What it leaves out is as in the usual light.</summary>
 public sealed record Lighting : IDefinition
 {
     /// <summary>In place of an id: the light without a scene.</summary>
@@ -32,11 +32,21 @@ public sealed record Lighting : IDefinition
     /// <summary>How bright the whole picture is. 1 is as it is.</summary>
     public float? Exposure { get; init; }
 
+    /// <summary>In place of all else: which lights it goes through in a day, by their hours.</summary>
+    public IReadOnlyList<HourLight>? Hours { get; init; }
+
     internal static IEnumerable<DefinitionFault> FindFaults(Lighting light)
     {
         if (light.Id == new DefinitionId(Usual))
         {
             yield return new("$.id", $"'{Usual}' stands for the light without a scene.");
+        }
+        if (light.Hours is { } hours)
+        {
+            foreach (DefinitionFault fault in FindFaultsOfHours(light, hours))
+            {
+                yield return fault;
+            }
         }
         if (light.Sun?.From is { } from && !(from.LengthSquared() > 0 && float.IsFinite(from.LengthSquared())))
         {
@@ -58,6 +68,35 @@ public sealed record Lighting : IDefinition
             yield return new("$.fog", "A fog has either 'density' or 'end', and 'end' is above 'begin', which goes with it.");
         }
     }
+
+    private static IEnumerable<DefinitionFault> FindFaultsOfHours(Lighting light, IReadOnlyList<HourLight> hours)
+    {
+        if (hours.Count == 0 || light is not { Sun: null, Ambient: null, Background: null, Fog: null, Exposure: null })
+        {
+            yield return new("$.hours", "A light by the hour has one entry or more and nothing else, since the lights of its entries say the rest.");
+        }
+        for (int index = 0; index < hours.Count; index++)
+        {
+            if (!(hours[index].At is >= 0 and < 24 && (index == 0 || hours[index].At > hours[index - 1].At)))
+            {
+                yield return new($"$.hours[{index}].at", "It is from 0 to below 24, and later than the one before.");
+            }
+            if (hours[index].Light.TryGet(out Lighting? one) && one.Hours is not null)
+            {
+                yield return new($"$.hours[{index}].light", $"'{one.Id}' goes by the hour itself.");
+            }
+        }
+    }
+}
+
+/// <summary>What a <see cref="Lighting"/> is at one hour. Until the next one it goes over to that evenly.</summary>
+public sealed record HourLight
+{
+    /// <summary>The hour, from 0 to below 24, with a fraction.</summary>
+    public required double At { get; init; }
+
+    /// <summary>The light, which has no <see cref="Lighting.Hours"/> of its own.</summary>
+    public required DefinitionReference<Lighting> Light { get; init; }
 }
 
 /// <summary>The light of a <see cref="Lighting"/> that comes from one side.</summary>
