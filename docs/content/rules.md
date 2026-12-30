@@ -39,7 +39,7 @@ The other fields are those of the rule.
 
 - While `while` fails, the rule sleeps: what it started ends, and its time stands still. It then goes on with what it remembers. A mechanism and a platform keep their place, and a thing stays locked.
 - **This is the way for whatever a scene changes for good.** The scene sets the fact `ritual_done`, and the guard can be harmed from then on, also if they were not in the world at the time.
-- It reads [facts](facts.md) of the world, and attributes, marks and facts of the owner, as `owner.calmed`. The owner of a rule of an item is its wearer. It cannot read what changes without notice, as for the [needs of an item](items.md#needs).
+- It reads [facts](facts.md) of the world, and attributes, marks and facts of the owner, as `owner.calmed`. The owner of a rule of an item is its wearer, or the item itself while nobody wears it, for a rule that acts then too, such as [`things:cue`](things.md#thingscue). It cannot read what changes without notice, as for the [needs of an item](items.md#needs).
 - `sets` cannot give a fact to somebody who may be away. The command `set_fact` can.
 - What the rule itself gives does not count for its own condition.
 

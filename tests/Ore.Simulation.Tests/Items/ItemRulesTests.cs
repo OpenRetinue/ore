@@ -18,10 +18,11 @@ using Ore.Simulation.Items.Modifiers;
 using Ore.Simulation.Rules;
 using Ore.Simulation.Setup;
 using Ore.Simulation.State;
+using Ore.Simulation.Things;
 
 namespace Ore.Simulation.Tests.Items;
 
-/// <summary>Which rules of an item count: those of its modifiers and those under a condition.</summary>
+/// <summary>Which rules of an item count: those of its modifiers, those under a condition, and those that act while nobody wears it.</summary>
 [TestClass]
 public sealed class ItemRulesTests
 {
@@ -39,7 +40,8 @@ public sealed class ItemRulesTests
          { "id": "gem", "isItem": true, "takes": { "gem": 1 }, "needs": [{ "if": "owner.fame < 3", "reason": "famous" }],
            "rules": { "own": { "rule": "attributes:change", "of": "strength", "add": 2, "while": "days < 2" } } },
          { "id": "charm", "isItem": true, "takes": { "finger": 1 }, "needs": [{ "if": "strength >= 15", "reason": "weak" }] },
-         { "id": "ring", "isItem": true, "takes": { "finger": 1 }, "rules": { "own": { "rule": "attributes:change", "of": "vigour", "add": 1 } } }]
+         { "id": "ring", "isItem": true, "takes": { "finger": 1 }, "rules": { "own": { "rule": "attributes:change", "of": "vigour", "add": 1 } } },
+         { "id": "torch", "inherits": "piece", "takes": { "hand": 1 }, "rules": { "flame": { "rule": "things:cue", "what": "torch", "within": 30, "while": "days < 1" } } }]
         """;
 
     private const string Modifiers = """
@@ -58,7 +60,7 @@ public sealed class ItemRulesTests
         """;
 
     private static readonly string[] ModifierNames = ["sturdy", "humming", "mighty", "wary", "learned"];
-    private static readonly string[] ItemNames = ["bag", "bracer", "coat", "axe", "bow", "gem", "charm", "ring"];
+    private static readonly string[] ItemNames = ["bag", "bracer", "coat", "axe", "bow", "gem", "charm", "ring", "torch"];
 
     private sealed record Hum : RuleParameters;
 
@@ -127,6 +129,7 @@ public sealed class ItemRulesTests
         setup.Rules.AddItems(new ItemOptions());
         setup.Rules.AddRule("test:hum", 1, new HumRule());
         setup.Rules.AddRule("test:compares", 1, new ComparesRule(this));
+        setup.AddPlacedCues();
         _entities = setup.AddEntities();
         _equipment = setup.AddEquipment(_entities);
         _modifiers = setup.AddModifiers();
@@ -165,6 +168,13 @@ public sealed class ItemRulesTests
         return loaded;
     }
 
+    private static string RuleOf(World world, EntityId owner, string name)
+    {
+        List<EntityId> rules = [];
+        world.View.FindRules(owner, rules);
+        return string.Join(", ", rules.Where(rule => world.View.GetParameters(rule).GetType().Name == name).Select(rule => $"awake {world.View.IsAwake(rule)} idle {world.View.IsIdle(rule)}"));
+    }
+
     [TestMethod]
     [DataRow(false, DisplayName = "It was made with it")]
     [DataRow(true, DisplayName = "It gets it now")]
@@ -196,6 +206,28 @@ public sealed class ItemRulesTests
     {
         List<ItemMove> moves = [];
         return _equipment.Plan(world, wearer, item, moves) is null ? moves : null;
+    }
+
+    [TestMethod]
+    public void ACueOfAnItemOnTheGroundGoesByItsCondition()
+    {
+        EntityId torch = _world.Create(MakeItem("torch") with { Item = new NewItem(new NavigationPlace(Vector3.Zero)) });
+        _world.Step();
+        Assert.AreEqual("awake True idle False", RuleOf(_world, torch, "PlacedCue"));
+    }
+
+    [TestMethod]
+    public void ACueOfAnItemThatWasTakenOffGoesByItsCondition()
+    {
+        EntityId hero = CreateHero();
+        EntityId torch = _world.Create(MakeItem("torch") with { Item = new NewItem(hero, _equipment.SlotsOf("main_hand")) });
+        _world.Step();
+        Assert.AreEqual("awake True idle False", RuleOf(_world, torch, "PlacedCue"));
+        _world.MoveItems(new MoveItems([new ItemMove(torch, hero, default) { Place = new NavigationPlace(Vector3.Zero) }]));
+        _world.Step();
+        _world.SetFact(new(_days, 1));
+        _world.Step();
+        Assert.AreEqual("awake False idle True", RuleOf(_world, torch, "PlacedCue"));
     }
 
     [TestMethod]
@@ -404,6 +436,10 @@ public sealed class ItemRulesTests
                     if (parameters.While is null && isGiven && isWorn)
                     {
                         Assert.AreEqual(!IsIdleWithHolders(item), _world.View.IsAwake(rule), where);
+                    }
+                    if (parameters is PlacedCue && (isWorn || wearer == default))
+                    {
+                        Assert.AreEqual(_world.View.GetFact(_days) >= 1, _world.View.IsIdle(rule), where);
                     }
                     if (isWorn && giver.Value == "learned")
                     {

@@ -67,6 +67,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `ore:controlled` goes on when it is renewed while the one who controls is away and sure to come back.
 - An ability with `lasts` whose own effect kills the `target` of its `until` goes over to its recovery at once.
 - A modifier acts also if no rule of its item adds to a value, such as one that only reacts to blows.
+- The `while` of a rule that also acts while nobody wears its item, such as `things:cue` on a torch, is followed then too.
 - `knock_down` with a `height` of 0 no longer ends the world for a body whose hips are on the ground.
 - Whoever is created with a rule under `while` that raises a maximum begins with all of it if the condition holds.
 - Whoever is hurt just as life comes back to them no longer gets it if their `pause` has begun.

@@ -388,11 +388,22 @@ internal sealed partial class RuleRunner
         return HasPiece(who) || HasConditions(who);
     }
 
-    // Those of an item are judged with its wearer, whom they read.
+    // Those of an item are judged with its wearer, whom they read, or by themselves while it has none.
     private bool HasConditions(EntityId who)
     {
-        if (_underCondition.Count == 0 || IsItem(who))
+        if (_underCondition.Count == 0 || TryGetWearer(who, out _))
         {
+            return false;
+        }
+        if (IsItem(who))
+        {
+            foreach (EntityId use in OwnerRules.Of(who) ?? _none)
+            {
+                if (IsUnderCondition(who, use))
+                {
+                    return true;
+                }
+            }
             return false;
         }
         if (HasOneOf(who))
@@ -421,6 +432,12 @@ internal sealed partial class RuleRunner
             return false;
         }
     }
+
+    // While nobody wears an item, only a rule that acts all the same is judged. The conditions of the others are about a wearer, and the item is none.
+    private bool IsUnderCondition(EntityId owner, EntityId use) =>
+        _underCondition.Contains(use) && !IsOfStep(use)
+            && (!IsItem(owner) || TryGetWearer(owner, out _)
+                || (Store.Get(use, _schema.Rule) is var attached && (attached.Declaration.GetStaysAwakeWhile(attached.Parameters) & SleepReasons.NotInUse) != SleepReasons.None));
 
     private void FindParts(EntityId who, List<Part> parts)
     {
@@ -470,7 +487,7 @@ internal sealed partial class RuleRunner
         {
             foreach (EntityId use in OwnerRules.Of(owner) ?? _none)
             {
-                if (_underCondition.Contains(use) && !IsOfStep(use))
+                if (IsUnderCondition(owner, use))
                 {
                     parts.Add(new Part(default, Store.TryGet(use, _schema.GivenBy, out DefinitionId giver) ? giver : default)
                     {
