@@ -221,6 +221,37 @@ public sealed partial class OrderedWalkTests
         Assert.IsFalse(FormationPlaces.TryFind(_world.View, At(40, 0), 0, Wedge, bodies, places));
     }
 
+    // The upper floor is 3 m above the eastern half of the lower one, with a ramp at the side.
+    [TestMethod]
+    public void WhoeverStandsBelowTheirPlaceWalksUpToIt()
+    {
+        (_navigator, _world) = CreateWorld(new()
+        {
+            Vertices =
+            [
+                new(-14, 0, -3), new(-14, 0, 3), new(10, 0, 3), new(10, 0, -3),
+                new(-14, 0, 3), new(-14, 0, 6), new(-10, 0, 6), new(-10, 0, 3),
+                new(-10, 0, 3.5f), new(-10, 0, 6), new(-2, 3, 6), new(-2, 3, 3.5f),
+                new(-2, 3, -3), new(-2, 3, 6), new(10, 3, 6), new(10, 3, -3),
+            ],
+            Triangles = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11, 12, 13, 14, 12, 14, 15],
+            TriangleLayers = [.. Enumerable.Repeat(1u, 8)],
+        }, []);
+        EntityId group = _world.Create(new NewEntity { IsGroup = true, Rules = [new Formation(Wedge)] });
+        EntityId[] party = [.. Enumerable.Range(5, 2).Reverse().Select(x => _world.Create(new NewEntity { States = [_life.WithValue(10)], Body = Person, Place = new(new Vector3(x, 3, 0)), Rules = [new Member(group)] }))];
+        Run(0.2f);
+        Assert.IsTrue(_world.View.TryGetFormationPlace(party[1], out NavigationPlace place));
+        Assert.AreEqual(3, place.Position.Y, 0.2f);
+        _world.PutBodies([new BodyPlacement(party[1], new(place.Position with { Y = 0 }))]);
+        Run(0.1f);
+        Assert.AreEqual(0, PositionOf(party[1]).Y, 0.2f);
+
+        _world.Attach(party[1], new KeepPlace(3));
+        Run(20);
+
+        Assert.AreEqual(0, Vector3.Distance(place.Position, PositionOf(party[1])), 0.3f);
+    }
+
     // The leader is the first.
     private EntityId[] CreateParty(float x, float z, int followers)
     {

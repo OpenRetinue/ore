@@ -50,6 +50,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - Whoever has `KeepsAwake` can travel to a region that is never there together with the one that they leave.
 - `ore:lift`, `ore:ragdoll` and `ore:hold` end when a rule of the game refuses their effect, and no longer stay without one.
 - `walk` with `seconds` no longer fails for whoever is faster by a rule or a terrain in a game without `OrderOptions.GetSpeed`.
+- Followers whose place in the formation is right above or below them walk there.
 
 ## 0.4.0 - 2026-12-29
 

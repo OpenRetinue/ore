@@ -16,7 +16,7 @@ internal sealed class MoveToRule(StackId line, ConditionKind moves)
     public const string Name = "ore:move-to";
 
     // Whoever stands on another floor is not near.
-    private const float MostHeight = 2;
+    internal const float MostHeight = 2;
 
     public StepOutline Preview(EntityId order, MoveTo parameters, EntityId owner, WorldView world) =>
         new() { Walk = parameters.Walk, NearEnough = parameters.NearEnough, Seconds = 0 };

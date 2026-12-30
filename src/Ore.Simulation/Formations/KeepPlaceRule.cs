@@ -147,7 +147,7 @@ internal sealed class KeepPlaceRule(StackId line, ConditionKind moves, Formation
         Vector3 way = place.Position - world.GetPlace(rule.Owner).Position;
         float wayLeft = new Vector2(way.X, way.Z).Length();
         Walk? present = rule.Exists(State(rule).Walk.Target) ? (Walk)world.GetParameters(State(rule).Walk.Target) : null;
-        if (present is null && wayLeft <= AtPlace)
+        if (present is null && wayLeft <= AtPlace && Math.Abs(way.Y) <= MoveToRule.MostHeight)
         {
             rule.End();
             return;
