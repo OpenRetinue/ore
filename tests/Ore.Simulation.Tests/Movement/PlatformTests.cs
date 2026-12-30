@@ -302,6 +302,22 @@ public sealed class PlatformTests
     }
 
     [TestMethod]
+    public void APlaceIsNotKeptOnAPlatformThatWasRemovedInTheSameStep()
+    {
+        EntityId rider = CreateBody(new(1, 0, 0));
+        Ride(0.5f);
+        KeptPlace kept = default;
+        _world.Events.Listen<RideEnded>(_ => kept = _world.View.Keep(_world.View.GetPlace(rider)));
+
+        _world.Remove(_platform);
+        Step();
+        Step();
+
+        Assert.IsTrue(_world.View.TryGetKeptPlace(kept, out NavigationPlace place));
+        Assert.AreEqual(_world.View.GetPlace(rider).Position, place.Position);
+    }
+
+    [TestMethod]
     public void WhatLiesOnTheDeckRidesUntilItIsTaken()
     {
         EntityId rider = CreateBody(new(0, 0, 0));

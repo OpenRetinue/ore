@@ -160,7 +160,7 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         foreach (EntityId platform in _runner.Store.With(_schema.Platform))
         {
             Volume deck = _runner.Volumes.VolumeOf(platform);
-            if (Vector3.Distance(deck.Position, middle) <= radius + (deck.Shape.Size.Length() / 2) + ShapeSweep.Tolerance)
+            if (_runner.Exists(platform) && Vector3.Distance(deck.Position, middle) <= radius + (deck.Shape.Size.Length() / 2) + ShapeSweep.Tolerance)
             {
                 _near.Add((platform, deck));
             }
