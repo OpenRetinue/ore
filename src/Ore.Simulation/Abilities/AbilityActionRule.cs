@@ -416,13 +416,15 @@ internal sealed class AbilityActionRule : Rule<AbilityAction, AbilityActionState
         }
     }
 
-    // Without it there is nothing to go on with.
-    public void React(RuleContext rule, in StartedRuleEnded happened)
+    public void React(RuleContext rule, in StartedRuleEnded happened) => EndWithWhatIsLeft(rule, _abilities, new WeakId(happened.Rule));
+
+    /// <summary>Goes over to the recovery if what has ended, or did not begin since its target is gone, is what the use goes on for. Without it there is nothing to go on with.</summary>
+    internal static void EndWithWhatIsLeft(RuleContext rule, Abilities abilities, WeakId left)
     {
-        if (State(rule).Stage == AbilityStage.Lasts && new WeakId(happened.Rule) == State(rule).Left)
+        if (State(rule).Stage == AbilityStage.Lasts && left == State(rule).Left)
         {
             SetState(rule, State(rule) with { Left = default });
-            DelayedRule.EndWithAction(rule, _abilities);
+            DelayedRule.EndWithAction(rule, abilities);
             GoOver(rule);
         }
     }

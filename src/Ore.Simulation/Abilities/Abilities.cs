@@ -26,6 +26,9 @@ namespace Ore.Simulation.Abilities;
 /// and using it.</summary>
 public sealed partial class Abilities
 {
+    // Why nothing is attached that is bound to a target who is gone or dead.
+    private static readonly DefinitionId TargetGone = new("ore:bound-gone");
+
     private static readonly Refusal OnlyAnEvent = new("only an event starts it") { Kind = AbilityReasons.OnlyReacts, IsMistake = true };
     private static readonly Refusal NotForPoint = new("it is not for a point") { Kind = AbilityReasons.WrongTarget };
     private static readonly Refusal ForTheDead = new("it is for the dead") { Kind = AbilityReasons.WrongTarget };
@@ -1297,7 +1300,14 @@ public sealed partial class Abilities
                 Lasts = until.Contains(AbilityPlan.Action) ? Lasts.WithRule : Lasts.ByItself,
                 BoundTo = until.Contains(AbilityPlan.Target) && target.Who != default ? [target.Who] : null,
             },
-            out EntityId made).MayBeRefused();
+            out EntityId made)
+            .IfRefused((Abilities: this, Left: new WeakId(made)), static (rule, why, action) =>
+            {
+                if (why.Kind == TargetGone && rule.World.Exists(rule.Id) && rule.World.GetParameters(rule.Id) is AbilityAction)
+                {
+                    AbilityActionRule.EndWithWhatIsLeft(rule, action.Abilities, action.Left);
+                }
+            });
         return made;
     }
 

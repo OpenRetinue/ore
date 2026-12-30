@@ -115,6 +115,13 @@ public sealed partial class AbilityTests
         public Refusal? Refuse(RuleAnswer rule, in Strike request, Role role) => role.IsTarget ? Warding : null;
     }
 
+    private sealed record LeavesNothing : RuleParameters;
+
+    private sealed class LeavesNothingRule : Rule<LeavesNothing>, IRefuse<Attach>
+    {
+        public Refusal? Refuse(RuleAnswer rule, in Attach request, Role role) => role.IsTarget && request.Parameters is LeftBehind ? new Refusal("nothing stays") : null;
+    }
+
     private sealed record Holds(string What) : RuleParameters;
 
     private sealed class HoldsRule(ConditionKind stunned, ConditionKind silenced) : Rule<Holds>
@@ -850,6 +857,7 @@ public sealed partial class AbilityTests
         rules.AddRule("vanishes", 1, new VanishesRule());
         rules.AddRule("scar", 1, new ScarRule());
         rules.AddRule("warded", 1, new WardedRule());
+        rules.AddRule("leaves-nothing", 1, new LeavesNothingRule());
         rules.AddRule("holds", 1, new HoldsRule(stunned, silenced));
         rules.AddRule("commands", 1, new CommandsRule());
         rules.AddRule("curse", 1, new CurseRule(_life));

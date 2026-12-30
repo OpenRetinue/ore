@@ -58,6 +58,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - Followers whose place in the formation is right above or below them walk there.
 - An order of a player for several together, such as a walk in formation, is refused to whoever is controlled by somebody else, as an order to them alone is.
 - `ore:controlled` goes on when it is renewed while the one who controls is away and sure to come back.
+- An ability with `lasts` whose own effect kills the `target` of its `until` goes over to its recovery at once.
 
 ## 0.4.0 - 2026-12-29
 

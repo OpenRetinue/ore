@@ -5,6 +5,7 @@
 using Ore.Content;
 using Ore.Simulation.Abilities;
 using Ore.Simulation.Actors;
+using Ore.Simulation.Combat;
 using Ore.Simulation.State;
 
 namespace Ore.Simulation.Tests.Abilities;
@@ -92,6 +93,37 @@ public sealed partial class AbilityTests
         }
         Run(2);
         Assert.IsFalse(Has(_enemy, typeof(Note)));
+    }
+
+    [TestMethod]
+    [DataRow("target", false)]
+    [DataRow("bystander", true)]
+    [DataRow("nobody", true, DisplayName = "A rule of the game refuses what it leaves")]
+    public void AChannelEndsAtOnceOnlyIfItsEffectKillsTheTarget(string killed, bool goesOn)
+    {
+        Start(enemyAt: 5, """
+            "id": "drain", "targets": "enemy", "range": { "most": 8 }, "costs": { "mana": 10 }, "cooldown": { "seconds": 9 }, "lasts": 2, "recovery": 0.5,
+            "do": [{ "area": { "around": "target", "sphere": 3, "counts": "enemy", "do": [{ "strike": { "harm": [{ "least": 60 }] } }] } }],
+            "leaves": { "attach": { "rule": "note" }, "to": "target", "until": ["action", "target"] }
+            """);
+        EntityId bystander = Create(6);
+        Run(1);
+        if (killed == "nobody")
+        {
+            _world.Attach(_user, new LeavesNothing());
+        }
+        else
+        {
+            _world.Request(_life.Harm, new Harm(killed == "target" ? _enemy : bystander, 50));
+        }
+        Use("drain");
+        Run(3);
+
+        Assert.AreEqual((killed == "target", killed == "bystander"), (_life.IsDead(View, _enemy), _life.IsDead(View, bystander)));
+        Assert.IsTrue(Simulation.Abilities.Abilities.TryGetProgress(View, _user, out AbilityProgress progress));
+        Assert.AreEqual(goesOn ? AbilityStage.Lasts : AbilityStage.Recovery, progress.Stage);
+        Assert.AreEqual(40, Mana);
+        Assert.IsTrue(Simulation.Abilities.Abilities.TryGetCooldown(View, _user, _abilities.Find(new("drain"))!, out _));
     }
 
     [TestMethod]
