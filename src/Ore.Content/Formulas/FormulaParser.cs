@@ -213,59 +213,26 @@ internal sealed class FormulaParser(string text, FormulaVariables variables)
     }
 
     // product { ( "+" | "-" ) product }
-    private FormulaType Sum()
-    {
-        int start = _start;
-        FormulaType type = Product();
-        while (true)
-        {
-            FormulaOperation operation;
-            if (Take("+"))
-            {
-                operation = FormulaOperation.Add;
-            }
-            else if (Take("-"))
-            {
-                operation = FormulaOperation.Subtract;
-            }
-            else
-            {
-                return type;
-            }
-            NeedNumber(type, start);
-            start = _start;
-            NeedNumber(Product(), start);
-            Add(new FormulaStep(operation), -1);
-            type = FormulaType.Number;
-        }
-    }
+    private FormulaType Sum() => Chain(("+", FormulaOperation.Add), ("-", FormulaOperation.Subtract), Product);
 
     // negation { ( "*" | "/" ) negation }
-    private FormulaType Product()
+    private FormulaType Product() => Chain(("*", FormulaOperation.Multiply), ("/", FormulaOperation.Divide), Negation);
+
+    private FormulaType Chain((string Symbol, FormulaOperation Operation) one, (string Symbol, FormulaOperation Operation) other, Func<FormulaType> part)
     {
         int start = _start;
-        FormulaType type = Negation();
-        while (true)
+        FormulaType type = part();
+        while (Is(one.Symbol) || Is(other.Symbol))
         {
-            FormulaOperation operation;
-            if (Take("*"))
-            {
-                operation = FormulaOperation.Multiply;
-            }
-            else if (Take("/"))
-            {
-                operation = FormulaOperation.Divide;
-            }
-            else
-            {
-                return type;
-            }
+            FormulaOperation operation = Is(one.Symbol) ? one.Operation : other.Operation;
+            Advance();
             NeedNumber(type, start);
             start = _start;
-            NeedNumber(Negation(), start);
+            NeedNumber(part(), start);
             Add(new FormulaStep(operation), -1);
             type = FormulaType.Number;
         }
+        return type;
     }
 
     // "-" value | power
