@@ -52,7 +52,15 @@ internal sealed class GainExperienceOperation(GameAttributes attributes, ListKin
         List<OwnGrowth> all = [];
         changes.World.GetList(request.Who, _state, all);
         OwnGrowth.Change(all, request.Attribute.Id, outcome.Amount, static (own, amount) => own with { Experience = own.Experience + amount });
-        changes.SetList<OwnGrowth>(request.Who, _state, [.. all]);
+        OwnGrowth[] values = [.. all];
+        if (outcome.After > outcome.Before)
+        {
+            changes.SetList<OwnGrowth>(request.Who, _state, values);
+        }
+        else
+        {
+            changes.SetList<OwnGrowth>(request.Who, _state, values, request.Attribute.Id);
+        }
     }
 
     protected internal override void Tell(in GainExperience request, in ExperienceGain outcome, OperationEvents events)

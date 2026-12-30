@@ -9,7 +9,7 @@ using Ore.Simulation.State;
 namespace Ore.Simulation.Rules;
 
 /// <summary>Keeps values that were worked out until something that they read changes. A value that read something that nobody tells of is worked out each time.</summary>
-/// <remarks>Each value and fact that is read has one of 63 bits, given in the order in which they are first read. Two that share a bit only make more be worked out again.</remarks>
+/// <remarks>Each value, fact and part of a state that is read has one of 63 bits, given in the order in which they are first read. Two that share a bit only make more be worked out again.</remarks>
 internal sealed class KeptValues(RuleRunner runner)
 {
     /// <summary>The bit of all that nobody tells of.</summary>
@@ -24,6 +24,7 @@ internal sealed class KeptValues(RuleRunner runner)
     private readonly Stack<OfOwner> _free = new();
     private readonly Dictionary<KeptName, ulong> _bitsOfValues = new(Bits);
     private readonly Dictionary<FactDefinition, ulong> _bitsOfFacts = new(Bits, ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<StatePart, ulong> _bitsOfParts = new(Bits);
     private int _nextBit;
 
     // When each bit last changed for everybody, and the last of them.
@@ -44,13 +45,18 @@ internal sealed class KeptValues(RuleRunner runner)
     public void NoteOtherRead() => _read |= Other;
 
     /// <summary>Notes that what is being worked out depends on a fact.</summary>
-    public void NoteFactRead(FactDefinition fact, EntityId of)
+    public void NoteFactRead(FactDefinition fact, EntityId of) => NoteRead(_bitsOfFacts, fact, of);
+
+    /// <summary>Notes that what is being worked out depends on a part of a state, whose changes <see cref="RuleRunner.NoteChange(EntityId, StateKind, DefinitionId)"/> notes.</summary>
+    public void NotePartRead(StateKind kind, DefinitionId part, EntityId of) => NoteRead(_bitsOfParts, new StatePart(kind, part), of);
+
+    private void NoteRead<T>(Dictionary<T, ulong> bits, T read, EntityId of)
+        where T : notnull
     {
-        if (_reader == default)
+        if (_reader != default)
         {
-            return;
+            _read |= of == _reader || of == runner.World ? BitOf(bits, read) : Other;
         }
-        _read |= of == _reader || of == runner.World ? BitOf(_bitsOfFacts, fact) : Other;
     }
 
     /// <summary>Begins to note what is read for somebody, until <see cref="EndReading"/>.</summary>
@@ -73,6 +79,9 @@ internal sealed class KeptValues(RuleRunner runner)
 
     /// <summary>The bit of a fact, or 0 if nothing that is kept has read it.</summary>
     public ulong BitOf(FactDefinition fact) => _bitsOfFacts.GetValueOrDefault(fact);
+
+    /// <summary>The bit of a part of a state, or 0 if nothing that is kept has read it.</summary>
+    public ulong BitOf(StateKind kind, DefinitionId part) => _bitsOfParts.GetValueOrDefault(new StatePart(kind, part));
 
     /// <summary>The bit of a value, or 0 if it was never worked out.</summary>
     public ulong BitOf(DefinitionId name) => _bitsOfValues.GetValueOrDefault(new KeptName(name, null));
@@ -209,6 +218,8 @@ internal sealed class KeptValues(RuleRunner runner)
 
     // Either a value or the maximum of an amount, which may be called the same.
     private readonly record struct KeptName(DefinitionId Value, Amount? Maximum);
+
+    private readonly record struct StatePart(StateKind Kind, DefinitionId Part);
 
     private readonly record struct Kept(double Value, ulong Read);
 

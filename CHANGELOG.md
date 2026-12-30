@@ -21,10 +21,12 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - Problems with the path `commands` are in the order of their texts.
 - Folders are read, and definitions resolved and checked, on several threads, so content loads faster.
 - The maxima of life and other amounts that come from the content take a fraction of the time when many rules are attached or end in one step.
+- A gain of experience that raises no level works out and judges anew only what reads that experience.
 
 ### Added
 
 - `INamesAttributes<TParameters>` names the attributes to which a rule of the game contributes, and with `IsSteady` they are kept while it is attached.
+- `WorldView.NoteRead` and `OperationChanges.SetList` with a `part` let values that read another part of a list stay kept when it changes.
 - `LoadProgress.Part` and `PartTook` say which folder or step of a load was done last and how long it took.
 - `swings` of a weapon can be a name, for which the definition of whoever strikes has a list in `weaponSwings`.
 - `share` of `ore:weapon-harm` adds a share of the `harm` of the weapon itself.

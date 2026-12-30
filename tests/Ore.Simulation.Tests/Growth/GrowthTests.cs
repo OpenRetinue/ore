@@ -46,6 +46,21 @@ public sealed class GrowthTests
         ]
         """;
 
+    private sealed record Counts : RuleParameters;
+
+    // Is asked each time that the strength of its owner is worked out.
+    private sealed class CountsRule(Action count) : Rule<Counts>, IContribute<AttributeValue>, INamesAttributes<Counts>
+    {
+        private readonly Action _count = count;
+
+        public bool IsSteady => true;
+
+        public void NameAttributes(Counts parameters, List<DefinitionId> attributes) => attributes.Add(new("strength"));
+
+        public void Contribute(RuleAnswer rule, in AttributeValue question, Role role, Contributions contributions) => _count();
+    }
+
+    private int _asked;
     private readonly List<string> _told = [];
     private Life _life = null!;
     private GameAttributes _attributes = null!;
@@ -53,10 +68,11 @@ public sealed class GrowthTests
     private RuleSchema _schema = null!;
     private World _world = null!;
 
-    private string[] Load(string attributes = Attributes)
+    private string[] Load(string attributes = Attributes, string entities = Entities)
     {
-        GameSetup setup = new(new MemoryContentFiles { ["attributes/a.json"] = attributes, ["entities/a.json"] = Entities });
+        GameSetup setup = new(new MemoryContentFiles { ["attributes/a.json"] = attributes, ["entities/a.json"] = entities });
         setup.Rules.AddItems(new ItemOptions());
+        setup.Rules.AddRule("counts", 1, new CountsRule(() => _asked++));
         _entities = setup.AddEntities(new EntityOptions { GetStates = made => made.Body is null ? [] : [_life.WithFull()] });
         _attributes = setup.AddAttributes();
         _life = setup.Rules.AddLife(_attributes.AsValue<FullLife>("max_life", static question => question.Of));
@@ -182,6 +198,54 @@ public sealed class GrowthTests
         Assert.AreEqual(3 * 2.5 * 10 / 200, Get(hero, "might"), 1e-6);
         Gain(hero, "level", 500);
         Assert.AreEqual(3 * 5 * 10 / 700.0, Get(hero, "might"), 1e-6);
+    }
+
+    [TestMethod]
+    public void AGainWithoutALevelConcernsOnlyWhatReadsThatExperience()
+    {
+        Assert.IsEmpty(Load(entities: """
+            [{ "id": "hero", "learns": true, "body": { "radius": 0.4, "height": 1.8 }, "rules": {
+                "strong": { "rule": "attributes:change", "of": "talent", "add": 1, "while": "strength + progress(melee) >= 1.5" } } }]
+            """));
+        EntityId hero = Create("hero");
+        _world.Attach(hero, new Counts());
+        _world.Step();
+        _world.ChecksKeptValues = false;
+        Assert.AreEqual((1, 0.5), (Get(hero, "strength"), Get(hero, "talent")));
+        (long, uint) before = Revisions();
+        _asked = 0;
+
+        Gain(hero, "level", 60);
+        Assert.AreEqual((1, 0), (Get(hero, "strength"), _asked), "Neither forgotten nor judged.");
+        Assert.AreNotEqual(before, Revisions());
+
+        Gain(hero, "melee", 10);
+        Assert.IsGreaterThan(0, _asked, "The condition is judged.");
+        Assert.AreEqual(1.5, Get(hero, "talent"));
+
+        Gain(hero, "level", 60);
+        Assert.AreEqual(2, Get(hero, "strength"));
+
+        (long, uint) Revisions() => (_world.View.GetRevision(hero), _world.View.GetRevision(hero, _schema.ChangeAspects.Values));
+    }
+
+    [TestMethod]
+    public void ALevelThatStartsFromAChangedAttributeRisesBeforeTheBaseLevel()
+    {
+        Assert.IsEmpty(Load("""
+            [{ "id": "talent", "is": 1 }, { "id": "max_life", "is": 40 }, { "id": "melee", "is": "talent", "grows": { "experience": [0, 10, 20] } }]
+            """, """
+            [{ "id": "hero", "learns": true, "body": { "radius": 0.4, "height": 1.8 }, "rules": {
+                "gifted": { "rule": "attributes:change", "of": "talent", "add": 0.5 },
+                "tough": { "rule": "attributes:change", "of": "max_life", "add": 5, "while": "melee >= 2" } } }]
+            """));
+        EntityId hero = Create("hero");
+        Assert.AreEqual("1 40", GetAll(hero, "melee", "max_life"));
+
+        Gain(hero, "melee", 6);
+
+        Assert.AreEqual("2 45", GetAll(hero, "melee", "max_life"));
+        Assert.AreEqual(1, GetBase(hero, "melee"));
     }
 
     [TestMethod]

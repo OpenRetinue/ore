@@ -98,6 +98,16 @@ public readonly ref struct OperationChanges
         _runner.NoteChange(entity, kind);
     }
 
+    /// <summary>Gives a list of an entity these values in place of those that it has, which differ from them in one part alone. Values that are kept and conditions
+    /// are worked out anew only if <see cref="WorldView.NoteRead"/> has said that they read that part.</summary>
+    public void SetList<T>(EntityId entity, ListKind<T> kind, ReadOnlySpan<T> values, DefinitionId part)
+        where T : struct
+    {
+        _participants.NoteChange(entity, kind);
+        _store.ReplaceAll(entity, kind, values);
+        _runner.NoteChange(entity, kind, part);
+    }
+
     /// <summary>Adds a value at the end of a list of an entity.</summary>
     public void AddToList<T>(EntityId entity, ListKind<T> kind, in T value)
         where T : struct

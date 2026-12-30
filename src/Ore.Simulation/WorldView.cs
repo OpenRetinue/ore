@@ -92,6 +92,13 @@ public sealed partial class WorldView
     internal EntityStore.EntriesOf<T> ListOf<T>(EntityId entity, ListKind<T> kind)
         where T : struct => _runner.Store.Entries(entity, kind);
 
+    /// <summary>Notes that a value or a condition that is being worked out reads one part of a state, such as the experience in one attribute.
+    /// <see cref="OperationChanges.SetList{T}(EntityId, ListKind{T}, ReadOnlySpan{T}, DefinitionId)"/> tells of a change of that part.</summary>
+    /// <param name="entity">Whose state it is.</param>
+    /// <param name="kind">The state.</param>
+    /// <param name="part">What the part is called.</param>
+    public void NoteRead(EntityId entity, StateKind kind, DefinitionId part) => _runner.Kept.NotePartRead(kind, part, entity);
+
     /// <summary>A number that rises when something changes that the values of an entity usually depend on, so that a game need not
     /// work them out anew each time: a rule of the entity that contributes to values, a claim on it or a state of it. It is not
     /// saved, and begins anew with each <see cref="World"/>.</summary>

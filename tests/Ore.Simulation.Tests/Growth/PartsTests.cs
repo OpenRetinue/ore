@@ -386,7 +386,8 @@ public sealed class PartsTests
         string attributes = $$"""
             [{ "id": "strength", "is": "27 + {{SomeNumber()}}" }, { "id": "wits", "is": 20 }, { "id": "max_life", "is": 100 },
              { "id": "vigour", "is": 0, "gives": [{ "rule": "attributes:change", "of": "strength", "add": "{{SomeNumber()}}" }] },
-             { "id": "focus", "is": "{{SomeNumber()}} >= 2 ? 1 : 0", "gives": [{ "rule": "attributes:change", "of": "wits", "add": "{{SomeNumber()}}" }] }]
+             { "id": "focus", "is": "{{SomeNumber()}} >= 2 ? 1 : 0", "gives": [{ "rule": "attributes:change", "of": "wits", "add": "{{SomeNumber()}}" }] },
+             { "id": "level", "is": 1, "grows": { "experience": [0, 4, 8, 20] } }, { "id": "skill", "is": "strength / 27", "grows": { "experience": [0, 4, 8] } }]
             """;
         IEnumerable<string> made = Enumerable.Range(0, 6).Select(item => $$"""
             { "id": "item_{{item}}", "isItem": true, "needs": [{{(random.Next(4) > 0 ? $$"""{ "if": "{{SomeNeed()}}", "reason": "a" }""" : "")}}],
@@ -422,8 +423,12 @@ public sealed class PartsTests
             {
                 EntityId who = people[random.Next(3)];
                 EntityId item = items[random.Next(9)];
-                switch (random.Next(11))
+                switch (random.Next(13))
                 {
+                    case 11 or 12:
+                        GainExperience gain = new(who, _attributes[new(random.Next(2) == 0 ? "level" : "skill")], random.Next(1, 4));
+                        All(world => world.Request(_attributes.Gain, gain));
+                        break;
                     case 0 or 1 or 2:
                         SetFact fact = new(random.Next(2) == 0 ? _kills : _days, random.Next(4));
                         All(world => world.SetFact(fact));
@@ -487,8 +492,10 @@ public sealed class PartsTests
         }
         return changes;
 
-        string SomeNumber() => random.Next(7) switch
+        string SomeNumber() => random.Next(9) switch
         {
+            7 => "level",
+            8 => "2 * progress(level)",
             0 => "kills",
             1 => "days",
             2 => "owner.fame",
@@ -498,8 +505,10 @@ public sealed class PartsTests
             _ => "1",
         };
 
-        string SomeNeed() => random.Next(5) switch
+        string SomeNeed() => random.Next(7) switch
         {
+            5 => $"skill >= {random.Next(1, 4)}",
+            6 => "progress(skill) >= 0.5",
             0 => $"strength >= {27 + random.Next(1, 6)}",
             1 => $"wits >= {20 + random.Next(1, 4)}",
             2 => $"vigour + focus >= {random.Next(1, 3)}",

@@ -24,6 +24,9 @@ public sealed class GameAttributes : IRuleGivers
     private readonly Func<EntityDefinitions?> _getEntities;
     private readonly CurrentAttribute _current;
     private readonly ListKind<OwnGrowth> _own;
+
+    // The names in formulas that stand for an attribute, which rules may contribute to.
+    private readonly Lazy<HashSet<int>> _attributeNames;
     private HashSet<DefinitionId>? _deciding;
 
     internal GameAttributes(
@@ -31,6 +34,8 @@ public sealed class GameAttributes : IRuleGivers
         ListKind<OwnGrowth> own)
     {
         (_names, _find, _getAll, _getEntities, _own) = (names, find, getAll, getEntities, own);
+        _attributeNames = new(() => [.. names.Variables.Index()
+            .Where(one => FormulaVariables.TryGetId(one.Item.Name, out DefinitionId id) && find(id) is not null).Select(static one => one.Index)]);
         _current = new CurrentAttribute(this);
         Gain = new GainExperienceOperation(this, own);
         Buy = new BuyRanksOperation(this, own);
@@ -232,13 +237,34 @@ public sealed class GameAttributes : IRuleGivers
         {
             return start;
         }
+        // A gain that does not raise the base level can raise this one, if rules contribute to the start.
+        if (!isBase && attribute.Grows is not null && StartsFromCurrent(attribute, world, who))
+        {
+            world.NoteRead(who, _own, attribute.Id);
+        }
         OwnGrowth own = GetOwn(world, who, attribute);
         return (attribute.Grows?.GetLevel(start, own.Experience) ?? start) + GetBought(world, who, attribute, own);
     }
 
     /// <summary>The level from which somebody began, and the experience that they have gained since.</summary>
-    internal (double Start, double Gained) GetExperience(WorldView world, EntityId who, AttributeDefinition attribute) =>
-        (GetStart(attribute, world, who, isBase: true), GetOwn(world, who, attribute).Experience);
+    internal (double Start, double Gained) GetExperience(WorldView world, EntityId who, AttributeDefinition attribute)
+    {
+        world.NoteRead(who, _own, attribute.Id);
+        return (GetStart(attribute, world, who, isBase: true), GetOwn(world, who, attribute).Experience);
+    }
+
+    private bool StartsFromCurrent(AttributeDefinition attribute, WorldView world, EntityId who)
+    {
+        IReadOnlyList<int> read = (OwnOf(attribute, world, who)?.Is ?? attribute.Is).Current;
+        for (int index = 0; index < read.Count; index++)
+        {
+            if (_attributeNames.Value.Contains(read[index]))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
     internal double GetRate(WorldView world, EntityId who, AttributeDefinition attribute) =>
         attribute.Grows?.Rate is { } rate ? EvaluateOf(rate, attribute, world, who, isBase: false) : 1;
