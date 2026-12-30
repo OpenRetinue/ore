@@ -113,6 +113,7 @@ public sealed class AttributeTests
 
     private readonly List<double> _told = [];
     private Action<WorldView> _whenPutAway = static _ => { };
+    private Func<EntityId, EntityId> _whoseLife = static who => who;
     private Func<WorldView, EntityId, EquipmentLayout?>? _layoutOf;
     private bool _hasSteadyKnacks = true;
     private string _fullLife = "full_life";
@@ -155,7 +156,7 @@ public sealed class AttributeTests
         setup.Rules.AddVolumes(new VolumeOptions());
         _attributes = setup.AddAttributes();
         _resistance = _attributes.AsValue<Resistance>("level", static question => question.Context.Target, static (_, level) => level / 10);
-        _life = setup.Rules.AddLife(_attributes.AsValue<FullLife>(_fullLife, static question => question.Of), resistance: _resistance);
+        _life = setup.Rules.AddLife(_attributes.AsValue<FullLife>(_fullLife, question => _whoseLife(question.Of)), resistance: _resistance);
         setup.Rules.AddRule("piercing", 1, new PiercingRule());
         setup.Rules.AddRule("knack", 1, new KnackRule(_hasSteadyKnacks, () => _hour));
         setup.Rules.AddRule("puts-away", 1, new PutsAwayRule(world => _whenPutAway(world)));
@@ -450,6 +451,22 @@ public sealed class AttributeTests
         _world.Step();
 
         Assert.AreEqual((1, 20, 20), (refused, Get(hero, "full_life"), _world.View.GetMaximum(hero, _life)));
+    }
+
+    [TestMethod]
+    public void AMaximumIsThatOfWhomTheGameNamesNow()
+    {
+        Assert.IsEmpty(Load(Content, """[{ "id": "hero", "body": { "radius": 0.4, "height": 1.8 } }, { "id": "mount", "attributes": { "full_life": 30 } }]"""));
+        (EntityId rider, EntityId mount) = (Create(), _world.Create(_entities.Make(new DefinitionId("mount"))));
+        _world.Step();
+        _world.ChecksKeptValues = false;
+        Assert.AreEqual(30, _world.View.GetMaximum(mount, _life));
+
+        _whoseLife = who => who == mount ? rider : who;
+        Assert.AreEqual(80, _world.View.GetMaximum(mount, _life));
+
+        _whoseLife = static who => who;
+        Assert.AreEqual(30, _world.View.GetMaximum(mount, _life));
     }
 
     private World SaveAndLoad()

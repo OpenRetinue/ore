@@ -49,7 +49,7 @@ public sealed class GameAmounts
         private readonly FactNames _names = names;
         private readonly Lazy<AmountDefinition> _definition = definition;
 
-        internal override bool IsSteady => true;
+        internal override bool IsSteadyFor(EntityId who, in AmountMaximum question) => question.Of == who;
 
         protected internal override void Describe(in AmountMaximum question, QuestionScope scope) => scope.AddTarget(question.Of);
 

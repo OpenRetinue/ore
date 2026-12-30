@@ -15,16 +15,14 @@ namespace Ore.Simulation.Rules;
 public class Amount
 {
     private readonly Func<WorldView, EntityId, double> _maximum;
+    private readonly Func<EntityId, bool> _keepsMaximum;
 
-    private protected Amount(StateKind<double> state, Func<WorldView, EntityId, double> maximum, bool keepsMaximum)
+    private protected Amount(StateKind<double> state, Func<WorldView, EntityId, double> maximum, Func<EntityId, bool> keepsMaximum)
     {
         State = state;
         _maximum = maximum;
-        KeepsMaximum = keepsMaximum;
+        _keepsMaximum = keepsMaximum;
     }
-
-    /// <summary>Whether <see cref="KeptValues"/> can keep the maximum, since it notices or is told of all that can change it.</summary>
-    internal bool KeepsMaximum { get; }
 
     internal StateKind<double> State { get; }
 
@@ -56,7 +54,10 @@ public class Amount
     /// <summary>The name of its state.</summary>
     public override string ToString() => State.ToString()!;
 
-    internal static Amount Create(StateKind<double> state, Func<WorldView, EntityId, double> maximum, bool keepsMaximum) => new(state, maximum, keepsMaximum);
+    internal static Amount Create(StateKind<double> state, Func<WorldView, EntityId, double> maximum, Func<EntityId, bool> keepsMaximum) => new(state, maximum, keepsMaximum);
+
+    /// <summary>Whether <see cref="KeptValues"/> can keep the maximum of somebody, since it notices or is told of all that can change it.</summary>
+    internal bool KeepsMaximumOf(EntityId entity) => _keepsMaximum(entity);
 
     /// <summary>Works out the maximum from the game's value.</summary>
     internal double WorkOutMaximum(WorldView world, EntityId entity) => _maximum(world, entity);

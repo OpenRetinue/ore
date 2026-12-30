@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using Ore.Content;
+using Ore.Simulation.State;
 
 namespace Ore.Simulation.Rules;
 
@@ -22,8 +23,8 @@ public abstract class Value<TQuestion>
 
     internal string Name { get; }
 
-    /// <summary>Whether <see cref="GetBase"/> reads nothing but what <see cref="KeptValues"/> follows or is told of. The code of a game may read anything.</summary>
-    internal virtual bool IsSteady => false;
+    /// <summary>Whether <see cref="GetBase"/> now reads nothing but what <see cref="KeptValues"/> follows or is told of for somebody. The code of a game may read anything.</summary>
+    internal virtual bool IsSteadyFor(EntityId who, in TQuestion question) => false;
 
     /// <summary>The attribute that is asked for, or null if something else is.</summary>
     internal virtual DefinitionId? GetAttribute(in TQuestion question) => null;

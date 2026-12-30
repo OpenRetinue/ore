@@ -176,7 +176,7 @@ public sealed partial class WorldView
         EntityId outer = _runner.CountSleepingRulesOf(entity);
         try
         {
-            return amount.KeepsMaximum
+            return amount.KeepsMaximumOf(entity)
                 ? Kept.GetMaximum(entity, amount, (amount, world: this, entity), static asked => asked.amount.WorkOutMaximum(asked.world, asked.entity))
                 : amount.WorkOutMaximum(this, entity);
         }

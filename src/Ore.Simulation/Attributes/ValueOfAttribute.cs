@@ -19,8 +19,9 @@ internal sealed class ValueOfAttribute<TQuestion>(
     private readonly Func<TQuestion, EntityId> _who = who;
     private readonly Func<TQuestion, double, double>? _workOut = workOut;
 
-    // Whoever takes part beside the one asked about is not followed, and the function of a game may read anything.
-    internal override bool IsSteady => _workOut is null && !typeof(TQuestion).IsAssignableTo(typeof(INamesParticipants));
+    // Whoever takes part beside the one asked about is not followed, and the function of a game may read anything. Whose attribute it is can change, such as from a mount to its rider.
+    internal override bool IsSteadyFor(EntityId who, in TQuestion question) =>
+        _workOut is null && !typeof(TQuestion).IsAssignableTo(typeof(INamesParticipants)) && _who(question) == who;
 
     protected internal override void Describe(in TQuestion question, QuestionScope scope)
     {
