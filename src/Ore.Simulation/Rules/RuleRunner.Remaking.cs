@@ -95,7 +95,7 @@ internal sealed partial class RuleRunner
             }
             else if (Store.Get(use, _schema.Rule) is var said && said.Parameters.GetType() == made.GetType())
             {
-                Store.Set(use, _schema.Rule, said with { Parameters = made });
+                SetRule(use, said.Declaration, made);
                 NoteChangeOfRule(use);
                 isSaid = true;
             }

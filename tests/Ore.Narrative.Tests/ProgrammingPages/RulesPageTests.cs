@@ -22,20 +22,22 @@ public sealed class RulesPageTests
     private readonly World _world;
     private readonly Life _life;
     private readonly EntityId _victim;
+    private readonly GameAttributes _attributes;
 
     public RulesPageTests()
     {
         GameSetup setup = new(new MemoryContentFiles
         {
-            ["attributes/all.json"] = """[{ "id": "max_life", "is": 40 }]""",
+            ["attributes/all.json"] = """[{ "id": "max_life", "is": 40 }, { "id": "strength", "is": 10 }]""",
             ["entities/all.json"] = """[{ "id": "person", "body": { "radius": 0.4, "height": 1.8 } }]""",
         });
         GameAttributes attributes = setup.AddAttributes();
         Life life = setup.Rules.AddLife(attributes.AsValue<FullLife>("max_life", question => question.Of));
         setup.Rules.AddRule("my_game:bleeding", 1, new BleedingRule(life), MyGameForms.Default.BleedingState);
+        setup.Rules.AddRule("my_game:enchantment", 1, new EnchantmentRule());
         EntityDefinitions entities = setup.AddEntities(new EntityOptions { GetStates = _ => [life.WithFull()] });
         Assert.IsTrue(setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems), string.Join('\n', problems));
-        _life = life;
+        (_life, _attributes) = (life, attributes);
         _world = new World(schema, ticksPerSecond: 10, seed: 1) { ThrowsOnRuleError = true };
         _victim = _world.Create(entities.Make(new DefinitionId("person")));
     }
@@ -70,6 +72,15 @@ public sealed class RulesPageTests
         _world.Request(_life.Kill, new Kill(_victim));
         Run(seconds: 1);
         Assert.IsNull(_world.View.FindParameters<Bleeding>(_victim));
+    }
+
+    [TestMethod]
+    public void AnEnchantmentAddsToTheAttributeThatItNamesAlone()
+    {
+        _world.Attach(_victim, new Enchantment(new DefinitionReference<AttributeDefinition>(_attributes[new("strength")]), 3));
+        Run(seconds: 0.1f);
+
+        Assert.AreEqual((13, 40), (_attributes.Get(_world.View, _victim, _attributes[new("strength")]), _world.View.GetMaximum(_victim, _life)));
     }
 
     private void Run(float seconds)

@@ -24,6 +24,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Added
 
+- `INamesAttributes<TParameters>` names the attributes to which a rule of the game contributes, and with `IsSteady` they are kept while it is attached.
 - `LoadProgress.Part` and `PartTook` say which folder or step of a load was done last and how long it took.
 - `swings` of a weapon can be a name, for which the definition of whoever strikes has a list in `weaponSwings`.
 - `share` of `ore:weapon-harm` adds a share of the `harm` of the weapon itself.

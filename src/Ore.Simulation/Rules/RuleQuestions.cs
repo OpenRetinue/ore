@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Runtime.InteropServices;
+using Ore.Content;
 using Ore.Simulation.Actors;
 using Ore.Simulation.Combat;
 using Ore.Simulation.Items;
@@ -40,6 +41,9 @@ internal sealed class RuleQuestions(RuleRunner runner, RuleSchema schema, OwnerR
 
     /// <summary>Whether an operation lands or something is asked, so that what answers used up is still wanted.</summary>
     public bool AreUnderWay => _isForOperation || _framesInUse > 0;
+
+    /// <summary>Whether a rule has used itself up for an answer, so that it no longer counts for the same operation.</summary>
+    public bool HasUsedUp => _usedUp.Count > 0;
 
     /// <summary>Begins the questions of an operation, for which rules see what they used up before.</summary>
     public void Begin()
@@ -148,9 +152,15 @@ internal sealed class RuleQuestions(RuleRunner runner, RuleSchema schema, OwnerR
                 CountRules(_explain, participants, frame);
             }
             frame.Answerers.Sort(static (left, right) => left.Use.Serial.CompareTo(right.Use.Serial));
+            DefinitionId? attribute = value.GetAttribute(question);
             foreach (Answerer asked in frame.Answerers)
             {
-                if (asked.Attached.Declaration.Rule is not ISteadyContributor)
+                bool isNamed = attribute is not null && asked.Attached.Attributes is not null;
+                if (isNamed && !asked.Attached.Attributes.AsSpan().Contains(attribute!.Value))
+                {
+                    continue;
+                }
+                if (!isNamed || !asked.Attached.Declaration.IsSteady)
                 {
                     runner.Kept.NoteOtherRead();
                 }
@@ -452,6 +462,8 @@ internal sealed class RuleQuestions(RuleRunner runner, RuleSchema schema, OwnerR
 
     public void UseUp(EntityId use)
     {
+        // What is being worked out holds for this answer alone.
+        runner.Kept.NoteOtherRead();
         if (!_usedUp.Contains(use))
         {
             _usedUp.Add(use);

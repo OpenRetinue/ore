@@ -106,6 +106,27 @@ A rule changes only its own state. For all else it asks, and the world checks th
 - **Both are asked for everybody who takes part,** and `role` says which part the owner has. Whoever cannot be harmed refuses only if `role.IsTarget`, or they could not harm others either. The example needs no such question, since only one takes part in a `MoveSpeed`.
 - **`Check`** says why the rule itself cannot begin. It is asked before the rule is attached, again when its turn comes in a line, and whenever a window wants to know, so it remembers nothing. It is not asked again once the rule has begun. What has to stop it later goes into `GetStoppedBy`, such as silence for a spell.
 
+A rule that contributes to attributes names them with `INamesAttributes`. It is asked about no other attribute then, and those that it does not name stay kept when it comes and goes:
+
+```csharp
+using Ore.Content;
+using Ore.Simulation.Attributes;
+using Ore.Simulation.Rules;
+
+public sealed record Enchantment(DefinitionReference<AttributeDefinition> Of, double Add) : RuleParameters;
+
+public sealed class EnchantmentRule : Rule<Enchantment>, IContribute<AttributeValue>, INamesAttributes<Enchantment>
+{
+    public bool IsSteady => true;
+
+    public void NameAttributes(Enchantment parameters, List<DefinitionId> attributes) => attributes.Add(parameters.Of.Id);
+
+    public void Contribute(RuleAnswer rule, in AttributeValue question, Role role, Contributions contributions) => contributions.Add(Parameters(rule).Add);
+}
+```
+
+With `IsSteady` the named attributes are kept too. Such a rule may read only its parameters and definitions, such as that of its item. Leave it out for a rule that reads anything else.
+
 A bonus to full life that comes and goes is a rule that is attached and ended. If its state turned it off and on, life would come back from nothing.
 
 ## Several at once

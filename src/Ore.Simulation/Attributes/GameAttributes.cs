@@ -161,7 +161,7 @@ public sealed class GameAttributes : IRuleGivers
     /// <summary>Finds the attributes that decide whether an item or a skill counts.</summary>
     internal Func<HashSet<DefinitionId>> FindDeciding { get; set; } = static () => [];
 
-    // A rule of the game that contributes to attributes may contribute to any.
+    // A rule of the game may also contribute to something else, or read what nobody knows of.
     bool IRuleGivers.CanDecide(RuleParameters rule) => rule is not AttributeChange change || (_deciding ??= FindDeciding()).Contains(change.Of.Id);
 
     bool IRuleGivers.IsKnown(DefinitionId name) => Find(name) is not null;

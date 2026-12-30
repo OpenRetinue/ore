@@ -11,7 +11,8 @@ namespace Ore.Simulation.Rules;
 public interface IContribute<TQuestion>
     where TQuestion : struct
 {
-    /// <summary>Gives what the rule contributes, or nothing. It is asked anew for each answer, and may change nothing.</summary>
+    /// <summary>Gives what the rule contributes, or nothing. It is asked anew for each answer, unless it is said to be steady by
+    /// <see cref="INamesAttributes{TParameters}.IsSteady"/>, and may change nothing.</summary>
     /// <param name="rule">The use that is asked.</param>
     /// <param name="question">What is asked.</param>
     /// <param name="role">What part the owner has in the question.</param>

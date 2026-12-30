@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using Ore.Content;
+
 namespace Ore.Simulation.Rules;
 
 /// <summary>
@@ -22,6 +24,9 @@ public abstract class Value<TQuestion>
 
     /// <summary>Whether <see cref="GetBase"/> reads nothing but what <see cref="KeptValues"/> follows or is told of. The code of a game may read anything.</summary>
     internal virtual bool IsSteady => false;
+
+    /// <summary>The attribute that is asked for, or null if something else is.</summary>
+    internal virtual DefinitionId? GetAttribute(in TQuestion question) => null;
 
     /// <summary>States whose rules are asked.</summary>
     protected internal abstract void Describe(in TQuestion question, QuestionScope scope);

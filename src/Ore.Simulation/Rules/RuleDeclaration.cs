@@ -35,6 +35,16 @@ internal abstract class RuleDeclaration(string name, int version, Rule rule, Sta
     public bool Contributes { get; } = rule.GetType().GetInterfaces().Any(type =>
         type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IContribute<>));
 
+    /// <summary>Whether it contributes to nothing but attributes.</summary>
+    public bool ContributesOnlyToAttributes { get; } = rule.GetType().GetInterfaces().All(type =>
+        !type.IsGenericType || type.GetGenericTypeDefinition() != typeof(IContribute<>) || type.GenericTypeArguments[0].IsAssignableTo(typeof(IAttributeQuestion)));
+
+    /// <summary>Whether a use names the attributes to which it contributes.</summary>
+    public abstract bool NamesAttributes { get; }
+
+    /// <summary>Whether what a use contributes to the attributes that it names depends on nothing but what <see cref="KeptValues"/> follows or is told of.</summary>
+    public abstract bool IsSteady { get; }
+
     /// <summary>Asks whether a use ends for an order, or null if the rule is no action.</summary>
     public IAction? Action { get; } = rule as IAction;
 
@@ -125,6 +135,8 @@ internal abstract class RuleDeclaration(string name, int version, Rule rule, Sta
     public abstract void AddClaims(RuleParameters parameters, EntityId owner, ClaimList claims);
 
     public abstract IEnumerable<ClaimKind> GetStoppedBy(RuleParameters parameters);
+
+    public abstract void NameAttributes(RuleParameters parameters, List<DefinitionId> attributes);
 
     public abstract bool DurationCountsWhileAsleep(RuleParameters parameters);
 

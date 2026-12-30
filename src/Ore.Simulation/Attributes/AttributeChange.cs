@@ -39,19 +39,18 @@ public sealed record AttributeChange(DefinitionReference<AttributeDefinition> Of
     internal IEnumerable<Formula> Formulas => new[] { Add, Share, Factor, AtLeast, AtMost, Set }.OfType<Formula>();
 }
 
-internal sealed class AttributeChangeRule(FactNames names) : Rule<AttributeChange>, IContribute<AttributeValue>, ISteadyContributor
+internal sealed class AttributeChangeRule(FactNames names) : Rule<AttributeChange>, IContribute<AttributeValue>, INamesAttributes<AttributeChange>
 {
     private readonly FactNames _names = names;
 
-    DefinitionId ISteadyContributor.GetValueOf(RuleParameters parameters) => ((AttributeChange)parameters).Of.Id;
+    // Formulas tell of all that they read.
+    public bool IsSteady => true;
+
+    public void NameAttributes(AttributeChange parameters, List<DefinitionId> attributes) => attributes.Add(parameters.Of.Id);
 
     public void Contribute(RuleAnswer rule, in AttributeValue question, Role role, Contributions to)
     {
         AttributeChange change = Parameters(rule);
-        if (change.Of.Id != question.Attribute.Id)
-        {
-            return;
-        }
         FactScope scope = FactScope.Rent(_names, rule.World, FactNames.Owner, question.Who);
         scope.Rule = rule.Id;
         try

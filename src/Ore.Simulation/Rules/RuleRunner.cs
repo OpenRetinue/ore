@@ -541,6 +541,11 @@ internal sealed partial class RuleRunner
     {
         EntityId owner = OwnerOf(use);
         OwnerRules.Add(owner, use);
+        if (isLoaded)
+        {
+            AttachedRule saved = Store.Get(use, _schema.Rule);
+            SetRule(use, saved.Declaration, saved.Parameters);
+        }
         if (ParametersOf(use).While is not null)
         {
             _underCondition.Add(use);
@@ -1549,7 +1554,7 @@ internal sealed partial class RuleRunner
         {
             Store.Set(use, _schema.Idle);
         }
-        Store.Set(use, _schema.Rule, new AttachedRule(declaration, parameters));
+        SetRule(use, declaration, parameters);
         Store.Link(use, _schema.Owner, attach.Owner);
         declaration.AddState(Store, use);
         if (attach.Source is { } source && source != default)

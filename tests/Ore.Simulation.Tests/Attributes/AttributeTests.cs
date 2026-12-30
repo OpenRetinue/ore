@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
+using System.Text.Json;
 using CsCheck;
 using Ore.Content;
 using Ore.Content.Formulas;
@@ -55,6 +56,49 @@ public sealed class AttributeTests
         }
     }
 
+    // The strongest one of somebody counts.
+    private sealed record Knack(string[] Of, double Add) : RuleParameters;
+
+    private sealed class KnackRule(bool isSteady, Func<double> getMore) : Rule<Knack>, IContribute<AttributeValue>, INamesAttributes<Knack>
+    {
+        private readonly Func<double> _getMore = getMore;
+
+        public bool IsSteady { get; } = isSteady;
+
+        protected internal override StackId? GetStack(Knack parameters) => new StackId("knack");
+
+        protected internal override double? GetStrength(Knack parameters) => parameters.Add;
+
+        public void NameAttributes(Knack parameters, List<DefinitionId> attributes) => attributes.AddRange(parameters.Of.Select(static of => new DefinitionId(of)));
+
+        public void Contribute(RuleAnswer rule, in AttributeValue question, Role role, Contributions to) => to.Add(Parameters(rule).Add + _getMore());
+    }
+
+    private sealed record Charm : RuleParameters;
+
+    private sealed class CharmRule(Action<WorldView, EntityId> tell) : Rule<Charm>, IContribute<AttributeValue>, INamesAttributes<Charm>, IReplace<HarmOutcome>
+    {
+        private readonly Action<WorldView, EntityId> _tell = tell;
+
+        public bool IsSteady => true;
+
+        public ReplaceStage Stage => ReplaceStage.Absorb;
+
+        public void NameAttributes(Charm parameters, List<DefinitionId> attributes) => attributes.Add(new("strength"));
+
+        public void Contribute(RuleAnswer rule, in AttributeValue question, Role role, Contributions to) => to.Add(5);
+
+        public HarmOutcome Replace(RuleAnswer rule, in HarmOutcome outcome, Role role)
+        {
+            _tell(rule.World, rule.Owner);
+            rule.EndIfApplied();
+            _tell(rule.World, rule.Owner);
+            return outcome;
+        }
+    }
+
+    private readonly List<double> _told = [];
+    private bool _hasSteadyKnacks = true;
     private string _fullLife = "full_life";
     private Value<Resistance> _resistance = null!;
     private int _hour;
@@ -64,6 +108,7 @@ public sealed class AttributeTests
     private EntityDefinitions _entities = null!;
     private DefinitionCatalog<Ask> _asks = null!;
     private FactNames _names = null!;
+    private RuleSchema _schema = null!;
     private World _world = null!;
 
     private string[] Load(string attributes, string entities) =>
@@ -93,6 +138,8 @@ public sealed class AttributeTests
         _resistance = _attributes.AsValue<Resistance>("level", static question => question.Context.Target, static (_, level) => level / 10);
         _life = setup.Rules.AddLife(_attributes.AsValue<FullLife>(_fullLife, static question => question.Of), resistance: _resistance);
         setup.Rules.AddRule("piercing", 1, new PiercingRule());
+        setup.Rules.AddRule("knack", 1, new KnackRule(_hasSteadyKnacks, () => _hour));
+        setup.Rules.AddRule("charm", 1, new CharmRule((world, who) => _told.Add(_attributes.Get(world, who, _attributes[new("strength")]))));
         _movement = setup.Rules.AddMovement(new MovementOptions
         {
             Walks = new WalkSettings
@@ -113,6 +160,7 @@ public sealed class AttributeTests
         {
             return problems;
         }
+        _schema = schema;
         _world = new World(schema, ticksPerSecond: 10, seed: 1) { ThrowsOnRuleError = true, ChecksKeptValues = true };
         return [];
     }
@@ -253,6 +301,110 @@ public sealed class AttributeTests
         }
 
         long Count() => _world.Profiler.Report().Parts.Where(static part => part.Name == "Explain").Sum(static part => part.Calls);
+    }
+
+    [TestMethod]
+    public void ARuleThatNamesItsAttributesLeavesTheOthersKept()
+    {
+        Assert.IsEmpty(Load(
+            """[{ "id": "strength", "is": 10 }, { "id": "wits", "is": 3 }, { "id": "level", "is": 1 }, { "id": "full_life", "is": "50 + strength" }]""",
+            """
+            [
+              { "id": "hero", "body": { "radius": 0.4, "height": 1.8 }, "equipment": "human", "holds": [{ "item": "belt", "worn": true }] },
+              { "id": "belt", "isItem": true, "takes": { "any": 1 } }
+            ]
+            """));
+        EntityId hero = Create();
+        List<EntityId> held = [];
+        _world.View.FindHeld(hero, held);
+        _world.ChecksKeptValues = false;
+        _world.Profiler.Enabled = true;
+        AskAll();
+
+        foreach (EntityId owner in (EntityId[])[hero, held[0]])
+        {
+            EntityId wise = default;
+            EntityId strong = default;
+            EntityId both = default;
+            Check("10 5 1 60 60", 1, () => wise = _world.Attach(owner, new Knack(["Wits"], 2)));
+            // The weaker one sleeps, and wakes again.
+            Check("13 3 1 63 63", 4, () => strong = _world.Attach(owner, new Knack(["strength"], 3)));
+            Check("10 5 1 60 60", 4, () => _world.End(strong));
+            Check("10 3 1 60 60", 1, () => _world.End(wise));
+            Check("14 7 1 64 64", 4, () => both = _world.Attach(owner, new Knack(["strength", "wits"], 4)));
+            Check("10 3 1 60 60", 4, () => _world.End(both));
+        }
+
+        // Strength, wits, level, full life and the maximum of life, and how many of them were worked out for it.
+        void Check(string expected, int workedOut, Action change)
+        {
+            change();
+            _world.Step();
+            long before = Count();
+            Assert.AreEqual(expected, AskAll());
+            Assert.AreEqual(workedOut, Count() - before);
+        }
+
+        string AskAll() => string.Join(' ', Get(hero, "strength"), Get(hero, "wits"), Get(hero, "level"), Get(hero, "full_life"), _world.View.GetMaximum(hero, _life));
+
+        long Count() => _world.Profiler.Report().Parts.Where(static part => part.Name == "Explain").Sum(static part => part.Calls);
+    }
+
+    [TestMethod]
+    public void OnlyASteadyRuleIsTrustedToContributeTheSame()
+    {
+        _hasSteadyKnacks = false;
+        Assert.IsEmpty(Load(Content, Entities()));
+        EntityId hero = Create();
+        _world.Attach(hero, new Knack(["level"], 1));
+        _world.Step();
+        Assert.AreEqual(6, Get(hero, "level"));
+        _hour = 2;
+        Assert.AreEqual(8, Get(hero, "level"));
+
+        (_hasSteadyKnacks, _hour) = (true, 0);
+        Assert.IsEmpty(Load(Content, Entities()));
+        hero = Create();
+        _world.Attach(hero, new Knack(["level"], 1));
+        _world.Step();
+        Assert.AreEqual(6, Get(hero, "level"));
+        _hour = 2;
+        Assert.Contains("'level'", Assert.ThrowsExactly<QuestionException>(() => Get(hero, "level")).Message);
+    }
+
+    [TestMethod]
+    public void NamedAttributesAreKnownAfterALoad()
+    {
+        Assert.IsEmpty(Load(Content, Entities()));
+        EntityId hero = Create();
+        _world.Attach(hero, new Knack(["level"], 1));
+        _world.Step();
+        StateSnapshot snapshot = _world.CreateSnapshot();
+        _world.CopyTo(snapshot);
+        using MemoryStream save = new();
+        using (Utf8JsonWriter writer = new(save))
+        {
+            snapshot.Write(writer);
+        }
+
+        World loaded = World.Load(_schema, save.ToArray());
+
+        Assert.AreEqual((6, 20), (_attributes.Get(loaded.View, hero, _attributes[new("level")]), _attributes.Get(loaded.View, hero, _attributes[new("burden")])));
+    }
+
+    [TestMethod]
+    public void ASteadyRuleThatIsUsedUpNoLongerCounts()
+    {
+        Assert.IsEmpty(Load(Content, """[{ "id": "hero", "body": { "radius": 0.4, "height": 1.8 } }]"""));
+        NewEntity made = _entities.Make(new DefinitionId("hero"), new NavigationPlace(default));
+        EntityId hero = _world.Create(made with { States = [.. made.States, _life.WithValue(80)] });
+        _world.Attach(hero, new Charm());
+        _world.Step();
+
+        _world.Request(_life.Harm, new Harm(hero, 1));
+        _world.Step();
+
+        Assert.AreSequenceEqual([15, 10], _told);
     }
 
     [TestMethod]

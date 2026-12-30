@@ -24,6 +24,10 @@ internal class RuleDeclaration<TParameters>(
 
     public override Type ParametersType => typeof(TParameters);
 
+    public override bool NamesAttributes => rule is INamesAttributes<TParameters>;
+
+    public override bool IsSteady => rule is INamesAttributes<TParameters> { IsSteady: true };
+
     public override float GetDuration(RuleParameters parameters)
     {
         float seconds = rule.GetDuration((TParameters)parameters);
@@ -47,6 +51,9 @@ internal class RuleDeclaration<TParameters>(
 
     public override void AddClaims(RuleParameters parameters, EntityId owner, ClaimList claims) =>
         rule.AddClaims((TParameters)parameters, owner, claims);
+
+    public override void NameAttributes(RuleParameters parameters, List<DefinitionId> attributes) =>
+        (rule as INamesAttributes<TParameters>)?.NameAttributes((TParameters)parameters, attributes);
 
     public override bool DurationCountsWhileAsleep(RuleParameters parameters) =>
         rule.DurationCountsWhileAsleep((TParameters)parameters);

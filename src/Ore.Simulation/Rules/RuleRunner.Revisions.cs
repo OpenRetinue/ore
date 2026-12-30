@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Runtime.InteropServices;
+using Ore.Content;
 using Ore.Simulation.Facts;
 using Ore.Simulation.State;
 
@@ -37,11 +39,14 @@ internal sealed partial class RuleRunner
 
     public KeptValues Kept { get; }
 
+    private readonly SharedNames _sharedNames = new();
+    private readonly List<DefinitionId> _namedAttributes = [];
+
     /// <summary>Whether nothing is under way that changes what contributes to values without raising a number: what is only taken as given, rules of
-    /// somebody dead or away that answer for once, or a contributing rule that has asked to end. A call that has asked to set a fact must not read it,
+    /// somebody dead or away that answer for once, or a contributing rule that has asked to end or has used itself up. A call that has asked to set a fact must not read it,
     /// which would not show in a kept value.</summary>
     public bool HasSettledValues =>
-        !TakesAsGiven && CountedOwner == default && _hasItsTurn == default && _askedFacts.Count == 0 && !IsContributorEnding();
+        !TakesAsGiven && CountedOwner == default && _hasItsTurn == default && _askedFacts.Count == 0 && !Questions.HasUsedUp && !IsContributorEnding();
 
     /// <summary>Whether a question is under way that takes something as given, so that its answer holds for nothing else.</summary>
     public bool TakesAsGiven => _asIf is not null || _given is not null || _givenRanks is not null || _givenPlaces is not null || _givenAmounts is not null || _givenMade is not null || _judged is not null;
@@ -112,7 +117,8 @@ internal sealed partial class RuleRunner
     /// values.</summary>
     public void NoteChangeOfRule(EntityId use)
     {
-        RuleDeclaration declaration = Store.Get(use, _schema.Rule).Declaration;
+        AttachedRule attached = Store.Get(use, _schema.Rule);
+        RuleDeclaration declaration = attached.Declaration;
         Raise(OwnerOf(use), _schema.ChangeAspects.Rules);
         if (declaration.Aspect is { } aspect)
         {
@@ -121,7 +127,7 @@ internal sealed partial class RuleRunner
         if (declaration.Contributes)
         {
             EntityId owner = OwnerOf(use);
-            ulong changed = declaration.Rule is ISteadyContributor steady ? Kept.BitOf(steady.GetValueOf(ParametersOf(use))) : KeptValues.Anything;
+            ulong changed = FindContributed(attached);
             NoteChange(owner, changed);
             if (ActingFor.TryGetValue(owner, out EntityId wearer))
             {
@@ -142,6 +148,43 @@ internal sealed partial class RuleRunner
                 }
             }
         }
+    }
+
+    // What reads a value to which a rule contributes.
+    private ulong FindContributed(in AttachedRule attached)
+    {
+        if (attached.Attributes is not { } attributes || !attached.Declaration.ContributesOnlyToAttributes)
+        {
+            return KeptValues.Anything;
+        }
+        ulong contributed = 0;
+        foreach (DefinitionId attribute in attributes)
+        {
+            contributed |= Kept.BitOf(attribute);
+        }
+        return contributed;
+    }
+
+    /// <summary>Says which rule a use is of and with which parameters, and asks for the attributes that it names. One whose answer fails is asked about none.</summary>
+    private void SetRule(EntityId use, RuleDeclaration declaration, RuleParameters parameters)
+    {
+        AttachedRule attached = new(declaration, parameters);
+        Store.Set(use, _schema.Rule, attached);
+        if (!declaration.NamesAttributes)
+        {
+            return;
+        }
+        _namedAttributes.Clear();
+        try
+        {
+            declaration.NameAttributes(parameters, _namedAttributes);
+        }
+        catch (Exception error)
+        {
+            _namedAttributes.Clear();
+            Report(declaration.Name, use, error);
+        }
+        Store.Set(use, _schema.Rule, attached with { Attributes = _sharedNames.Get(CollectionsMarshal.AsSpan(_namedAttributes)) });
     }
 
     private bool IsContributorEnding()
