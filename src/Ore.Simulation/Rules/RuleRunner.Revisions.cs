@@ -79,7 +79,7 @@ internal sealed partial class RuleRunner
     /// <summary>Notes that a fact of an entity has changed.</summary>
     public void NoteChange(EntityId entity, FactDefinition fact) => NoteChangeOfRead(entity, Kept.BitOf(fact));
 
-    /// <summary>Notes that only a part of a state of an entity has changed. All that reads it has to call <see cref="KeptValues.NotePartRead"/>.</summary>
+    /// <summary>Notes that only a part of a state of an entity has changed.</summary>
     public void NoteChange(EntityId entity, StateKind kind, DefinitionId part)
     {
         if (kind.Aspect is { } aspect)
@@ -92,7 +92,8 @@ internal sealed partial class RuleRunner
     private void NoteChangeOfRead(EntityId entity, ulong changed)
     {
         RaiseValues(entity, changed);
-        JudgeWhoReadLater(entity, changed);
+        // What nobody tells of may have changed as well.
+        JudgeWhoReadLater(entity, changed | KeptValues.Other);
     }
 
     /// <summary>Notes a change that no contribution and no fact depends on, such as of a claim.</summary>
@@ -120,6 +121,12 @@ internal sealed partial class RuleRunner
         else if (Array.IndexOf(_amountStates, kind) >= 0)
         {
             Raise(entity, _schema.ChangeAspects.Amounts);
+        }
+        else if (Kept.BitsOf(kind) is not 0 and ulong read)
+        {
+            // Only those who read a part are judged: whether anybody has done so before is not the same after a load.
+            RaiseValues(entity, read);
+            JudgeWhoReadLater(entity, read);
         }
         else
         {

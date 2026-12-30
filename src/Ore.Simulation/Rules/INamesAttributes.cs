@@ -12,8 +12,9 @@ namespace Ore.Simulation.Rules;
 public interface INamesAttributes<in TParameters>
     where TParameters : RuleParameters
 {
-    /// <summary>Whether what a use contributes stays the same for as long as it is attached, so that it is not asked again each time. Such a rule may read its
-    /// parameters and definitions, such as that of the item to which it is attached, and nothing else. By default it is false.</summary>
+    /// <summary>Whether what a use contributes stays the same for as long as it is attached and nothing changes that it notes, so that it is not asked again each time.
+    /// Such a rule may read its parameters and definitions, such as that of the item to which it is attached, what it notes with <see cref="WorldView.NoteRead"/>, and
+    /// nothing else. By default it is false.</summary>
     bool IsSteady => false;
 
     /// <summary>Adds each attribute to which a use contributes. It is called when the use is attached or loaded or gets other parameters.</summary>

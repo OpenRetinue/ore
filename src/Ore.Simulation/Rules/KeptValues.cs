@@ -27,6 +27,9 @@ internal sealed class KeptValues(RuleRunner runner)
     private readonly Dictionary<StatePart, ulong> _bitsOfParts = new(Bits);
     private int _nextBit;
 
+    // By the place of the kind in the schema, the bits of all of its parts that were read. An array, since it is asked at each change of a state.
+    private readonly ulong[] _readOfKinds = new ulong[runner.Schema.States.Kinds.Length];
+
     // When each bit last changed for everybody, and the last of them.
     private readonly long[] _changedForAll = new long[Bits];
     private long _lastChangeForAll;
@@ -45,19 +48,33 @@ internal sealed class KeptValues(RuleRunner runner)
     public void NoteOtherRead() => _read |= Other;
 
     /// <summary>Notes that what is being worked out depends on a fact.</summary>
-    public void NoteFactRead(FactDefinition fact, EntityId of) => NoteRead(_bitsOfFacts, fact, of);
-
-    /// <summary>Notes that what is being worked out depends on a part of a state, whose changes <see cref="RuleRunner.NoteChange(EntityId, StateKind, DefinitionId)"/> notes.</summary>
-    public void NotePartRead(StateKind kind, DefinitionId part, EntityId of) => NoteRead(_bitsOfParts, new StatePart(kind, part), of);
-
-    private void NoteRead<T>(Dictionary<T, ulong> bits, T read, EntityId of)
-        where T : notnull
+    public void NoteFactRead(FactDefinition fact, EntityId of)
     {
         if (_reader != default)
         {
-            _read |= of == _reader || of == runner.World ? BitOf(bits, read) : Other;
+            _read |= IsFollowed(of) ? BitOf(_bitsOfFacts, fact) : Other;
         }
     }
+
+    /// <summary>Notes that what is being worked out depends on a part of a state.</summary>
+    public void NotePartRead(StateKind kind, DefinitionId part, EntityId of)
+    {
+        if (_reader == default)
+        {
+            return;
+        }
+        if (!IsFollowed(of))
+        {
+            _read |= Other;
+            return;
+        }
+        ulong bit = BitOf(_bitsOfParts, new StatePart(kind, part));
+        _readOfKinds[kind.Index] |= bit;
+        _read |= bit;
+    }
+
+    // Nobody tells the reader of a change of others.
+    private bool IsFollowed(EntityId of) => of == _reader || of == runner.World;
 
     /// <summary>Begins to note what is read for somebody, until <see cref="EndReading"/>.</summary>
     public (EntityId Reader, ulong Read) BeginReading(EntityId reader)
@@ -82,6 +99,9 @@ internal sealed class KeptValues(RuleRunner runner)
 
     /// <summary>The bit of a part of a state, or 0 if nothing that is kept has read it.</summary>
     public ulong BitOf(StateKind kind, DefinitionId part) => _bitsOfParts.GetValueOrDefault(new StatePart(kind, part));
+
+    /// <summary>The bits of all parts of a state, or 0 if nothing that is kept has read one.</summary>
+    public ulong BitsOf(StateKind kind) => _readOfKinds[kind.Index];
 
     /// <summary>The bit of a value, or 0 if it was never worked out.</summary>
     public ulong BitOf(DefinitionId name) => _bitsOfValues.GetValueOrDefault(new KeptName(name, null));

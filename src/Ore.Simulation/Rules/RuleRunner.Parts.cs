@@ -90,10 +90,8 @@ internal sealed partial class RuleRunner
         }
     }
 
-    // What nobody tells of may have changed as well.
     private void JudgeWhoReadLater(EntityId of, ulong changed)
     {
-        changed |= KeptValues.Other;
         if (of == World)
         {
             foreach ((EntityId who, ulong read) in _readWhenJudged)

@@ -98,8 +98,8 @@ public readonly ref struct OperationChanges
         _runner.NoteChange(entity, kind);
     }
 
-    /// <summary>Gives a list of an entity these values in place of those that it has, which differ from them in one part alone. Values that are kept and conditions
-    /// are worked out anew only if <see cref="WorldView.NoteRead"/> has said that they read that part.</summary>
+    /// <summary>Gives a list of an entity these values in place of those that it has, which differ from them in one part alone. Only values and conditions for which
+    /// <see cref="WorldView.NoteRead"/> has noted that part are worked out anew, so that a change of another part goes unnoticed.</summary>
     public void SetList<T>(EntityId entity, ListKind<T> kind, ReadOnlySpan<T> values, DefinitionId part)
         where T : struct
     {

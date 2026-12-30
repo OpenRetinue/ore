@@ -125,7 +125,7 @@ public sealed class EnchantmentRule : Rule<Enchantment>, IContribute<AttributeVa
 }
 ```
 
-With `IsSteady` the named attributes are kept too. Such a rule may read only its parameters and definitions, such as that of its item. Leave it out for a rule that reads anything else.
+With `IsSteady` the named attributes are kept too. Such a rule may read only its parameters and definitions, such as that of its item, and parts of a state that it notes with `WorldView.NoteRead`. Leave it out for a rule that reads anything else.
 
 A bonus to full life that comes and goes is a rule that is attached and ended. If its state turned it off and on, life would come back from nothing.
 

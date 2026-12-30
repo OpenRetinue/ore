@@ -92,8 +92,9 @@ public sealed partial class WorldView
     internal EntityStore.EntriesOf<T> ListOf<T>(EntityId entity, ListKind<T> kind)
         where T : struct => _runner.Store.Entries(entity, kind);
 
-    /// <summary>Notes that a value or a condition that is being worked out reads one part of a state, such as the experience in one attribute.
-    /// <see cref="OperationChanges.SetList{T}(EntityId, ListKind{T}, ReadOnlySpan{T}, DefinitionId)"/> tells of a change of that part.</summary>
+    /// <summary>Notes that a value or a condition that is being worked out reads one part of a state, such as the experience in one attribute, so that it is worked out anew
+    /// when that part or the state as a whole changes. Call it for each part that is read, also for one that is not there yet.</summary>
+    /// <remarks>A link that ends since its target is removed is not noticed.</remarks>
     /// <param name="entity">Whose state it is.</param>
     /// <param name="kind">The state.</param>
     /// <param name="part">What the part is called.</param>

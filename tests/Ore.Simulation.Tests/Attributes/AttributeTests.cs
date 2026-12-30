@@ -111,6 +111,62 @@ public sealed class AttributeTests
         }
     }
 
+    // Part says that nothing else in the list differs.
+    private readonly record struct GiveGifts(EntityId Who, DefinitionId[] Gifts, bool Adds = false, DefinitionId? Part = null);
+
+    private sealed class GiveGiftsOperation(ListKind<DefinitionId> gifts) : Operation<GiveGifts, GiveGifts>
+    {
+        private readonly ListKind<DefinitionId> _gifts = gifts;
+
+        protected internal override void Describe(in GiveGifts request, OperationScope scope)
+        {
+            scope.AddTarget(request.Who);
+            scope.AllowChange(request.Who, _gifts);
+        }
+
+        protected internal override GiveGifts Resolve(in GiveGifts request, OperationRolls rolls) => request;
+
+        protected internal override void Apply(in GiveGifts request, in GiveGifts outcome, OperationChanges changes)
+        {
+            if (request.Adds)
+            {
+                changes.AddToList(request.Who, _gifts, request.Gifts[0]);
+            }
+            else if (request.Part is { } part)
+            {
+                changes.SetList<DefinitionId>(request.Who, _gifts, request.Gifts, part);
+            }
+            else
+            {
+                changes.SetList<DefinitionId>(request.Who, _gifts, request.Gifts);
+            }
+        }
+
+        protected internal override void Tell(in GiveGifts request, in GiveGifts outcome, OperationEvents events) => events.Tell(outcome);
+    }
+
+    private sealed record Grateful : RuleParameters;
+
+    // Adds one to strength for each gift that is a gem.
+    private sealed class GratefulRule(ListKind<DefinitionId> gifts) : Rule<Grateful>, IContribute<AttributeValue>, INamesAttributes<Grateful>
+    {
+        private static readonly DefinitionId Gem = new("gem");
+        private readonly ListKind<DefinitionId> _gifts = gifts;
+
+        public bool IsSteady => true;
+
+        public void NameAttributes(Grateful parameters, List<DefinitionId> attributes) => attributes.Add(new("strength"));
+
+        public void Contribute(RuleAnswer rule, in AttributeValue question, Role role, Contributions contributions)
+        {
+            rule.World.NoteRead(question.Who, _gifts, Gem);
+            List<DefinitionId> gifts = [];
+            rule.World.GetList(question.Who, _gifts, gifts);
+            contributions.Add(gifts.Count(static gift => gift == Gem));
+        }
+    }
+
+    private GiveGiftsOperation _give = null!;
     private readonly List<double> _told = [];
     private Action<WorldView> _whenPutAway = static _ => { };
     private Func<EntityId, EntityId> _whoseLife = static who => who;
@@ -159,6 +215,9 @@ public sealed class AttributeTests
         _life = setup.Rules.AddLife(_attributes.AsValue<FullLife>(_fullLife, question => _whoseLife(question.Of)), resistance: _resistance);
         setup.Rules.AddRule("piercing", 1, new PiercingRule());
         setup.Rules.AddRule("knack", 1, new KnackRule(_hasSteadyKnacks, () => _hour));
+        ListKind<DefinitionId> gifts = setup.Rules.States.AddList("gifts", 1, RuleForms.Default.DefinitionId);
+        setup.Rules.AddRule("grateful", 1, new GratefulRule(gifts));
+        setup.Rules.AddOperation("give", _give = new GiveGiftsOperation(gifts));
         setup.Rules.AddRule("puts-away", 1, new PutsAwayRule(world => _whenPutAway(world)));
         setup.Rules.AddRule("charm", 1, new CharmRule((world, who) => _told.Add(_attributes.Get(world, who, _attributes[new("strength")]))));
         _movement = setup.Rules.AddMovement(new MovementOptions
@@ -467,6 +526,30 @@ public sealed class AttributeTests
 
         _whoseLife = static who => who;
         Assert.AreEqual(30, _world.View.GetMaximum(mount, _life));
+    }
+
+    [TestMethod]
+    [DataRow(false, null, DisplayName = "the list as a whole")]
+    [DataRow(true, null, DisplayName = "an entry is added")]
+    [DataRow(false, "gem", DisplayName = "the part that is read")]
+    public void AChangeOfAStateConcernsWhoeverHasReadAPartOfIt(bool adds, string? part)
+    {
+        Assert.IsEmpty(Load(
+            """[{ "id": "strength", "is": 1 }, { "id": "level", "is": 1 }, { "id": "full_life", "is": 20 }]""",
+            """
+            [{ "id": "hero", "body": { "radius": 0.4, "height": 1.8 }, "rules": {
+                "thanks": { "rule": "grateful" }, "tough": { "rule": "attributes:change", "of": "full_life", "add": 5, "while": "strength >= 2" } } }]
+            """));
+        EntityId hero = Create();
+        _world.ChecksKeptValues = false;
+        Assert.AreEqual((1, 20), (Get(hero, "strength"), _world.View.GetMaximum(hero, _life)));
+        uint before = _world.View.GetRevision(hero, _schema.ChangeAspects.Values);
+
+        _world.Request(_give, new GiveGifts(hero, [new("gem")], adds, part is null ? null : new DefinitionId(part)));
+        _world.Step();
+
+        Assert.AreEqual((2, 25), (Get(hero, "strength"), _world.View.GetMaximum(hero, _life)));
+        Assert.AreNotEqual(before, _world.View.GetRevision(hero, _schema.ChangeAspects.Values));
     }
 
     private World SaveAndLoad()
