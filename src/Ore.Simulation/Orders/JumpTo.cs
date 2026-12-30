@@ -138,22 +138,8 @@ internal sealed class JumpToRule(StackId line) : Rule<JumpTo>, IReactTo<Attached
     private static void TakeOff(RuleContext rule)
     {
         rule.Attach(new Attach(rule.Owner, Parameters(rule).Jump), out _).IfRefused(static (rule, refusal) => rule.Fail(refusal));
-        // After the jump has begun, since the end of the turning is told at once.
-        EndTurn(rule);
-    }
-
-    // The flight turns them on by itself. After it the place would be under their feet.
-    private static void EndTurn(RuleContext rule)
-    {
-        using RentedList<EntityId> attached = new();
-        rule.World.FindRulesAttachedBy(rule.Id, attached.List);
-        foreach (EntityId one in attached.List)
-        {
-            if (rule.World.GetParameters(one) is Face)
-            {
-                rule.End(one);
-            }
-        }
+        // The flight turns them on by itself, and after it the place would be under their feet. It comes after the jump has begun, since the end of the turning is told at once.
+        rule.EndAttached<Face>();
     }
 
     private readonly record struct TurnOfJump(NavigationPlace To, float? Facing) : IMakesParameters<Face>

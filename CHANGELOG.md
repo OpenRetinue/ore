@@ -15,6 +15,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `StateSnapshot.ToJson()` gives a save as bytes.
 - `CommandCall.FindNumber` and `FindText` read an argument that content may leave out.
 - `WorldView.GetOutermostHolder` tells who has something in the end, through all bags.
+- `RuleContext.EndAttached` ends all rules of one kind that a rule has attached.
 
 ## 0.5.1 - 2026-12-30
 

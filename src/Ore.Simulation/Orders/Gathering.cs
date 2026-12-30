@@ -109,18 +109,7 @@ public static class Gathering
 
     /// <summary>Frees all whom a rule has sent, such as when it goes on after what they came for. They are free without it when the rule ends.</summary>
     /// <param name="rule">The rule that has sent them.</param>
-    public static void Release(RuleContext rule)
-    {
-        using RentedList<EntityId> sent = new();
-        rule.World.FindRulesAttachedBy(rule.Id, sent.List);
-        foreach (EntityId order in sent.List)
-        {
-            if (rule.World.GetParameters(order) is Gather)
-            {
-                rule.End(order);
-            }
-        }
-    }
+    public static void Release(RuleContext rule) => rule.EndAttached<Gather>();
 
     // Somebody else can stand on the very place, and then they stand beside that one.
     internal static bool IsThere(WorldView world, EntityId who, Gather order)

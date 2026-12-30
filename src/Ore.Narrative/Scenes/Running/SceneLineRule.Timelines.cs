@@ -41,7 +41,7 @@ internal sealed partial class SceneLineRule
                     GoOn(rule);
                     break;
                 case DueKind.End:
-                    EndLines(rule);
+                    rule.EndAttached<SceneLine>();
                     break;
             }
         }

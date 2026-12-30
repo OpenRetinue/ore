@@ -284,6 +284,22 @@ public readonly ref struct RuleContext
     /// <exception cref="ArgumentException">It is not a rule.</exception>
     public void End(EntityId rule) => _runner.AskToEnd(rule, Id);
 
+    /// <summary>Asks for all rules with such parameters to end that this rule has attached, also those that sleep, such as the orders that it has given.</summary>
+    /// <typeparam name="TParameters">The parameters, or what they inherit from.</typeparam>
+    public void EndAttached<TParameters>()
+        where TParameters : RuleParameters
+    {
+        using RentedList<EntityId> attached = new();
+        World.FindRulesAttachedBy(Id, attached.List);
+        foreach (EntityId rule in attached.List)
+        {
+            if (World.GetParameters(rule) is TParameters)
+            {
+                End(rule);
+            }
+        }
+    }
+
     /// <summary>Lets another rule hear the event that this one is told now, once this call is over and before anything that it asks for lands. So one rule
     /// can hear what happens for many others, such as one of the world, and pass it on to those whom it concerns. A rule that sleeps, has ended or does not
     /// react to the event hears nothing, and one that hears the event by itself too, or that it is passed on to twice, hears it twice. If this call fails, nothing is

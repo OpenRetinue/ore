@@ -165,7 +165,7 @@ internal sealed partial class SceneLineRule
         }
         else if (isFirst)
         {
-            EndLines(rule);
+            rule.EndAttached<SceneLine>();
         }
     }
 
@@ -222,7 +222,7 @@ internal sealed partial class SceneLineRule
             }
             rule.End(started);
         }
-        EndLines(rule);
+        rule.EndAttached<SceneLine>();
         EntityId run = Parameters(rule).Run;
         // Whoever began it would take it for done, and a round would begin it again and again.
         if (happened.Why is { } why && why.Kind == Refusal.Failed.Kind && rule.World.Exists(run))
@@ -392,19 +392,6 @@ internal sealed partial class SceneLineRule
             }
         }
         return false;
-    }
-
-    private static void EndLines(RuleContext rule)
-    {
-        List<EntityId> lines = SceneLists.Of(rule.World).Lines;
-        rule.World.FindRulesAttachedBy(rule.Id, lines);
-        foreach (EntityId line in lines)
-        {
-            if (rule.World.GetParameters(line) is SceneLine)
-            {
-                rule.End(line);
-            }
-        }
     }
 
     private void GoOn(RuleContext rule)

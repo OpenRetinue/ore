@@ -110,23 +110,9 @@ internal sealed partial class ConversationRule(
     {
         if (State(rule).Step == ConversationStep.Talks)
         {
-            LetGo(rule);
+            // What the talk has started ends only after this call has landed, and whoever hears that it is over may send its people away.
+            rule.EndAttached<TakesPart>();
             rule.Request(_tellEnded, new TalkEnded(rule.World.Entity, rule.Owner, Parameters(rule).Listener));
-        }
-    }
-
-    // What the talk has started ends only after this call has landed, and whoever hears that it is over may send its people away. Once for each talk.
-    [IgnoreAllocation]
-    private static void LetGo(RuleContext rule)
-    {
-        List<EntityId> started = [];
-        rule.World.FindRulesAttachedBy(rule.Id, started);
-        foreach (EntityId one in started)
-        {
-            if (rule.World.GetParameters(one) is TakesPart)
-            {
-                rule.End(one);
-            }
         }
     }
 
