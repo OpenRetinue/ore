@@ -11,6 +11,7 @@ using Ore.Content.Tests;
 using Ore.Navigation;
 using Ore.Simulation.Actors;
 using Ore.Simulation.Definitions;
+using Ore.Simulation.Facts;
 using Ore.Simulation.Items;
 using Ore.Simulation.Movement;
 using Ore.Simulation.Regions;
@@ -48,6 +49,7 @@ public sealed class WorldRegionsTests : IDisposable
     private RegionMap _map = null!;
     private Levels _levels = null!;
     private Life _life = null!;
+    private FactNames _facts = null!;
     private Spawners _spawners = null!;
     private EntityDefinitions _entities = null!;
     private bool _isFailing;
@@ -899,6 +901,29 @@ public sealed class WorldRegionsTests : IDisposable
     }
 
     [TestMethod]
+    public void ANestThatNobodyHasComeNearSinceASaveAtAWaypointStillKnowsWhatItMade()
+    {
+        RegionOptions options = BuildWithNest("\"inAll\": 3");
+        Run(6);
+        _world.Request(_life.Kill, new Kill(Wolves()[0]));
+        Run(2);
+        Assert.AreEqual((3, 2), Count());
+
+        WorldRecord save = WorldRecord.FromJson(WorldRecord.Take(_world, []).ToJson());
+        _regions.Dispose();
+        _world = save.CreateWorld(_schema);
+        _regions = new WorldRegions(_world, _map, _levels, options);
+        Assert.IsFalse(Find("nest", out _));
+        Assert.AreEqual((3, 2), Count());
+
+        (double Made, double Alive) Count()
+        {
+            FactScope scope = new(_facts, _world.View);
+            return (scope.Ask("made_by", _levels.Find(new("nest"))!), scope.Ask("alive_from", _levels.Find(new("nest"))!));
+        }
+    }
+
+    [TestMethod]
     public void WhoLiesBesideThePiecesIsThereAgainAfterASaveAtAWaypoint()
     {
         _files["levels/west.json"] = """[{ "id": "guard", "what": "wolf", "at": [4, 0, 6] }]""";
@@ -1293,6 +1318,7 @@ public sealed class WorldRegionsTests : IDisposable
         setup.Rules.AddRule("test:frail", 1, new FrailRule(() => _isFailing));
         EntityDefinitions entities = _entities = setup.AddEntities(new EntityOptions { GetStates = made => made.IsItem ? [] : [_life.WithFull()] });
         setup.AddTransient();
+        _facts = setup.Facts;
         _spawners = setup.AddSpawners(new SpawnerOptions { Entities = entities });
         Levels levels = setup.AddLevels(entities);
         Assert.IsTrue(setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems), string.Join("\n", problems));

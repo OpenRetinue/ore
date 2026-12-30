@@ -20,6 +20,8 @@ internal sealed class SpawnerRule(SpawnerOptions options, Spawners spawners, Spa
     : Rule<Spawner, SpawnerState>, IReactTo<Attached>, IReactTo<TurnCycle>, IReactTo<StartSpawner>, IReactTo<SpawnFrom>, IReactTo<StartedRuleEnded>,
         IReactTo<Died>, IReactTo<Ended>, IReactTo<Awoke>, IReactToTimer<SpawnerRule.Clock>
 {
+    internal const string Name = "entities:spawner";
+
     private const float SecondsBetweenTries = 1;
 
     private readonly SpawnerOptions _options = options;
@@ -99,7 +101,7 @@ internal sealed class SpawnerRule(SpawnerOptions options, Spawners spawners, Spa
     // It hears the end of its last one after its own death.
     protected internal override SleepReasons GetStaysAwakeWhile(Spawner parameters) => SleepReasons.OwnerDead;
 
-    protected internal override StackId? GetStack(Spawner parameters) => new("entities:spawner");
+    protected internal override StackId? GetStack(Spawner parameters) => new(Name);
 
     protected internal override StackAnswer Meet(PresentRule present, in ArrivingRule<Spawner> arriving) =>
         StackAnswer.KeepPresent(Refusal.Mistake("it is a spawner already"));

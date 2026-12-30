@@ -63,7 +63,7 @@ public static class SpawnerRules
         };
         rules.AddRule("entities:spawned", 1, new SpawnedRule());
         rules.AddRule("entities:spawn-loss", 1, new SpawnLossRule());
-        rules.AddRule("entities:spawner", 1, new SpawnerRule(options, spawners, tells, () => setup.Turn), SpawnForms.Default.SpawnerState);
+        rules.AddRule(SpawnerRule.Name, 1, new SpawnerRule(options, spawners, tells, () => setup.Turn), SpawnForms.Default.SpawnerState);
         setup.Commands.Add(
             "spawn_from",
             [CommandParameter.Somebody("thing"), CommandParameter.Formula("count", least: 1)],
@@ -78,9 +78,9 @@ public static class SpawnerRules
         setup.Facts.AddFunction(GameFunction.Of<PlacedThing>("made_by", FormulaType.Number, (scope, thing) => Read(scope.World, thing).Made, CheckThatItSpawns));
         return spawners;
 
-        SpawnerStatus Read(WorldView world, PlacedThing thing) =>
-            !world.TryFind(thing.Id, out EntityId found) ? default
-            : Spawners.TryGet(world, found, out SpawnerStatus status) ? status
+        (int Alive, int Made) Read(WorldView world, PlacedThing thing) =>
+            !world.TryFind(thing.Id, out EntityId found) ? Spawners.FindKept(world, thing.Id)
+            : Spawners.TryGet(world, found, out SpawnerStatus status) ? (status.Alive, status.Made)
             : throw new InvalidOperationException($"'{thing.Id}' is no spawner.");
 
         string? CheckThatItSpawns(PlacedThing thing) =>

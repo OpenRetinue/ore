@@ -3,9 +3,11 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
 using Ore.Content;
 using Ore.Navigation;
 using Ore.Simulation.Definitions;
+using Ore.Simulation.Regions;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
 using Ore.Simulation.Things;
@@ -51,6 +53,19 @@ public sealed class Spawners
         int canMake = state.IsDead ? 0 : Math.Max(0, CountFree(world, spawner, rule, parameters, state, alive) - state.Owed);
         status = new(alive, state.Made, state.Wave, parameters.WaveAt(state.Wave).InAll, state.MakesMore(parameters), canMake);
         return true;
+    }
+
+    /// <summary>How many a spawner of a level has made and still has that is not in the world and is made when somebody comes near, or nothing if it was not there yet.</summary>
+    internal static (int Alive, int Made) FindKept(WorldView world, DefinitionId spawner)
+    {
+        if (!WorldRegions.TryFindKept(world, spawner, out EntityRecord? kept)
+            || kept?.Rules.FirstOrDefault(static rule => rule is { Name: SpawnerRule.Name, HasEnded: false }) is not { } rule
+            || rule.States.GetValueOrDefault(SpawnerRule.Name) is not { Value.ValueKind: JsonValueKind.Object } value)
+        {
+            return default;
+        }
+        SpawnerState state = value.Value.Deserialize(SpawnForms.Default.SpawnerState);
+        return (state.CountWith(0), state.Made);
     }
 
     /// <summary>Who created somebody, also once they do not count as its own any more.</summary>

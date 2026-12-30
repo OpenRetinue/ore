@@ -46,6 +46,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - An `area` with `angle` and `speed` reaches whoever comes into its cone after the edge has passed beside it.
 - An ability with `takesPlace` works if the formula of its `range.least` comes below 0, which counts as 0.
 - A `timeline` that follows a `first` in the same line of a scene is played and no longer skipped.
+- `alive_from` and `made_by` no longer give 0 after a load for a spawner that nobody has come near since.
 
 ## 0.4.0 - 2026-12-29
 

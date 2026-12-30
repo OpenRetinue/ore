@@ -76,7 +76,7 @@ The second wave begins when one goblin is left. The third begins when none is le
 | `alive_from(thing)` | function | How many of its own are alive, also those who are away. |
 | `made_by(thing)` | function | How many it has created. |
 
-Both functions give 0 before the spawner is in the world. A [trigger](triggers.md#causes) can wait for `spawned`, `spawnedDied` and `cleared`.
+Both functions give 0 before the spawner is in the world for the first time. A [trigger](triggers.md#causes) can wait for `spawned`, `spawnedDied` and `cleared`.
 
 ## How it runs
 
