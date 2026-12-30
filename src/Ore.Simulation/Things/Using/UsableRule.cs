@@ -44,7 +44,7 @@ internal sealed class UsableRule(Mechanisms mechanisms, TellOperation<Signal> si
         }
         if (parameters is { Boards: not null, GathersAt.Count: > 0 })
         {
-            return "With 'boards' the party gathers on the platform, so it cannot have 'gathersAt'.";
+            return "With 'boards' the party gathers on the platform, so write 'gathersAt' in 'boards'.";
         }
         if (_names is { } names && FindOtherRole(parameters, names) is { } other)
         {

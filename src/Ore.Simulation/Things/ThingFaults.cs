@@ -2,11 +2,14 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Numerics;
 using Ore.Simulation.Abilities;
 using Ore.Simulation.Regions;
 using Ore.Simulation.Rules;
 using Ore.Simulation.Setup;
 using Ore.Simulation.Things.Moving;
+using Ore.Simulation.Things.Using;
+using Ore.Simulation.Volumes;
 
 namespace Ore.Simulation.Things;
 
@@ -28,9 +31,20 @@ internal static class ThingFaults
             {
                 yield return $"'{platform.Id}' is no volume, so nobody can board it.";
             }
-            else if (rulesOf(platform).OfType<Platform>().Any(static rule => !rule.Carries))
+            else
             {
-                yield return $"'{platform.Id}' carries nobody, so nobody can board it.";
+                if (rulesOf(platform).OfType<Platform>().Any(static rule => !rule.Carries))
+                {
+                    yield return $"'{platform.Id}' carries nobody, so nobody can board it.";
+                }
+                Volume deck = Platforms.GetVolume(platform, new PlatformStop(Vector3.Zero));
+                for (int index = 0; index < boarding.GathersAt.Count; index++)
+                {
+                    if (!deck.Shape.Contains(Vector3.Zero, UseReach.PlaceOf(boarding.GathersAt[index], deck.Shape.BoxAround, Vector3.Zero)))
+                    {
+                        yield return $"Place {index + 1} of 'gathersAt' in 'boards' is outside of the volume of '{platform.Id}'.";
+                    }
+                }
             }
             if (!rulesOf(platform).OfType<Mechanism>().Any(mechanism => mechanism.Positions.Contains(boarding.In)))
             {

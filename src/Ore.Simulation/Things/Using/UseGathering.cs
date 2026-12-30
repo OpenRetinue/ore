@@ -3,10 +3,12 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 using Ore.Navigation;
 using Ore.Simulation.Formations;
 using Ore.Simulation.Orders;
 using Ore.Simulation.State;
+using Ore.Simulation.Volumes;
 
 namespace Ore.Simulation.Things.Using;
 
@@ -23,17 +25,19 @@ internal readonly record struct UseGathering(EntityId Deck, IReadOnlyList<(Entit
     }
 
     /// <summary>Whether the platform of a lever stands where they board, and was not sent elsewhere.</summary>
-    private static bool TryFindForBoarding(WorldView world, Mechanisms mechanisms, EntityId lever, out EntityId platform) =>
-        TryFindPlatform(world, lever, out Boarding? boarding, out platform)
+    private static bool TryFindForBoarding(WorldView world, Mechanisms mechanisms, EntityId lever, [NotNullWhen(true)] out Boarding? boarding, out EntityId platform) =>
+        TryFindPlatform(world, lever, out boarding, out platform)
             && mechanisms.TryGet(world, platform, out MechanismStatus status) && status.Position == boarding.In && status.Wanted == boarding.In;
 
     /// <summary>Finds where the party of the user goes before the thing is used, or returns false if nobody gathers.</summary>
     public static bool TryFind(WorldView world, Mechanisms mechanisms, EntityId user, EntityId thing, out UseGathering gathering)
     {
         gathering = default;
-        if (TryFindForBoarding(world, mechanisms, thing, out EntityId platform))
+        if (TryFindForBoarding(world, mechanisms, thing, out Boarding? boarding, out EntityId platform))
         {
-            gathering = new(platform, FormationPlaces.FindInside(world, platform, Gathering.FindParty(world, user)));
+            Volume deck = world.GetVolume(platform);
+            Vector3[] places = [.. boarding.GathersAt.Select(place => UseReach.PlaceOf(place, deck.Shape.BoxAround, deck.Position))];
+            gathering = new(platform, FormationPlaces.FindInside(world, platform, Gathering.FindParty(world, user), places));
             return true;
         }
         if (Usables.Find(world, thing) is { GathersAt.Count: > 0 } && UseReach.Find(world, user, thing) is { } reach)

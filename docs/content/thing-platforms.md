@@ -81,12 +81,15 @@ With `"carries": false` only the solid shape of the thing moves, such as for a r
 |---|---|---|---|
 | `platform` | thing id | required | The platform. It has a deck. |
 | `in` | text | required | The position of the platform in which people board. |
+| `gathersAt` | list of `[x, y, z]` | around the middle | Where they stand, from the middle of the underside of the platform's volume and turned with it. Each lies in the volume. |
 
 - The lever does not send the platform by itself. Let a [trigger](triggers.md) on its `signal` do it, with `move`.
 - If the platform is in another position or on the way, the lever is used as any other and nobody boards.
 - What the lever needs is asked before anybody walks. Those whom the party has summoned come too.
 - If the user gets another order, or something else sends the platform first, the lever is not used.
 - Whoever is down, finds no way or gets another order stays behind.
+- With `gathersAt`, whoever stands on a place keeps it. The user then gets the nearest that is free and can be reached, and the others theirs. Whoever gets none stands around the middle, clear of those places.
+- If all are on the platform already, each stays where they are.
 - All stay on it until it leaves, or for 5 seconds if nothing sends it.
 
 ## `things:ground`

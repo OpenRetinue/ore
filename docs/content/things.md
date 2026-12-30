@@ -90,7 +90,7 @@ Somebody can use it by a click. It needs a body or a volume.
 |---|---|---|---|
 | `reach` | number, above 0 | 1 | How far from its edge the edge of the user can be, in metres. They stand at most 2 metres above or below it, with nothing between that stops shots. |
 | `stands` | list of `[x, y, z]` | anywhere in `reach` | Where the user has to stand, from the middle of the thing on the ground and turned with it. Within 0.3 metres of one is enough. |
-| `gathersAt` | list of `[x, y, z]` | none | Where the party gathers first, written as `stands`. Not with `boards`. See [below](#a-gate-at-which-the-party-gathers). |
+| `gathersAt` | list of `[x, y, z]` | none | Where the party gathers first, written as `stands`. Not with `boards`, which has [its own](thing-platforms.md#a-lever-that-takes-the-party-along). See [below](#a-gate-at-which-the-party-gathers). |
 | `seconds` | number | 0 | How long it takes. |
 | `needs` | list of needs | none | What has to hold. |
 | `takes` | list of [items](item-use.md#items-that-are-used-up) | none | What a use takes from the user or their group. |

@@ -83,7 +83,10 @@ internal sealed class UseReach
     /// <summary>Where the party of the user gathers.</summary>
     public IReadOnlyList<Vector3> FindGatheringPlaces() => [.. _usable.GathersAt.Select(PlaceOf)];
 
-    private Vector3 PlaceOf(Vector3 stand) => Middle - new Vector3(0, _box.Size.Y / 2, 0) + Vector3.Transform(stand, _box.Orientation);
+    private Vector3 PlaceOf(Vector3 stand) => PlaceOf(stand, _box, Middle);
+
+    /// <summary>Where a place is that is counted from the middle of the underside of a box and turns with it.</summary>
+    public static Vector3 PlaceOf(Vector3 place, in BoxShape box, Vector3 middle) => middle - new Vector3(0, box.Size.Y / 2, 0) + Vector3.Transform(place, box.Orientation);
 
     private bool IsNearInHeight(Vector3 place) => Math.Abs(place.Y - Middle.Y) <= (_box.Size.Y / 2) + MostHeight;
 

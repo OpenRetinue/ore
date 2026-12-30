@@ -171,14 +171,17 @@ public static class FormationPlaces
         return from;
     }
 
-    /// <summary>Finds a place inside a volume for each of some bodies, such as on the deck of a platform. Those who are nearest go farthest from the side where the first of
-    /// them comes from, or they would stand in the way of the others. If all are inside already, each keeps their place.</summary>
+    /// <summary>Finds a place inside a volume for each of some bodies, such as on the deck of a platform. The places that are given are shared out first, as in
+    /// <see cref="FindAt"/>. The others stand around the middle. Those of them who are nearest go farthest from the side where the first of the bodies comes from, or they would stand in the way
+    /// of the rest. If all are inside already, each keeps their place.</summary>
     /// <param name="world">The world.</param>
     /// <param name="volume">The volume. Its underside is a little below the ground in it.</param>
     /// <param name="bodies">Who is sent. If there is not room for all, the first of them has a place.</param>
+    /// <param name="given">Places inside in which they stand if they can, or none.</param>
     /// <returns>Who gets which place. Whoever has no way there or finds no room is not in it.</returns>
     /// <exception cref="InvalidOperationException">It is not a volume, or one of them has no place.</exception>
-    public static IReadOnlyList<(EntityId Who, NavigationPlace Place)> FindInside(WorldView world, EntityId volume, IReadOnlyList<EntityId> bodies)
+    public static IReadOnlyList<(EntityId Who, NavigationPlace Place)> FindInside(
+        WorldView world, EntityId volume, IReadOnlyList<EntityId> bodies, IReadOnlyList<Vector3>? given = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(bodies);
@@ -190,26 +193,28 @@ public static class FormationPlaces
         List<EntityId> party = [.. bodies];
         EntityId first = bodies[0];
         Vector3 from = (IsInside(world, first, deck) ? FindSomebodyOutside(world, deck, party) : null) ?? world.GetPlace(first).Position;
-        List<NavigationPlace> places = FindPlaces(world, volume, deck, party, from);
-        if (places.Count == 0)
+        Vector3 inward = (deck.Position - from) with { Y = 0 };
+        List<NavigationPlace> places = FindPlaces(world, volume, deck, party, inward);
+        if (places.Count == 0 && given is not { Count: > 0 })
         {
             return [];
         }
-        party.RemoveAll(who =>
-        {
-            NavigationPlace place = places[0];
-            return !world.CanGetTo(who, ref place);
-        });
+        party.RemoveAll(who => places.Count > 0 && places[0] is var place && !world.CanGetTo(who, ref place));
         if (party.TrueForAll(who => IsInside(world, who, deck)))
         {
             return [.. party.Select(who => (who, world.GetPlace(who)))];
         }
+        List<(EntityId Who, NavigationPlace Place)> found = Share(world, given ?? [], party, deck);
+        float width = 2 * FindLargest(world, party).Radius;
+        places.RemoveAll(place => found.Exists(one => GroundRunner.LengthAlongGround(one.Place.Position - place.Position) < width));
+        party.RemoveAll(who => found.Exists(one => one.Who == who));
+        places = [.. places.Take(party.Count).OrderByDescending(place => Vector3.Dot(place.Position, inward))];
         party = [.. party.OrderBy(who => Vector3.Distance(world.GetPlace(who).Position, deck.Position))];
-        if (party.IndexOf(first) is var at && at >= places.Count)
+        if (places.Count > 0 && party.IndexOf(first) is var at && at >= places.Count)
         {
             (party[at], party[places.Count - 1]) = (party[places.Count - 1], party[at]);
         }
-        return [.. party.Zip(places)];
+        return [.. found, .. party.Zip(places)];
     }
 
     /// <summary>Shares out places that are given, such as those in front of a gate. Whoever stands on one keeps it. Then each in turn gets the nearest that is free and to which they can
@@ -224,12 +229,18 @@ public static class FormationPlaces
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(places);
         ArgumentNullException.ThrowIfNull(bodies);
+        return Share(world, places, bodies, deck: null);
+    }
+
+    // With a deck, only what is on it counts: somebody can stand beside it and near a place at its edge.
+    private static List<(EntityId Who, NavigationPlace Place)> Share(WorldView world, IReadOnlyList<Vector3> places, IReadOnlyList<EntityId> bodies, Volume? deck)
+    {
         List<Vector3> left = [.. places];
         List<(EntityId Who, NavigationPlace Place)> found = [];
         foreach (EntityId who in bodies)
         {
             NavigationPlace own = world.GetPlace(who);
-            if (left.FindIndex(place => GroundRunner.LengthAlongGround(place - own.Position) <= OnPlace && Math.Abs(place.Y - own.Position.Y) <= OnPlace) is >= 0 and int stands)
+            if (IsOnDeck(own) && left.FindIndex(place => GroundRunner.LengthAlongGround(place - own.Position) <= OnPlace && Math.Abs(place.Y - own.Position.Y) <= OnPlace) is >= 0 and int stands)
             {
                 left.RemoveAt(stands);
                 found.Add((who, own));
@@ -248,6 +259,7 @@ public static class FormationPlaces
             {
                 NavigationPlace place = new(position);
                 if (world.CanGetTo(who, ref place)
+                    && IsOnDeck(place)
                     && !strangers.Exists(one => GroundRunner.LengthAlongGround(one.Position - place.Position) < one.Radius + body.Radius && Math.Abs(one.Position.Y - place.Position.Y) < body.Height))
                 {
                     left.Remove(position);
@@ -257,6 +269,8 @@ public static class FormationPlaces
             }
         }
         return found;
+
+        bool IsOnDeck(NavigationPlace place) => deck is not { } on || on.Shape.Contains(on.Position, place.Position);
     }
 
     // Where all others stand and where they walk to.
@@ -294,8 +308,8 @@ public static class FormationPlaces
         return null;
     }
 
-    // Those farthest from where they come from first.
-    private static List<NavigationPlace> FindPlaces(WorldView world, EntityId volume, Volume deck, List<EntityId> party, Vector3 from)
+    // Those nearest to the middle first, and of those that are equally near, to the centimetre, the farthest inward.
+    private static List<NavigationPlace> FindPlaces(WorldView world, EntityId volume, Volume deck, List<EntityId> party, Vector3 inward)
     {
         (EntityId largest, float radius) = FindLargest(world, party);
         List<EntityId> inside = [];
@@ -323,8 +337,10 @@ public static class FormationPlaces
                 }
             }
         }
-        Vector3 inward = (deck.Position - from) with { Y = 0 };
-        return [.. places.OrderByDescending(place => Vector3.Dot(place.Position, inward))];
+        return
+        [
+            .. places.OrderBy(place => MathF.Round(GroundRunner.LengthAlongGround(place.Position - bottom), 2)).ThenByDescending(place => Vector3.Dot(place.Position, inward)),
+        ];
 
         (float Most, int Count) Spread(float size)
         {

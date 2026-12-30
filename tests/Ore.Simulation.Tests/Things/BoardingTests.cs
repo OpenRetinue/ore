@@ -208,6 +208,46 @@ public sealed class BoardingTests
     }
 
     [TestMethod]
+    public void ASmallPartyStandsAroundTheMiddleOfTheDeck()
+    {
+        Vector3 from = new(3, 0, -3.5f);
+        EntityId hero = CreateMember(from);
+        EntityId friend = CreateMember(new(-3, 0, -8));
+        _world.Step();
+
+        Use(hero, "low_lever");
+        RunUntilUsed();
+
+        Assert.IsTrue(new[] { hero, friend }.All(who => Vector3.Distance(Vector3.Zero, _placesAtUse[who]) < 0.8f));
+        // The one who came first has left room for the other.
+        Assert.IsGreaterThan(Vector3.Distance(from, _placesAtUse[friend]) + 0.3f, Vector3.Distance(from, _placesAtUse[hero]));
+    }
+
+    [TestMethod]
+    public void ThePartyTakesThePlacesOfTheDeckAndTheRestStandsClearOfThem()
+    {
+        const string Deck = "\"basket\", \"at\": [0, 0, 0], \"volume\": { \"shape\": { \"kind\": \"box\", \"size\": [3.5, 2.3, 3.5], \"facing\": ";
+        Start(Level.Replace(Deck + "0", Deck + "1.5707964", StringComparison.Ordinal)
+            .Replace("\"in\": \"down\" }", "\"in\": \"down\", \"gathersAt\": [[1, 0, 1], [0, 0, -1], [-1, 0, 0]] }", StringComparison.Ordinal));
+        EntityId friend = CreateMember(new(-3, 0, -5));
+        EntityId third = CreateMember(new(0, 0, -6));
+        EntityId hero = CreateMember(new(3, 0, -3.5f));
+        // On the first place, which is the nearest to the user.
+        EntityId stranger = _world.Create(NewBody(new(1, 0, -1)));
+        _world.Step();
+
+        Use(hero, "low_lever");
+        RunUntilUsed();
+
+        Assert.AreEqual(0, Vector3.Distance(new(-1, 0, 0), _placesAtUse[hero]), 0.3f);
+        Vector3[] others = [_placesAtUse[hero], _placesAtUse[friend], PositionOf(stranger)];
+        Assert.IsTrue(_world.View.TryGetPlatform(third, out _));
+        Assert.IsTrue(others.All(other => Vector3.Distance(other, _placesAtUse[third]) > 0.75f));
+        // The friend is nearer to the place of the user, who chooses first.
+        Assert.AreEqual(0, Vector3.Distance(new(0, 0, 1), _placesAtUse[friend]), 0.3f);
+    }
+
+    [TestMethod]
     public void WhoeverCannotComeStaysBehindUntilTheWayIsFree()
     {
         MoveDoor("closed");
@@ -326,6 +366,7 @@ public sealed class BoardingTests
     [DataRow("\"in\": \"down\" }", "\"in\": \"below\" }", "no position 'below'")]
     [DataRow("\"platform\": \"basket\", \"in\": \"down\" }", "\"platform\": \"basket\", \"in\": \"down\" }, \"staysWithUser\": true", "staysWithUser")]
     [DataRow("\"platform\": \"basket\", \"in\": \"down\" }", "\"platform\": \"basket\", \"in\": \"down\" }, \"gathersAt\": [[0, 0, 1]]", "gathersAt")]
+    [DataRow("\"in\": \"down\" }", "\"in\": \"down\", \"gathersAt\": [[0, 0, 1], [0, 0, 2]] }", "Place 2 of 'gathersAt'")]
     public void ALeverThatNobodyCouldBoardWithIsAProblem(string text, string wrong, string message) =>
         Assert.Contains(message, Assert.ContainsSingle(Build(Level.Replace(text, wrong, StringComparison.Ordinal), out _)).Message);
 
