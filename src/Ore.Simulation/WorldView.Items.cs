@@ -180,6 +180,25 @@ public sealed partial class WorldView
         _runner.FindHeld(holder, found, onlyWorn: false);
     }
 
+    /// <summary>Finds what somebody holds as <see cref="FindHeld"/> does, and all that is inside bags among it, however deep.</summary>
+    /// <param name="holder">The holder.</param>
+    /// <param name="found">Gets the items in place of what it has. What a bag holds comes behind all that is held beside the bag.</param>
+    /// <exception cref="InvalidOperationException">The rule has asked to move items in this call.</exception>
+    [NoAllocation]
+    public void FindAllHeld(EntityId holder, List<EntityId> found)
+    {
+        FindHeld(holder, found);
+        using RentedList<EntityId> inside = new();
+        for (int index = 0; index < found.Count; index++)
+        {
+            FindHeld(found[index], inside.List);
+            foreach (EntityId item in inside.List)
+            {
+                found.Add(item);
+            }
+        }
+    }
+
     /// <summary>Who holds an item, and in which slots. Like <see cref="ItemsInUse"/> it does not refuse, since values use it.</summary>
     internal (EntityId Holder, SlotSet Slots) WhereInUse(EntityId item) => _runner.WhereIs(item) is var (holder, slots) ? (holder, slots) : default;
 

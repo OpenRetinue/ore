@@ -40,13 +40,7 @@ internal static class ModifierCommands
     private static EntityId Find(WorldView world, EntityDefinitions entities, ItemModifiers modifiers, EntityId who, DefinitionId name)
     {
         List<EntityId> all = [];
-        world.FindHeld(who, all);
-        List<EntityId> inside = [];
-        for (int index = 0; index < all.Count; index++)
-        {
-            world.FindHeld(all[index], inside);
-            all.AddRange(inside);
-        }
+        world.FindAllHeld(who, all);
         return all.Where(item => entities.TryGet(world, item, out EntityDefinition? what) && (what.Id == name || what.Marks.Contains(name)))
             .OrderBy(item => modifiers.FindUpgrade(world, item, out _) is null ? 0 : 1)
             .ThenBy(item => world.GetSlots(item).IsEmpty ? 1 : 0)

@@ -73,13 +73,11 @@ public sealed partial class Abilities
     {
         ArgumentNullException.ThrowIfNull(world);
         using RentedList<EntityId> all = new();
-        using RentedList<EntityId> inside = new();
-        world.FindHeld(user, all.List);
+        world.FindAllHeld(user, all.List);
         int count = 0;
         ItemChoice best = default;
-        for (int index = 0; index < all.List.Count; index++)
+        foreach (EntityId item in all.List)
         {
-            EntityId item = all.List[index];
             if (_options.Entities.IsOfKind(world, item, kind) && world.GetLeft(item) > 0)
             {
                 count += world.GetCount(item);
@@ -87,11 +85,6 @@ public sealed partial class Abilities
                 {
                     best = choice;
                 }
-            }
-            world.FindHeld(item, inside.List);
-            for (int held = 0; held < inside.List.Count; held++)
-            {
-                all.List.Add(inside.List[held]);
             }
         }
         return new(best.Item, count, best.Opened, best.Item == default ? 0 : FindUse(world, best.Item)!.Capacity);

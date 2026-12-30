@@ -73,16 +73,13 @@ internal sealed class GivingPlanner(Abilities abilities, WorldView world, Amount
     private void FindItems(EntityId owner)
     {
         List<EntityId> all = [];
-        List<EntityId> inside = [];
-        world.FindHeld(owner, all);
-        for (int index = 0; index < all.Count; index++)
+        world.FindAllHeld(owner, all);
+        foreach (EntityId item in all)
         {
-            if (abilities.FindUse(world, all[index]) is { } use)
+            if (abilities.FindUse(world, item) is { } use)
             {
-                _items.Add((all[index], owner, use));
+                _items.Add((item, owner, use));
             }
-            world.FindHeld(all[index], inside);
-            all.AddRange(inside);
         }
     }
 
