@@ -87,7 +87,9 @@ internal sealed class WaitOrderKind(ActorOrders orders, Abilities.Abilities abil
     }
 
     protected internal override Refusal? Check(WorldView world, EntityId who, in WaitOrder order) =>
-        TryMake(world, who, order, out WaitStep step, out _) is { } refusal ? refusal : world.Check(Place(who, step, order));
+        TryMake(world, who, order, out WaitStep step, out Awaits? awaits) is { } refusal ? refusal
+            // Without its memory a wait for a step looks like one for a state of the target, who can be dead or have the state already.
+            : world.Check(Place(who, awaits is null ? step : step with { Target = default }, order));
 
     protected internal override Refusal? Give(World world, EntityId who, in WaitOrder order, out EntityId started)
     {

@@ -4,6 +4,7 @@
 
 using Ore.Content;
 using Ore.Simulation.Abilities;
+using Ore.Simulation.Actors;
 using Ore.Simulation.Movement;
 using Ore.Simulation.Orders;
 using Ore.Simulation.Rules;
@@ -130,6 +131,24 @@ public sealed partial class AbilityTests
         EntityId wait = Wait(new(WaitFor.Step(LastStepOf(_user))));
         RunUntil("used sip");
         Assert.AreEqual(Refusal.Gone.Kind, _ends[wait].Why?.Kind);
+    }
+
+    [TestMethod]
+    public void SomebodyWaitsForAStepThatIsAimedAtTheDead()
+    {
+        StartWithWaiter(""" "id": "burn", "targets": ["enemy", "dead"], "range": { "most": 15 }, "windUp": 0.2, "do": [{ "strike": { "harm": [{ "kind": "fire", "least": 1 }] } }] """, Sip);
+        _world.Request(_life.Kill, new Kill(_enemy));
+        Run(1);
+        Give(new AbilityOrder(Find("burn"), new(_enemy)));
+        WaitOrder order = new(WaitFor.Step(LastStepOf(_user)));
+
+        using PlayerOrders orders = new();
+        orders.Begin(_world);
+
+        Assert.IsNull(orders.Check(_waits.Wait, _waiter, order));
+        EntityId wait = Wait(order);
+        RunUntil("used sip");
+        Assert.AreEqual(EndReason.Finished, _ends[wait].Reason);
     }
 
     [TestMethod]
