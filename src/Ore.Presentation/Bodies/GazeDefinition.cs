@@ -29,6 +29,11 @@ public sealed record GazeBone
 /// <summary>The bones with which a body looks at something, each below the one before it.</summary>
 public sealed record GazeDefinition
 {
+    private const int MostSeconds = 2;
+
+    // In radians. Further round the shorter way to the target changes sides.
+    private const float FurthestToSide = 2.1f;
+
     /// <summary>The chest, which carries the arms, or null if it does not turn.</summary>
     public GazeBone? Chest { get; init; }
 
@@ -41,9 +46,37 @@ public sealed record GazeDefinition
     /// <summary>The eyes, which look ahead in the rest pose as the head does.</summary>
     public IReadOnlyList<GazeBone> Eyes { get; init; } = [];
 
+    /// <summary>How many seconds the head, the neck and the chest wait before they turn to another target. The eyes do not wait.</summary>
+    public float WaitSeconds { get; init; } = 0.15f;
+
+    /// <summary>How many seconds the head is behind a target that moves evenly. With more it sets off and arrives more softly.</summary>
+    public float LagSeconds { get; init; } = 0.25f;
+
+    /// <summary>How far the head turns in a second at most, so that a large turn takes longer than a small one.</summary>
+    public float MostRadiansPerSecond { get; init; } = 3;
+
+    /// <summary>How far to the side of the body a target is let go, in radians. It is taken up again a little before that.</summary>
+    public float LetsGoRadians { get; init; } = 1.75f;
+
     /// <summary>Finds what is wrong with it.</summary>
     internal IEnumerable<DefinitionFault> FindFaults()
     {
+        if (!(WaitSeconds is >= 0 and <= MostSeconds))
+        {
+            yield return new DefinitionFault("$.gaze.waitSeconds", $"A head waits from 0 to {MostSeconds} seconds.");
+        }
+        if (!(LagSeconds is >= 0 and <= MostSeconds))
+        {
+            yield return new DefinitionFault("$.gaze.lagSeconds", $"A head is from 0 to {MostSeconds} seconds behind.");
+        }
+        if (!(MostRadiansPerSecond > 0 && float.IsFinite(MostRadiansPerSecond)))
+        {
+            yield return new DefinitionFault("$.gaze.mostRadiansPerSecond", "A head turns by more than 0 radians in a second.");
+        }
+        if (!(LetsGoRadians is > 0 and <= FurthestToSide))
+        {
+            yield return new DefinitionFault("$.gaze.letsGoRadians", $"A head lets go at more than 0 radians to the side and at most at {FurthestToSide}.");
+        }
         foreach ((string path, GazeBone? bone) in new[] { ("chest", Chest), ("neck", Neck), ("head", Head) }.Concat(Eyes.Select(static (eye, index) => ($"eyes[{index}]", (GazeBone?)eye))))
         {
             if (bone is null)

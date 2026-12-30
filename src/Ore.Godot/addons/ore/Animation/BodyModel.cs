@@ -105,7 +105,7 @@ public sealed partial class BodyModel : Node3D
     /// <see cref="BodyModels.HalfRateBelowShareOfScreen"/>.</summary>
     public float HalfRateBelowShareOfScreen { get; init; }
 
-    /// <summary>At which part of its clip the body begins to stand, each time that it does, from 0 to 1. With another for each, people who begin together do not move in step.
+    /// <summary>At which part of its clip the body begins to stand, each time that it does, from 0 to 1. With another for each, people who begin together do not move in step, and do not turn their heads in one move.
     /// <see cref="BodyModels"/> takes it from whose body it is.</summary>
     public float StandsFrom { get; init; }
 

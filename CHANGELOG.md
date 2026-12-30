@@ -7,13 +7,23 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 ### Upgrade notes
 
 - Write an `IGazeSource` of your own if those in a talk are to look at each other.
+- Set `letsGoRadians` of a `gaze` to 2.1 if a body is to look as far round as before.
 
 ### Removed
 
 - `TalkGaze`.
 
+### Changed
+
+- A head waits a moment before it turns to another target, and a large turn takes longer than a small one.
+- A body lets go of what it looks at from 100 degrees to its side. It was 120.
+- Bodies differ a little in when and how fast they turn their heads.
+
 ### Added
 
+- `waitSeconds`, `lagSeconds`, `mostRadiansPerSecond` and `letsGoRadians` of `gaze` set for each body how its head turns.
+- `BodyModel.GazeAt` and `GazeMotion.Step` take `isNew` for another target, for which the head waits.
+- `GazeMotion` takes a `temper`, by which bodies of one kind differ.
 - `TellOperation` can name a source of its event, by `getSource`.
 - `PlainOperation` is a base for operations whose outcome is their request and that no rule replaces.
 - `WorldView.FindAllHeld` finds what somebody holds with all that is inside bags.

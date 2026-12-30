@@ -51,9 +51,10 @@ public sealed class BodyDefinitionTests
             ["bodies/all.json"] = """
                 [
                   { "id": "good", "scene": "a", "height": 1.8, "stances": { "unarmed": { "idle": "i", "walk": { "clip": "w", "speed": 1 } } },
-                    "gaze": { "neck": { "bone": "n", "share": 0.3 }, "head": "h", "eyes": ["l", { "bone": "r", "yawRadians": 0.2 }] } },
+                    "gaze": { "neck": { "bone": "n", "share": 0.3 }, "head": "h", "eyes": ["l", { "bone": "r", "yawRadians": 0.2 }], "waitSeconds": 0.4 } },
                   { "id": "greedy", "inherits": "good", "gaze": { "head": { "bone": "h", "share": 2 } } },
                   { "id": "owl", "inherits": "good", "gaze": { "head": { "bone": "h", "yawRadians": 4 } } },
+                  { "id": "slow", "inherits": "good", "gaze": { "head": "h", "waitSeconds": -1, "lagSeconds": 3, "mostRadiansPerSecond": 0, "letsGoRadians": 3 } },
                   { "id": "stiff", "inherits": "good", "arms": { "left": { "upper": "u", "lower": "u", "hand": "h" } } }
                 ]
                 """,
@@ -62,14 +63,16 @@ public sealed class BodyDefinitionTests
 
         IReadOnlyList<ContentProblem> problems = catalog.Load();
 
-        Assert.HasCount(3, problems);
+        Assert.HasCount(7, problems);
         Assert.Contains("from 0 to 1", problems[0].Message);
         Assert.Contains("half a turn", problems[1].Message);
-        Assert.Contains("three bones", problems[2].Message);
+        Assert.AreSequenceEqual(["$[3].gaze.waitSeconds", "$[3].gaze.lagSeconds", "$[3].gaze.mostRadiansPerSecond", "$[3].gaze.letsGoRadians"], problems.Skip(2).Take(4).Select(static problem => problem.JsonPath));
+        Assert.Contains("three bones", problems[6].Message);
         Assert.IsTrue(bodies.TryGet(new DefinitionId("good"), out BodyDefinition? good));
         Assert.AreEqual(new GazeBone { Bone = "n", Share = 0.3f }, good.Gaze!.Neck);
         Assert.AreEqual(new GazeBone { Bone = "h" }, good.Gaze.Head);
         Assert.AreSequenceEqual([new GazeBone { Bone = "l" }, new GazeBone { Bone = "r", YawRadians = 0.2f }], good.Gaze.Eyes);
+        Assert.AreEqual((0.4f, 0.25f), (good.Gaze.WaitSeconds, good.Gaze.LagSeconds));
     }
 
     [TestMethod]

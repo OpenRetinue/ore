@@ -1239,6 +1239,34 @@ public sealed partial class BodyModelTests : IDisposable
     }
 
     [GodotTestMethod]
+    public async Task AHeadFollowsAPlaceThatMovesAtOnceAndWaitsBeforeItTurnsToAnother()
+    {
+        BodyModel body = MakeGazing(out _, out _, out BoneAttachment3D head);
+        await LookAt(0, 60);
+        for (int frame = 1; frame <= 10; frame++)
+        {
+            await LookAt(0.1f * frame, 1);
+        }
+        Assert.IsGreaterThan(0.04f, Yaw());
+
+        await LookAt(1, 90);
+        float before = Yaw();
+        await LookAt(-1, 5);
+        Assert.AreEqual(before, Yaw(), 1e-3f);
+        await LookAt(-1, 90);
+        Assert.IsLessThan(-0.2f, Yaw());
+
+        float Yaw() => MathF.Atan2(head.GlobalBasis.Z.X, head.GlobalBasis.Z.Z);
+
+        async Task LookAt(float side, int frames)
+        {
+            System.Numerics.Vector3 place = new(side, 1.5f, 3);
+            body.GazeAt(new GazeTarget(new BodyTarget(place)), place);
+            await Frames(frames);
+        }
+    }
+
+    [GodotTestMethod]
     public async Task AGazeLetsGoOfWhoeverFallsAndLeavesTheSkeletonAlone()
     {
         BodyModel body = MakeGazing(out Skeleton3D skeleton, out _, out BoneAttachment3D head);

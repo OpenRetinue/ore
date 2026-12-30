@@ -93,7 +93,11 @@ A body with `gaze` can look at somebody or at a place while it stands, walks or 
 | `chest` | gaze bone | none | A bone of the upper body. The arms turn with it. |
 | `neck` | gaze bone | none | The neck, which hangs on the chest. |
 | `head` | gaze bone | required | The head, which hangs on both. |
-| `eyes` | list of gaze bones | none | The eyes, if the model has bones for them. |
+| `eyes` | list of gaze bones | none | The eyes, if the model has bones for them. They go first and quickly. |
+| `waitSeconds` | number, 0 to 2 | 0.15 | How long head, neck and chest wait before they turn to another target. |
+| `lagSeconds` | number, 0 to 2 | 0.25 | How far the head is behind a target that moves evenly. With more it sets off and arrives more softly. |
+| `mostRadiansPerSecond` | number, above 0 | 3 | How fast the head turns at most. A large turn takes longer than a small one. |
+| `letsGoRadians` | number, above 0 to 2.1 | 1.75 | How far to the side of the body it lets go of a target. |
 
 | Gaze bone | Type | Default | Meaning |
 |---|---|---|---|
@@ -110,11 +114,19 @@ A body with `gaze` can look at somebody or at a place while it stands, walks or 
 | `eyes` | 1 | 0.4 | 0.25 |
 
 - The bones turn in this order: chest, neck, head, eyes. Each takes its share of what those before it have left. Somebody stands 1 radian to the side: the chest takes 0.2 of it, which is 0.2 and leaves 0.8. The neck takes 0.4 of that, which is 0.32 and leaves 0.48. The head has the share 1 and takes the rest.
-- A bone that comes to its limit leaves more for the next one. If the head comes to its own, it stays there and the eyes go on.
+- A bone that comes to its limit leaves more for the next one. If the head comes to its own, it stays there and the eyes go on. Neck, head and eyes get slower over the last fifth before their limit.
 - The turn is added to the clip. A head that the clip bows still finds its target, and one that looks there already is not turned.
 - In the rest pose of the model, the head and the eyes have to look to where the body faces.
-- What is more than about 120 degrees to the side is behind the body, and is let go.
+- What is further to the side than `letsGoRadians` is let go, by default at 100 degrees, which is as far as chest, neck and head turn together. It is looked at again from 0.92 of that angle, by default 92 degrees. Set it lower for a body whose bones turn less.
+- The wait is for another target. One that moves is followed without it.
+- Each body waits up to 30 % less or longer and turns up to 15 % faster or more slowly than its data says, always by the same amount, so that a group does not turn its heads in one move.
 - In an action and in a clip of `animate` the chest does not turn, unless the `gaze` of a [scene](scene-bodies.md#who-looks-at-whom) or the game says how much of the turn it takes, which then counts in place of its `share`. Whoever lies, gets up or is in the air does not look at anything.
+
+A heavy body turns its head late and slowly:
+
+```json
+"gaze": { "neck": "neck_01", "head": "Head", "waitSeconds": 0.4, "lagSeconds": 0.6, "mostRadiansPerSecond": 0.8, "letsGoRadians": 1.4 }
+```
 
 ## Arms
 

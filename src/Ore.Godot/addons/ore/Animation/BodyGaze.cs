@@ -21,11 +21,11 @@ internal sealed class BodyGaze
     private readonly Part[] _parts;
     private readonly int _head;
 
-    private BodyGaze(GazeDefinition definition, Skeleton3D skeleton, in Transform3D bodyFromSkeleton, Part[] parts, int head)
+    private BodyGaze(GazeDefinition definition, Skeleton3D skeleton, in Transform3D bodyFromSkeleton, Part[] parts, int head, float temper)
     {
         (_skeleton, _bodyFromSkeleton, _parts, _head) = (skeleton, bodyFromSkeleton, parts, head);
         _turnOfSkeleton = bodyFromSkeleton.Basis.GetRotationQuaternion();
-        _motion = new GazeMotion(definition);
+        _motion = new GazeMotion(definition, temper);
     }
 
     /// <summary>Where it looks, in world space, or null to let go.</summary>
@@ -37,6 +37,9 @@ internal sealed class BodyGaze
     /// <summary>How much of the turn the chest takes instead, or null.</summary>
     public float? Chest { get; set; }
 
+    /// <summary>Whether <see cref="Target"/> is another one than before, for which the head waits. The next frame takes it.</summary>
+    public bool IsNewTarget { get; set; }
+
     /// <summary>Whether it has let go and no bone is turned.</summary>
     public bool IsOver => _motion.IsOver;
 
@@ -45,7 +48,8 @@ internal sealed class BodyGaze
     /// <param name="skeleton">Of the model.</param>
     /// <param name="bodyFromSkeleton">Where the skeleton is in the body.</param>
     /// <param name="fault">Gets what is wrong with a bone, or null.</param>
-    public static BodyGaze? TryCreate(GazeDefinition definition, Skeleton3D skeleton, in Transform3D bodyFromSkeleton, out string? fault)
+    /// <param name="temper">How the body differs from others: see <see cref="GazeMotion"/>.</param>
+    public static BodyGaze? TryCreate(GazeDefinition definition, Skeleton3D skeleton, in Transform3D bodyFromSkeleton, out string? fault, float temper = 0.5f)
     {
         List<Part> parts = [];
         int above = -1;
@@ -62,7 +66,7 @@ internal sealed class BodyGaze
         {
             fault ??= Add(PartKind.Eye, definition.Eyes[eye].Bone, eye, bodyFromSkeleton);
         }
-        return fault is null ? new BodyGaze(definition, skeleton, bodyFromSkeleton, [.. parts], parts.FindIndex(static part => part.Kind == PartKind.Head)) : null;
+        return fault is null ? new BodyGaze(definition, skeleton, bodyFromSkeleton, [.. parts], parts.FindIndex(static part => part.Kind == PartKind.Head), temper) : null;
 
         string? Add(PartKind kind, string name, int eye, in Transform3D bodyFromSkeleton)
         {
@@ -105,7 +109,8 @@ internal sealed class BodyGaze
         }
         Transform3D head = _parts[_head].Pose;
         Vector3? way = Target is { } target ? _bodyFromSkeleton * ((_skeleton.GetGlobalTransformInterpolated().AffineInverse() * target) - head.Origin) - _bodyFromSkeleton.Origin : null;
-        _motion.Step(seconds, way?.ToNumerics(), TurnsChest, Chest);
+        _motion.Step(seconds, way?.ToNumerics(), TurnsChest, Chest, IsNewTarget);
+        IsNewTarget = false;
         System.Numerics.Vector3 ahead = AheadOf(_parts[_head]).ToNumerics();
         Quaternion before = Quaternion.Identity;
         foreach (Part part in _parts)

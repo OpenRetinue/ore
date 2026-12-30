@@ -333,7 +333,7 @@ public sealed class BodyModels : IDisposable
             {
                 if (GodotObject.IsInstanceValid(model) && model.IsSeen)
                 {
-                    model.GazeAt(FindGazePoint(who, target), target.Chest);
+                    model.GazeAt(target, FindGazePoint(who, target));
                 }
             }
             else

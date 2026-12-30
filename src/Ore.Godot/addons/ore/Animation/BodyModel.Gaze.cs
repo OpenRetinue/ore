@@ -11,7 +11,11 @@ namespace Ore.Godot;
 
 public sealed partial class BodyModel
 {
+    // In metres. A place of its own that moves further between two calls is another one.
+    private const float NewPlaceMeters = 0.5f;
+
     private BodyGaze? _gaze;
+    private GazeTarget? _gazeShown;
     private Vector3? _gazePoint;
     private float? _gazeChest;
     private bool _lacksGaze;
@@ -26,15 +30,29 @@ public sealed partial class BodyModel
     /// moves. A body without <see cref="BodyDefinition.Gaze"/> does nothing. <see cref="BodyModels"/> does this for what its reader says.</summary>
     /// <param name="point">The place in world space, or null.</param>
     /// <param name="chest">How much of the turn the chest takes, as <see cref="GazeTarget.Chest"/>.</param>
-    public void GazeAt(System.Numerics.Vector3? point, float? chest = null)
+    /// <param name="isNew">Whether it is another target than in the call before, for which the head waits as <see cref="GazeDefinition.WaitSeconds"/> says. The first one after null is new without it.</param>
+    public void GazeAt(System.Numerics.Vector3? point, float? chest = null, bool isNew = false)
     {
         _gazeChest = chest;
         _gazePoint = point?.ToGodot();
-        if (_layers?.Gaze is not null)
+        if (_layers?.Gaze is { } gaze)
         {
             TellGaze();
+            gaze.IsNewTarget |= isNew;
         }
     }
+
+    /// <summary>The same for a target that is drawn at a point, and tells by itself whether it is another one.</summary>
+    internal void GazeAt(in GazeTarget target, System.Numerics.Vector3? point)
+    {
+        bool isNew = _gazeShown is { } before && (IsOther(before.At, target.At) || before.Second.HasValue != target.Second.HasValue
+            || (before.Second is { } one && target.Second is { } other && IsOther(one.At, other.At)));
+        _gazeShown = target;
+        GazeAt(point, target.Chest, isNew);
+    }
+
+    private static bool IsOther(in BodyTarget before, in BodyTarget now) => before.Point is { } from && now.Point is { } to
+        ? System.Numerics.Vector3.Distance(from, to) > NewPlaceMeters : before != now;
 
     /// <summary>Finds the head as it is drawn, for others to look at, or null if the body does not say which bone it is.</summary>
     internal System.Numerics.Vector3? FindHead() => _body.Gaze is { } gaze ? FindBone(gaze.Head.Bone) : null;
@@ -65,6 +83,9 @@ public sealed partial class BodyModel
         }
     }
 
+    // Of a body that stands alone, whose clip begins at 0, it is the middle one.
+    private float FindTemper() => (StandsFrom + 1.5f) % 1;
+
     private void EndGaze()
     {
         if (_layers?.Gaze is not null)
@@ -77,7 +98,7 @@ public sealed partial class BodyModel
     {
         if (_gaze is null && !_lacksGaze && _body.Gaze is { } definition)
         {
-            _gaze = BodyGaze.TryCreate(definition, _skeleton!, GlobalTransform.AffineInverse() * _skeleton!.GlobalTransform, out string? fault);
+            _gaze = BodyGaze.TryCreate(definition, _skeleton!, GlobalTransform.AffineInverse() * _skeleton!.GlobalTransform, out string? fault, FindTemper());
             if (fault is not null)
             {
                 _lacksGaze = true;
