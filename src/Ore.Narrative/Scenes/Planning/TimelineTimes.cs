@@ -108,13 +108,13 @@ internal sealed class TimelineTimes : IFormulaScope
                 _faults.Add(new(index, ".moment", $"'{moment}' cannot be the name of a moment, which has letters, digits and underscores."));
             }
         }
-        if (entry.Timeline is not { } played)
+        if (FindRepeated([entry], within, []) is { } repeated)
         {
+            _faults.Add(new(index, entry.Timeline is null ? "" : ".timeline", $"The timeline '{repeated}' is within itself."));
             return;
         }
-        if (played.Id is { } id && within.Contains(id.Id))
+        if (entry.Timeline is not { } played)
         {
-            _faults.Add(new(index, ".timeline", $"The timeline '{id.Id}' is within itself."));
             return;
         }
         string? name = entry.Moment ?? (played.Id is { } its && Entries.Count(other => other.Timeline?.Id == its) == 1 && FormulaVariables.TryGetName(its.Id, out string called) ? called : null);
@@ -123,6 +123,23 @@ internal sealed class TimelineTimes : IFormulaScope
         {
             _names.AddRange(inner.Moments.Select(one => (Name: $"{name}.{one.Key}", index, one.Value)).Where(static one => one.Name.Count(static letter => letter == '.') < MostPartsOfAName));
         }
+    }
+
+    // Finds a timeline that steps play again, also by way of others, or null.
+    private static DefinitionId? FindRepeated(IEnumerable<SceneStep> steps, IReadOnlyList<DefinitionId> within, HashSet<DefinitionId> seen)
+    {
+        foreach (PlayedTimeline played in steps.SelectMany(static step => step.WithInner()).Select(static step => step.Timeline).OfType<PlayedTimeline>())
+        {
+            if (played.Id is { } id && within.Contains(id.Id))
+            {
+                return id.Id;
+            }
+            if (played.IsWhole && (played.Id is null || seen.Add(played.Id.Id)) && FindRepeated(played.Id?.Definition.Entries ?? played.Entries!, within, seen) is { } repeated)
+            {
+                return repeated;
+            }
+        }
+        return null;
     }
 
     // Not a number if it cannot be known, which is told once.

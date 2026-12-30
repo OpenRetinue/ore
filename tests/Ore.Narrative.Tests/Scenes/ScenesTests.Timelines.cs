@@ -107,6 +107,9 @@ public sealed partial class ScenesTests
     [DataRow(""" { "time": 0, "command": "put", "who": "hero", "at": { "of": "lever", "bone": "hand" } } """, "'before' with 'meters'")]
     [DataRow(""" { "time": 0, "look": { "of": "hero" } } """, "'of' with 'bone'")]
     [DataRow(""" { "time": 0, "timeline": "t" } """, "is within itself")]
+    [DataRow(""" { "time": 0, "timeline": { "seconds": 1, "entries": [{ "time": 0, "timeline": "t" }] } } """, "The timeline 't' is within itself")]
+    [DataRow(""" { "time": 0, "steps": [{ "timeline": "t" }] } """, "The timeline 't' is within itself")]
+    [DataRow(""" { "time": 0, "timeline": "u" }] }, { "id": "u", "seconds": 1, "entries": [{ "time": 0, "timeline": "t" } """, "The timeline 't' is within itself")]
     [DataRow(""" { "time": 0, "command": "walk", "who": "hero", "to": "left", "speed": 1 }, { "time": 0, "command": "walk", "who": "lever", "to": "left", "speed": 1 } """, "'lever' is given an order, and is not one of the roles. The scene 'a' plays it.")]
     [DataRow(""" { "time": 0, "command": "say", "text": "hero" } """, "Nothing in the timeline is about 'hero'", "scenes")]
     public void WhatIsWrongInATimelineIsToldWhereItIsWritten(string entries, string expected, string file = "timelines")

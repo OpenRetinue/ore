@@ -39,6 +39,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A group with `ai:shared-awareness` no longer forgets as soon as the member with the shortest `GetMemorySeconds`.
 - `ai:flee` and `ai:avoid-telegraphs` no longer keep away from places where somebody lies dead.
 - `IRagdollWorld.Hold` holds a body that is driven already as firmly as one that is driven afterwards.
+- A timeline that is within itself by way of another one, of entries without a name or of `steps` is a problem when the content loads. The scene left its entries out.
 
 ## 0.5.0 - 2026-12-30
 
