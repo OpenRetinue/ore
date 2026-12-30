@@ -4,7 +4,6 @@
 
 using System.Globalization;
 using System.Numerics;
-using System.Text.Json;
 using Ore.Content;
 using Ore.Navigation;
 using Ore.Physics.Shapes;
@@ -670,12 +669,7 @@ public sealed partial class WalkTests
             {
                 StateSnapshot snapshot = _world.CreateSnapshot();
                 _world.CopyTo(snapshot);
-                using MemoryStream json = new();
-                using (Utf8JsonWriter writer = new(json))
-                {
-                    snapshot.Write(writer);
-                }
-                _world = World.Load(_schema, json.ToArray(), navigator: _ground, avoidance: _avoidance);
+                _world = World.Load(_schema, snapshot.ToJson(), navigator: _ground, avoidance: _avoidance);
                 _world.ThrowsOnRuleError = true;
             }
         }

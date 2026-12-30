@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Diagnostics.CodeAnalysis;
-using System.Text.Json;
 using Ore.Benchmarks.Scenes;
 using Ore.Simulation;
 using Ore.Simulation.State;
@@ -38,11 +37,6 @@ internal static class ComparedPlay
         world.StepPaused();
         StateSnapshot snapshot = world.CreateSnapshot();
         world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        return json.ToArray();
+        return snapshot.ToJson();
     }
 }

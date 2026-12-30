@@ -832,13 +832,9 @@ public sealed partial class BrainTests
             }
             StateSnapshot snapshot = _world.CreateSnapshot();
             _world.CopyTo(snapshot);
-            using MemoryStream json = new();
-            using (Utf8JsonWriter writer = new(json))
-            {
-                snapshot.Write(writer);
-            }
+            byte[] json = snapshot.ToJson();
             _world = World.Load(
-                _schema, json.ToArray(), navigator: new DotRecastNavigator(_ground), avoidance: new DotRecastAvoidance(1f / TicksPerSecond), physics: new(_wall));
+                _schema, json, navigator: new DotRecastNavigator(_ground), avoidance: new DotRecastAvoidance(1f / TicksPerSecond), physics: new(_wall));
             _world.ThrowsOnRuleError = true;
         }
     }

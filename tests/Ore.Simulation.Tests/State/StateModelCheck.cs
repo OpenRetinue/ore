@@ -2,7 +2,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-using System.Text.Json;
 using Ore.Simulation.State;
 
 namespace Ore.Simulation.Tests.State;
@@ -85,23 +84,23 @@ internal sealed class StateModelCheck
     private void SaveAndLoad()
     {
         _store.CopyTo(_save);
-        byte[] json = Write(_save);
+        byte[] json = _save.ToJson();
         if (_random.Next(2) == 0)
         {
-            Task<byte[]> write = Task.Run(() => Write(_save));
+            Task<byte[]> write = Task.Run(() => _save.ToJson());
             for (int changes = _random.Next(50); changes > 0; changes--)
             {
                 Change();
             }
             Assert.AreSequenceEqual(json, write.GetAwaiter().GetResult(), "A change reached the copy.");
             _store.CopyTo(_save);
-            json = Write(_save);
+            json = _save.ToJson();
         }
         List<(EntityId, EntityId)> sources = ListAllSources();
         _store = EntityStore.Load(_schema, json);
         Assert.AreSequenceEqual(sources, ListAllSources(), "The sources of a target have another order.");
         _store.CopyTo(_save);
-        Assert.AreSequenceEqual(json, Write(_save));
+        Assert.AreSequenceEqual(json, _save.ToJson());
         CompareAll();
     }
 
@@ -120,16 +119,6 @@ internal sealed class StateModelCheck
             }
         }
         return found;
-    }
-
-    private static byte[] Write(StateSnapshot snapshot)
-    {
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        return json.ToArray();
     }
 
     private void Change()

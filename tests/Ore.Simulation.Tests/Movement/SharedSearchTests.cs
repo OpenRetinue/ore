@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using Ore.Content;
 using Ore.Navigation;
 using Ore.Navigation.DotRecast;
@@ -209,12 +208,7 @@ public sealed class SharedSearchTests
     {
         StateSnapshot snapshot = world.CreateSnapshot();
         world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        World loaded = World.Load(Schema, json.ToArray(), navigator: navigator);
+        World loaded = World.Load(Schema, snapshot.ToJson(), navigator: navigator);
         loaded.ThrowsOnRuleError = true;
         return loaded;
     }

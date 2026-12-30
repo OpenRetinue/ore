@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Navigation;
@@ -507,12 +506,7 @@ public sealed class StanceTests
             _world.Step();
             StateSnapshot snapshot = _world.CreateSnapshot();
             _world.CopyTo(snapshot);
-            using MemoryStream json = new();
-            using (Utf8JsonWriter writer = new(json))
-            {
-                snapshot.Write(writer);
-            }
-            _world = World.Load(_schema, json.ToArray(), navigator: new DotRecastNavigator(Floor));
+            _world = World.Load(_schema, snapshot.ToJson(), navigator: new DotRecastNavigator(Floor));
             _world.ThrowsOnRuleError = true;
         }
     }

@@ -786,12 +786,7 @@ public sealed partial class AwarenessTests
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        _world = World.Load(_schema, json.ToArray(), physics: new(_level));
+        _world = World.Load(_schema, snapshot.ToJson(), physics: new(_level));
         _world.ThrowsOnRuleError = true;
     }
 
@@ -800,12 +795,7 @@ public sealed partial class AwarenessTests
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        using JsonDocument saved = JsonDocument.Parse(json.ToArray());
+        using JsonDocument saved = JsonDocument.Parse(snapshot.ToJson());
         foreach (JsonElement list in saved.RootElement.GetProperty("states").GetProperty("ai:known-by").GetProperty("lists").EnumerateArray())
         {
             if ((int)(list[0].GetUInt64() >> 32) == of.GetHashCode())

@@ -5,7 +5,6 @@
 using System.Numerics;
 using System.Reflection;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using Ore.Content;
@@ -141,12 +140,7 @@ public sealed class WorldTests
     {
         StateSnapshot snapshot = world.CreateSnapshot();
         world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        return Encoding.UTF8.GetString(json.ToArray());
+        return Encoding.UTF8.GetString(snapshot.ToJson());
     }
 
     private static World Load(RuleSchema schema, string json, ContentCatalog? content = null) =>

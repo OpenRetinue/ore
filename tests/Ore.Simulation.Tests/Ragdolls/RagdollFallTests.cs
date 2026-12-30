@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Ore.Content;
 using Ore.Content.Tests;
@@ -852,12 +851,7 @@ public sealed partial class RagdollFallTests : IDisposable
     {
         StateSnapshot snapshot = world.CreateSnapshot();
         world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        return json.ToArray();
+        return snapshot.ToJson();
     }
 
     private World CreateWithGhost(out EntityId ghost)

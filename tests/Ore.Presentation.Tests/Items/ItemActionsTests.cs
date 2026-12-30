@@ -2,7 +2,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-using System.Text.Json;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Ore.Characters.Equipment;
 using Ore.Characters.Inventories;
@@ -283,12 +282,7 @@ public sealed class ItemActionsTests
         {
             StateSnapshot snapshot = _world.CreateSnapshot();
             _world.CopyTo(snapshot);
-            using MemoryStream json = new();
-            using (Utf8JsonWriter writer = new(json))
-            {
-                snapshot.Write(writer);
-            }
-            _world = World.Load(_schema, json.ToArray());
+            _world = World.Load(_schema, snapshot.ToJson());
         }
     }
 

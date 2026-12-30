@@ -4,7 +4,6 @@
 
 
 using System.Numerics;
-using System.Text.Json;
 using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Navigation;
@@ -153,13 +152,9 @@ public sealed class RegionWalkTests : IDisposable
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream save = new();
-        using (Utf8JsonWriter writer = new(save))
-        {
-            snapshot.Write(writer);
-        }
+        byte[] save = snapshot.ToJson();
         _regions.Dispose();
-        _world = World.Load(_schema, save.ToArray(), navigator: _navigator, avoidance: new DotRecastAvoidance(1f / TicksPerSecond));
+        _world = World.Load(_schema, save, navigator: _navigator, avoidance: new DotRecastAvoidance(1f / TicksPerSecond));
         _world.ThrowsOnRuleError = true;
         _regions = new WorldRegions(_world, _map, _levels, _options);
         foreach (string region in _regions.RegionsToBring.ToList())

@@ -5,7 +5,6 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using Ore.Simulation.State;
 
@@ -140,12 +139,7 @@ public sealed partial class SaveTests
     {
         StateSnapshot snapshot = new(schema);
         store.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        return json.ToArray();
+        return snapshot.ToJson();
     }
 
     private static StateSchema Schema(out StateKind<int> number, out ListKind<int> list)

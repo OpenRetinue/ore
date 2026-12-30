@@ -2,9 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-using System.Buffers;
 using System.Numerics;
-using System.Text.Json;
 using Ore.Characters.Equipment;
 using Ore.Content;
 using Ore.Navigation;
@@ -175,12 +173,7 @@ public sealed class PickUpTests
             _world.Events.Deliver();
             StateSnapshot snapshot = _world.CreateSnapshot();
             _world.CopyTo(snapshot);
-            ArrayBufferWriter<byte> save = new();
-            using (Utf8JsonWriter writer = new(save))
-            {
-                snapshot.Write(writer);
-            }
-            _world = Listen(World.Load(_schema, save.WrittenSpan, navigator: new DotRecastNavigator(Floor), physics: _physics));
+            _world = Listen(World.Load(_schema, snapshot.ToJson(), navigator: new DotRecastNavigator(Floor), physics: _physics));
         }
     }
 

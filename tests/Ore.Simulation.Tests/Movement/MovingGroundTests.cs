@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using Ore.Content;
 using Ore.Navigation;
 using Ore.Navigation.DotRecast;
@@ -780,12 +779,7 @@ public sealed class MovingGroundTests
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        _world = World.Load(_schema, json.ToArray(), navigator: MakeNavigator(), avoidance: new DotRecastAvoidance(1f / TicksPerSecond));
+        _world = World.Load(_schema, snapshot.ToJson(), navigator: MakeNavigator(), avoidance: new DotRecastAvoidance(1f / TicksPerSecond));
         _world.ThrowsOnRuleError = true;
     }
 

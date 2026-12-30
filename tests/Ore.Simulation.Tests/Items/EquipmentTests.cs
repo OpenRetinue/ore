@@ -456,12 +456,7 @@ public sealed class EquipmentTests
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        _world = World.Load(_schema, json.ToArray());
+        _world = World.Load(_schema, snapshot.ToJson());
         _world.ThrowsOnRuleError = true;
     }
 

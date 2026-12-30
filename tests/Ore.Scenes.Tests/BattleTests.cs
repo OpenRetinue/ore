@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Runtime;
-using System.Text.Json;
 using Ore.Benchmarks.Scenes;
 using Ore.Simulation;
 using Ore.Simulation.Abilities;
@@ -198,12 +197,7 @@ public sealed class BattleTests
             }
             StateSnapshot snapshot = battle.World.CreateSnapshot();
             battle.World.CopyTo(snapshot);
-            using MemoryStream json = new();
-            using (Utf8JsonWriter writer = new(json))
-            {
-                snapshot.Write(writer);
-            }
-            return json.ToArray();
+            return snapshot.ToJson();
         }
     }
 }

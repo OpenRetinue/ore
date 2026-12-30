@@ -4,7 +4,6 @@
 
 
 using System.Numerics;
-using System.Text.Json;
 using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Navigation;
@@ -288,12 +287,7 @@ public sealed class JourneyTests : IDisposable
         Assert.IsFalse(_navigator.Pieces.Contains("west"));
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream save = new();
-        using (Utf8JsonWriter writer = new(save))
-        {
-            snapshot.Write(writer);
-        }
-        World loaded = World.Load(_schema, save.ToArray(), navigator: _navigator);
+        World loaded = World.Load(_schema, snapshot.ToJson(), navigator: _navigator);
 
         Assert.IsTrue(_journeys.TryBegin(_walker, ((OpensWay)loaded.View.GetParameters(way)).To, out _));
         Assert.IsNotNull(_journeys.CheckSave());

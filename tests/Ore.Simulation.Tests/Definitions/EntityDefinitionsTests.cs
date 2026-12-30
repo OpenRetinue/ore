@@ -598,11 +598,6 @@ public sealed partial class EntityDefinitionsTests
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        return json.ToArray();
+        return snapshot.ToJson();
     }
 }

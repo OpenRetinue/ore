@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Navigation;
@@ -752,13 +751,9 @@ public sealed partial class OrderedWalkTests
             {
                 StateSnapshot snapshot = _world.CreateSnapshot();
                 _world.CopyTo(snapshot);
-                using MemoryStream json = new();
-                using (Utf8JsonWriter writer = new(json))
-                {
-                    snapshot.Write(writer);
-                }
+                byte[] json = snapshot.ToJson();
                 _world = Start(World.Load(
-                    _schema, json.ToArray(), navigator: _navigator, avoidance: new DotRecastAvoidance(1f / TicksPerSecond), physics: new(_wall)));
+                    _schema, json, navigator: _navigator, avoidance: new DotRecastAvoidance(1f / TicksPerSecond), physics: new(_wall)));
             }
         }
     }

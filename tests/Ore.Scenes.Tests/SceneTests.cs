@@ -4,7 +4,6 @@
 
 using System.Numerics;
 using System.Text;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using Ore.Benchmarks;
 using Ore.Benchmarks.Scenes;
@@ -231,11 +230,6 @@ public sealed class SceneTests
         Assert.IsEmpty(world.Errors);
         StateSnapshot snapshot = world.CreateSnapshot();
         world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        return json.ToArray();
+        return snapshot.ToJson();
     }
 }

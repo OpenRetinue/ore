@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Ore.Content;
 using Ore.Content.Tests;
@@ -275,12 +274,7 @@ public sealed class ClipHitboxTests
     {
         StateSnapshot snapshot = world.CreateSnapshot();
         world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        return World.Load(_schema, json.ToArray());
+        return World.Load(_schema, snapshot.ToJson());
     }
 
     private static void Run(World world, int steps)

@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 
-using System.Text.Json;
 using Godot;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Ore.Content;
@@ -313,12 +312,7 @@ public sealed partial class WorldHostTests : IDisposable
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream stream = new();
-        using (Utf8JsonWriter writer = new(stream))
-        {
-            snapshot.Write(writer);
-        }
-        return World.Load(_schema, stream.ToArray());
+        return World.Load(_schema, snapshot.ToJson());
     }
 
     // The ground is 10 cm above all places, and 40 cm from X = 5 on.

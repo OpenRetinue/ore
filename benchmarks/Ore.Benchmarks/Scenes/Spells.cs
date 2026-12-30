@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using Ore.AI;
 using Ore.AI.Decisions;
 using Ore.AI.Moods;
@@ -268,14 +267,10 @@ public sealed class Spells : IScene
         World.Events.Deliver();
         StateSnapshot snapshot = World.CreateSnapshot();
         World.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
+        byte[] json = snapshot.ToJson();
         _indexes.Dispose();
         _indexes = new BepuSpatialIndexProvider();
-        World = World.Load(_schema, json.ToArray(), navigator: new DotRecastNavigator(_mesh), physics: new(new SolidObstacles(_ground), _indexes));
+        World = World.Load(_schema, json, navigator: new DotRecastNavigator(_mesh), physics: new(new SolidObstacles(_ground), _indexes));
         Listen();
     }
 

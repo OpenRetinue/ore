@@ -568,12 +568,7 @@ public sealed class ClaimTests
         EntityId second = Attach(new Effect("second") { Stuns = true });
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream saved = new();
-        using (Utf8JsonWriter writer = new(saved))
-        {
-            snapshot.Write(writer);
-        }
-        _world = World.Load(_schema, saved.ToArray());
+        _world = World.Load(_schema, snapshot.ToJson());
         Assert.AreEqual(first, _world.View.GetClaims(_actor, _stunned)[0].Rule);
         End(first);
         _told.Clear();

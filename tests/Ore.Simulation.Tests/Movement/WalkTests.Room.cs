@@ -4,7 +4,6 @@
 
 
 using System.Numerics;
-using System.Text.Json;
 using Ore.Content;
 using Ore.Navigation;
 using Ore.Navigation.DotRecast;
@@ -158,13 +157,9 @@ public sealed partial class WalkTests
         float before = _world.View.GetPlace(body).Position.X;
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
+        byte[] json = snapshot.ToJson();
         DotRecastNavigator navigator = new(mesh);
-        _world = World.Load(_schema, json.ToArray(), navigator: navigator);
+        _world = World.Load(_schema, json, navigator: navigator);
         Assert.IsFalse(navigator.CanStand(0, At(0), 0));
 
         _world.Step();

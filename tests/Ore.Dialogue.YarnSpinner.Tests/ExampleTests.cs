@@ -298,12 +298,7 @@ public sealed class ExampleTests
     {
         StateSnapshot snapshot = world.CreateSnapshot();
         world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (System.Text.Json.Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        _world = World.Load(_schema, json.ToArray());
+        _world = World.Load(_schema, snapshot.ToJson());
         _world.ThrowsOnRuleError = true;
         QuestLog.Begin(_world);
     }

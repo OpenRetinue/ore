@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Navigation;
@@ -199,13 +198,9 @@ public sealed class RegionOfSomebodyTests : IDisposable
         _world.Land();
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
+        byte[] json = snapshot.ToJson();
         Dispose();
-        Take(World.Load(_schema, json.ToArray()));
+        Take(World.Load(_schema, json));
     }
 
     [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(_world), nameof(_regions), nameof(_journeys))]

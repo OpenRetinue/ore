@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using Ore.Content;
 using Ore.Navigation;
 using Ore.Physics.Shapes;
@@ -151,12 +150,7 @@ public sealed class EndOfStepTests
 
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        _world = World.Load(_schema, json.ToArray());
+        _world = World.Load(_schema, snapshot.ToJson());
         _world.Step();
 
         Assert.AreSequenceEqual(["entered"], _told);

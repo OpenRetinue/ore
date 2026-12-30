@@ -31,6 +31,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Added
 
+- `StateSnapshot.ToJson()` gives a save as bytes.
 - `gathersAt` in `boards` of `things:usable` lists places on the platform where the party stands.
 - `SetLife.GetsUp` lets somebody who is down stand up with less life than `LifeSettings.WakesAt` asks for.
 

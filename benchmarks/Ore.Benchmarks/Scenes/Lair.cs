@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using Ore.AI;
 using Ore.AI.Decisions;
 using Ore.AI.Packs;
@@ -279,11 +278,7 @@ public sealed class Lair : IRegionScene
         World.Events.Deliver();
         StateSnapshot snapshot = World.CreateSnapshot();
         World.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
+        byte[] json = snapshot.ToJson();
         DotRecastNavigator navigator = new(MeshSettings);
         foreach (string region in _navigator.Pieces)
         {
@@ -291,7 +286,7 @@ public sealed class Lair : IRegionScene
         }
         Dispose();
         (_indexes, _navigator) = (new BepuSpatialIndexProvider(), navigator);
-        World = World.Load(_schema, json.ToArray(), navigator: navigator, physics: new(SpatialIndexes: _indexes));
+        World = World.Load(_schema, json, navigator: navigator, physics: new(SpatialIndexes: _indexes));
         _regions = OpenRegions();
         foreach (string region in _regions.RegionsToBring.ToList())
         {

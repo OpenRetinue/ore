@@ -4,7 +4,6 @@
 
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Text.Json;
 using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Navigation;
@@ -425,12 +424,7 @@ public sealed class LevelGroundTests : IDisposable
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        _world = World.Load(_schema, json.ToArray(), navigator: _navigator, physics: new WorldPhysics(_solid));
+        _world = World.Load(_schema, snapshot.ToJson(), navigator: _navigator, physics: new WorldPhysics(_solid));
         _world.ThrowsOnRuleError = true;
         Step(steps);
     }

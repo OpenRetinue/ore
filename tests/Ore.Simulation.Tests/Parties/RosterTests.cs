@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Navigation;
@@ -603,12 +602,7 @@ public sealed class RosterTests : IDisposable
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream save = new();
-        using (Utf8JsonWriter writer = new(save))
-        {
-            snapshot.Write(writer);
-        }
-        UseWorld(World.Load(_schema, save.ToArray()));
+        UseWorld(World.Load(_schema, snapshot.ToJson()));
     }
 
     private WorldRecord TakeWorld() => WorldRecord.Take(_world, Party.Of(_world.View, Find("hero")).Members);

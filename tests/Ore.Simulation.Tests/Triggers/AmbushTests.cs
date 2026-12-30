@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using Ore.Content;
 using Ore.Navigation;
@@ -205,11 +204,6 @@ public sealed partial class AmbushTests
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        return World.Load(_schema, json.ToArray());
+        return World.Load(_schema, snapshot.ToJson());
     }
 }

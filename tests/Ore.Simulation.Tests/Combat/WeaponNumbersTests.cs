@@ -4,7 +4,6 @@
 
 using System.Numerics;
 using System.Text;
-using System.Text.Json;
 using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Navigation;
@@ -903,14 +902,10 @@ public sealed class WeaponNumbersTests
 
     private void Reload(Func<string, string>? change = null)
     {
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            StateSnapshot snapshot = _world.CreateSnapshot();
-            _world.CopyTo(snapshot);
-            snapshot.Write(writer);
-        }
-        byte[] save = change is null ? json.ToArray() : Encoding.UTF8.GetBytes(change(Encoding.UTF8.GetString(json.ToArray())));
+        StateSnapshot snapshot = _world.CreateSnapshot();
+        _world.CopyTo(snapshot);
+        byte[] json = snapshot.ToJson();
+        byte[] save = change is null ? json : Encoding.UTF8.GetBytes(change(Encoding.UTF8.GetString(json)));
         _world = World.Load(_schema, save, navigator: new DotRecastNavigator(Ground));
         _world.ThrowsOnRuleError = true;
     }

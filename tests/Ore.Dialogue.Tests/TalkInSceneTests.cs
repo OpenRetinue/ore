@@ -4,7 +4,6 @@
 
 using System.Globalization;
 using System.Numerics;
-using System.Text.Json;
 using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Narrative.Scenes;
@@ -513,12 +512,7 @@ public sealed class TalkInSceneTests
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        _world = World.Load(_schema, json.ToArray(), navigator: new DotRecastNavigator(Floor));
+        _world = World.Load(_schema, snapshot.ToJson(), navigator: new DotRecastNavigator(Floor));
         _world.ThrowsOnRuleError = true;
         _world.Events.Listen<SceneEnded>(told => _ends.Add(told.Event.How));
     }

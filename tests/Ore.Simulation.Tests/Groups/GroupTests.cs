@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Text;
-using System.Text.Json;
 using CsCheck;
 using Ore.Content;
 using Ore.Simulation.Actors;
@@ -475,12 +474,7 @@ public sealed class GroupTests
     {
         StateSnapshot snapshot = world.CreateSnapshot();
         world.CopyTo(snapshot);
-        using MemoryStream stream = new();
-        using (Utf8JsonWriter writer = new(stream))
-        {
-            snapshot.Write(writer);
-        }
-        return Encoding.UTF8.GetString(stream.ToArray());
+        return Encoding.UTF8.GetString(snapshot.ToJson());
     }
 
     private void AssertTold(params string[] expected)

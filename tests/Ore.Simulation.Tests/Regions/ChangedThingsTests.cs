@@ -4,7 +4,6 @@
 
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Ore.Content;
 using Ore.Content.Tests;
@@ -1516,12 +1515,7 @@ public sealed class ChangedThingsTests : IDisposable
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream save = new();
-        using (Utf8JsonWriter writer = new(save))
-        {
-            snapshot.Write(writer);
-        }
-        return save.ToArray();
+        return snapshot.ToJson();
     }
 
     private void Run(int steps)

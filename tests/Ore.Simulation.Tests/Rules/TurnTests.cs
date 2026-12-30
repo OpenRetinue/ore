@@ -2,7 +2,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-using System.Text.Json;
 using Ore.Content;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
@@ -58,12 +57,7 @@ public sealed class TurnTests
     {
         StateSnapshot snapshot = world.CreateSnapshot();
         world.CopyTo(snapshot);
-        using MemoryStream saved = new();
-        using (Utf8JsonWriter writer = new(saved))
-        {
-            snapshot.Write(writer);
-        }
-        World loaded = World.Load(schema, saved.ToArray());
+        World loaded = World.Load(schema, snapshot.ToJson());
         loaded.ThrowsOnRuleError = true;
         return loaded;
     }

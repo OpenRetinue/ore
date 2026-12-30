@@ -285,12 +285,7 @@ public sealed partial class FailingWorldTests
     private byte[] Save(World world)
     {
         world.CopyTo(_snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            _snapshot.Write(writer);
-        }
-        return json.ToArray();
+        return _snapshot.ToJson();
     }
 
     // Everything in a save, without the order in which the storage has it, which a load does not keep.

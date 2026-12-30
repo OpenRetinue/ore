@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Text.Json;
+using Ore.Simulation.Saves;
 
 namespace Ore.Simulation.State;
 
@@ -46,6 +47,9 @@ public sealed class StateSnapshot
     }
 
     internal IStateCopy CopyOf(StateKind kind) => _copies[kind.Index];
+
+    /// <summary>Writes the save as JSON in UTF-8, also on another thread.</summary>
+    public byte[] ToJson() => SaveText.Write(Write);
 
     /// <summary>Writes the save as one JSON object.</summary>
     public void Write(Utf8JsonWriter writer)

@@ -2,7 +2,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-using System.Buffers;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -244,12 +243,7 @@ public sealed class UsableTests
             string now = _level.Describe(_door, _mechanisms);
             StateSnapshot snapshot = World.CreateSnapshot();
             World.CopyTo(snapshot);
-            ArrayBufferWriter<byte> save = new();
-            using (Utf8JsonWriter writer = new(save))
-            {
-                snapshot.Write(writer);
-            }
-            Level loaded = Create((navigator, ground) => World.Load(_schema, save.WrittenSpan, navigator: navigator, physics: new(ground)));
+            Level loaded = Create((navigator, ground) => World.Load(_schema, snapshot.ToJson(), navigator: navigator, physics: new(ground)));
             Assert.AreEqual(now, loaded.Describe(_door, _mechanisms));
             _level = loaded;
             if (now != seen[^1])

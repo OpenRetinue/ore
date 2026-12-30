@@ -2,9 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-using System.Buffers;
 using System.Globalization;
-using System.Text.Json;
 using Ore.Content.Tests;
 using Ore.Simulation.Rules;
 using Ore.Simulation.Setup;
@@ -61,12 +59,7 @@ public sealed class MechanismTests
             {
                 StateSnapshot snapshot = _world.CreateSnapshot();
                 _world.CopyTo(snapshot);
-                ArrayBufferWriter<byte> save = new();
-                using (Utf8JsonWriter writer = new(save))
-                {
-                    snapshot.Write(writer);
-                }
-                _world = World.Load(_schema, save.WrittenSpan);
+                _world = World.Load(_schema, snapshot.ToJson());
                 _world.ThrowsOnRuleError = true;
             }
         }

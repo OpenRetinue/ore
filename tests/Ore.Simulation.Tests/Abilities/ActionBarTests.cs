@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 
-using System.Text.Json;
 using Ore.Characters.Equipment;
 using Ore.Content;
 using Ore.Content.Tests;
@@ -130,12 +129,7 @@ public sealed class ActionBarTests
         _world.Events.Deliver();
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        Take(World.Load(_schema, json.ToArray()));
+        Take(World.Load(_schema, snapshot.ToJson()));
     }
 
     private EntityId Give(string what, EntityId holder, string? slot = null, int count = 1)

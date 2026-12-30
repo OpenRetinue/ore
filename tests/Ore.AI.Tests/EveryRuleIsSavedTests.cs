@@ -325,12 +325,7 @@ public sealed partial class EveryRuleIsSavedTests
     {
         StateSnapshot snapshot = world.CreateSnapshot();
         world.CopyTo(snapshot);
-        using MemoryStream save = new();
-        using (Utf8JsonWriter writer = new(save))
-        {
-            snapshot.Write(writer);
-        }
-        return save.ToArray();
+        return snapshot.ToJson();
     }
 
     private sealed class Script : IScript

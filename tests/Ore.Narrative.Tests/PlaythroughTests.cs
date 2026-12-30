@@ -2,9 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-using System.Buffers;
 using System.Numerics;
-using System.Text.Json;
 using Ore.Characters.Equipment;
 using Ore.Content;
 using Ore.Content.Tests;
@@ -312,14 +310,10 @@ public sealed class PlaythroughTests : IDisposable
 
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        ArrayBufferWriter<byte> whole = new();
-        using (Utf8JsonWriter writer = new(whole))
-        {
-            snapshot.Write(writer);
-        }
+        byte[] whole = snapshot.ToJson();
         WaypointSave save = WaypointSave.FromJson(WaypointSave.Take(_world, _entities, Party.Of(_world.View, _hero), new("hall_foot")).ToJson());
 
-        UseWorld(World.Load(_schema, whole.WrittenSpan));
+        UseWorld(World.Load(_schema, whole));
         _hero = Find("hero");
         Run(1);
         Assert.AreEqual("alarm 1, alarms 1, hero tame met, alpha tame", DescribeFacts("hero", "alpha"));

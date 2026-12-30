@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Ore.Content;
 using Ore.Content.Tests;
@@ -433,14 +432,10 @@ public sealed partial class ConversationTests
             _errors.AddRange(_world.Errors.Select(error => error.Exception.Message));
             StateSnapshot snapshot = _world.CreateSnapshot();
             _world.CopyTo(snapshot);
-            using MemoryStream json = new();
-            using (Utf8JsonWriter writer = new(json))
-            {
-                snapshot.Write(writer);
-            }
+            byte[] json = snapshot.ToJson();
             bool throws = _world.ThrowsOnRuleError;
             _world = World.Load(
-                _schema, json.ToArray(), navigator: new DotRecastNavigator(Ground), avoidance: new DotRecastAvoidance(1f / TicksPerSecond), physics: new(_wall), logger: _warnings);
+                _schema, json, navigator: new DotRecastNavigator(Ground), avoidance: new DotRecastAvoidance(1f / TicksPerSecond), physics: new(_wall), logger: _warnings);
             _world.ThrowsOnRuleError = throws;
         }
     }

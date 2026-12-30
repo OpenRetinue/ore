@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Navigation;
@@ -282,13 +281,9 @@ public sealed class PlatformBetweenRegionsTests : IDisposable
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream save = new();
-        using (Utf8JsonWriter writer = new(save))
-        {
-            snapshot.Write(writer);
-        }
+        byte[] save = snapshot.ToJson();
         _regions!.Dispose();
-        _world = World.Load(_schema, save.ToArray(), navigator: _navigator);
+        _world = World.Load(_schema, save, navigator: _navigator);
         _world.ThrowsOnRuleError = true;
         _regions = new WorldRegions(_world, _map, _levels, _options);
         foreach (string region in _regions.RegionsToBring.Where(_navigator.Pieces.Contains).ToList())

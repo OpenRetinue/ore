@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Navigation;
@@ -473,12 +472,7 @@ public sealed class FarCommandsTests : IDisposable
         }
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream save = new();
-        using (Utf8JsonWriter writer = new(save))
-        {
-            snapshot.Write(writer);
-        }
-        UseWorld(World.Load(_schema, save.ToArray(), navigator: _navigator));
+        UseWorld(World.Load(_schema, snapshot.ToJson(), navigator: _navigator));
         _regions.SetSource("party", InHall);
         foreach (string region in _regions.RegionsToBring.ToList())
         {

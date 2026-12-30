@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using CsCheck;
 using Ore.Characters.Equipment;
 using Ore.Content;
@@ -556,12 +555,7 @@ public sealed class AttributeTests
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream save = new();
-        using (Utf8JsonWriter writer = new(save))
-        {
-            snapshot.Write(writer);
-        }
-        return World.Load(_schema, save.ToArray());
+        return World.Load(_schema, snapshot.ToJson());
     }
 
     [TestMethod]

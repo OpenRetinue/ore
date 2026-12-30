@@ -2,7 +2,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using Ore.Content;
 using Ore.Simulation.Actors;
@@ -299,12 +298,7 @@ public sealed partial class StackTests
     {
         StateSnapshot save = _world.CreateSnapshot();
         _world.CopyTo(save);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            save.Write(writer);
-        }
-        _world = World.Load(_schema, json.ToArray());
+        _world = World.Load(_schema, save.ToJson());
     }
 
     private void AssertTold(params string[] expected)

@@ -4,7 +4,6 @@
 
 using System.Numerics;
 using System.Text;
-using System.Text.Json;
 using Ore.Characters.Equipment;
 using Ore.Content;
 using Ore.Navigation;
@@ -375,11 +374,6 @@ public sealed class ItemTests
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        return Encoding.UTF8.GetString(json.ToArray());
+        return Encoding.UTF8.GetString(snapshot.ToJson());
     }
 }

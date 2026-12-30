@@ -2,7 +2,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-using System.Text.Json;
 using Ore.Content;
 using Ore.Simulation.Actors;
 using Ore.Simulation.Rules;
@@ -346,12 +345,7 @@ internal sealed class RuleModelCheck
     private byte[] Save()
     {
         _world.CopyTo(_save);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            _save.Write(writer);
-        }
-        return json.ToArray();
+        return _save.ToJson();
     }
 
     // The world catches what a rule fails with, and so the assertions made in one.

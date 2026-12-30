@@ -2,7 +2,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-using System.Text.Json;
 using Ore.Content;
 using Ore.Simulation.Actors;
 using Ore.Simulation.Combat;
@@ -127,12 +126,7 @@ public sealed class WatchTests
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.StepPaused();
         _world.CopyTo(snapshot);
-        using MemoryStream saved = new();
-        using (Utf8JsonWriter writer = new(saved))
-        {
-            snapshot.Write(writer);
-        }
-        _world = World.Load(_schema, saved.ToArray());
+        _world = World.Load(_schema, snapshot.ToJson());
         AssertToldOfHarm(_target, default, "target itself", "second saw", "first saw", "target saw");
 
         _world.Request(_look, new Look(_second, _target, Stops: true));

@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using CsCheck;
 using Ore.Content;
 using Ore.Content.Formulas;
@@ -158,12 +157,7 @@ public sealed class ItemRulesTests
     {
         StateSnapshot snapshot = world.CreateSnapshot();
         world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        World loaded = World.Load(_schema, json.ToArray());
+        World loaded = World.Load(_schema, snapshot.ToJson());
         (loaded.ThrowsOnRuleError, loaded.ChecksKeptValues) = (true, true);
         return loaded;
     }

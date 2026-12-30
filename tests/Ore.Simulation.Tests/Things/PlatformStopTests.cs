@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Navigation;
@@ -672,12 +671,7 @@ public sealed class PlatformStopTests : IDisposable
         }
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        _world = World.Load(_schema, json.ToArray(), navigator: _navigator, physics: new WorldPhysics(MakeDeck()));
+        _world = World.Load(_schema, snapshot.ToJson(), navigator: _navigator, physics: new WorldPhysics(MakeDeck()));
         _world.ThrowsOnRuleError = true;
     }
 

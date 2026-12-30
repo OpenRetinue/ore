@@ -4,7 +4,6 @@
 
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Text.Json;
 using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Navigation;
@@ -356,12 +355,7 @@ public sealed class WorldBodyReaderTests
     {
         StateSnapshot snapshot = world.CreateSnapshot();
         world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        return World.Load(_schema, json.ToArray());
+        return World.Load(_schema, snapshot.ToJson());
     }
 
     private sealed class Hundred : Value<FullLife>

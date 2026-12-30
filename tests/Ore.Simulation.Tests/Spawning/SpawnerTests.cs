@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Ore.Content;
 using Ore.Content.Formulas;
@@ -801,12 +800,7 @@ public sealed class SpawnerTests
             _world.Events.Deliver();
             StateSnapshot snapshot = _world.CreateSnapshot();
             _world.CopyTo(snapshot);
-            using MemoryStream json = new();
-            using (Utf8JsonWriter writer = new(json))
-            {
-                snapshot.Write(writer);
-            }
-            Take(World.Load(_schema, json.ToArray(), logger: new Warnings(_warnings)));
+            Take(World.Load(_schema, snapshot.ToJson(), logger: new Warnings(_warnings)));
         }
     }
 

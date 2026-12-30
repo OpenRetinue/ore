@@ -5,7 +5,6 @@
 
 using System.Globalization;
 using System.Numerics;
-using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Ore.Content;
 using Ore.Content.Formulas;
@@ -1158,11 +1157,6 @@ public sealed class TriggersTests
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        return json.ToArray();
+        return snapshot.ToJson();
     }
 }

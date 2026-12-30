@@ -5,7 +5,6 @@
 
 using System.Numerics;
 using System.Text;
-using System.Text.Json;
 using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Navigation;
@@ -1244,25 +1243,16 @@ public sealed class WorldRegionsTests : IDisposable
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream save = new();
-        using (Utf8JsonWriter writer = new(save))
-        {
-            snapshot.Write(writer);
-        }
-        return System.Text.Encoding.UTF8.GetString(save.ToArray());
+        return System.Text.Encoding.UTF8.GetString(snapshot.ToJson());
     }
 
     private void SaveAndLoad(RegionOptions options)
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream save = new();
-        using (Utf8JsonWriter writer = new(save))
-        {
-            snapshot.Write(writer);
-        }
+        byte[] save = snapshot.ToJson();
         _regions.Dispose();
-        _world = World.Load(_schema, save.ToArray());
+        _world = World.Load(_schema, save);
         _world.ThrowsOnRuleError = true;
         _regions = new WorldRegions(_world, _map, _levels, options);
     }

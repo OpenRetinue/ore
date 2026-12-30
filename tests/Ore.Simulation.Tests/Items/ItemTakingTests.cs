@@ -2,7 +2,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-using System.Text.Json;
 using Ore.Characters.Equipment;
 using Ore.Content;
 using Ore.Content.Formulas;
@@ -522,12 +521,7 @@ public sealed class ItemTakingTests
 
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        _world = World.Load(_schema, json.ToArray());
+        _world = World.Load(_schema, snapshot.ToJson());
         _world.Events.Listen<AbilityRefused>(told => _told.Add($"{told.Event.Why.Kind}"));
         _told.Clear();
         Step(30);

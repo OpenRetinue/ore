@@ -617,12 +617,7 @@ public sealed partial class AbilityChoiceTests
     {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        Open(World.Load(_schema, json.ToArray(), navigator: new DotRecastNavigator(Floor)));
+        Open(World.Load(_schema, snapshot.ToJson(), navigator: new DotRecastNavigator(Floor)));
     }
 
     private void Open(World world)

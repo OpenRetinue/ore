@@ -4,7 +4,6 @@
 
 using System.Globalization;
 using System.Numerics;
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Ore.AI;
 using Ore.AI.Decisions;
@@ -842,11 +841,6 @@ public sealed partial class ScenesTests : IDisposable
     {
         StateSnapshot snapshot = world.CreateSnapshot();
         world.CopyTo(snapshot);
-        using MemoryStream json = new();
-        using (Utf8JsonWriter writer = new(json))
-        {
-            snapshot.Write(writer);
-        }
-        return json.ToArray();
+        return snapshot.ToJson();
     }
 }

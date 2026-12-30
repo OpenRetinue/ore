@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Ore.Content;
 using Ore.Content.Formulas;
@@ -427,13 +426,9 @@ public sealed class LevelsTests
         Assert.IsFalse(world.Exists(second));
         StateSnapshot snapshot = world.CreateSnapshot();
         world.CopyTo(snapshot);
-        using MemoryStream save = new();
-        using (Utf8JsonWriter writer = new(save))
-        {
-            snapshot.Write(writer);
-        }
+        byte[] save = snapshot.ToJson();
 
-        world = World.Load(schema, save.ToArray());
+        world = World.Load(schema, save);
 
         Assert.IsTrue(world.View.TryFind(Captain, out EntityId found));
         Assert.AreEqual(first, found);
