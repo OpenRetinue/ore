@@ -495,7 +495,8 @@ internal sealed class FeelsMoodRule(GameMoods moods)
         double? next = null;
         if (rate < 0 && state.Stage > 0)
         {
-            next = UntilOf(rule, plan, state.Stage);
+            // Without a lower limit that can be reached the stage holds down to its upper one.
+            next = UntilOf(rule, plan, state.Stage) is var until && until < double.PositiveInfinity ? until : AtOf(rule, plan, state.Stage);
         }
         for (int stage = state.Stage + 1; rate > 0 && stage <= plan.Stages.Length; stage++)
         {
@@ -504,9 +505,10 @@ internal sealed class FeelsMoodRule(GameMoods moods)
                 next = Math.Min(next ?? at, at);
             }
         }
-        if (next is { } limit)
+        // A limit that is not finite is never reached.
+        if (next is { } limit && (float)Math.Max(0, (limit - state.LevelAt(rule.Tick, rule.World.TicksPerSecond, plan.Definition.Most)) / rate) is var seconds && float.IsFinite(seconds))
         {
-            rule.StartTimer(MoodTimer.Limit, (float)Math.Max(0, (limit - state.LevelAt(rule.Tick, rule.World.TicksPerSecond, plan.Definition.Most)) / rate));
+            rule.StartTimer(MoodTimer.Limit, seconds);
         }
         else
         {

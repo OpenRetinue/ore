@@ -282,6 +282,23 @@ public sealed partial class AbilityChoiceTests
         string Held() => GameStatuses.Has(_world.View, guard, new("suspicious")) ? "suspicious" : GameStatuses.Has(_world.View, guard, new("alarmed")) ? "alarmed" : "";
     }
 
+    // Without a lower limit the stage ends below the upper one, and with one that no level reaches it stays.
+    [TestMethod]
+    [DataRow("(1 - life_share) / (1 - life_share)", 0, DisplayName = "no number")]
+    [DataRow("0 - 1 / (1 - life_share)", 1, DisplayName = "below every level")]
+    public void AStageWhoseLowerLimitIsNotFiniteEndsByItsUpperOneOrNever(string until, int stage)
+    {
+        StartWithMood($$"""
+            { "id": "fury", "perSecond": -20, "raisedBy": [{ "on": "threat", "to": "threat" }], "stages": [{ "at": 30, "until": "{{until}}", "status": "wild" }] }
+            """, Jab);
+        EntityId user = Create(0, 0, [new Sight(15), Feels("fury")]);
+        _world.Attach(user, new Menace(CreateEnemy(6)));
+        Run(1);
+        Assert.AreEqual(1, LevelAndStage(user).Stage);
+        Run(1);
+        Assert.AreEqual(stage, LevelAndStage(user).Stage);
+    }
+
     [TestMethod]
     public void SuspicionClimbsWhileAnotherIsInSightOnceTheFirstIsGone()
     {

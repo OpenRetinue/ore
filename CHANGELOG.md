@@ -28,6 +28,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - Somebody who `learns` and has no life can gain experience. It threw an exception.
 - A `level` of a loot entry that comes out below 0 counts as 0. Such an item could not be upgraded.
 
+### Fixed
+
+- A stage of a mood whose `until` comes to no finite number no longer breaks the rule of the mood.
+
 ## 0.5.0 - 2026-12-30
 
 ### Upgrade notes
