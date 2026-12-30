@@ -325,6 +325,23 @@ public sealed partial class AwarenessTests
     }
 
     [TestMethod]
+    public void AMemberWhoForgetsSoonDoesNotMakeTheGroupForget()
+    {
+        EntityId group = _world.Create(new NewEntity { IsGroup = true, Rules = [new SharedAwareness(0.5)] });
+        _patient.Add(CreateAt(0, 0, new Sight(10), new Member(group)));
+        _ = CreateAt(0, -30, new Sight(10), new Member(group));
+        EntityId enemy = CreateAt(0, 5);
+        _ = CreateAt(0, -35);
+        Run(1);
+        _hidden.Add(enemy);
+        Run(5);
+        EntityId joiner = CreateAt(0, -60, new Sight(10), new Member(group));
+        _patient.Add(joiner);
+        Run(1);
+        Assert.IsTrue(Knows(joiner, enemy));
+    }
+
+    [TestMethod]
     public void WhoeverJoinsAGroupLearnsAndWhoeverLeavesItHearsNothingMore()
     {
         EntityId group = _world.Create(new NewEntity { IsGroup = true, Rules = [new SharedAwareness(0.5)] });

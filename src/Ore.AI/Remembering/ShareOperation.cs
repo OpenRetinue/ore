@@ -70,8 +70,9 @@ internal sealed class ShareOperation(AwarenessOptions options, GroupMemory memor
         }
         WorldView world = rolls.World;
         using RentedList<GroupSighting> memory = new();
+        world.GetList(request.Use, _sightings, memory.List);
         // An error is reported as the change lands, which asks again.
-        _memory.Find(world, request.Use, request.Other, _memory.OldestTick(world, request.Member, out _), memory.List);
+        _memory.Find(world, request.Use, request.Other, FindOldestTick(world, request, memory.List, out _), memory.List);
         Vector3 from = world.GetPlace(request.Member).Position;
         int index = FindPlace(memory.List, new WeakId(request.Other), from, request.Range, 0, out _);
         if (index < 0)
@@ -89,7 +90,7 @@ internal sealed class ShareOperation(AwarenessOptions options, GroupMemory memor
         WorldView world = changes.World;
         using RentedList<GroupSighting> memory = new();
         world.GetList(request.Use, _sightings, memory.List);
-        DropOld(world, memory.List, _memory.OldestTick(world, request.Member, out Exception? error));
+        DropOld(world, memory.List, FindOldestTick(world, request, memory.List, out Exception? error));
         if (error is not null)
         {
             changes.ReportFailure(request.Use, GroupMemory.MemoryQuestion, request.Member, error);
@@ -118,6 +119,29 @@ internal sealed class ShareOperation(AwarenessOptions options, GroupMemory memor
     }
 
     protected override void Tell(in ShareSightings request, in SharedSightings outcome, OperationEvents events) => events.Tell(request.Use, new GroupMemoryChanged(request.Use));
+
+    // Since when some member would still remember one of the sightings. The others are asked only about what the one who tells has forgotten.
+    private long FindOldestTick(WorldView world, in ShareSightings request, List<GroupSighting> memory, out Exception? error)
+    {
+        long since = _memory.OldestTick(world, request.Member, out error);
+        long oldest = long.MaxValue;
+        foreach (GroupSighting one in memory)
+        {
+            oldest = Math.Min(oldest, one.Tick);
+        }
+        if (oldest >= since)
+        {
+            return since;
+        }
+        using RentedList<EntityId> members = new();
+        world.FindMembers(world.GetOwner(request.Use), members.List);
+        for (int index = 0; index < members.List.Count && oldest < since; index++)
+        {
+            // Whoever's memory fails reports it as they look.
+            since = Math.Min(since, _memory.OldestTick(world, members.List[index], out _));
+        }
+        return since;
+    }
 
     private void DropOld(WorldView world, List<GroupSighting> memory, long since)
     {

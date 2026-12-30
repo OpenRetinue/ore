@@ -36,6 +36,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A rank is refused for lack of points also if it costs them only once it is bought, or makes another bought rank dearer in other points.
 - Whoever has left a group stays alone for `rejoinsAfter` of `ai:finds-pack` also if somebody else looks for a pack or they come back into the world.
 - Many with `ai:finds-pack` who come back in one step no longer all look for a pack in the same steps.
+- A group with `ai:shared-awareness` no longer forgets as soon as the member with the shortest `GetMemorySeconds`.
 
 ## 0.5.0 - 2026-12-30
 
