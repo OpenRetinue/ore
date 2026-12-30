@@ -131,7 +131,7 @@ public sealed class BodyClipReader(IBodyReader reader, Func<WorldView, EntityId,
             return clips.Stand;
         }
         float rate = length / wanted.Seconds;
-        return new ClipMoment(name, wanted.Elapsed * rate, wanted.IsOver ? 0 : rate * wanted.Rate, Repeats: false);
+        return new ClipMoment(name, wanted.Elapsed * rate, wanted.IsOver ? 0 : rate * wanted.Rate, wanted.Loops);
     }
 
     private static ClipMoment? Go(float speed, float? wayAngle, StanceClips clips)

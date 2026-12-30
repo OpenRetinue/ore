@@ -211,6 +211,18 @@ public sealed class WorldBodyReaderTests
     }
 
     [TestMethod]
+    public void AClipThatLoopsBeginsAgainAtItsEnd()
+    {
+        World world = new(_schema, ticksPerSecond: 10, seed: 1);
+        EntityId archer = Create(world);
+        world.Attach(archer, new Animate("first", 1) { Loops = true });
+        world.Step();
+        world.Step();
+
+        Assert.IsTrue(new BodyClipReader(MakeReader(), (_, _) => _bodies.All.Single()).Read(world.View, archer, Poses())!.Value.Repeats);
+    }
+
+    [TestMethod]
     public void EachPartOfAClipOfAJumpIsFittedToItsOwnTime()
     {
         World world = new(_schema, ticksPerSecond: 10, seed: 1);
