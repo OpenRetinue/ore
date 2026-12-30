@@ -38,6 +38,8 @@ public sealed class RuleSchemaBuilder
     // To look at a long path again takes about 0.1 ms.
     private const int PathChecksPerStep = 25;
 
+    private const int FollowerSearchesPerStep = 2;
+
 
     /// <summary>The life of actors, once it is declared.</summary>
     internal Life? Life => _amounts.OfType<Life>().SingleOrDefault();
@@ -524,7 +526,7 @@ public sealed class RuleSchemaBuilder
         StateKind<OrderedWalk> keeping = States.AddState(KeepPlaceRule.Name, 1, RuleForms.Default.OrderedWalk);
         Add(new RuleDeclaration<Formation, FormationState>(FormationRule.Name, 1, new FormationRule(facing), laid, Reader));
         Add(new RuleDeclaration<KeepPlace, OrderedWalk>(
-            KeepPlaceRule.Name, 1, new KeepPlaceRule(line, movement.Moves, options), keeping, Reader));
+            KeepPlaceRule.Name, 1, new KeepPlaceRule(line, movement.Moves, options, AddTurns("ore:keep-place-searches", FollowerSearchesPerStep)), keeping, Reader));
         return face;
     }
 

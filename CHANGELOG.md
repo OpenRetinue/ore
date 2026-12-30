@@ -6,11 +6,16 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Changed
 
+- `FormationOptions.SpeedFactor` gets the difference of two ways along the ground. The way of the follower was a straight line.
 - A party that boards a platform with `boards` stands around the middle of its deck.
 
 ### Added
 
 - `gathersAt` in `boards` of `things:usable` lists places on the platform where the party stands.
+
+### Fixed
+
+- Followers in a formation set off with their leader also on a way that winds.
 
 ## 0.5.0 - 2026-12-30
 

@@ -100,6 +100,75 @@ public sealed partial class OrderedWalkTests
     }
 
     [TestMethod]
+    public void AFollowerKeepsUpOnAWayAroundAWallAsOnAnOpenField()
+    {
+        (float openSetOut, float openMost) = FollowALeader([], At(-7, -7), At(7, 7));
+        (float setOut, float most) = FollowALeader([(-0.2f, -10, 0.2f, 4)], At(-2, -5), At(2, -5));
+
+        Assert.IsLessThan(1, setOut, $"On an open field it is {openSetOut} s.");
+        Assert.IsLessThan(openMost + 0.3f, most);
+    }
+
+    // When the follower sets off, in seconds, and how far they are from the leader at most.
+    private (float SetOut, float Most) FollowALeader((float X, float Z, float ToX, float ToZ)[] walls, NavigationPlace from, NavigationPlace to)
+    {
+        (_navigator, _world) = CreateWorld(walls);
+        EntityId[] party = CreateParty(from.Position.X, from.Position.Z, followers: 1);
+        RunParty(party, 1);
+        Vector3 start = PositionOf(party[1]);
+        EntityId order = _world.Attach(party[0], new MoveTo(new Walk(to, 3)));
+        float setOut = float.PositiveInfinity;
+        float most = 0;
+        for (int step = 1; step == 1 || _world.Exists(order); step++)
+        {
+            RunParty(party, 1f / TicksPerSecond);
+            most = Math.Max(most, Vector3.Distance(PositionOf(party[0]), PositionOf(party[1])));
+            setOut = PositionOf(party[1]) == start ? setOut : Math.Min(setOut, (float)step / TicksPerSecond);
+        }
+        Assert.IsLessThan(0.3f, Vector3.Distance(to.Position, PositionOf(party[0])));
+        return (setOut, most);
+    }
+
+    // They are nearer to the end of the way than the leader, but on the other side of the wall.
+    [TestMethod]
+    public void WhoeverIsFarBehindTheLeaderOnAWayAroundAWallHurries()
+    {
+        (_navigator, _world) = CreateWorld([(-0.2f, -10, 0.2f, 4)]);
+        EntityId[] party = CreateParty(1.5f, -3, followers: 1);
+        _world.PutBodies([new BodyPlacement(party[1], At(-1.5f, -6))]);
+        _world.Attach(party[0], new MoveTo(new Walk(At(1.5f, -9), 3)));
+
+        for (int look = 0; look < 6; look++)
+        {
+            RunParty(party, 0.25f);
+            Assert.IsTrue(_world.View.TryGetWalk(party[1], out CurrentWalk walk), $"Look {look}");
+            Assert.AreEqual(3 * 1.3f, walk.Speed, 1e-3f, $"Look {look}");
+        }
+    }
+
+    [TestMethod]
+    public void FollowersBehindACornerDoNotAllSearchInOneStep()
+    {
+        // The leader goes around the first wall, and the followers stand behind the second.
+        (_navigator, _world) = CreateWorld([(-0.2f, -10, 0.2f, 4), (3, -10, 3.4f, 4)]);
+        EntityId[] party = CreateParty(-2, -5, followers: 20);
+        _world.PutBodies([.. party[1..].Select(static (who, index) => new BodyPlacement(who, At(4.5f + (index % 5 * 0.9f), -8 + (index / 5 * 0.9f))))]);
+        _world.Attach(party[0], new MoveTo(new Walk(At(2, -5), 3)));
+        Run(0.5f, isLoaded: true);
+        int before = _navigator.Searches;
+        int most = 0;
+        for (int step = 0; step < TicksPerSecond; step++)
+        {
+            int searches = _navigator.Searches;
+            RunParty(party, 1f / TicksPerSecond);
+            most = Math.Max(most, _navigator.Searches - searches);
+        }
+
+        Assert.IsGreaterThan(20, _navigator.Searches - before);
+        Assert.IsLessThan(10, most);
+    }
+
+    [TestMethod]
     public void WhoeverHasNoGroundAtTheirPlaceFollowsWhereTheLeaderHasWalked()
     {
         // A corridor, in which only the place right behind the leader has room.

@@ -11,7 +11,7 @@ namespace Ore.Simulation.Formations;
 public sealed record FormationOptions
 {
     /// <summary>How much faster somebody walks who is that many metres behind, such as 1.3 to catch up. While
-    /// the leader walks, that is how much farther it is to their place than the leader has to go. Without it everybody walks
+    /// the leader walks, that is how much farther it is to their place than the leader has to go, both along the ground. Without it everybody walks
     /// with the speed of their order.</summary>
     public Func<WorldView, EntityId, float, float>? SpeedFactor { get; init; }
 }

@@ -11,8 +11,19 @@ using Ore.Simulation.State;
 
 namespace Ore.Simulation.Formations;
 
-internal sealed class KeepPlaceRule(StackId line, ConditionKind moves, FormationOptions options)
-    : Rule<KeepPlace, OrderedWalk>, IReactTo<Attached>, IReactTo<Awoke>, IReactTo<WalkEnded>, IReactTo<RideBegan>, IReactToTimer<FormationTimer>
+internal enum KeepPlaceTimer
+{
+    Look,
+
+    /// <summary>They ask again whether it is their turn to search.</summary>
+    Turn,
+
+    /// <summary>They have searched and wait for the leader, and do not search again before it is over.</summary>
+    Searched,
+}
+
+internal sealed class KeepPlaceRule(StackId line, ConditionKind moves, FormationOptions options, TurnKind searches)
+    : Rule<KeepPlace, OrderedWalk>, IReactTo<Attached>, IReactTo<Awoke>, IReactTo<WalkEnded>, IReactTo<RideBegan>, IReactToTimer<KeepPlaceTimer>
 {
     private static readonly Refusal OnTheirWay = new("they are on their way to their place") { Kind = new("ore:same-as-present") };
     private static readonly Refusal NoPlaceInFormation = new("they have no place in a formation") { Kind = new("ore:no-place") };
@@ -21,10 +32,15 @@ internal sealed class KeepPlaceRule(StackId line, ConditionKind moves, Formation
 
     private const float LookSeconds = 0.25f;
 
+    private const float SecondsBetweenSearches = 1;
+
     // In metres.
     private const float AtPlace = 0.25f;
 
     private const float MostAhead = 0.5f;
+
+    // Whoever comes by another way meets the leader head-on if they are there at the same time.
+    private const float LeastBehindElsewhere = 1;
 
     // As a share of the speed. A new speed takes a new walk.
     private const float LeastFaster = 0.1f;
@@ -32,6 +48,7 @@ internal sealed class KeepPlaceRule(StackId line, ConditionKind moves, Formation
     private readonly StackId _line = line;
     private readonly ConditionKind _moves = moves;
     private readonly FormationOptions _options = options;
+    private readonly TurnKind _searches = searches;
     private Action<RuleContext, Refusal>? _onRefused;
 
     protected internal override Lifetime? GetLifetime(KeepPlace parameters) => Lifetime.UntilDown;
@@ -52,7 +69,7 @@ internal sealed class KeepPlaceRule(StackId line, ConditionKind moves, Formation
 
     public void React(RuleContext rule, in Attached happened)
     {
-        rule.StartTimer(FormationTimer.Look, LookSeconds, repeat: true);
+        rule.StartTimer(KeepPlaceTimer.Look, LookSeconds, repeat: true);
         Go(rule, isNew: true);
     }
 
@@ -62,7 +79,7 @@ internal sealed class KeepPlaceRule(StackId line, ConditionKind moves, Formation
         Go(rule, isNew: true);
     }
 
-    public void ReactToTimer(RuleContext rule, FormationTimer timer, int times) => Go(rule, isNew: false);
+    public void ReactToTimer(RuleContext rule, KeepPlaceTimer timer, int times) => Go(rule, isNew: false);
 
     // Nobody has moved, so whoever stands stays there.
     public void React(RuleContext rule, in RideBegan happened)
@@ -95,24 +112,93 @@ internal sealed class KeepPlaceRule(StackId line, ConditionKind moves, Formation
         }
     }
 
-    private static float WayLeftOfLeader(WorldView world, EntityId follower)
+    // How much farther it is to their place than the leader has to go, both along the ground.
+    private float FindBehind(RuleContext rule, EntityId ownWalk, NavigationPlace place)
     {
-        if (!world.TryGetGroup(follower, out EntityId group)
-            || world.GetLeader(group) is var leader && leader == default
-            || !world.TryGetWalk(leader, out CurrentWalk walk))
+        WorldView world = rule.World;
+        EntityId follower = rule.Owner;
+        Vector3 from = world.GetPlace(follower).Position;
+        float straight = GroundRunner.LengthAlongGround(place.Position - from);
+        using RentedList<NavigationPlace> ownPath = new();
+        if (ownWalk != default)
         {
-            return 0;
+            world.GetLevelPathAhead(ownWalk, ownPath.List);
         }
-        using RentedList<NavigationPlace> path = new();
-        world.GetPathAhead(walk.Walk, path.List);
+        EntityId leader = world.TryGetGroup(follower, out EntityId group) ? world.GetLeader(group) : default;
+        using RentedList<NavigationPlace> pathOfLeader = new();
+        if (leader != default && world.TryGetWalk(leader, out CurrentWalk walk))
+        {
+            world.GetLevelPathAhead(walk.Walk, pathOfLeader.List);
+        }
+        if (pathOfLeader.List.Count == 0)
+        {
+            return ownPath.List.Count > 0 ? WayLeft(from, ownPath.List, place.Position) : straight;
+        }
+        Vector3 leaderAt = world.GetPlace(leader).Position;
+        float leaderHasLeft = WayLeft(leaderAt, pathOfLeader.List, pathOfLeader.List[^1].Position);
+        if (ownPath.List.Count > 0)
+        {
+            return WayLeft(from, ownPath.List, place.Position) - leaderHasLeft;
+        }
+        if (FindWayWithLeader(world, follower, from, leaderAt, pathOfLeader.List, place.Position) is { } shared)
+        {
+            return shared - leaderHasLeft;
+        }
+        // A search costs much, so only whoever can join the leader nowhere has one, and only where they may be before them by another way.
+        if (ownWalk == default && straight - leaderHasLeft < -MostAhead)
+        {
+            if (world.GetSecondsOfTimer(rule.Id, KeepPlaceTimer.Searched) is not null)
+            {
+                return straight - leaderHasLeft;
+            }
+            // All of a group look in the same step.
+            if (!rule.TryTakeTurn(_searches))
+            {
+                rule.StartTimer(KeepPlaceTimer.Turn, 1f / world.TicksPerSecond);
+                return straight - leaderHasLeft;
+            }
+            if (world.TryFindLevelPath(follower, place, ownPath.List))
+            {
+                float behind = WayLeft(from, ownPath.List, place.Position) - leaderHasLeft;
+                if (behind >= LeastBehindElsewhere)
+                {
+                    return behind;
+                }
+                rule.StartTimer(KeepPlaceTimer.Searched, SecondsBetweenSearches);
+                return straight - leaderHasLeft;
+            }
+        }
+        return GroundRunner.LengthAlongGround(leaderAt - from) + WayLeft(leaderAt, pathOfLeader.List, place.Position) - leaderHasLeft;
+    }
+
+    // The place counts in place of the last corner, since it can have moved since the path was found.
+    private static float WayLeft(Vector3 from, List<NavigationPlace> path, Vector3 place)
+    {
         float length = 0;
-        Vector3 from = world.GetPlace(leader).Position;
-        foreach (NavigationPlace corner in path.List)
+        for (int index = 0; index < path.Count - 1; index++)
         {
-            length += Vector3.Distance(from, corner.Position);
-            from = corner.Position;
+            length += GroundRunner.LengthAlongGround(path[index].Position - from);
+            from = path[index].Position;
         }
-        return length;
+        return length + GroundRunner.LengthAlongGround(place - from);
+    }
+
+    // The way of whoever walks straight to the last leg of the leader's path that they can get to so, and on along it.
+    private static float? FindWayWithLeader(WorldView world, EntityId follower, Vector3 from, Vector3 leaderAt, List<NavigationPlace> path, Vector3 place)
+    {
+        float length = 0;
+        Vector3 end = place;
+        for (int index = path.Count - 1; index >= 0; index--)
+        {
+            Vector3 begin = index > 0 ? path[index - 1].Position : leaderAt;
+            if (world.CanJoinLeg(follower, begin, path[index]))
+            {
+                return length + GroundRunner.LengthAlongGround(end - from);
+            }
+            length += GroundRunner.LengthAlongGround(end - begin);
+            end = begin;
+        }
+        return null;
     }
 
     /// <summary>Whether somebody is on a walk that no ride holds up.</summary>
@@ -152,7 +238,7 @@ internal sealed class KeepPlaceRule(StackId line, ConditionKind moves, Formation
             rule.End();
             return;
         }
-        float behind = wayLeft - WayLeftOfLeader(world, rule.Owner);
+        float behind = FindBehind(rule, present is null ? default : State(rule).Walk.Target, place);
         // Whoever is before the leader lets them pass, or all would be in the next door together.
         if (present is null && behind < -MostAhead)
         {

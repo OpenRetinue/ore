@@ -81,6 +81,9 @@ public sealed partial class WorldView
         _runner.OnGround.GetPathAhead(walk, corners);
     }
 
+    /// <summary>The same without corners for hills and hollows, for whoever asks only how far along the ground.</summary>
+    internal void GetLevelPathAhead(EntityId walk, List<NavigationPlace> corners) => _runner.OnGround.GetPathAhead(walk, corners, withHeights: false);
+
     /// <summary>How somebody goes on if they do as now: along the path of their walk, or for whoever has none, such as with a <see cref="Steer"/>, on in the direction in which they go. It
     /// goes by how far they came in the last step, so whoever is held up or goes slowly uphill is not taken to be faster. It is their way on the ground where they are. If that is a platform on
     /// the way, <see cref="GetPlatformVelocity"/> comes on top.</summary>

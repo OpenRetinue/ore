@@ -93,6 +93,41 @@ internal sealed partial class GroundRunner
         Navigator is null
         || (TryFindAgentType(body, out int agentType) && Navigator.CanReach(agentType, _runner.View.GetPlaceOnGround(body), place, within));
 
+    /// <summary>Whether a body can walk straight to the nearest point of a leg of a path, and from there on to its end. Dear ground on the way to the leg counts as a wall, as for
+    /// <see cref="Walk"/>. Without a navigator it always can.</summary>
+    public bool CanJoinLeg(EntityId body, Vector3 begin, in NavigationPlace end)
+    {
+        if (Navigator is null)
+        {
+            return true;
+        }
+        if (!TryFindAgentType(body, out int agentType))
+        {
+            return false;
+        }
+        NavigationPlace place = _runner.View.GetPlaceOnGround(body);
+        Vector2 leg = Level(end.Position - begin);
+        float share = leg == Vector2.Zero ? 0 : Math.Clamp(Vector2.Dot(Level(place.Position - begin), leg) / leg.LengthSquared(), 0, 1);
+        Vector3 point = Vector3.Lerp(begin, end.Position, share);
+        // The leg can lie above or below its ground, so the height is that of the ground where they get to. From another floor no way leads on to the end.
+        NavigationPlace reached = Navigator.MoveAlong(agentType, place, point);
+        return LengthAlongGround(reached.Position - point) <= LeastMissed
+            && Navigator.IsClear(agentType, [reached, end])
+            && Navigator.IsClear(agentType, [place, reached], out float cost)
+            && cost - Vector3.Distance(place.Position, reached.Position) <= _schema.Movement!.Settings.SpareCostMeters;
+
+        static Vector2 Level(Vector3 way) => new(way.X, way.Z);
+    }
+
+    /// <summary>Searches the way of a body to a place, with the corners where it turns and none for hills and hollows.</summary>
+    public bool TryFindLevelPath(EntityId body, in NavigationPlace place, List<NavigationPlace> corners)
+    {
+        corners.Clear();
+        return Navigator is not null
+            && TryFindAgentType(body, out int agentType)
+            && Navigator.FindPath(new PathRequest { AgentType = agentType, Start = _runner.View.GetPlaceOnGround(body), Goals = new(in place) }, corners).Status == PathStatus.Found;
+    }
+
     /// <summary>Finds room for several bodies, for one after the other, or says who has none.</summary>
     public Refusal? FindRoom(IReadOnlyList<BodyPlacement> placements, float within, out IReadOnlyList<BodyPlacement> found)
     {

@@ -89,6 +89,10 @@ public sealed partial class WorldView
     /// <param name="at">The point.</param>
     public bool HasGroundFor(EntityId body, Vector3 at) => !TryGetBody(body, out _) || _runner.OnGround.CanStand(body, new(at));
 
+    internal bool CanJoinLeg(EntityId body, Vector3 begin, NavigationPlace end) => _runner.OnGround.CanJoinLeg(body, begin, end);
+
+    internal bool TryFindLevelPath(EntityId body, NavigationPlace place, List<NavigationPlace> corners) => _runner.OnGround.TryFindLevelPath(body, place, corners);
+
     internal bool TryLocate(EntityId body, NavigationPlace place, out NavigationPlace ground) => _runner.OnGround.TryLocate(body, place, out ground);
 
     /// <summary>Finds the nearest place to a point that a body can walk to, such as for a click on a roof or on the far bank of a river. Ask it before an order

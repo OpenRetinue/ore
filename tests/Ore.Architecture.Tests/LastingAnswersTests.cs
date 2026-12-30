@@ -71,6 +71,7 @@ public sealed partial class LastingAnswersTests
         "ore:inside",
         "ore:jump",
         "ore:keep-place",
+        "ore:keep-place-searches",
         "ore:keeps-bonds",
         "ore:kept-goals",
         "ore:last-hand",
