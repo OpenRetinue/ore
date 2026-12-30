@@ -59,6 +59,7 @@ internal sealed class SpreadingAreaRule(Abilities abilities, PassEdgeOperation p
         float edge = planned.Definition.Speed!.Value * (world.Tick - area.BeganAt) / world.TicksPerSecond;
         using RentedList<EntityId> reached = new();
         size.FindTargets(world, area.Middle, area.Way, edge, reached.List);
+        planned.LeaveOutThoseBesideCone(world, area.Middle, area.Way, reached.List);
         LeaveOutThosePassed(world, rule.Owner, reached.List);
         if (reached.List.Count > 0)
         {

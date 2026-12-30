@@ -187,6 +187,21 @@ public sealed partial class AbilityTests
         Assert.AreEqual(100, View.Get(_enemy, _life));
     }
 
+    // The edge passes both at 1.6 m, beside the cone, which opens along z.
+    [TestMethod]
+    public void WhoeverWalksIntoAConeBeforeItsEdgeIsThereIsReached()
+    {
+        Start(enemyAt: 2, Wave.Replace("\"sphere\": 5", "\"sphere\": 10, \"angle\": 60", StringComparison.Ordinal).Replace("\"speed\": 10", "\"speed\": 5", StringComparison.Ordinal));
+        EntityId stays = Create(-2);
+        Run(1);
+        Assert.IsNull(_abilities.Use(_world, _user, Find("wave"), new(_user)));
+        RunUntil("used wave");
+        Run(6);
+        _world.PutBodies([new(_enemy, new NavigationPlace(new Vector3(0, 0, 7)))]);
+        Run(20);
+        Assert.AreEqual((true, 100d), (EnemyLife < 100, View.Get(stays, _life)));
+    }
+
     [TestMethod]
     public void AShotCarriesItsBonusesIntoTheAreaThatSpreadsWhereItEnds()
     {

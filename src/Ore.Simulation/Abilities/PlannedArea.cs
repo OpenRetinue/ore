@@ -162,6 +162,20 @@ internal sealed class PlannedArea(Abilities abilities, AbilityDefinition ability
         }
     }
 
+    /// <summary>Leaves out whoever is within its radius and not within its <see cref="AbilityArea.Angle"/>, whom its edge does not pass.</summary>
+    public void LeaveOutThoseBesideCone(WorldView world, Vector3 middle, Vector3 way, List<EntityId> found)
+    {
+        int kept = 0;
+        for (int index = 0; index < found.Count; index++)
+        {
+            if (IsWithinAngle(world, _area.Angle, middle, way, found[index]))
+            {
+                found[kept++] = found[index];
+            }
+        }
+        found.RemoveRange(kept, found.Count - kept);
+    }
+
     private void Reach(RuleContext rule, EntityId who, in EffectAim aim, Vector3 middle, float radius)
     {
         rule.World.TryGetAim(who, out TargetShape shape);

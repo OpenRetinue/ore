@@ -41,6 +41,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A status that is renewed counts the `times` of its `abilities:guarded` and the `shots` of its `abilities:deflects` anew.
 - A shot that a body with `abilities:deflects` to `bounce` overtakes flies on and no longer back through that body.
 - `Abilities.PlanGiving` counts a use under way for whoever it is aimed at, takes nothing more from an item whose use is paid for, and plans an ability that `spends` an amount once for each member.
+- An `area` with `angle` and `speed` reaches whoever comes into its cone after the edge has passed beside it.
 
 ## 0.4.0 - 2026-12-29
 
