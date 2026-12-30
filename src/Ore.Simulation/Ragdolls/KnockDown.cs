@@ -55,9 +55,9 @@ public static class KnockDown
     private static void Start(RuleContext rule, CommandCall call, ICommandGiver giver, string condition, ThrowBonesOperation throwBones)
     {
         EntityId who = call["who"];
-        float meters = call.Has("metres") ? call.GetNumber("metres") : UsualMeters;
-        float? height = call.Has("height") ? call.GetNumber("height") : null;
-        float seconds = height is { } up ? MathF.Max((float)LeastSeconds, rule.World.GetSecondsOfThrow(who, up)) : call.Has("seconds") ? call.GetNumber("seconds") : UsualSeconds;
+        float meters = call.FindNumber("metres") ?? UsualMeters;
+        float? height = call.FindNumber("height");
+        float seconds = height is { } up ? MathF.Max((float)LeastSeconds, rule.World.GetSecondsOfThrow(who, up)) : call.FindNumber("seconds") ?? UsualSeconds;
         float direction = rule.World.TryGetPlace(who, out _) ? FindDirection(rule.World, who, OrderCommands.FindPlace(call, "from").Position) : 0;
         LimpThrow away = new(direction, meters, seconds) { Height = height };
         rule.Request(throwBones, new ThrowBones(who, away)).MayBeRefused();
@@ -71,7 +71,7 @@ public static class KnockDown
         Limp limp = new(condition, null, new Ragdoll { Condition = condition }.SettleSeconds)
         {
             Away = away,
-            EndsAfterSeconds = seconds + (call.Has("downSeconds") ? call.GetNumber("downSeconds") : UsualDownSeconds),
+            EndsAfterSeconds = seconds + (call.FindNumber("downSeconds") ?? UsualDownSeconds),
         };
         giver.FollowRule(rule, new Attach(who, limp));
     }

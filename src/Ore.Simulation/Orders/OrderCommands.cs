@@ -52,7 +52,7 @@ public static class OrderCommands
         setup.Commands.Add(
             "walk",
             [who, to, speed.AsOptional(), CommandParameter.Number("nearEnough", least: 0).AsOptional(), CommandParameter.Formula("seconds", Least).AsOptional(), CommandParameter.Place("faces").AsOptional()],
-            call => new Attach(call["who"], new MoveTo(MakeWalk(call, orders)) { NearEnough = call.Has("nearEnough") ? call.GetNumber("nearEnough") : 0 }),
+            call => new Attach(call["who"], new MoveTo(MakeWalk(call, orders)) { NearEnough = call.FindNumber("nearEnough") ?? 0 }),
             waits: true,
             findFault: read => (read.ContainsKey("speed"), read.ContainsKey("seconds")) switch
             {
@@ -66,28 +66,28 @@ public static class OrderCommands
             [who, to, CommandParameter.Formula("seconds", Least), CommandParameter.Formula("height", least: 0), CommandParameter.Formula("windUpSeconds", least: 0).AsOptional(), CommandParameter.Formula("recoverySeconds", least: 0).AsOptional()],
             static call => new Attach(call["who"], new JumpTo(new Jump(FindPlace(call, "to"), call.GetNumber("seconds"), call.GetNumber("height")))
             {
-                WindUpSeconds = call.Has("windUpSeconds") ? call.GetNumber("windUpSeconds") : 0,
-                RecoverySeconds = call.Has("recoverySeconds") ? call.GetNumber("recoverySeconds") : 0,
+                WindUpSeconds = call.FindNumber("windUpSeconds") ?? 0,
+                RecoverySeconds = call.FindNumber("recoverySeconds") ?? 0,
             }),
             waits: true);
         setup.Commands.AddEffectTime(
             "jump",
             static read => (read["seconds"] as float? ?? (float)Least) + (read.GetValueOrDefault("windUpSeconds") as float? ?? 0),
-            static call => call.GetNumber("seconds") + (call.Has("windUpSeconds") ? call.GetNumber("windUpSeconds") : 0));
+            static call => call.GetNumber("seconds") + (call.FindNumber("windUpSeconds") ?? 0));
         setup.Commands.AddMovement("jump", "who", "to", MovementKind.InItsOwnTime);
         setup.Commands.Add(
             "animate",
             [who, CommandParameter.Text("clip"), CommandParameter.Formula("seconds", Least), CommandParameter.Number("times", least: 1).AsOptional(), CommandParameter.Flag("loops").AsOptional(), CommandParameter.Flag("keepsPose").AsOptional(), CommandParameter.Number("startAt", least: 0).AsOptional(), CommandParameter.Formula("speed", Least).AsOptional(), CommandParameter.InItsForm(Warp, TimeWarp.Form, TimeWarp.Read).AsOptional(), CommandParameter.Number("hitAt", least: 0).AsOptional(), CommandParameter.Formula("blendInSeconds", least: 0).AsOptional(), CommandParameter.Formula("blendOutSeconds", least: 0).AsOptional()],
             static (rule, call, giver) => giver.FollowRule(rule, new Attach(call["who"], new Animate(call.GetText("clip"), call.GetNumber("seconds"))
             {
-                Times = call.Has("times") ? call.GetNumber("times") : null,
+                Times = call.FindNumber("times"),
                 Loops = call.Has("loops") && call.GetFlag("loops"),
                 KeepsPose = call.Has("keepsPose") && call.GetFlag("keepsPose"),
-                StartAt = call.Has("startAt") ? call.GetNumber("startAt") : 0,
-                Speed = call.Has("speed") ? call.GetNumber("speed") : 1,
+                StartAt = call.FindNumber("startAt") ?? 0,
+                Speed = call.FindNumber("speed") ?? 1,
                 TimeWarp = call.FindValue<TimeWarp>(Warp),
-                BlendInSeconds = call.Has("blendInSeconds") ? call.GetNumber("blendInSeconds") : null,
-                BlendOutSeconds = call.Has("blendOutSeconds") ? call.GetNumber("blendOutSeconds") : null,
+                BlendInSeconds = call.FindNumber("blendInSeconds"),
+                BlendOutSeconds = call.FindNumber("blendOutSeconds"),
             })),
             findFault: static read => read.GetValueOrDefault("clip") is "" ? "It has a 'clip'."
                 : read.GetValueOrDefault("startAt") is float start && read.GetValueOrDefault("seconds") is float seconds && start >= seconds ? "'startAt' is within the 'seconds' of the clip."
@@ -99,7 +99,7 @@ public static class OrderCommands
         setup.Commands.AddEffectTime(
             "animate",
             static read => read.GetValueOrDefault("hitAt") is not float hit ? null : read.GetValueOrDefault(Warp) is TimeWarp warp ? warp.FindTime(hit) : read.GetValueOrDefault("speed", 1f) is float speed ? (hit - (read.GetValueOrDefault("startAt") as float? ?? 0)) / speed : 0,
-            static call => call.FindValue<TimeWarp>(Warp) is { } warp && call.Has("hitAt") ? warp.FindTime(call.GetNumber("hitAt")) : ((call.Has("hitAt") ? call.GetNumber("hitAt") : 0) - (call.Has("startAt") ? call.GetNumber("startAt") : 0)) / (call.Has("speed") ? call.GetNumber("speed") : 1));
+            static call => call.FindValue<TimeWarp>(Warp) is { } warp && call.FindNumber("hitAt") is { } hit ? warp.FindTime(hit) : ((call.FindNumber("hitAt") ?? 0) - (call.FindNumber("startAt") ?? 0)) / (call.FindNumber("speed") ?? 1));
         PushCommands.Add(setup, pushKinds ?? []);
         setup.Commands.Add("remove", [CommandParameter.Leaving("who")], static call => new Attach(call["who"], new Remove()), waits: false);
         setup.Commands.Add(
@@ -120,8 +120,8 @@ public static class OrderCommands
     private static Walk MakeWalk(CommandCall call, ActorOrders orders)
     {
         (WorldView world, EntityId who) = (call.World, call["who"]);
-        float speed = call.Has("speed") ? call.GetNumber("speed") : orders.GetSpeed?.Invoke(world, who) ?? UnknownSpeed;
-        long? arrivesAt = call.Has("seconds") ? world.Tick + Math.Max(1, (long)MathF.Round(call.GetNumber("seconds") * world.TicksPerSecond)) : null;
+        float speed = call.FindNumber("speed") ?? orders.GetSpeed?.Invoke(world, who) ?? UnknownSpeed;
+        long? arrivesAt = call.FindNumber("seconds") is { } seconds ? world.Tick + Math.Max(1, (long)MathF.Round(seconds * world.TicksPerSecond)) : null;
         Face? faces = call.Has("faces") ? MakeFace(call, "faces") : null;
         if (call.TryGetPoint("to", out Vector3 point))
         {

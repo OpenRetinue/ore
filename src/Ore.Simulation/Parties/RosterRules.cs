@@ -47,12 +47,12 @@ public static class RosterRules
             "recruit",
             [CommandParameter.Somebody("who").AsPresent(), CommandParameter.Somebody("into").AsPresent(), CommandParameter.OneOf<RosterPlace>("to").AsOptional()],
             roster.Recruit,
-            static call => new Recruit(GroupOf(call, "into"), call["who"], call.Has("to") ? call.GetOneOf<RosterPlace>("to") : RosterPlace.Party));
+            static call => new Recruit(GroupOf(call, "into"), call["who"], call.FindOneOf<RosterPlace>("to") ?? RosterPlace.Party));
         setup.Commands.Add(
             "dismiss",
             [CommandParameter.Somebody("who").AsPresent(), CommandParameter.OneOf<LeavesTo>("to").AsOptional()],
             roster.Dismiss,
-            static call => new Dismiss(GroupOf(call, "who"), call["who"], call.Has("to") ? call.GetOneOf<LeavesTo>("to") : LeavesTo.World));
+            static call => new Dismiss(GroupOf(call, "who"), call["who"], call.FindOneOf<LeavesTo>("to") ?? LeavesTo.World));
         // Whoever is in the reserve is nobody in the world, so only their name is asked for.
         setup.Commands.Add(
             "rejoin",

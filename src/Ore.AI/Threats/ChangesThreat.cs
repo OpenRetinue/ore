@@ -36,9 +36,9 @@ internal sealed record ChangesThreat(EntityId Observer, EntityId Other, double F
             return new Attach(observer == default ? other : observer, new ChangesThreat(
                 observer,
                 other,
-                call.Has(FactorName) ? call.GetNumber(FactorName) : 1,
-                call.Has(AddName) ? call.GetNumber(AddName) : 0,
-                call.Has(ShareName) ? call.GetNumber(ShareName) : null));
+                call.FindNumber(FactorName) ?? 1,
+                call.FindNumber(AddName) ?? 0,
+                call.FindNumber(ShareName)));
         },
         waits: false,
         findFault: FindFault);

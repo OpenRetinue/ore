@@ -46,10 +46,10 @@ public readonly record struct ChangeMood(EntityId Who, DefinitionId Mood, Entity
         moods.Change,
         static call => new ChangeMood(call[WhoName], call.GetDefinition<MoodDefinition>(MoodName).Id, call.Has(ByName) ? call[ByName] : default)
         {
-            Add = call.Has(AddName) ? call.GetNumber(AddName) : 0,
-            To = call.Has(ToName) ? call.GetNumber(ToName) : 0,
+            Add = call.FindNumber(AddName) ?? 0,
+            To = call.FindNumber(ToName) ?? 0,
             Status = call.Has(StatusName) ? new ActiveStatus(new DefinitionReference<StatusDefinition>(call.GetDefinition<StatusDefinition>(StatusName))) : null,
-            DiminishesBy = call.Has(DiminishesByName) ? call.GetNumber(DiminishesByName) : null,
+            DiminishesBy = call.FindNumber(DiminishesByName),
         },
         findFault: static given => given.ContainsKey(AddName) == given.ContainsKey(ToName) ? $"'change_mood' needs '{AddName}' or '{ToName}'."
             : given.ContainsKey(DiminishesByName) && given.GetValueOrDefault(MoodName) is MoodDefinition { Diminishes: null } ? $"'{DiminishesByName}' counts only for a mood with 'diminishes'."

@@ -43,7 +43,7 @@ public static class ExplorationRules
                 CommandParameter.Known("floor", "a floor of a piece", floor => Enumerable.Range(0, map.Pieces.Count).Any(piece => map.GetPiece(piece).Floor == floor)).AsOptional(),
             ],
             exploration.Uncover,
-            static call => new Uncover(call.World.Entity, call.GetText("region")) { Floor = call.Has("floor") ? call.GetText("floor") : null });
+            static call => new Uncover(call.World.Entity, call.GetText("region")) { Floor = call.FindText("floor") });
         if (options.Places is { } places)
         {
             setup.Content.AddFreeNames(static id => new PlaceToExplore(id));

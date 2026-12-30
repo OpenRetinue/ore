@@ -103,7 +103,7 @@ public sealed class CommandCall
     public PlaceOrigin GetOrigin(string place, string facing, float usual)
     {
         PlaceOrigin origin = TryGetPoint(place, out Vector3 point) ? new(point, WrittenPlace.FindFacing(usual, _scope)) : PlaceOrigin.Of(World, this[place]);
-        return Has(facing) ? origin with { Facing = WrittenPlace.FindFacing(GetNumber(facing), _scope) } : origin;
+        return FindNumber(facing) is { } given ? origin with { Facing = WrittenPlace.FindFacing(given, _scope) } : origin;
     }
 
     /// <summary>Finds who has a role where the command is given, such as whoever set a trigger off, and returns false if nobody does.</summary>
@@ -116,6 +116,10 @@ public sealed class CommandCall
 
     /// <summary>The number of a parameter made by <see cref="CommandParameter.Number(string)"/> or <see cref="CommandParameter.Formula"/>.</summary>
     public float GetNumber(string name) => Get<float>(name);
+
+    /// <summary>The number that <see cref="GetNumber"/> gives, or null if content has left it out.</summary>
+    /// <exception cref="InvalidOperationException">The parameter is of another kind.</exception>
+    public float? FindNumber(string name) => Has(name) ? GetNumber(name) : null;
 
     /// <summary>That of a parameter made by <see cref="CommandParameter.Range"/>, or null if content has left it out.</summary>
     internal NumberRange? GetRange(string name) => Has(name) ? Get<NumberRange>(name) : null;
@@ -131,8 +135,15 @@ public sealed class CommandCall
     /// <exception cref="InvalidOperationException">There is no such parameter, or content has left it out.</exception>
     public string GetText(string name) => Get<string>(name);
 
+    /// <summary>The text that <see cref="GetText"/> gives, or null if content has left it out.</summary>
+    /// <exception cref="InvalidOperationException">The parameter is of another kind.</exception>
+    public string? FindText(string name) => FindValue<string>(name);
+
     internal T GetOneOf<T>(string name)
         where T : struct, Enum => Get<T>(name);
+
+    internal T? FindOneOf<T>(string name)
+        where T : struct, Enum => Has(name) ? GetOneOf<T>(name) : null;
 
     /// <summary>The definition that was named for a parameter of the content, as by one made with <see cref="CommandParameter.Definition{T}(string, DefinitionCatalog{T})"/>.</summary>
     /// <exception cref="InvalidOperationException">There is no such parameter, it holds another kind of definition, or content has left it out.</exception>

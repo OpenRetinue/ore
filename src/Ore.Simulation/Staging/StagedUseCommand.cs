@@ -69,11 +69,11 @@ internal sealed class StagedUseCommand(Abilities.Abilities abilities)
         {
             giver.ReportOne(rule, looksWrong);
         }
-        float? harm = call.Has(Harm) ? call.GetNumber(Harm) : null;
+        float? harm = call.FindNumber(Harm);
         StagedBlow blow = new(_abilities.ReferenceOf(ability), target, outcome)
         {
-            PassesBy = outcome != StagedOutcome.Missed ? null : call.Has(By) ? call.GetNumber(By) : StagedBlow.UsualBy,
-            StopsBefore = outcome == StagedOutcome.Returned && call.Has(By) ? call.GetNumber(By) : 0,
+            PassesBy = outcome != StagedOutcome.Missed ? null : call.FindNumber(By) ?? StagedBlow.UsualBy,
+            StopsBefore = outcome == StagedOutcome.Returned ? call.FindNumber(By) ?? 0 : 0,
             Harm = outcome == StagedOutcome.Hit ? harm : null,
         };
         (float windUp, float flies) = FitToEntry(world, call, usual, flight ?? 0) ?? (times.WindUp, flight ?? 0);
@@ -87,8 +87,8 @@ internal sealed class StagedUseCommand(Abilities.Abilities abilities)
             if (outcome == StagedOutcome.Returned)
             {
                 EntityId to = call.Has(To) ? call[To] : user;
-                float back = call.Has(BackSeconds) ? call.GetNumber(BackSeconds)
-                    : Math.Max(0, AbilityReach.Between(world, target, new AbilityTarget(to)) ?? 0) / _abilities.PlanOf(ability).FromUser!.What.Definition.Projectile!.Speed;
+                float back = call.FindNumber(BackSeconds)
+                    ?? Math.Max(0, AbilityReach.Between(world, target, new AbilityTarget(to)) ?? 0) / _abilities.PlanOf(ability).FromUser!.What.Definition.Projectile!.Speed;
                 use = use with { Back = new(blow.Ability, to, StagedOutcome.Hit) { Harm = harm }, BackSeconds = back };
             }
             // Bound to the scene alone: a shot that has left arrives also if whoever loosed it goes down.

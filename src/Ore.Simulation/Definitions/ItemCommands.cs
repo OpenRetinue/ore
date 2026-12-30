@@ -122,7 +122,7 @@ internal sealed class ItemCommands(EntityDefinitions definitions)
 
     private static bool IsSet(CommandCall call, string flag) => call.Has(flag) && call.GetFlag(flag);
 
-    private static int CountOf(CommandCall call) => call.Has("count") ? Whole(call.GetNumber("count")) : 1;
+    private static int CountOf(CommandCall call) => call.FindNumber("count") is { } count ? Whole(count) : 1;
 
     private static int Whole(float count) => (int)MathF.Round(count);
 }

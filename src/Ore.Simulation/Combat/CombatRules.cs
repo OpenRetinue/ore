@@ -90,7 +90,7 @@ public static class CombatRules
             life.Harm,
             call =>
             {
-                DefinitionId kind = call.Has("kind") ? new DefinitionId(call.GetText("kind")) : default;
+                DefinitionId kind = call.FindText("kind") is { } name ? new DefinitionId(name) : default;
                 EntityId source = SourceOf(call);
                 return new Harm(call["who"], HarmKinds.GetDealtAmount(life.Kinds, call.World, source, kind, call.GetNumber("amount")), kind) { Source = source, Ability = call.Ability, IsReaction = call.IsReaction };
             });

@@ -82,8 +82,8 @@ internal sealed class PropCommands(StagedProps props)
         {
             giver.ReportOne(rule, new Refusal($"{IsNowhere.Reason}, so it does not fly, and is there at once") { Kind = IsNowhere.Kind });
         }
-        float height = call.Has(Height) ? call.GetNumber(Height) : 0;
-        StagedOutcome outcome = call.Has(Outcome) ? call.GetOneOf<StagedOutcome>(Outcome) : StagedOutcome.Stays;
+        float height = call.FindNumber(Height) ?? 0;
+        StagedOutcome outcome = call.FindOneOf<StagedOutcome>(Outcome) ?? StagedOutcome.Stays;
         bool goesBack = outcome == StagedOutcome.Stays && to is { IsOnOne: true, First: { Bone: null, Offset: null } } && world.FindParameters<StandsFor>(prop) is { } stands && stands.Wearer == to.First.Of;
         to = goesBack ? StagedProps.PlaceOf(world.FindParameters<StandsFor>(prop)!) : to;
         StagedProp way = new(prop) { From = from, To = to, Turn = _props.FindTurn(world, prop), GoesBack = goesBack, Seconds = seconds, Gravity = seconds > 0 ? 8 * height / (seconds * seconds) : 0 };
@@ -94,7 +94,7 @@ internal sealed class PropCommands(StagedProps props)
                 Blow = new(null, to.First.Of, outcome)
                 {
                     PassesBy = outcome == StagedOutcome.Missed ? StagedBlow.UsualBy : null,
-                    Harm = call.Has(Harm) ? call.GetNumber(Harm) : null,
+                    Harm = call.FindNumber(Harm),
                 },
                 Source = call.Has(Source) ? call[Source] : from is { IsOnOne: true } held ? held.First.Of : default,
             };
@@ -113,8 +113,8 @@ internal sealed class PropCommands(StagedProps props)
         StagedProp way = new(prop)
         {
             From = from,
-            Speed = call.Has("speed") ? call.GetNumber("speed") : 0,
-            TurnRate = call.Has(TurnRate) ? call.GetNumber(TurnRate) : StagedProp.UsualTurnRate,
+            Speed = call.FindNumber("speed") ?? 0,
+            TurnRate = call.FindNumber(TurnRate) ?? StagedProp.UsualTurnRate,
             Turn = _props.FindTurn(rule.World, prop),
         };
         giver.Follow(Replace(rule, StagedProps.FindWayOf(rule.World, prop), prop, way));
@@ -130,5 +130,5 @@ internal sealed class PropCommands(StagedProps props)
         return rule.Attach(new Attach(rule.World.Entity, way) { Lasts = Lasts.ByItself, BoundTo = [prop] }, out _);
     }
 
-    private static float SecondsOf(CommandCall call) => call.Has(Seconds) ? call.GetNumber(Seconds) : 0;
+    private static float SecondsOf(CommandCall call) => call.FindNumber(Seconds) ?? 0;
 }

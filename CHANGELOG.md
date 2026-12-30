@@ -11,6 +11,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A `FactScope` from `FactScope.Rent` can be given back with `using`.
 - `FactScope.Evaluate` and `FactScope.Holds` read a formula or a condition for its owner alone.
 - `StateSnapshot.ToJson()` gives a save as bytes.
+- `CommandCall.FindNumber` and `FindText` read an argument that content may leave out.
 
 ## 0.5.1 - 2026-12-30
 

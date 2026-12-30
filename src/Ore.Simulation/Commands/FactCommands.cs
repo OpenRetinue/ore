@@ -37,8 +37,8 @@ internal static class FactCommands
     public static SetFact RequestOf(CommandCall call, EntityId of)
     {
         FactDefinition fact = call.GetDefinition<FactDefinition>("fact");
-        bool adds = call.Has("add");
-        float value = adds ? call.GetNumber("add") : fact.TryRead(call.GetText("to"), out float read) ? read : throw new InvalidOperationException($"'{fact.Id}' gets no value.");
-        return new(fact, value, of, call.Source) { Adds = adds };
+        float? added = call.FindNumber("add");
+        float value = added ?? (fact.TryRead(call.GetText("to"), out float read) ? read : throw new InvalidOperationException($"'{fact.Id}' gets no value."));
+        return new(fact, value, of, call.Source) { Adds = added is not null };
     }
 }

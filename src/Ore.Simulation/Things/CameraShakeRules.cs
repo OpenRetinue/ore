@@ -58,13 +58,13 @@ public static class CameraShakeRules
         bool isPoint = call.TryGetPoint("at", out Vector3 point);
         EntityId at = isPoint || !call.Has("at") ? call.World.Entity : call["at"];
         Vector3? from = isPoint ? point : call.Has("at") ? EntityMaker.PlaceAt(call.World, at).Place.Position : null;
-        return new(at, from, call.GetNumber("strength"), call.GetNumber("seconds"), call.Has("reach") ? call.GetNumber("reach") : null)
+        return new(at, from, call.GetNumber("strength"), call.GetNumber("seconds"), call.FindNumber("reach"))
         {
             Move = call.TryGetPoint("move", out Vector3 move) ? move : default,
-            Axes = call.Has("axes") ? call.GetOneOf<ShakeAxes>("axes") : default,
-            Swells = call.Has("swells") ? (int)call.GetNumber("swells") : null,
-            InnerReach = call.Has("innerReach") ? call.GetNumber("innerReach") : 0,
-            MeasuredFrom = call.Has("measuredFrom") ? call.GetOneOf<ShakeDistance>("measuredFrom") : null,
+            Axes = call.FindOneOf<ShakeAxes>("axes") ?? default,
+            Swells = (int?)call.FindNumber("swells"),
+            InnerReach = call.FindNumber("innerReach") ?? 0,
+            MeasuredFrom = call.FindOneOf<ShakeDistance>("measuredFrom"),
         };
     }
 }

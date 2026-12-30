@@ -70,14 +70,14 @@ internal static class PushCommands
             ],
             static call =>
             {
-                Lift lift = new() { Height = call.GetNumber("height"), Seconds = call.GetNumber("seconds"), Kind = call.Has("kind") ? call.GetText("kind") : "" };
-                return MakeAttach(call, call.Has("riseSeconds") ? lift with { RiseSeconds = call.GetNumber("riseSeconds") } : lift);
+                Lift lift = new() { Height = call.GetNumber("height"), Seconds = call.GetNumber("seconds"), Kind = call.FindText("kind") ?? "" };
+                return MakeAttach(call, call.FindNumber("riseSeconds") is { } rise ? lift with { RiseSeconds = rise } : lift);
             },
             waits: false);
         setup.Commands.Add(
             "drop",
             [CommandParameter.Somebody("who"), CommandParameter.Formula("speed", least: 0).AsOptional()],
-            static call => MakeAttach(call, new LetFall { Speed = call.Has("speed") ? call.GetNumber("speed") : 0 }),
+            static call => MakeAttach(call, new LetFall { Speed = call.FindNumber("speed") ?? 0 }),
             waits: false);
         setup.Commands.Add(
             "carry",
@@ -105,22 +105,22 @@ internal static class PushCommands
     {
         EntityId who = call["who"];
         NavigationPlace place = OrderCommands.FindPlace(call, name);
-        float least = call.Has("metres") ? call.GetNumber("metres") : call.Has("least") ? call.GetNumber("least") : MeasureWay(call.World, who, place.Position);
-        float most = call.Has("most") ? MathF.Max(least, call.GetNumber("most")) : least;
-        bool isPerMeter = call.Has("secondsPerMetre");
+        float least = call.FindNumber("metres") ?? call.FindNumber("least") ?? MeasureWay(call.World, who, place.Position);
+        float most = call.FindNumber("most") is { } given ? MathF.Max(least, given) : least;
+        float? perMeter = call.FindNumber("secondsPerMetre");
         return MakeAttach(call, new Push(
-            place, least * call.Share, most * call.Share, isPerMeter ? call.GetNumber("secondsPerMetre") : call.Has("seconds") ? call.GetNumber("seconds") : DefaultSeconds)
+            place, least * call.Share, most * call.Share, perMeter ?? call.FindNumber("seconds") ?? DefaultSeconds)
         {
-            IsSecondsPerMeter = isPerMeter,
+            IsSecondsPerMeter = perMeter is not null,
             IsPull = isPull,
-            NearEnough = isPull && call.Has("nearEnough") ? call.GetNumber("nearEnough") : 0,
-            NearerThan = call.Has("nearerThan") ? call.GetNumber("nearerThan") : 0,
+            NearEnough = isPull ? call.FindNumber("nearEnough") ?? 0 : 0,
+            NearerThan = call.FindNumber("nearerThan") ?? 0,
             Along = call.Has("along") ? EntityMaker.PlaceAt(call.World, call["along"]).Facing : null,
             IsEven = call.Has("isEven") && call.GetFlag("isEven"),
             Faces = call.Has("faces") ? OrderCommands.FindPlace(call, "faces") : null,
             FallsOverEdges = call.Has("fallsOverEdges") && call.GetFlag("fallsOverEdges"),
-            StoppedBy = call.Has("stoppedBy") ? call.GetText("stoppedBy") : null,
-            Kind = call.Has("kind") ? call.GetText("kind") : "",
+            StoppedBy = call.FindText("stoppedBy"),
+            Kind = call.FindText("kind") ?? "",
         });
     }
 
