@@ -173,9 +173,7 @@ internal sealed class ContentWeapons(EntityDefinitions entities, FactNames names
             HarmList<HarmRange> parts = default;
             for (int index = 0; index < weapon.Harm.Count; index++)
             {
-                AbilityHarm part = weapon.Harm[index];
-                float least = Math.Max(0, part.Least.Evaluate(scope));
-                parts.Add(new HarmRange(part.Kind, least, Math.Max(0, part.Most?.Evaluate(scope) ?? least), part.Chance));
+                parts.Add(weapon.Harm[index].WorkOut(scope));
             }
             return new(parts, weapon.HitChance?.Evaluate(scope) ?? 1, weapon.CriticalChance?.Evaluate(scope) ?? 0, weapon.CriticalFactor?.Evaluate(scope) ?? 2, weapon.CanBeCritical);
         }

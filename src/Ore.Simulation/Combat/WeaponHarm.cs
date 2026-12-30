@@ -78,8 +78,7 @@ internal sealed class WeaponHarmRule(FactNames names, Func<EntityDefinitions?> g
                     {
                         continue;
                     }
-                    float partLeast = part.Least.Evaluate(scope);
-                    HarmRange own = new HarmRange(part.Kind, partLeast, part.Most?.Evaluate(scope) ?? partLeast, part.Chance).Raised();
+                    HarmRange own = part.WorkOut(scope).Raised();
                     if (own.IsAlwaysThere)
                     {
                         added = added with { Least = added.Least + (factor * own.Least), Most = added.Most + (factor * own.Most) };

@@ -768,9 +768,7 @@ internal sealed class PlannedEffect : IActionGiver
         HarmList<HarmRange> parts = default;
         for (int index = 0; index < strike.Harm.Count; index++)
         {
-            AbilityHarm part = strike.Harm[index];
-            float least = Math.Max(0, part.Least.Evaluate(scope));
-            parts.Add(new HarmRange(part.Kind, least, Math.Max(0, part.Most?.Evaluate(scope) ?? least), part.Chance));
+            parts.Add(strike.Harm[index].WorkOut(scope));
         }
         return new(default, new BlowNumbers(parts, strike.HitChance?.Evaluate(scope) ?? 1, strike.CriticalChance?.Evaluate(scope) ?? 0, strike.CriticalFactor?.Evaluate(scope) ?? 2, strike.CanBeCritical));
     }

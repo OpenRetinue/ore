@@ -9,6 +9,7 @@ using Ore.Simulation.Actors;
 using Ore.Simulation.Combat;
 using Ore.Simulation.Commands;
 using Ore.Simulation.Definitions;
+using Ore.Simulation.Facts;
 
 namespace Ore.Simulation.Abilities;
 
@@ -322,4 +323,11 @@ public sealed record AbilityHarm : INamesHarmKind
     public double Chance { get; init; } = 1;
 
     IEnumerable<(string Member, DefinitionId Kind)> INamesHarmKind.Named => [(".kind", Kind)];
+
+    /// <summary>The bounds between which it is drawn now, neither below 0.</summary>
+    internal HarmRange WorkOut(FactScope scope)
+    {
+        float least = Math.Max(0, Least.Evaluate(scope));
+        return new(Kind, least, Math.Max(0, Most?.Evaluate(scope) ?? least), Chance);
+    }
 }
