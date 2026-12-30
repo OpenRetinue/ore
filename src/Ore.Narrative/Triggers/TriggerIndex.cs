@@ -79,45 +79,27 @@ internal sealed class TriggerIndex
         yield return (Happening.Fired, plan.Trigger.Id);
         foreach (TriggerCause cause in plan.Trigger.On)
         {
-            foreach (DefinitionId volume in cause.Volumes.Select(static volume => volume.Id))
+            foreach (Happening what in Enum.GetValues<Happening>())
             {
-                bool holds = (cause.Inside ?? cause.Empty) is not null;
-                if (holds || cause.Entered is not null)
+                if (cause.NameOf(what) is { } name)
                 {
-                    yield return (Happening.Entered, volume);
+                    yield return (what, name);
                 }
-                if (holds || cause.Left is not null)
-                {
-                    yield return (Happening.Left, volume);
-                }
-                if (holds)
-                {
-                    yield return (Happening.Switched, volume);
-                }
+            }
+            foreach (DefinitionId volume in (cause.Inside ?? cause.Empty ?? []).Select(static volume => volume.Id))
+            {
+                yield return (Happening.Entered, volume);
+                yield return (Happening.Left, volume);
+                yield return (Happening.Switched, volume);
+            }
+            // A blow that takes life is told as one that has hit.
+            if (cause.Harmed is { } harmed)
+            {
+                yield return (Happening.Struck, harmed.Id);
             }
             if (cause.Signal is { } signal)
             {
-                yield return (Happening.Signal, signal);
                 yield return (Happening.Fired, signal);
-            }
-            foreach ((Happening what, DefinitionId? name) in new[]
-            {
-                (Happening.Died, cause.Died?.Id),
-                (Happening.Harmed, cause.Harmed?.Id),
-                (Happening.Struck, cause.Harmed?.Id),
-                (Happening.Struck, cause.Struck?.Id),
-                (Happening.Refused, cause.Refused?.Id),
-                (Happening.Spawned, cause.Spawned?.Id),
-                (Happening.SpawnedDied, cause.SpawnedDied?.Id),
-                (Happening.Cleared, cause.Cleared?.Id),
-                (Happening.TalkEnded, cause.TalkEnded?.Id),
-                (Happening.Taken, cause.Taken?.Id),
-            })
-            {
-                if (name is { } thing)
-                {
-                    yield return (what, thing);
-                }
             }
         }
     }

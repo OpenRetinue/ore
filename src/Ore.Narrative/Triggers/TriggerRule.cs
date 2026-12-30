@@ -272,23 +272,12 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         return holder;
     }
 
-    private bool HasHappened(WorldView world, TriggerCause cause, Happening what, DefinitionId name, EntityId by, LeftVolumeReason? left) => what switch
+    private bool HasHappened(WorldView world, TriggerCause cause, Happening what, DefinitionId name, EntityId by, LeftVolumeReason? left) => cause.NameOf(what) == name && what switch
     {
-        Happening.Entered => cause.Entered?.Id == name && _triggers.IsFor(world, cause, by),
+        Happening.Entered or Happening.FoundInside => _triggers.IsFor(world, cause, by),
         // Of whoever is removed, nothing is left to ask about.
-        Happening.Left => cause.Left?.Id == name && left is { } reason && Counts(cause, reason) && world.Exists(by) && _triggers.IsFor(world, cause, by),
-        Happening.FoundInside => cause.FoundInside?.Id == name && _triggers.IsFor(world, cause, by),
-        Happening.Died => cause.Died?.Id == name,
-        Happening.Harmed => cause.Harmed?.Id == name,
-        Happening.Struck => cause.Struck?.Id == name,
-        Happening.Signal => cause.Signal == name,
-        Happening.Refused => cause.Refused?.Id == name,
-        Happening.Spawned => cause.Spawned?.Id == name,
-        Happening.SpawnedDied => cause.SpawnedDied?.Id == name,
-        Happening.Cleared => cause.Cleared?.Id == name,
-        Happening.TalkEnded => cause.TalkEnded?.Id == name,
-        Happening.Taken => cause.Taken?.Id == name,
-        _ => false,
+        Happening.Left => left is { } reason && Counts(cause, reason) && world.Exists(by) && _triggers.IsFor(world, cause, by),
+        _ => true,
     };
 
     private static bool Counts(TriggerCause cause, LeftVolumeReason reason)

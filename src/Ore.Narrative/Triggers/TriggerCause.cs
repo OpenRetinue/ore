@@ -131,6 +131,25 @@ public sealed record TriggerCause
 
     /// <summary>What it names: things, or a trigger as the signal.</summary>
     internal IEnumerable<DefinitionId> Things =>
-        ((DefinitionReference<PlacedThing>?[])[.. Volumes, Died, Harmed, Struck, Refused, Spawned, SpawnedDied, Cleared, TalkEnded, Taken]).OfType<DefinitionReference<PlacedThing>>().Select(static thing => thing.Id)
-            .Concat(Signal is { } signal ? [signal] : Array.Empty<DefinitionId>());
+        (Inside ?? Empty ?? []).Select(static volume => volume.Id).Concat(Enum.GetValues<Happening>().Select(NameOf).OfType<DefinitionId>());
+
+    /// <summary>The name of whom or what this has to happen to, or null if the cause does not wait for it.</summary>
+    [NoAllocation]
+    internal DefinitionId? NameOf(Happening what) => what switch
+    {
+        Happening.Entered => Entered?.Id,
+        Happening.Left => Left?.Id,
+        Happening.FoundInside => FoundInside?.Id,
+        Happening.Died => Died?.Id,
+        Happening.Harmed => Harmed?.Id,
+        Happening.Struck => Struck?.Id,
+        Happening.Signal => Signal,
+        Happening.Refused => Refused?.Id,
+        Happening.Spawned => Spawned?.Id,
+        Happening.SpawnedDied => SpawnedDied?.Id,
+        Happening.Cleared => Cleared?.Id,
+        Happening.TalkEnded => TalkEnded?.Id,
+        Happening.Taken => Taken?.Id,
+        _ => null,
+    };
 }
