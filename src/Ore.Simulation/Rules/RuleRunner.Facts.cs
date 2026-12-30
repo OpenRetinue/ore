@@ -87,8 +87,9 @@ internal sealed partial class RuleRunner
     public void SetFact(in FactSet set)
     {
         string name = set.Fact.Id.Value;
-        if (set.After == set.Fact.DefaultValue && Store.RemoveFirst(set.Of, _schema.Facts, name, IsOf))
+        if (set.After == set.Fact.DefaultValue)
         {
+            Store.RemoveFirst(set.Of, _schema.Facts, name, IsOf);
             return;
         }
         FactEntry entry = FactEntry.Of(set.Fact, set.After);

@@ -89,24 +89,37 @@ public sealed class FactsTests
         }
     }
 
-    private readonly record struct Rewarding(EntityId Of);
+    private readonly record struct Rewarding(EntityId Of, FactDefinition? Resets = null);
 
     private sealed class RewardOperation : Operation<Rewarding, Rewarding>
     {
-        protected internal override void Describe(in Rewarding request, OperationScope scope) => scope.AllowFacts(request.Of);
+        protected internal override void Describe(in Rewarding request, OperationScope scope)
+        {
+            scope.AddTarget(request.Of);
+            scope.AllowFacts(request.Of);
+        }
 
         protected internal override Rewarding Resolve(in Rewarding request, OperationRolls rolls) => request;
 
         protected internal override void Apply(in Rewarding request, in Rewarding outcome, OperationChanges changes)
         {
+            if (request.Resets is { } fact)
+            {
+                changes.SetFact(new FactSet(fact, request.Of, changes.World.GetFact(fact, request.Of), fact.DefaultValue));
+            }
         }
 
         protected internal override void Tell(in Rewarding request, in Rewarding outcome, OperationEvents events)
         {
+            if (request.Resets is { } fact)
+            {
+                events.Tell(new FactChanged(fact, fact.DefaultValue, fact.DefaultValue, default));
+            }
         }
     }
 
     private readonly List<(string Fact, float Before, float After)> _told = [];
+    private readonly RewardOperation _reward = new();
     private readonly FactNames _names;
     private readonly RuleSchema _schema;
     private readonly World _world;
@@ -115,7 +128,7 @@ public sealed class FactsTests
     public FactsTests()
     {
         _names = Read(Facts);
-        _schema = CreateSchema(_names);
+        _schema = CreateSchema(_names, _reward);
         _world = new World(_schema, 10, seed: 1) { ThrowsOnRuleError = true };
         _world.Events.Listen<FactChanged>(told => _told.Add((told.Event.Fact.Id.Value, told.Event.Before, told.Event.After)));
         _smith = _world.Create(new NewEntity());
@@ -196,6 +209,15 @@ public sealed class FactsTests
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(_world.Step);
 
         Assert.Contains("rats_killed", error.Message);
+    }
+
+    [TestMethod]
+    public void AFactThatAnOperationSetsToWhatItIsFromTheStartHasNotChanged()
+    {
+        _world.Request(_reward, new Rewarding(_smith, Resets: _names["mood"]));
+        _world.Step();
+
+        Assert.IsNull(_world.View.TakeRecord(_smith, new NewEntity()));
     }
 
     [TestMethod]
@@ -397,13 +419,12 @@ public sealed class FactsTests
         return catalog;
     }
 
-    private static RuleSchema CreateSchema(FactNames names)
+    private static RuleSchema CreateSchema(FactNames names, RewardOperation reward)
     {
         RuleSchemaBuilder rules = new();
         rules.AddFacts(names);
         rules.AddRule("alarm", 1, new AlarmRule(names));
         rules.AddRule("deed", 1, new DeedRule(names));
-        RewardOperation reward = new();
         rules.AddOperation("reward", reward);
         rules.AddRule("reward", 1, new RewardRule(names, reward));
         return rules.Build(CreateReader(names));
