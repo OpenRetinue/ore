@@ -107,14 +107,10 @@ public sealed class CuePlayer : ILastingListener, IPlacedCueListener, IDisposabl
     /// <summary>Plays a moment, for whoever listens to the events of a game of its own through <see cref="CueEvents.Listen"/>.</summary>
     public void Play(CueMoment moment, CueChoice choice)
     {
-        if (_host.IsFastForwarding)
+        if (!_host.IsFastForwarding)
         {
-            return;
+            PlayAll(new(moment.Who, NodeOf(moment.Who), moment.Place), choice.Clip, choice.Sound, choice.Effect);
         }
-        CueTarget target = new(moment.Who, _host.TryGetNode(moment.Who, out Node3D? node) ? node : null, moment.Place);
-        Play(_clips, target, choice.Clip);
-        Play(_sounds, target, choice.Sound);
-        Play(_effects, target, choice.Effect);
     }
 
     public void Dispose()
@@ -127,51 +123,46 @@ public sealed class CuePlayer : ILastingListener, IPlacedCueListener, IDisposabl
         _placed?.Reset();
     }
 
-    void IPlacedCueListener.Began(in ShownPlacedCue shown)
-    {
-        CueTarget target = TargetOf(shown);
-        Begin(_clips, target, shown.Cue.Id, shown.Cue.Clip);
-        Begin(_sounds, target, shown.Cue.Id, shown.Cue.Sound);
-        Begin(_effects, target, shown.Cue.Id, shown.Cue.Effect);
-    }
+    void IPlacedCueListener.Began(in ShownPlacedCue shown) => BeginAll(TargetOf(shown), shown.Cue);
 
-    void IPlacedCueListener.Ended(in ShownPlacedCue shown, bool atOnce)
-    {
-        Finish(_clips, shown.Who, shown.Cue.Id, As(shown.Cue.Clip));
-        Finish(_sounds, shown.Who, shown.Cue.Id, As(shown.Cue.Sound));
-        Finish(_effects, shown.Who, shown.Cue.Id, As(shown.Cue.Effect));
+    void IPlacedCueListener.Ended(in ShownPlacedCue shown, bool atOnce) => FinishAll(shown.Who, shown.Cue, atOnce);
 
-        CueChannel? As(CueChannel? channel) => atOnce && channel is not null ? channel with { Ends = CueEnd.AtOnce } : channel;
-    }
+    void IPlacedCueListener.Played(in ShownPlacedCue shown) => PlayAll(TargetOf(shown), shown.Cue.Clip, shown.Cue.Sound, shown.Cue.Effect);
 
-    void IPlacedCueListener.Played(in ShownPlacedCue shown)
-    {
-        CueTarget target = TargetOf(shown);
-        Play(_clips, target, shown.Cue.Clip);
-        Play(_sounds, target, shown.Cue.Sound);
-        Play(_effects, target, shown.Cue.Effect);
-    }
+    void ILastingListener.Began(EntityId who, CueDefinition cue) => BeginAll(new(who, NodeOf(who), null), cue);
 
-    private CueTarget TargetOf(in ShownPlacedCue shown) => new(shown.Who, _host.TryGetNode(shown.Who, out Node3D? node) ? node : null, shown.At)
+    void ILastingListener.Ended(EntityId who, CueDefinition cue) => FinishAll(who, cue, atOnce: false);
+
+    private Node3D? NodeOf(EntityId who) => _host.TryGetNode(who, out Node3D? node) ? node : null;
+
+    private CueTarget TargetOf(in ShownPlacedCue shown) => new(shown.Who, NodeOf(shown.Who), shown.At)
     {
         Facing = shown.Facing,
         To = shown.To,
         Values = shown.Placed.Values,
     };
 
-    void ILastingListener.Began(EntityId who, CueDefinition cue)
+    private void PlayAll(in CueTarget target, CueChannel? clip, CueChannel? sound, CueChannel? effect)
     {
-        CueTarget target = new(who, _host.TryGetNode(who, out Node3D? node) ? node : null, null);
+        Play(_clips, target, clip);
+        Play(_sounds, target, sound);
+        Play(_effects, target, effect);
+    }
+
+    private void BeginAll(in CueTarget target, CueDefinition cue)
+    {
         Begin(_clips, target, cue.Id, cue.Clip);
         Begin(_sounds, target, cue.Id, cue.Sound);
         Begin(_effects, target, cue.Id, cue.Effect);
     }
 
-    void ILastingListener.Ended(EntityId who, CueDefinition cue)
+    private void FinishAll(EntityId who, CueDefinition cue, bool atOnce)
     {
-        Finish(_clips, who, cue.Id, cue.Clip);
-        Finish(_sounds, who, cue.Id, cue.Sound);
-        Finish(_effects, who, cue.Id, cue.Effect);
+        Finish(_clips, who, cue.Id, As(cue.Clip));
+        Finish(_sounds, who, cue.Id, As(cue.Sound));
+        Finish(_effects, who, cue.Id, As(cue.Effect));
+
+        CueChannel? As(CueChannel? channel) => atOnce && channel is not null ? channel with { Ends = CueEnd.AtOnce } : channel;
     }
 
     private void Play(ICuePart? part, in CueTarget target, CueChannel? channel)
