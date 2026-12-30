@@ -167,12 +167,13 @@ internal sealed class Gathering(Awareness awareness, ListKind<Gathered> rows, Ga
         {
             rule.Request(_gather, new Gather(rule.Id, null))
                 .Then((Gathering: this, Teller: teller, First: first, Most: most, Count: count),
-                    static (rule, _, state) => state.Gathering.TellSome(rule, state.Teller, state.First, state.Most, state.Count))
+                    static (rule, _, state) => state.Gathering.TellTo(
+                        rule, state.Teller, CollectionsMarshal.AsSpan(_listeners).Slice(state.First, Math.Min(state.Most, _listeners!.Count - state.First)), state.Count))
                 .MayBeRefused();
         }
     }
 
-    private void TellSome(RuleContext rule, ITellsGathered teller, int first, int most, int count)
+    private void TellTo(RuleContext rule, ITellsGathered teller, ReadOnlySpan<EntityId> to, int count)
     {
         using RentedList<Gathered> rows = new();
         if (!TryGetRows(rule, count, rows.List))
@@ -180,25 +181,10 @@ internal sealed class Gathering(Awareness awareness, ListKind<Gathered> rows, Ga
             return;
         }
         using RentedList<EntityId> listeners = new();
-        listeners.List.AddRange(CollectionsMarshal.AsSpan(_listeners).Slice(first, Math.Min(most, _listeners!.Count - first)));
+        listeners.List.AddRange(to);
         using RentedList<int> deedOf = new();
         using RentedList<Deed> deeds = new();
         FindDeeds(rule, teller, rows.List, deedOf.List, deeds.List);
-        Tell(rule, teller, rows.List, deedOf.List, deeds.List, listeners.List);
-    }
-
-    private void TellOne(RuleContext rule, ITellsGathered teller, EntityId listener, int count)
-    {
-        using RentedList<Gathered> rows = new();
-        if (!TryGetRows(rule, count, rows.List))
-        {
-            return;
-        }
-        using RentedList<int> deedOf = new();
-        using RentedList<Deed> deeds = new();
-        FindDeeds(rule, teller, rows.List, deedOf.List, deeds.List);
-        using RentedList<EntityId> listeners = new();
-        listeners.List.Add(listener);
         Tell(rule, teller, rows.List, deedOf.List, deeds.List, listeners.List);
     }
 
@@ -228,7 +214,7 @@ internal sealed class Gathering(Awareness awareness, ListKind<Gathered> rows, Ga
                 // In a call of its own it fails for this listener alone, and is reported there.
                 rule.Request(_gather, new Gather(rule.Id, null))
                     .Then((Gathering: this, Teller: teller, Listener: listener, rows.Count),
-                        static (rule, _, state) => state.Gathering.TellOne(rule, state.Teller, state.Listener, state.Count))
+                        static (rule, _, state) => state.Gathering.TellTo(rule, state.Teller, [state.Listener], state.Count))
                     .MayBeRefused();
                 continue;
             }
