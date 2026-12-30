@@ -122,6 +122,8 @@ public sealed partial class AbilityChoiceTests
         Assert.AreEqual(companion, _world.View.GetLeader(party));
         Refusal? refusal = orders.Check(_orders.Walk, hero, walk);
         Assert.AreEqual((new DefinitionId("ore:controlled"), mage), (refusal?.Kind ?? default, refusal?.About ?? default));
+        OrderReply shared = orders.Give(FormationOrders.Walk, [hero], new FormationWalkOrder(walk.To, walk.Speed, []));
+        Assert.AreEqual(new DefinitionId("ore:controlled"), shared.Refusal?.Kind);
         Run(6);
         string fight = string.Join(",", _fight);
         Assert.IsTrue(_fight.Contains("hero > companion") || _fight.Contains("hero > other"), fight);

@@ -218,7 +218,7 @@ public sealed class PlayerOrders : IDisposable
         var answers = new SharedOrderAnswer[who.Count];
         for (int index = 0; index < answers.Length; index++)
         {
-            answers[index] = new(default, _options.CheckAny?.Invoke(world.View, who[index]));
+            answers[index] = new(default, _options.CheckAny?.Invoke(world.View, who[index]) ?? CheckControl(world.View, who[index]));
         }
         Refusal? refusal = kind.Give(world, who, order, answers);
         if (refusal is not null)

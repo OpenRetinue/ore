@@ -52,6 +52,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `walk` with `seconds` no longer fails for whoever is faster by a rule or a terrain in a game without `OrderOptions.GetSpeed`.
 - Followers whose place in the formation is right above or below them walk there.
 - `animate` with an empty `clip`, or with a `startAt` that is not within its `seconds`, is found when content loads.
+- An order of a player for several together, such as a walk in formation, is refused to whoever is controlled by somebody else, as an order to them alone is.
 
 ## 0.4.0 - 2026-12-29
 
