@@ -19,6 +19,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 ### Added
 
 - `LoadProgress.Part` and `PartTook` say which folder or step of a load was done last and how long it took.
+- `SwungBlow` begins with `Number`, which blow of the swing it is.
+- A blow of a swing with `"weapon": "second"` takes no time if there is no second weapon as the use begins, and is not among `AbilityProgress.Blows` then, unless it is the first.
 
 ### Fixed
 

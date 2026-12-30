@@ -347,6 +347,8 @@ public sealed class WeaponNumbersTests
     [DataRow(LeftRight, """{ "strike": {} }""", "is gone", "used; 0 axe 10; 0 - 7; 9 Finished")]
     [DataRow(LeftRight, """{ "strike": {} }""", "walk", "used; 0 axe 10; 0 - 7; 2 Cancelled")]
     [DataRow(LeftRight, """{ "strike": {} }""", "drops the second", "used; 0 axe 10; 0 - 7; 6 blow 3; 6 axe 5; 9 Finished")]
+    [DataRow(LeftRight, """{ "strike": {} }""", "has no second", "used; 0 axe 10; 6 blow 3; 6 axe 5; 9 Finished", DisplayName = "A blow between others that is left out changes neither the moment nor the number of the next")]
+    [DataRow("""{ "weapon": "second" }, { "after": 0.3 }, { "after": 0.6, "weapon": "second" }""", """{ "strike": {} }""", "has no second", "used; 3 blow 2; 3 axe 10; 6 Finished", DisplayName = "A last blow that is left out takes no time")]
     [DataRow(LeftRight, """{ "strike": {} }""", "drops the first", "used; 0 axe 10; 0 - 7; 9 Finished")]
     [DataRow("""{}, { "after": 0.4 }""", """{ "area": { "sphere": 2, "counts": "enemy", "do": [{ "strike": {} }] } }""", "is gone beside another",
         "used; 0 axe 10; 0 - 7; 0 axe 10 at the other; 0 - 7 at the other; 4 blow 2; 4 axe 10 at the other; 4 - 7 at the other; 7 Finished", DisplayName = "An area goes on where the target was")]
@@ -363,6 +365,11 @@ public sealed class WeaponNumbersTests
         EntityId other = meanwhile.Contains("another", StringComparison.Ordinal) ? Create("post", meanwhile.StartsWith("goes", StringComparison.Ordinal) ? 3.8f : 2.5f) : default;
         List<EntityId> held = [];
         _world.View.FindHeld(twin, held);
+        if (meanwhile == "has no second")
+        {
+            _world.Remove(held[1]);
+            _world.Step();
+        }
         List<string> told = [];
         long? used = null;
         Listen();
@@ -454,17 +461,25 @@ public sealed class WeaponNumbersTests
 
     // With one of three swings that has several blows, by one hand or by both.
     [TestMethod]
-    [DataRow("first")]
-    [DataRow("all")]
-    public void TheMeanOfTheBlowsOfAllSwingsIsWhatManyUsesDo(string weapons)
+    [DataRow("first", true)]
+    [DataRow("all", true)]
+    [DataRow("first", false)]
+    public void TheMeanOfTheBlowsOfAllSwingsIsWhatManyUsesDo(string weapons, bool hasSecond)
     {
         const string Mixed = """
             { "harm": [{ "least": 10 }], "swings": [
-              { "id": "one", "weight": 2 }, { "id": "two", "blows": [{ "share": 0.5 }, { "after": 0.4, "weapon": "second" }, { "after": 0.8, "share": 2 }] }] }
+              { "id": "one", "weight": 2 }, { "id": "two", "blows": [{ "share": 0.5 }, { "after": 0.4, "share": 2 }, { "after": 0.8, "weapon": "second" }] }] }
             """;
         Assert.AreEqual("", string.Join('\n', Load(more: Twins, axe: Mixed,
             abilities: $$""", { "id": "cut", "targets": "enemy", "range": { "most": 2 }, "windUp": 0.2, "recovery": 0.3, "repeats": true, "do": [{ "strike": { "weapons": "{{weapons}}" } }] }, { "id": "venom", "targets": "self", "isCosmetic": true }""")));
         (EntityId twin, EntityId post) = (Create("twin", 0), Create("post", 1.5f));
+        if (!hasSecond)
+        {
+            List<EntityId> held = [];
+            _world.View.FindHeld(twin, held);
+            _world.Remove(held[1]);
+            _world.Step();
+        }
         double mean = FindBlows(_world.View, twin, "cut").Sum(static blow => blow.Numbers!.Value.GetMean() * blow.Times!.Value * blow.Chance!.Value * blow.PerUse);
         double seconds = _abilities.GetSecondsBetweenUses(_world.View, twin, _abilities.Find(new("cut"))!)!.Value;
         double dealt = 0;

@@ -161,6 +161,7 @@ Whoever has two swords can strike with the one and then with the other in a sing
 - `after` reads whoever strikes, without a role, as the use begins. It is above that of the blow before, and a blow comes at least one step after that.
 - The use is paid once and lasts at least until the last blow. Then it recovers.
 - At each blow each `strike` in `do` without `harm` happens, alone or in an `area` without `speed`, with its `when` and `chance`. All else happens once, at the effect, and so does a `strike` that reads the `item`. An ability without such a strike, or one that takes no time and is a reaction or immediate, ignores `blows`.
+- A blow that is left out since there is no second weapon as the use begins takes no time, and those after it keep their `after`. If the second weapon goes only during the use, the time stays.
 - Each is a blow in hand, and is avoided, critical and answered by itself.
 - Range and sight are asked again for each, with the spare that the effect has. A `range` that reads `user.weapon(range)` is that of the weapon of this blow. The swing is drawn only as the wind-up begins, so whoever comes nearer goes by the shortest that the first blow of any swing has. A target out of reach is missed, and the next blow can still strike.
 - Once the target is dead or gone the rest is left out, but a strike in an `area` goes on where the target was. An ability in a direction looks for its target anew at each blow.

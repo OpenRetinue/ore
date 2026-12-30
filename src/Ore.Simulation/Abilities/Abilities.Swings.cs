@@ -15,7 +15,7 @@ public sealed partial class Abilities
 
     /// <summary>The blows of a swing for a use that begins now, or none if the ability strikes with no weapon in hand.</summary>
     internal HarmList<SwungBlow> WorkOutBlows(WorldView world, EntityId user, AbilityDefinition ability, WeaponSwing? swing) =>
-        swing is { Blows.Count: > 0 } && PlanOf(ability).HasBlowsOfSwings ? Weapons.WorkOutBlows(world, user, swing) : default;
+        swing is { Blows.Count: > 0 } && PlanOf(ability).HasBlowsOfSwings ? Weapons.WorkOutBlows(world, user, swing, hasSecond: FindWeapon(world, user, IndexOf(BlowWeapon.Second)) is not null) : default;
 
     internal static int IndexOf(BlowWeapon weapon) => weapon == BlowWeapon.Second ? 1 : 0;
 

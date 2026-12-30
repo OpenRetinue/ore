@@ -18,6 +18,6 @@ public abstract record AbilityInUse(DefinitionReference<AbilityDefinition> Abili
     /// <inheritdoc cref="AbilityStarted.Swing"/>
     public DefinitionId? Swing { get; init; }
 
-    /// <summary>The blows of that swing, or none if it has only the one at the effect.</summary>
+    /// <summary>The blows of that swing, or none if it has only the one at the effect. Those after the first are left out whose weapon was not there as the use began.</summary>
     public IReadOnlyList<SwungBlow> Blows { get; init; } = [];
 }

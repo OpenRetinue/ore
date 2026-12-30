@@ -30,7 +30,7 @@ public sealed record SwingBlow
     /// <summary>How many seconds after the effect it comes, or null for the first, which comes with it. It reads whoever strikes, as the numbers of the swing do, once as the use begins.</summary>
     public Formula? After { get; init; }
 
-    /// <summary>With which weapon, or null for what the strike of the ability says. Without such a weapon the blow is left out.</summary>
+    /// <summary>With which weapon, or null for what the strike of the ability says. Without such a weapon the blow is left out, and takes no time if the weapon was not there as the use began.</summary>
     public BlowWeapon? Weapon { get; init; }
 
     /// <summary>The share of the harm that it does, where 1 is all of it.</summary>

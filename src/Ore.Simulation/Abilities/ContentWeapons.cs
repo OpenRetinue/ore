@@ -59,8 +59,9 @@ internal sealed class ContentWeapons(EntityDefinitions entities, FactNames names
         return swings[drawn];
     }
 
-    /// <summary>The blows of a swing for a use that begins now. Each comes at least one step after the one before, also if a formula puts it earlier.</summary>
-    public HarmList<SwungBlow> WorkOutBlows(WorldView world, EntityId user, WeaponSwing swing)
+    /// <summary>The blows of a swing for a use that begins now. Each comes at least one step after the one before, also if a formula puts it earlier.
+    /// One after the first that needs a second weapon is not among them if there is none.</summary>
+    public HarmList<SwungBlow> WorkOutBlows(WorldView world, EntityId user, WeaponSwing swing, bool hasSecond)
     {
         HarmList<SwungBlow> blows = default;
         FactScope scope = FactScope.Rent(_names, world, FactNames.Owner, user);
@@ -70,8 +71,13 @@ internal sealed class ContentWeapons(EntityDefinitions entities, FactNames names
             for (int index = 0; index < swing.Blows.Count; index++)
             {
                 SwingBlow blow = swing.Blows[index];
+                // The first takes no time, and what comes with the effect goes by its weapon.
+                if (index > 0 && blow.Weapon == BlowWeapon.Second && !hasSecond)
+                {
+                    continue;
+                }
                 float after = blow.After?.Evaluate(scope) ?? 0;
-                SwungBlow made = float.IsFinite(after) ? new(Math.Max(0, after), blow.Weapon, blow.Share) : throw new InvalidOperationException($"'{blow.After}' of the swing '{swing.Id}' is {after}, which is no time.");
+                SwungBlow made = float.IsFinite(after) ? new(index + 1, Math.Max(0, after), blow.Weapon, blow.Share) : throw new InvalidOperationException($"'{blow.After}' of the swing '{swing.Id}' is {after}, which is no time.");
                 if (made.GetStep(world.TicksPerSecond) <= latest)
                 {
                     made = made with { After = (float)((latest + 1.0) / world.TicksPerSecond) };

@@ -343,7 +343,7 @@ internal sealed class AbilityActionRule : Rule<AbilityAction, AbilityActionState
     private void StrikeAt(RuleContext rule, AbilityAction action, AbilityTarget target, int index)
     {
         AbilityDefinition ability = action.Ability.Definition;
-        AbilityNextBlow told = new(rule.Owner, ability.Id, target, index + 1, action.IsReaction)
+        AbilityNextBlow told = new(rule.Owner, ability.Id, target, action.Blows[index].Number, action.IsReaction)
         {
             Missed = _abilities.CheckReach(rule.World, rule.Owner, ability, target, isAtEffect: true, Abilities.ItemNow(rule.World, action.Item, State(rule).Item), _abilities.GetBlow(rule.World, rule.Owner, action, index)),
         };
