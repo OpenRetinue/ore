@@ -166,7 +166,7 @@ public sealed class Arena : IScene
         _abilities = abilities;
         _definitions = definitions;
         _hands = hands;
-        _knows = new([new DefinitionReference<AbilityDefinition>(abilities.Find(new("daze"))!)]);
+        _knows = SceneParts.Knows(abilities, "daze");
         Listen();
     }
 
@@ -195,7 +195,7 @@ public sealed class Arena : IScene
         rules.AddProjectiles(new ProjectileOptions());
         rules.AddItems(new ItemOptions());
         rules.AddMovement(SceneParts.Movement);
-        ActorOrders orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
+        ActorOrders orders = rules.AddOrders(SceneParts.Orders);
         rules.AddGroups(new GroupOptions());
         setup.AddClocks();
         Life life = null!;
@@ -212,7 +212,7 @@ public sealed class Arena : IScene
             Life = life,
             Orders = orders,
             Entities = definitions,
-            Actions = new StackId("actions") { IsLine = true },
+            Actions = SceneParts.Actions,
             GetSpeed = static (_, _) => 4,
             GetWeapon = (world, user, index) => hands.TryFindWeapon(world, user, index, out EntityId weapon) && definitions.TryGet(world, weapon, out EntityDefinition? definition)
                 ? new WeaponBlow(weapon, Weapons[definition.Id])

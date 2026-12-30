@@ -122,7 +122,7 @@ public sealed class Story : IScene
         RuleSchemaBuilder rules = setup.Rules;
         Life life = rules.AddLife(new StandardLife());
         rules.AddMovement(SceneParts.Movement);
-        ActorOrders orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
+        ActorOrders orders = rules.AddOrders(SceneParts.Orders);
         setup.AddOrderCommands(orders);
         rules.AddGroups(new GroupOptions());
         rules.AddVolumes(new VolumeOptions());

@@ -121,25 +121,26 @@ public sealed class Riders : IScene
         rules.AddItems(new ItemOptions());
         rules.AddRule(TurntableRule.Name, 1, new TurntableRule());
         Mechanisms mechanisms = setup.AddMechanisms();
-        ActorOrders orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
+        ActorOrders orders = rules.AddOrders(SceneParts.Orders);
         rules.AddGroups(new GroupOptions());
         rules.AddFormations(new FormationOptions());
         EntityDefinitions entities = setup.AddEntities();
         bool Hostile(WorldView world, EntityId one, EntityId other) =>
             world.Exists(one) && world.Exists(other) && ((world.Has(one, sides[0]) && world.Has(other, sides[1])) || (world.Has(one, sides[1]) && world.Has(other, sides[0])));
+        Func<WorldView, EntityId, EntityId, bool> enemy = SceneParts.AtSomebody(life, Hostile);
         Abilities abilities = setup.AddAbilities(new AbilityOptions
         {
             Life = life,
             Orders = orders,
             Entities = entities,
-            Actions = new StackId("actions") { IsLine = true },
+            Actions = SceneParts.Actions,
             GetSpeed = static (_, _) => 4,
-            TargetKinds = new Dictionary<string, Func<WorldView, EntityId, EntityId, bool>> { ["enemy"] = (world, one, other) => world.Has(other, life) && Hostile(world, one, other) },
+            TargetKinds = new Dictionary<string, Func<WorldView, EntityId, EntityId, bool>> { ["enemy"] = enemy },
         });
         Awareness awareness = rules.AddAwareness(new AwarenessOptions
         {
             Life = life,
-            CanNotice = (world, one, other) => world.Has(other, life) && Hostile(world, one, other),
+            CanNotice = enemy,
             Alarms = static (_, _, _) => false,
         });
         setup.AddBrain(new BrainOptions { Life = life, Awareness = awareness, Orders = orders, IsHostile = Hostile, Abilities = abilities });
@@ -166,7 +167,7 @@ public sealed class Riders : IScene
             navigator: new DotRecastNavigator(NavigationMesh.Build(SceneParts.FloorGeometry with { Stops = stops, PreparedObstacles = FindCrates(levels) }, new NavigationMeshSettings())),
             avoidance: new DotRecastAvoidance(1f / SceneParts.TicksPerSecond),
             physics: new(new SolidObstacles(ground), indexes));
-        KnownAbilities knows = new([new DefinitionReference<AbilityDefinition>(abilities.Find(new("blow"))!)]);
+        KnownAbilities knows = SceneParts.Knows(abilities, "blow");
         Riders riders = new(world, indexes, ground, life, mechanisms, knows, sides, seed);
         levels.Create(world, Level);
         int turntable = Array.FindIndex(Plan, static deck => deck.Turns);

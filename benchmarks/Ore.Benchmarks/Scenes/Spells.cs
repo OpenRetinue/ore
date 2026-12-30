@@ -168,28 +168,29 @@ public sealed class Spells : IScene
         rules.AddMovement(SceneParts.Movement);
         rules.AddVolumes(new VolumeOptions());
         setup.AddMechanisms();
-        ActorOrders orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
+        ActorOrders orders = rules.AddOrders(SceneParts.Orders);
         rules.AddGroups(new GroupOptions());
         setup.AddClocks();
         EntityDefinitions definitions = setup.AddEntities(new EntityOptions { GetStates = made => made.Body is null ? [] : [life.WithFull()] });
         setup.AddEquipment(definitions);
-        bool Hostile(WorldView world, EntityId one, EntityId other) => world.Exists(one) && world.Exists(other) && world.Has(one, red) != world.Has(other, red);
+        Func<WorldView, EntityId, EntityId, bool> hostile = SceneParts.Apart(red);
+        Func<WorldView, EntityId, EntityId, bool> enemy = SceneParts.AtSomebody(life, hostile);
         Abilities abilities = setup.AddAbilities(new AbilityOptions
         {
             Life = life,
             Orders = orders,
             Entities = definitions,
-            Actions = new StackId("actions") { IsLine = true },
+            Actions = SceneParts.Actions,
             GetSpeed = static (_, _) => 4,
             TargetKinds = new Dictionary<string, Func<WorldView, EntityId, EntityId, bool>>
             {
-                ["enemy"] = (world, one, other) => world.Has(other, life) && Hostile(world, one, other),
+                ["enemy"] = enemy,
             },
         });
         Awareness awareness = rules.AddAwareness(new AwarenessOptions
         {
             Life = life,
-            CanNotice = (world, one, other) => world.Has(other, life) && Hostile(world, one, other),
+            CanNotice = enemy,
         });
         setup.AddThreat(awareness);
         Brains brains = setup.AddBrain(new BrainOptions
@@ -197,7 +198,7 @@ public sealed class Spells : IScene
             Life = life,
             Awareness = awareness,
             Orders = orders,
-            IsHostile = Hostile,
+            IsHostile = hostile,
             Abilities = abilities,
             IgnoreSeconds = 2,
         });

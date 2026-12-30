@@ -247,7 +247,7 @@ public sealed class Field : IRegionScene
         EntityDefinitions made = entities = setup.AddEntities(new EntityOptions { GetStates = one => one.Body is null ? [] : [life.WithFull()] });
         GameAttributes attributes = setup.AddAttributes();
         rules.AddMovement(SceneParts.Movement with { Speed = attributes.AsValue<MoveSpeed>("pace", static asked => asked.Of, static (asked, pace) => asked.Base * pace) });
-        ActorOrders orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
+        ActorOrders orders = rules.AddOrders(SceneParts.Orders);
         rules.AddGroups(new GroupOptions());
         setup.AddClocks();
         rules.AddFormations(new FormationOptions());
@@ -257,19 +257,20 @@ public sealed class Field : IRegionScene
         levels = setup.AddLevels(entities, pieces: map = setup.AddPieces());
         bool Hostile(WorldView world, EntityId one, EntityId other) =>
             world.Exists(one) && world.Exists(other) && made.HasMark(world, one, new("party")) != made.HasMark(world, other, new("party"));
+        Func<WorldView, EntityId, EntityId, bool> enemy = SceneParts.AtSomebody(life, Hostile);
         Abilities abilities = setup.AddAbilities(new AbilityOptions
         {
             Life = life,
             Orders = orders,
             Entities = entities,
-            Actions = new StackId("actions") { IsLine = true },
+            Actions = SceneParts.Actions,
             GetSpeed = static (_, _) => 4,
-            TargetKinds = new Dictionary<string, Func<WorldView, EntityId, EntityId, bool>> { ["enemy"] = (world, one, other) => world.Has(other, life) && Hostile(world, one, other) },
+            TargetKinds = new Dictionary<string, Func<WorldView, EntityId, EntityId, bool>> { ["enemy"] = enemy },
         });
         Awareness awareness = rules.AddAwareness(new AwarenessOptions
         {
             Life = life,
-            CanNotice = (world, one, other) => world.Has(other, life) && Hostile(world, one, other),
+            CanNotice = enemy,
             Alarms = (world, one, other) => !Hostile(world, one, other),
         });
         setup.AddBrain(new BrainOptions

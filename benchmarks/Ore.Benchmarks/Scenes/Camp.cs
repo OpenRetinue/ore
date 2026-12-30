@@ -119,7 +119,7 @@ public sealed class Camp : IScene
         rules.AddVolumes(new VolumeOptions());
         rules.AddItems(new ItemOptions());
         rules.AddMovement(SceneParts.Movement);
-        ActorOrders orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
+        ActorOrders orders = rules.AddOrders(SceneParts.Orders);
         rules.AddGroups(new GroupOptions());
         Operation<TurnCycle, TurnCycle> turn = setup.AddClocks();
         ConditionKind stunned = rules.AddClaim("stunned", new ClaimOptions { HoldsTarget = true });
@@ -133,7 +133,7 @@ public sealed class Camp : IScene
             Life = life,
             Orders = orders,
             Entities = definitions,
-            Actions = new StackId("actions") { IsLine = true },
+            Actions = SceneParts.Actions,
             GetSpeed = static (_, _) => 4,
             TargetKinds = new Dictionary<string, Func<WorldView, EntityId, EntityId, bool>>
             {
@@ -145,7 +145,7 @@ public sealed class Camp : IScene
         levels.Create(world, "camp");
         world.Land();
         world.View.TryFind(new DefinitionId("gate"), out EntityId gate);
-        KnownAbilities knows = new([.. KnownNames.Select(name => new DefinitionReference<AbilityDefinition>(abilities.Find(new(name))!))]);
+        KnownAbilities knows = SceneParts.Knows(abilities, KnownNames);
         Camp camp = new(world, indexes, life, abilities, definitions, turn, gate, knows, seed);
         for (int count = 0; count < campers; count++)
         {

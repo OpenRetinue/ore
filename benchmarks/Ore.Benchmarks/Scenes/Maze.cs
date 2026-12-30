@@ -17,7 +17,6 @@ using Ore.Simulation.Combat;
 using Ore.Simulation.Definitions;
 using Ore.Simulation.Facts;
 using Ore.Simulation.Movement;
-using Ore.Simulation.Orders;
 using Ore.Simulation.Rules;
 using Ore.Simulation.Setup;
 using Ore.Simulation.State;
@@ -125,9 +124,9 @@ public sealed class Maze : IScene
         Abilities abilities = setup.AddAbilities(new AbilityOptions
         {
             Life = life,
-            Orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } }),
+            Orders = rules.AddOrders(SceneParts.Orders),
             Entities = entities,
-            Actions = new StackId("actions") { IsLine = true },
+            Actions = SceneParts.Actions,
             GetSpeed = static (_, _) => 4,
             TargetKinds = new Dictionary<string, Func<WorldView, EntityId, EntityId, bool>> { ["enemy"] = (world, one, other) => one != other && world.Has(other, life) },
         });

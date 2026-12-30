@@ -122,32 +122,33 @@ public sealed class Skirmish : IScene
         Life life = rules.AddLife(new StandardLife());
         setup.AddHarmBonuses(life);
         rules.AddMovement(SceneParts.Movement);
-        ActorOrders orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
+        ActorOrders orders = rules.AddOrders(SceneParts.Orders);
         rules.AddGroups(new GroupOptions());
         setup.AddClocks();
         EntityDefinitions definitions = setup.AddEntities(new EntityOptions
         {
             GetStates = made => made.Id == Assassin ? [life.WithFull(), red.AsValue()] : [life.WithFull()],
         });
-        bool Hostile(WorldView world, EntityId one, EntityId other) => world.Exists(one) && world.Exists(other) && world.Has(one, red) != world.Has(other, red);
+        Func<WorldView, EntityId, EntityId, bool> hostile = SceneParts.Apart(red);
+        Func<WorldView, EntityId, EntityId, bool> enemy = SceneParts.AtSomebody(life, hostile);
         Abilities abilities = setup.AddAbilities(new AbilityOptions
         {
             Life = life,
             Orders = orders,
             Entities = definitions,
-            Actions = new StackId("actions") { IsLine = true },
+            Actions = SceneParts.Actions,
             GetSpeed = static (_, _) => 4,
             Amounts = new Dictionary<string, Amount> { ["life"] = life },
             TargetKinds = new Dictionary<string, Func<WorldView, EntityId, EntityId, bool>>
             {
-                ["enemy"] = (world, one, other) => world.Has(other, life) && Hostile(world, one, other),
-                ["friend"] = (world, one, other) => world.Has(other, life) && !Hostile(world, one, other),
+                ["enemy"] = enemy,
+                ["friend"] = (world, one, other) => world.Has(other, life) && !hostile(world, one, other),
             },
         });
         Awareness awareness = rules.AddAwareness(new AwarenessOptions
         {
             Life = life,
-            CanNotice = (world, one, other) => world.Has(other, life) && Hostile(world, one, other),
+            CanNotice = enemy,
         });
         setup.AddThreat(awareness);
         Brains brains = setup.AddBrain(new BrainOptions
@@ -155,7 +156,7 @@ public sealed class Skirmish : IScene
             Life = life,
             Awareness = awareness,
             Orders = orders,
-            IsHostile = Hostile,
+            IsHostile = hostile,
             Abilities = abilities,
             GetLeash = static (_, _) => 10,
             IgnoreSeconds = 2,

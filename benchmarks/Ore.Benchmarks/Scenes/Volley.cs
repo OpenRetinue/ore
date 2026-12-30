@@ -106,48 +106,48 @@ public sealed class Volley : IScene
         Life life = rules.AddLife(new StandardLife());
         setup.AddHarmBonuses(life);
         rules.AddMovement(SceneParts.Movement);
-        bool Hostile(WorldView world, EntityId one, EntityId other) => world.Exists(one) && world.Exists(other) && world.Has(one, red) != world.Has(other, red);
+        Func<WorldView, EntityId, EntityId, bool> hostile = SceneParts.Apart(red);
         // The rows behind shoot over those in front of them.
-        rules.AddProjectiles(new ProjectileOptions { Meets = (world, shot, other) => Hostile(world, world.GetProjectile(shot).Shooter, other) });
-        ActorOrders orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
+        rules.AddProjectiles(new ProjectileOptions { Meets = (world, shot, other) => hostile(world, world.GetProjectile(shot).Shooter, other) });
+        ActorOrders orders = rules.AddOrders(SceneParts.Orders);
         rules.AddGroups(new GroupOptions());
         setup.AddClocks();
         EntityDefinitions entities = setup.AddEntities(new EntityOptions { GetStates = _ => [] });
         setup.AddClipHitboxes(static (world, who, _) => Abilities.TryGetProgress(world, who, out AbilityProgress progress)
             ? new ClipMoment("duck", progress.Seconds + (progress.Stage == AbilityStage.WindUp ? 0 : 0.2f), 1, Repeats: false)
             : new ClipMoment("stand", 0, 1, Repeats: true));
+        Func<WorldView, EntityId, EntityId, bool> enemy = SceneParts.AtSomebody(life, hostile);
         Abilities abilities = setup.AddAbilities(new AbilityOptions
         {
             Life = life,
             Orders = orders,
             Entities = entities,
-            Actions = new StackId("actions") { IsLine = true },
+            Actions = SceneParts.Actions,
             GetSpeed = static (_, _) => 4,
             Amounts = new Dictionary<string, Amount> { ["life"] = life },
             TargetKinds = new Dictionary<string, Func<WorldView, EntityId, EntityId, bool>>
             {
-                ["enemy"] = (world, one, other) => world.Has(other, life) && Hostile(world, one, other),
-                ["friend"] = (world, one, other) => world.Has(other, life) && !Hostile(world, one, other),
+                ["enemy"] = enemy,
+                ["friend"] = (world, one, other) => world.Has(other, life) && !hostile(world, one, other),
             },
         });
         Awareness awareness = rules.AddAwareness(new AwarenessOptions
         {
             Life = life,
-            CanNotice = (world, one, other) => world.Has(other, life) && Hostile(world, one, other),
+            CanNotice = enemy,
         });
         setup.AddBrain(new BrainOptions
         {
             Life = life,
             Awareness = awareness,
             Orders = orders,
-            IsHostile = Hostile,
+            IsHostile = hostile,
             Abilities = abilities,
             IgnoreSeconds = 2,
         });
         RuleSchema schema = SceneParts.Build(setup, "volley");
         World world = SceneParts.Open(schema, seed, out BepuSpatialIndexProvider indexes);
-        KnownAbilities Knows(string id) => new([new DefinitionReference<AbilityDefinition>(abilities.Find(new(id))!)]);
-        Volley volley = new(world, indexes, life, entities, red, [Knows("help"), Knows("shot")], answer, perSide * 2);
+        Volley volley = new(world, indexes, life, entities, red, [SceneParts.Knows(abilities, "help"), SceneParts.Knows(abilities, "shot")], answer, perSide * 2);
         for (int side = 0; side < 2; side++)
         {
             volley._groups[side] = world.Create(new NewEntity { IsGroup = true });

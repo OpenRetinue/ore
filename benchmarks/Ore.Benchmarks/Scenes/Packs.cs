@@ -141,7 +141,7 @@ public sealed class Packs : IScene
         Life life = rules.AddLife(new StandardLife());
         setup.AddHarmBonuses(life);
         rules.AddMovement(SceneParts.Movement);
-        ActorOrders orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
+        ActorOrders orders = rules.AddOrders(SceneParts.Orders);
         rules.AddGroups(new GroupOptions());
         Operation<FaceFormation, FormationFaced> face = rules.AddFormations(new FormationOptions());
         setup.AddStances();
@@ -150,25 +150,26 @@ public sealed class Packs : IScene
         {
             GetStates = made => made.Id.Value == "hunter" ? [life.WithFull(), isHunter.AsValue()] : made.Body is null ? [] : [life.WithFull()],
         });
-        bool Hostile(WorldView world, EntityId one, EntityId other) => world.Exists(one) && world.Exists(other) && world.Has(one, isHunter) != world.Has(other, isHunter);
+        Func<WorldView, EntityId, EntityId, bool> hostile = SceneParts.Apart(isHunter);
+        Func<WorldView, EntityId, EntityId, bool> enemy = SceneParts.AtSomebody(life, hostile);
         Abilities abilities = setup.AddAbilities(new AbilityOptions
         {
             Life = life,
             Orders = orders,
             Entities = definitions,
-            Actions = new StackId("actions") { IsLine = true },
+            Actions = SceneParts.Actions,
             GetSpeed = static (_, _) => 4,
-            TargetKinds = new Dictionary<string, Func<WorldView, EntityId, EntityId, bool>> { ["enemy"] = (world, one, other) => world.Has(other, life) && Hostile(world, one, other) },
+            TargetKinds = new Dictionary<string, Func<WorldView, EntityId, EntityId, bool>> { ["enemy"] = enemy },
         });
-        Awareness awareness = rules.AddAwareness(new AwarenessOptions { Life = life, CanNotice = (world, one, other) => world.Has(other, life) && Hostile(world, one, other) });
-        setup.AddFindingPacks(definitions, Hostile);
-        setup.AddFacingEnemies(awareness, face, Hostile);
+        Awareness awareness = rules.AddAwareness(new AwarenessOptions { Life = life, CanNotice = enemy });
+        setup.AddFindingPacks(definitions, hostile);
+        setup.AddFacingEnemies(awareness, face, hostile);
         setup.AddBrain(new BrainOptions
         {
             Life = life,
             Awareness = awareness,
             Orders = orders,
-            IsHostile = Hostile,
+            IsHostile = hostile,
             Abilities = abilities,
             GetLeash = static (_, _) => 10,
             IgnoreSeconds = 2,

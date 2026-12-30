@@ -187,7 +187,7 @@ public sealed class Lair : IRegionScene
         setup.AddHarmBonuses(life);
         rules.AddMovement(SceneParts.Movement);
         rules.AddVolumes(new VolumeOptions());
-        ActorOrders orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
+        ActorOrders orders = rules.AddOrders(SceneParts.Orders);
         rules.AddGroups(new GroupOptions());
         Operation<FaceFormation, FormationFaced> face = rules.AddFormations(new FormationOptions());
         setup.AddStances();
@@ -196,26 +196,27 @@ public sealed class Lair : IRegionScene
         {
             GetStates = made => made.Body is null ? [] : made.Id.Value is "hero" or "companion" ? [life.WithFull(), isOfParty.AsValue()] : [life.WithFull()],
         });
-        bool Hostile(WorldView world, EntityId one, EntityId other) => world.Exists(one) && world.Exists(other) && world.Has(one, isOfParty) != world.Has(other, isOfParty);
+        Func<WorldView, EntityId, EntityId, bool> hostile = SceneParts.Apart(isOfParty);
+        Func<WorldView, EntityId, EntityId, bool> enemy = SceneParts.AtSomebody(life, hostile);
         Abilities abilities = setup.AddAbilities(new AbilityOptions
         {
             Life = life,
             Orders = orders,
             Entities = definitions,
-            Actions = new StackId("actions") { IsLine = true },
+            Actions = SceneParts.Actions,
             GetSpeed = static (_, _) => 4,
-            TargetKinds = new Dictionary<string, Func<WorldView, EntityId, EntityId, bool>> { ["enemy"] = (world, one, other) => world.Has(other, life) && Hostile(world, one, other) },
+            TargetKinds = new Dictionary<string, Func<WorldView, EntityId, EntityId, bool>> { ["enemy"] = enemy },
         });
         Awareness awareness = rules.AddAwareness(new AwarenessOptions
         {
             Life = life,
-            CanNotice = (world, one, other) => world.Has(other, life) && Hostile(world, one, other),
-            Alarms = (world, one, other) => world.Has(other, life) && !Hostile(world, one, other),
+            CanNotice = enemy,
+            Alarms = (world, one, other) => world.Has(other, life) && !hostile(world, one, other),
         });
         setup.AddBelonging(definitions);
-        setup.AddFindingPacks(definitions, Hostile);
-        setup.AddFacingEnemies(awareness, face, Hostile);
-        Brains brains = setup.AddBrain(new BrainOptions { Life = life, Awareness = awareness, Orders = orders, IsHostile = Hostile, Abilities = abilities });
+        setup.AddFindingPacks(definitions, hostile);
+        setup.AddFacingEnemies(awareness, face, hostile);
+        Brains brains = setup.AddBrain(new BrainOptions { Life = life, Awareness = awareness, Orders = orders, IsHostile = hostile, Abilities = abilities });
         setup.AddSpawners(new SpawnerOptions { Entities = definitions, Life = life });
         RegionMap map = setup.AddPieces();
         Levels levels = setup.AddLevels(definitions, pieces: map);

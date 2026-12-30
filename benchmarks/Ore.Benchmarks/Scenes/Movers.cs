@@ -77,7 +77,7 @@ public sealed class Movers : IScene
         rules.AddMovement(SceneParts.Movement);
         rules.AddVolumes(new VolumeOptions());
         rules.AddRule(FerryRule.Name, 1, new FerryRule());
-        rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
+        rules.AddOrders(SceneParts.Orders);
         RuleSchema schema = SceneParts.Build(setup, "movers");
         World world = SceneParts.Open(schema, seed, out BepuSpatialIndexProvider indexes, Floor);
         Movers movers = new(world, indexes, seed, people);

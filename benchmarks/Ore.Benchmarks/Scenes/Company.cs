@@ -6,7 +6,6 @@ using System.Numerics;
 using Ore.AI;
 using Ore.AI.Decisions;
 using Ore.AI.Moods;
-using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Navigation;
 using Ore.Physics.Bepu;
@@ -78,33 +77,34 @@ public sealed class Company : IScene
         FlagKind red = rules.States.AddFlag("red");
         Life life = rules.AddLife(new StandardLife());
         rules.AddMovement(SceneParts.Movement);
-        ActorOrders orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
+        ActorOrders orders = rules.AddOrders(SceneParts.Orders);
         rules.AddGroups(new GroupOptions());
-        bool Hostile(WorldView world, EntityId one, EntityId other) => world.Exists(one) && world.Exists(other) && world.Has(one, red) != world.Has(other, red);
+        Func<WorldView, EntityId, EntityId, bool> hostile = SceneParts.Apart(red);
+        Func<WorldView, EntityId, EntityId, bool> enemy = SceneParts.AtSomebody(life, hostile);
         Abilities abilities = setup.AddAbilities(new AbilityOptions
         {
             Life = life,
             Orders = orders,
             Entities = setup.AddEntities(new EntityOptions { GetStates = _ => [] }),
-            Actions = new StackId("actions") { IsLine = true },
+            Actions = SceneParts.Actions,
             GetSpeed = static (_, _) => 4,
             TargetKinds = new Dictionary<string, Func<WorldView, EntityId, EntityId, bool>>
             {
-                ["enemy"] = (world, one, other) => world.Has(other, life) && Hostile(world, one, other),
+                ["enemy"] = enemy,
             },
         });
         Awareness awareness = rules.AddAwareness(new AwarenessOptions
         {
             Life = life,
-            CanNotice = (world, one, other) => world.Has(other, life) && Hostile(world, one, other),
-            Alarms = (world, one, other) => !Hostile(world, one, other),
+            CanNotice = enemy,
+            Alarms = (world, one, other) => !hostile(world, one, other),
         });
         Brains brains = setup.AddBrain(new BrainOptions
         {
             Life = life,
             Awareness = awareness,
             Orders = orders,
-            IsHostile = Hostile,
+            IsHostile = hostile,
             MakeAttack = static (_, _, _) => null,
             Abilities = abilities,
             GetLeash = static (_, _) => 10,
@@ -114,7 +114,7 @@ public sealed class Company : IScene
         GameMoods moods = setup.AddMoods(brains, statuses);
         RuleSchema schema = SceneParts.Build(setup, "company");
         World world = SceneParts.Open(schema, seed, out BepuSpatialIndexProvider indexes);
-        KnownAbilities knows = new([new DefinitionReference<AbilityDefinition>(abilities.Find(new("blow"))!)]);
+        KnownAbilities knows = SceneParts.Knows(abilities, "blow");
         Company company = new(world, indexes, life, red, moods, statuses, knows, seed);
         world.Events.Listen<Died>(died => company._fallen.Add(died.Event.Who));
         for (int side = 0; side < 2; side++)

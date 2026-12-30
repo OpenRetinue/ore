@@ -5,7 +5,6 @@
 using System.Numerics;
 using Ore.AI;
 using Ore.AI.Decisions;
-using Ore.Content;
 using Ore.Content.Formulas;
 using Ore.Content.Tests;
 using Ore.Navigation;
@@ -118,34 +117,35 @@ public sealed class Battle : IScene
             Walks = new WalkSettings { LeastProgressMeters = 0.05f, WaitSeconds = 1, ForceSeconds = 1, StallSeconds = 4, BlockedSeconds = 10, ArrivalMeters = 0.05f, NearGoalMeters = 0.5f, NearGoalSeconds = 1 },
             AgentTypes = [new() { Radius = 0.4f, Height = 1.8f, StandingLayers = 1, PathLayers = 1 }],
         });
-        ActorOrders orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
+        ActorOrders orders = rules.AddOrders(SceneParts.Orders);
         rules.AddGroups(new GroupOptions());
         setup.AddClocks();
         ConditionKind stunned = rules.AddClaim("stunned", new ClaimOptions { HoldsTarget = true });
         rules.AddRule("stun", 1, new StunRule(stunned));
         rules.AddRule("mend", 1, new MendRule(life));
-        bool Hostile(WorldView world, EntityId one, EntityId other) => world.Exists(one) && world.Exists(other) && world.Has(one, red) != world.Has(other, red);
+        Func<WorldView, EntityId, EntityId, bool> hostile = SceneParts.Apart(red);
         Abilities abilities = null!;
+        Func<WorldView, EntityId, EntityId, bool> enemy = SceneParts.AtSomebody(life, hostile);
         abilities = setup.AddAbilities(new AbilityOptions
         {
             Life = life,
             Orders = orders,
             Entities = setup.AddEntities(new EntityOptions { GetStates = _ => [] }),
-            Actions = new StackId("actions") { IsLine = true },
+            Actions = SceneParts.Actions,
             GetSpeed = static (_, _) => 4,
             TargetKinds = new Dictionary<string, Func<WorldView, EntityId, EntityId, bool>>
             {
-                ["enemy"] = (world, one, other) => world.Has(other, life) && Hostile(world, one, other),
-                ["friend"] = (world, one, other) => world.Has(other, life) && !Hostile(world, one, other),
+                ["enemy"] = enemy,
+                ["friend"] = (world, one, other) => world.Has(other, life) && !hostile(world, one, other),
             },
         });
-        Awareness awareness = rules.AddAwareness(new AwarenessOptions { Life = life, CanNotice = (world, one, other) => world.Has(other, life) && Hostile(world, one, other) });
-        setup.AddBrain(new BrainOptions { Life = life, Awareness = awareness, Orders = orders, IsHostile = Hostile, MakeAttack = static (_, _, _) => null, Abilities = abilities });
+        Awareness awareness = rules.AddAwareness(new AwarenessOptions { Life = life, CanNotice = enemy });
+        setup.AddBrain(new BrainOptions { Life = life, Awareness = awareness, Orders = orders, IsHostile = hostile, MakeAttack = static (_, _, _) => null, Abilities = abilities });
         RuleSchema schema = SceneParts.Build(setup, "battle");
 
         BepuSpatialIndexProvider indexes = new();
         World world = new(schema, TicksPerSecond, (ulong)seed, navigator: new DotRecastNavigator(Floor), physics: new(SpatialIndexes: indexes));
-        Battle battle = new(world, indexes, life, red, names => new([.. names.Select(name => new DefinitionReference<AbilityDefinition>(abilities.Find(new(name))!))]), seed);
+        Battle battle = new(world, indexes, life, red, names => SceneParts.Knows(abilities, names), seed);
         world.Events.Listen<Died>(died => battle._fallen.Add(died.Event.Who));
         for (int side = 0; side < 2; side++)
         {

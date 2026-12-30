@@ -6,7 +6,6 @@ using System.Numerics;
 using Ore.AI;
 using Ore.AI.Decisions;
 using Ore.AI.Moods;
-using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Navigation;
 using Ore.Navigation.DotRecast;
@@ -95,8 +94,8 @@ public sealed class Dungeon : IScene
     private Dungeon(World world, BepuSpatialIndexProvider indexes, BepuSolidGround ground, Life life, FlagKind isOfParty, Brains brains, GameMoods moods, GameStatuses statuses, Mechanisms mechanisms, Abilities abilities, int seed)
     {
         (World, _indexes, _ground, _life, _isOfParty, _brains, _moods, _statuses, _mechanisms, _random) = (world, indexes, ground, life, isOfParty, brains, moods, statuses, mechanisms, new Random(seed));
-        _blow = new([new DefinitionReference<AbilityDefinition>(abilities.Find(new("blow"))!)]);
-        _cleave = new([new DefinitionReference<AbilityDefinition>(abilities.Find(new("cleave"))!)]);
+        _blow = SceneParts.Knows(abilities, "blow");
+        _cleave = SceneParts.Knows(abilities, "cleave");
     }
 
     private sealed class One
@@ -128,33 +127,34 @@ public sealed class Dungeon : IScene
         rules.AddMovement(SceneParts.Movement);
         rules.AddVolumes(new VolumeOptions());
         Mechanisms mechanisms = setup.AddMechanisms();
-        ActorOrders orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
+        ActorOrders orders = rules.AddOrders(SceneParts.Orders);
         rules.AddGroups(new GroupOptions());
-        bool Hostile(WorldView world, EntityId one, EntityId other) => world.Exists(one) && world.Exists(other) && world.Has(one, isOfParty) != world.Has(other, isOfParty);
+        Func<WorldView, EntityId, EntityId, bool> hostile = SceneParts.Apart(isOfParty);
+        Func<WorldView, EntityId, EntityId, bool> enemy = SceneParts.AtSomebody(life, hostile);
         Abilities abilities = setup.AddAbilities(new AbilityOptions
         {
             Life = life,
             Orders = orders,
             Entities = setup.AddEntities(new EntityOptions { GetStates = _ => [] }),
-            Actions = new StackId("actions") { IsLine = true },
+            Actions = SceneParts.Actions,
             GetSpeed = static (_, _) => 4,
             TargetKinds = new Dictionary<string, Func<WorldView, EntityId, EntityId, bool>>
             {
-                ["enemy"] = (world, one, other) => world.Has(other, life) && Hostile(world, one, other),
+                ["enemy"] = enemy,
             },
         });
         Awareness awareness = rules.AddAwareness(new AwarenessOptions
         {
             Life = life,
-            CanNotice = (world, one, other) => world.Has(other, life) && Hostile(world, one, other),
-            Alarms = (world, one, other) => world.Has(other, life) && !Hostile(world, one, other),
+            CanNotice = enemy,
+            Alarms = (world, one, other) => world.Has(other, life) && !hostile(world, one, other),
         });
         Brains brains = setup.AddBrain(new BrainOptions
         {
             Life = life,
             Awareness = awareness,
             Orders = orders,
-            IsHostile = Hostile,
+            IsHostile = hostile,
             MakeAttack = static (_, _, _) => null,
             Abilities = abilities,
             GetLeash = static (_, _) => 4,

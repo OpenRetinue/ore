@@ -8,7 +8,10 @@ using Ore.Navigation;
 using Ore.Navigation.DotRecast;
 using Ore.Physics.Bepu;
 using Ore.Simulation;
+using Ore.Simulation.Abilities;
+using Ore.Simulation.Actors;
 using Ore.Simulation.Movement;
+using Ore.Simulation.Orders;
 using Ore.Simulation.Rules;
 using Ore.Simulation.Setup;
 using Ore.Simulation.State;
@@ -44,6 +47,20 @@ internal static class SceneParts
         Walks = new WalkSettings { LeastProgressMeters = 0.05f, WaitSeconds = 1, ForceSeconds = 1, StallSeconds = 4, BlockedSeconds = 10, ArrivalMeters = 0.05f, NearGoalMeters = 0.5f, NearGoalSeconds = 1 },
         AgentTypes = [new() { Radius = 0.4f, Height = 1.8f, StandingLayers = 1, PathLayers = 1 }],
     };
+
+    public static OrderOptions Orders { get; } = new() { Line = new StackId("orders") { IsLine = true } };
+
+    public static StackId Actions { get; } = new("actions") { IsLine = true };
+
+    /// <summary>Two of whom one has the flag and the other has not.</summary>
+    public static Func<WorldView, EntityId, EntityId, bool> Apart(FlagKind side) =>
+        (world, one, other) => world.Exists(one) && world.Exists(other) && world.Has(one, side) != world.Has(other, side);
+
+    public static Func<WorldView, EntityId, EntityId, bool> AtSomebody(Life life, Func<WorldView, EntityId, EntityId, bool> hostile) =>
+        (world, one, other) => world.Has(other, life) && hostile(world, one, other);
+
+    public static KnownAbilities Knows(Abilities abilities, params IEnumerable<string> names) =>
+        new([.. names.Select(name => new DefinitionReference<AbilityDefinition>(abilities.Find(new(name))!))]);
 
     public static FeelsMood AngerOf(GameMoods moods) => new(new DefinitionReference<MoodDefinition>(moods.Find(new("anger"))!));
 

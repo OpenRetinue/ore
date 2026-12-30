@@ -112,7 +112,7 @@ public sealed class Errands : IScene
         rules.AddItems(new ItemOptions { RoomOf = (world, holder) => definitions.TryGet(world, holder, out EntityDefinition? definition) && definition.Id == Porter ? pack : null });
         rules.AddVolumes(new VolumeOptions());
         BodyMovement movement = rules.AddMovement(SceneParts.Movement);
-        ActorOrders orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
+        ActorOrders orders = rules.AddOrders(SceneParts.Orders);
         rules.AddPickingUp(new PickUpOptions { Orders = orders, ReachMeters = 1, Seconds = 0.3f });
         rules.AddHandingOver(new HandOverOptions { Orders = orders, ReachMeters = 1.5f, Seconds = 0.3f });
         Mechanisms mechanisms = setup.AddMechanisms();
