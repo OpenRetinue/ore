@@ -33,7 +33,7 @@ public static class ClockRules
         rules.AddRule("things:cycle", 1, new CycleRule(come, turn, setup.HasCycleOfLevel), ThingForms.Default.CycleState);
         setup.Commands.Add(
             "end_cooldowns",
-            [CommandParameter.Actor("who"), CommandParameter.Text("what")],
+            [CommandParameter.Actor("who"), CommandParameter.Known("what", "'all' or an id", static what => DefinitionId.TryCreate(what, out _))],
             static call => new Attach(call["who"], new EndCooldowns(call.GetText("what") is "all" ? null : new DefinitionId(call.GetText("what")))),
             waits: false);
         setup.Commands.Add("start", [CommandParameter.Somebody("thing")], turn, static call => new TurnCycle(call["thing"], true));

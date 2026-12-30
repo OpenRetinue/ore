@@ -22,6 +22,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A `groups:defeat` that replaces another during a fall counts its own `seconds` from then on, and the group no longer falls for ever.
 - `ChangeDefeat.Life` gets up those who are down also if it is below `LifeSettings.WakesAt` or `LeastLife`, as it does the dead.
 - `shake_camera` and `animate` in a talk can have a variable for `strength`, `clip` or `seconds`. The load threw an exception.
+- `end_cooldowns` with a `what` that cannot be an id is a problem at load. It threw an exception in play.
 
 ## 0.5.0 - 2026-12-30
 

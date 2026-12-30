@@ -457,6 +457,19 @@ public sealed partial class GameEffectTests
         Assert.IsNull(_setup.Commands.Check(command, arguments));
     }
 
+    [TestMethod]
+    [DataRow("all", true)]
+    [DataRow("fire", true)]
+    [DataRow("", false)]
+    [DataRow(" fire", false)]
+    [DataRow("a:b:c", false)]
+    public void OnlyWhatCanBeAnIdNamesACooldown(string what, bool isKnown)
+    {
+        Start(""" "targets": "self", "do": [{ "command": "wound", "who": "user", "amount": 1 }] """);
+
+        Assert.AreEqual(isKnown, _setup.Commands.Check("end_cooldowns", ["user", what]) is null);
+    }
+
     private IReadOnlyList<ContentProblem> Build(string ability, string level = "[]")
     {
         GameSetup setup = _setup = new(new MemoryContentFiles
@@ -501,6 +514,7 @@ public sealed partial class GameEffectTests
         CommandParameter who = CommandParameter.Somebody("who");
         setup.AddOrderCommands(orders);
         setup.AddCameraShakes();
+        setup.AddClocks();
         setup.Commands.Add(
             "drain", [CommandParameter.Somebody("from"), CommandParameter.Somebody("to"), CommandParameter.Formula("amount", 0)],
             static call => new Attach(call["from"], new Drain(call["to"], call.GetNumber("amount"))), waits: false);
