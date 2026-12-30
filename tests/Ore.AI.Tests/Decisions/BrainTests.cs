@@ -702,6 +702,25 @@ public sealed partial class BrainTests
     }
 
     [TestMethod]
+    [DataRow(false, 0)]
+    [DataRow(true, 6)]
+    public void WhoeverFleesRunsToWhereSomebodyLiesDeadButNotToWhereSomebodyStands(bool isDead, float straight)
+    {
+        EntityId actor = CreateAt(0, 0, new Sight(30), new Brain([new Flee(new FleeSettings { Distance = 6, LeastDistance = 1, SafeDistance = 5 }, 5, 8)]));
+        EntityId other = CreateAt(0, 6);
+        if (isDead)
+        {
+            _world.Request(_life.Kill, new Kill(other));
+        }
+        _ = CreateEnemy(0, -3);
+        Run(1.5f, actor);
+        List<EntityId> rules = [];
+        _world.View.FindRules(actor, rules);
+        Vector3 goal = rules.Select(_world.View.GetParameters).OfType<MoveTo>().First().Walk.Goals[0].Position;
+        Assert.AreEqual(straight > 0, Vector3.Distance(goal, At(0, 6).Position) < 0.5f, $"{goal}");
+    }
+
+    [TestMethod]
     public void WhoeverIsToGuardSomebodyElseLeavesTheirWayIntoTheFormation()
     {
         EntityId group = CreateGroup();

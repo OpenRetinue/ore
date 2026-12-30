@@ -90,8 +90,12 @@ internal sealed class FleeChoice : Choice<Flee>
         world.FindNear(goal.Position, distance, near.List);
         foreach (EntityId other in near.List)
         {
+            if (other == actor || world.IsDead(other))
+            {
+                continue;
+            }
             NavigationPlace place = world.TryGetWalk(other, out CurrentWalk walk) && walk.Goal is { } end ? end : world.GetPlace(other);
-            if (other != actor && Vector3.Distance(place.Position, goal.Position) < Room)
+            if (Vector3.Distance(place.Position, goal.Position) < Room)
             {
                 return false;
             }
