@@ -107,7 +107,6 @@ internal sealed class SettledPayments
                     filled.Add((payment.To, payment.Amount));
                 }
                 Add(sums, payment.To, payment.Amount, -left);
-                Add(sums, payment.From, payment.Amount, left);
             }
             all.Add(new(payment.From, payment.To, payment.Amount, payment.By - left, left, request.By, request.Cause));
         }

@@ -8,6 +8,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 - `FormationOptions.SpeedFactor` gets the difference of two ways along the ground. The way of the follower was a straight line.
 - A party that boards a platform with `boards` stands around the middle of its deck.
+- Whoever pays with `Payment.PaysWhatFits` pays the whole price, as documented, and what the receiver has no room for is lost. It stayed with the payer.
 
 ### Added
 

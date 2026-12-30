@@ -270,6 +270,20 @@ public sealed class StoreTests
     }
 
     [TestMethod]
+    public void WhoeverPaysWhatFitsLosesTheRestToo()
+    {
+        Assert.IsEmpty(Load());
+        (EntityId hero, EntityId smith, EntityId sword) = (Make("hero"), Make("smith"), Make("sword"));
+        _world.Step();
+
+        _world.MoveItems(new MoveItems([new(sword, default, hero)]) { Payments = [new(hero, smith, _amounts[new("gold")], 10) { PaysWhatFits = true }] });
+        _world.Step();
+
+        Assert.AreEqual((87d, 100d), (Money(hero).Gold, Money(smith).Gold));
+        Assert.AreEqual(ItemRefusals.NotEnough, _world.Check(new MoveItems([new(sword, hero, smith)]) { Payments = [new(hero, smith, _amounts[new("gold")], 90) { PaysWhatFits = true }] })?.Kind);
+    }
+
+    [TestMethod]
     public void TradeIsRoundedAsAWhole()
     {
         Assert.IsEmpty(Load());
