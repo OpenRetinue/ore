@@ -221,6 +221,7 @@ public sealed partial class AbilityTests
     private Amount _mana = null!;
     private FlagKind _made = null!;
     private Simulation.Abilities.Abilities _abilities = null!;
+    private GameStatuses _statuses = null!;
     private World _world = null!;
     private WorldPhysics? _physics;
     private EntityId _user;
@@ -801,7 +802,7 @@ public sealed partial class AbilityTests
         _life = rules.AddLife(new Hundred(this), steps: _steps);
         setup.AddHarmBonuses(_life);
         setup.AddLifeEffects(_life);
-        GameStatuses statuses = setup.AddStatuses();
+        _statuses = setup.AddStatuses();
         _names = setup.Facts;
         _mana = rules.AddAmount("mana", new Fifty(this), static who => new FullMana(who));
         if (_manaPerSecond is { } rate)
@@ -883,7 +884,7 @@ public sealed partial class AbilityTests
             SpareShare = _spareShare,
             GetHalfWidth = _halfWidth is { } width ? (_, _) => Call("half width", width, share: 0.2) : null,
         });
-        _waits = setup.AddWaitOrders(orders, _abilities, statuses, new() { Conditions = [stunned] });
+        _waits = setup.AddWaitOrders(orders, _abilities, _statuses, new() { Conditions = [stunned] });
         setup.TryBuild(out _schema!, out IReadOnlyList<ContentProblem> problems);
         return problems;
     }

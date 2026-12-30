@@ -4,6 +4,7 @@
 
 using System.Numerics;
 using Ore.Characters.Equipment;
+using Ore.Content;
 using Ore.Content.Formulas;
 using Ore.Navigation;
 using Ore.Simulation.Abilities;
@@ -13,6 +14,7 @@ using Ore.Simulation.Items;
 using Ore.Simulation.Projectiles;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
+using Ore.Simulation.Statuses;
 
 namespace Ore.Simulation.Tests.Abilities;
 
@@ -219,6 +221,47 @@ public sealed partial class AbilityTests
             Run(1);
         }
         Assert.IsFalse(Has(_enemy, typeof(Guarded)) || Has(_enemy, typeof(SharesHarm)));
+    }
+
+    private void GiveStatus(string status, EntityId who, EntityId by)
+    {
+        _world.Attach(new Attach(who, new ActiveStatus(new DefinitionReference<StatusDefinition>(_statuses[new(status)]))) { Source = by });
+        Run(1);
+    }
+
+    [TestMethod]
+    public void AStatusThatAnotherHelperRenewsGoesWithThatOneAndNotWithTheOneBefore()
+    {
+        _moreStatuses = """{ "id": "ward", "gives": { "guard": { "rule": "abilities:guarded", "distance": 2 }, "shares": { "rule": "ore:shares-harm", "share": 0.5 } } },""";
+        Start(enemyAt: 3, Blow);
+        (EntityId first, EntityId second) = (Create(3, z: 1.5f), Create(3, z: -1.5f));
+        GiveStatus("ward", _enemy, first);
+        GiveStatus("ward", _enemy, second);
+        _world.Remove(first);
+        Run(1);
+        Assert.AreEqual((true, true), (Has(_enemy, typeof(Guarded)), Has(_enemy, typeof(SharesHarm))));
+        _world.Remove(second);
+        Run(1);
+        Assert.AreEqual((false, false), (Has(_enemy, typeof(Guarded)), Has(_enemy, typeof(SharesHarm))));
+    }
+
+    [TestMethod]
+    public void AGuardWhoRenewsTheirStatusStepsInAsOftenAsAtFirst()
+    {
+        _moreStatuses = """{ "id": "ward", "gives": { "guard": { "rule": "abilities:guarded", "distance": 2, "times": 2 } } },""";
+        Start(enemyAt: 3, $$""" "id": "hew", "targets": "enemy", "range": { "most": 5 }, "do": [{{Hit}}] """);
+        EntityId guard = Create(3, z: 1.5f);
+        GiveStatus("ward", _enemy, guard);
+        for (int use = 0; use < 4; use++)
+        {
+            Assert.IsNull(Use("hew"));
+            Run(2);
+            if (use == 0)
+            {
+                GiveStatus("ward", _enemy, guard);
+            }
+        }
+        Assert.AreEqual((90d, 70d), (EnemyLife, View.Get(guard, _life)));
     }
 
     [TestMethod]

@@ -16,7 +16,7 @@ using Ore.Simulation.State;
 
 namespace Ore.Simulation.Abilities;
 
-internal sealed class DeflectsRule(Abilities abilities) : Rule<Deflects, DeflectsState>, IDeflectProjectiles
+internal sealed class DeflectsRule(Abilities abilities) : Rule<Deflects, DeflectsState>, IDeflectProjectiles, IReactTo<Renewed>
 {
     internal const string Name = "abilities:deflects";
 
@@ -66,6 +66,8 @@ internal sealed class DeflectsRule(Abilities abilities) : Rule<Deflects, Deflect
             : null;
 
     private static bool IsAlwaysPossible(DeflectsTo to) => to is DeflectsTo.Nowhere or DeflectsTo.Ground or DeflectsTo.Facing or DeflectsTo.Bounce;
+
+    public void React(RuleContext rule, in Renewed happened) => SetState(rule, default);
 
     [NoAllocation]
     public ProjectileDeflection? Deflect(RuleAnswer rule, in ArrivingProjectile arriving)

@@ -101,6 +101,38 @@ public sealed partial class AbilityTests
 
     // Others stand at 12 and at 16, behind whoever turns it at 8.
     [TestMethod]
+    [TestMethod]
+    public void AStatusThatIsRenewedTurnsAsManyShotsAsAtFirst()
+    {
+        _moreStatuses = """{ "id": "ward", "gives": { "turns": { "rule": "abilities:deflects", "to": "nowhere", "shots": 2 } } },""";
+        Start(enemyAt: 8, Bow.Replace("HARM", "10", StringComparison.Ordinal));
+        GiveStatus("ward", _enemy, _enemy);
+        for (int shot = 1; shot <= 4; shot++)
+        {
+            Assert.IsNull(Use("bow", isOnce: true));
+            Run(8);
+            Assert.AreEqual(shot <= 3 ? 100 : 90, EnemyLife);
+            if (shot == 1)
+            {
+                GiveStatus("ward", _enemy, _enemy);
+            }
+        }
+    }
+
+    // It flies 0.1 m in each step, and they run 1 m.
+    [TestMethod]
+    public void AShotThatIsOvertakenBouncesOffTheWayItFlies()
+    {
+        Start(enemyAt: 4, Bow.Replace("HARM", "10", StringComparison.Ordinal));
+        _world.Attach(_enemy, new Deflects([DeflectsTo.Bounce]));
+        _world.Attach(_enemy, new MoveTo(new Walk(new NavigationPlace(new Vector3(14, 0, 0)), 10)));
+        EntityId shot = Launch(new(7, 1, 0), new(1, 0, 0), shooter: _user);
+        Run(8);
+
+        Projectile turned = View.GetProjectile(shot);
+        Assert.AreEqual((1, 1f), (turned.Deflections, turned.Velocity.X));
+    }
+
     [DataRow(DeflectsTo.Nearest, 0f, "12")]
     [DataRow(DeflectsTo.Facing, -TowardsUser, "12")]
     [DataRow(DeflectsTo.Facing, TowardsUser, "0")]

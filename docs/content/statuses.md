@@ -39,7 +39,7 @@ The venom harms more the higher the level of whoever gave it. The antidote ends 
 
 | `again` | Meaning |
 |---|---|
-| `renews` | It replaces the present one, stronger or not, with its whole time and its own numbers. So a weak curse ends a strong one. The same status keeps its beats, so a poison that is renewed often still harms, and it counts for the new giver. |
+| `renews` | It replaces the present one, stronger or not, with its whole time and its own numbers. So a weak curse ends a strong one. The same status keeps its beats, so a poison that is renewed often still harms, and it counts for the new giver. The `shots` and `times` of what it gives count anew. |
 | `keepsStronger` | It is refused if the present one is stronger, by the strength of its beginning. Otherwise as `renews`. |
 | `restartsTime` | The present one stays with its numbers and its giver, and its time begins anew. |
 | `adds` | Both go on, each with its own time. |

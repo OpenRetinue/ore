@@ -231,7 +231,8 @@ public readonly ref struct RuleContext
     public bool Watch(EntityId entity) => _runner.Watch(Id, entity);
 
     /// <summary>Watches the <see cref="Source"/>, and ends this rule if that is gone, for a rule by which its source does something for its owner, such as to guard them. Ask for
-    /// it in the reactions to <see cref="Attached"/> and <see cref="Awoke"/>, since whoever sleeps misses what they watch, and end in that to <see cref="Removed"/>. Without this
+    /// it in the reactions to <see cref="Attached"/>, <see cref="Awoke"/>, since whoever sleeps misses what they watch, and <see cref="Renewed"/>, which can bring another source, and end
+    /// in that to <see cref="Removed"/> if the one who is gone is still the source. Without this
     /// such rules gather on whoever is helped by one after the other. One without a source goes on.</summary>
     public void WatchSource()
     {

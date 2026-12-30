@@ -10,7 +10,7 @@ using Ore.Simulation.State;
 
 namespace Ore.Simulation.Combat;
 
-internal sealed class SharesHarmRule(FactNames names, Life life) : Rule<SharesHarm>, IReplace<HarmOutcome>, IReactTo<OutcomeReplaced<HarmOutcome>>, IReactTo<Attached>, IReactTo<Awoke>, IReactToWatched<Removed>
+internal sealed class SharesHarmRule(FactNames names, Life life) : Rule<SharesHarm>, IReplace<HarmOutcome>, IReactTo<OutcomeReplaced<HarmOutcome>>, IReactTo<Attached>, IReactTo<Awoke>, IReactTo<Renewed>, IReactToWatched<Removed>
 {
     public const string Name = "ore:shares-harm";
 
@@ -52,7 +52,16 @@ internal sealed class SharesHarmRule(FactNames names, Life life) : Rule<SharesHa
 
     public void React(RuleContext rule, in Awoke happened) => rule.WatchSource();
 
-    public void ReactToWatched(RuleContext rule, EntityId watched, in Removed happened) => rule.End();
+    public void React(RuleContext rule, in Renewed happened) => rule.WatchSource();
+
+    // A renewal can have given them another one.
+    public void ReactToWatched(RuleContext rule, EntityId watched, in Removed happened)
+    {
+        if (watched == rule.Source)
+        {
+            rule.End();
+        }
+    }
 
     // What was taken off, and not the share worked out again: the helper may have changed since.
     [NoAllocation]

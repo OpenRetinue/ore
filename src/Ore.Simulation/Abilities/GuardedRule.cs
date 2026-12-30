@@ -11,7 +11,7 @@ using Ore.Simulation.State;
 
 namespace Ore.Simulation.Abilities;
 
-internal sealed class GuardedRule(Abilities abilities) : Rule<Guarded, GuardedState>, IIntercept, IReactTo<Attached>, IReactTo<Awoke>, IReactToWatched<Removed>
+internal sealed class GuardedRule(Abilities abilities) : Rule<Guarded, GuardedState>, IIntercept, IReactTo<Attached>, IReactTo<Awoke>, IReactTo<Renewed>, IReactToWatched<Removed>
 {
     internal const string Name = "abilities:guarded";
 
@@ -73,7 +73,20 @@ internal sealed class GuardedRule(Abilities abilities) : Rule<Guarded, GuardedSt
 
     public void React(RuleContext rule, in Awoke happened) => rule.WatchSource();
 
-    public void ReactToWatched(RuleContext rule, EntityId watched, in Removed happened) => rule.End();
+    public void React(RuleContext rule, in Renewed happened)
+    {
+        SetState(rule, default);
+        rule.WatchSource();
+    }
+
+    // A renewal can have given them another one.
+    public void ReactToWatched(RuleContext rule, EntityId watched, in Removed happened)
+    {
+        if (watched == rule.Source)
+        {
+            rule.End();
+        }
+    }
 
     // Whatever is done to them has to be something that the attack could do to them if it had been aimed at them.
     private bool CanStepIn(WorldView world, EntityId guard, in ArrivingAttack attack, bool hasTaken) =>
