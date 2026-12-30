@@ -4,6 +4,7 @@
 
 using Ore.AI.Decisions;
 using Ore.AI.Moods;
+using Ore.Simulation.Actors;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
 
@@ -21,7 +22,7 @@ public sealed record ForcedTarget : RuleParameters
 }
 
 internal sealed class ForcedTargetRule(Brains brains)
-    : Rule<ForcedTarget>, IReactTo<Attached>, IReactTo<Awoke>, IReactTo<Renewed>, IReactTo<Forgotten>, IReactToWatched<Removed>
+    : Rule<ForcedTarget>, IReactTo<Attached>, IReactTo<Awoke>, IReactTo<Renewed>, IReactTo<Forgotten>, IReactToWatched<Died>, IReactToWatched<Removed>
 {
     private readonly Brains _brains = brains;
 
@@ -35,7 +36,7 @@ internal sealed class ForcedTargetRule(Brains brains)
     // For a brain with a delay of news a mood asks for the decision by itself, since it knows whether news has raised it.
     private void Begin(RuleContext rule, bool isAskedByMood)
     {
-        if (rule.Source == default || rule.Source == rule.Owner)
+        if (rule.Source == default || rule.Source == rule.Owner || rule.World.IsDead(rule.Source))
         {
             rule.End();
             return;
@@ -48,6 +49,9 @@ internal sealed class ForcedTargetRule(Brains brains)
     }
 
     public void React(RuleContext rule, in Forgotten happened) => EndIfFrom(rule, happened.Other);
+
+    // The owner need not know them, and then forgets nobody.
+    public void ReactToWatched(RuleContext rule, EntityId watched, in Died happened) => EndIfFrom(rule, watched);
 
     public void ReactToWatched(RuleContext rule, EntityId watched, in Removed happened) => EndIfFrom(rule, watched);
 

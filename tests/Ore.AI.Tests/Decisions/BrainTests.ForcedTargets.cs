@@ -4,6 +4,7 @@
 
 using Ore.AI.Decisions;
 using Ore.AI.Targets;
+using Ore.Simulation.Actors;
 using Ore.Simulation.Combat;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
@@ -86,6 +87,29 @@ public sealed partial class BrainTests
         Force(actor, three);
         Run(0.5f, actor);
         AssertOrders("Fight 3");
+    }
+
+    // Nobody has seen the giver who dies.
+    [TestMethod]
+    public void AForcedTargetWhoDiesUnseenLeavesTheirPlaceToTheOneBefore()
+    {
+        _standsStill = true;
+        EntityId actor = CreateAt(0, 0, new Sight(10), new Brain([new AttackThreat()]));
+        _ = CreateEnemy(0, 3);
+        EntityId forced = CreateEnemy(6, 0);
+        EntityId unseen = CreateEnemy(0, 18);
+        Run(1, actor);
+        Force(actor, forced);
+        Force(actor, unseen);
+        Run(1, actor);
+        AssertOrders("Fight 1");
+        _world.Request(_life.Kill, new Kill(unseen));
+        Run(1, actor);
+        AssertOrders("Fight 2");
+        // Also one that comes from them only now.
+        Force(actor, unseen);
+        Run(1, actor);
+        AssertOrders();
     }
 
     private EntityId Force(EntityId actor, EntityId target, bool needsSight = false) => _world.Attach(new Attach(actor, new ForcedTarget { NeedsSight = needsSight }) { Source = target });
