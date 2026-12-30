@@ -70,6 +70,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - Whoever is created with a rule under `while` that raises a maximum begins with all of it if the condition holds.
 - Whoever is hurt just as life comes back to them no longer gets it if their `pause` has begun.
 - A shot that a rule turns back from a closed door no longer ends a world without `WorldPhysics.Ground`.
+- A volume rides on a platform that is turned if it fits on the deck as that lies, and one that is too large stays behind.
 - `OperationChanges.SetFact` with the default of a fact that nobody has set no longer counts as a change in a record.
 
 ## 0.4.0 - 2026-12-29

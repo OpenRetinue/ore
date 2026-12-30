@@ -532,12 +532,16 @@ internal sealed class PlatformRunner(RuleRunner runner, RuleSchema schema)
         {
             return IsAt(place.Position, platform);
         }
+        if (_runner.Store.TryGetTarget(entity, _schema.CarriedBy, out _) || !_runner.Store.TryGet(entity, _schema.Volume, out VolumeState volume))
+        {
+            return false;
+        }
         Volume deck = _runner.Volumes.VolumeOf(platform);
         // Not a room that only has its middle there.
-        return _runner.Volumes.TryGetBounds(entity, out BoundingBox bounds)
-            && deck.Shape.Contains(deck.Position, (bounds.Min + bounds.Max) / 2)
-            && bounds.Max.X - bounds.Min.X <= deck.Shape.Size.X
-            && bounds.Max.Z - bounds.Min.Z <= deck.Shape.Size.Z;
+        BoundingBox onDeck = Turned(volume.Shape, volume.Shape.Facing - deck.Shape.Facing).GetBounds(Vector3.Zero);
+        return deck.Shape.Contains(deck.Position, volume.Position)
+            && onDeck.Max.X * 2 <= deck.Shape.Size.X + ShapeSweep.Tolerance
+            && onDeck.Max.Z * 2 <= deck.Shape.Size.Z + ShapeSweep.Tolerance;
     }
 
     internal static VolumeShape Turned(in VolumeShape shape, float facing) =>

@@ -264,6 +264,21 @@ public sealed class PlatformTests
     }
 
     [TestMethod]
+    [DataRow(true, DisplayName = "Along the deck")]
+    [DataRow(false, DisplayName = "Across the deck")]
+    public void OnlyAVolumeThatFitsOnATurnedDeckRides(bool isAlong)
+    {
+        const float Turn = MathF.PI / 2;
+        _platform = CreateVolume(VolumeShape.Box(new Vector3(8, DeckHeight + 0.2f, 2), Turn), Middle);
+        EntityId fire = CreateVolume(VolumeShape.Box(new Vector3(6, 1, 1), isAlong ? Turn : 0), Middle);
+        Step();
+
+        Ride(0.5f, Turn);
+
+        Assert.AreEqual(isAlong ? 15 : 0, _world.View.GetVolume(fire).Position.X, 1e-3f);
+    }
+
+    [TestMethod]
     public void WhoComesOnTheWayRidesAndWhoIsPutElsewhereStays()
     {
         EntityId leaves = CreateBody(new(0, 0, 0));
