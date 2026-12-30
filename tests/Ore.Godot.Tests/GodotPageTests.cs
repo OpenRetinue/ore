@@ -590,6 +590,28 @@ public sealed class GodotPageTests
     }
 
     [GodotTestMethod]
+    public void TheLightIsShownWithoutASunThatIsGone()
+    {
+        GameSetup setup = new(new MemoryContentFiles { ["entities/all.json"] = "[]", ["levels/cave.json"] = "[]", ["scenes/all.json"] = "[]" });
+        LevelScenes scenes = setup.AddScenes(new SceneOptions { Levels = setup.AddLevels(setup.AddEntities()) });
+        Assert.IsTrue(setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems), string.Join('\n', problems));
+        World world = new(schema, Engine.PhysicsTicksPerSecond, seed: 1);
+        DirectionalLight3D sun = new();
+        sun.Free();
+        WorldHost host = new();
+        using WorldLight light = new(host, new ScenesView(scenes, static (_, _) => null), _ => default) { Sun = sun };
+        Node root = ((SceneTree)Engine.GetMainLoop()).Root;
+        root.AddChild(host);
+        host.Show(world, _ => null);
+        root.AddChild(light);
+
+        light._Process(0.01);
+
+        light.Free();
+        host.Free();
+    }
+
+    [GodotTestMethod]
     public void AClickSendsTheHeroThere()
     {
         SceneTree tree = (SceneTree)Engine.GetMainLoop();

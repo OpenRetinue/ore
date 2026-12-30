@@ -50,6 +50,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `BodyClipReader` gives `Repeats` for a clip of `animate` with `loops`.
 - Clips that a body repeats, such as those of `animate` with `loops`, begin again at their end also if their animation in Godot does not loop.
 - Nobody looks at, or reaches for, the activator of a scene any more once they are removed from the world.
+- `WorldLight` no longer throws in each frame if its `Sun` was freed before it first showed the light.
 
 ## 0.5.0 - 2026-12-30
 

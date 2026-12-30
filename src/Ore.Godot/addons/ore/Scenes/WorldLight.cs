@@ -92,9 +92,10 @@ public sealed partial class WorldLight : Node
     private Before Read()
     {
         LightValues values = new() { SunFrom = System.Numerics.Vector3.UnitY };
-        if (IsInstanceValid(Sun))
+        DirectionalLight3D? sun = IsInstanceValid(Sun) ? Sun : null;
+        if (sun is not null)
         {
-            values = values with { SunFrom = Sun!.GlobalBasis.Z.Normalized().ToNumerics(), SunColor = ToNumerics(Sun.LightColor), SunStrength = Sun.LightEnergy };
+            values = values with { SunFrom = sun.GlobalBasis.Z.Normalized().ToNumerics(), SunColor = ToNumerics(sun.LightColor), SunStrength = sun.LightEnergy };
         }
         if (Environment is { } environment)
         {
@@ -110,12 +111,12 @@ public sealed partial class WorldLight : Node
                 Exposure = environment.TonemapExposure,
             };
         }
-        Before before = new(values, Sun?.Basis ?? default, Sun?.PhysicsInterpolationMode ?? default, Environment?.FogEnabled == true, Environment?.FogDensity ?? 0,
+        Before before = new(values, sun?.Basis ?? default, sun?.PhysicsInterpolationMode ?? default, Environment?.FogEnabled == true, Environment?.FogDensity ?? 0,
             Environment?.FogMode ?? default, Environment?.FogDepthBegin ?? 0, Environment?.FogDepthEnd ?? 0);
-        if (IsInstanceValid(Sun))
+        if (sun is not null)
         {
             // It turns in each frame by itself.
-            Sun!.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
+            sun.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
         }
         if (_scenes.HasFog && Environment is { FogEnabled: false } clear)
         {
