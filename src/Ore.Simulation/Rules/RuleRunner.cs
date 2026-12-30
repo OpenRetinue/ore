@@ -1320,12 +1320,12 @@ internal sealed partial class RuleRunner
                 GoOn(use, rule, request.SecondsSinceRecord);
             }
         }
-        // What its skills give counts, though they begin only after this.
+        // What its skills give and what is under a condition counts, though they begin only after this.
         Judgement? outer = _judged;
         Judgement? judgement = null;
         try
         {
-            if (request.RuleGivers?.Any(static giver => giver != default) == true)
+            if (HasAnyPart(request.Entity))
             {
                 judgement = BeginJudgement();
                 using RentedList<Part> parts = new();

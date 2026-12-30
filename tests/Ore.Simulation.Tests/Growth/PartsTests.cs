@@ -763,6 +763,18 @@ public sealed class PartsTests
             """));
 
     [TestMethod]
+    public void WhoeverIsMadeWithARuleUnderAConditionBeginsWithTheLifeThatItGivesNow()
+    {
+        Assert.IsEmpty(Load(entities: """
+            [{ "id": "troll", "body": { "radius": 0.4, "height": 1.8 }, "rules": { "hard": { "rule": "attributes:change", "of": "max_life", "add": 20, "while": "days == 0" } } }]
+            """));
+
+        EntityId troll = Create("troll");
+
+        Assert.AreEqual((120, 120), (Get(troll, "max_life"), _world.View.Get(troll, _life.State)));
+    }
+
+    [TestMethod]
     public void SkillIsLentOnlyToWhoeverCanHaveIt()
     {
         Assert.IsEmpty(Load());

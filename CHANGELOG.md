@@ -66,6 +66,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - An ability with `lasts` whose own effect kills the `target` of its `until` goes over to its recovery at once.
 - A modifier acts also if no rule of its item adds to a value, such as one that only reacts to blows.
 - `knock_down` with a `height` of 0 no longer ends the world for a body whose hips are on the ground.
+- Whoever is created with a rule under `while` that raises a maximum begins with all of it if the condition holds.
 
 ## 0.4.0 - 2026-12-29
 
