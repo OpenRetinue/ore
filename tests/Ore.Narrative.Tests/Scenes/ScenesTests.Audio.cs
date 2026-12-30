@@ -159,5 +159,21 @@ public sealed partial class ScenesTests
         }
     }
 
+    [TestMethod]
+    public void AKindGoesOnFromItsOwnLevelWhenSeveralChangeTogether()
+    {
+        Start("""
+            { "id": "a", "steps": [{ "audioLevel": { "of": "world", "volume": 0.2 } }, { "audioLevel": { "of": "music", "volume": 0.4 } }, { "wait": 1 },
+              { "audioLevel": { "of": ["music", "world"], "volume": 0.8, "seconds": 10 } }, { "wait": 60 }] }
+            """);
+        Play("a");
+        Run(15);
+        AudioLevelsView view = new(new ScenesView(_scenes, static (_, _) => null));
+        view.Follow(_world.View, 0.1f);
+
+        Assert.AreEqual(0.4f, view.GetLevel("music"), 0.05f);
+        Assert.AreEqual(0.2f, view.GetLevel("world"), 0.05f);
+    }
+
     private SoundsView NewSoundsView() => new(new ScenesView(_scenes, static (_, _) => null), target => target.Point ?? (target.Who == Find("arrow") ? WhereAPropIsDrawn : null));
 }

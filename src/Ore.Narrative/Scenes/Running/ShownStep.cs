@@ -59,15 +59,52 @@ internal sealed class ShowStepOperation(LevelScenes scenes) : Operation<ShowStep
             {
                 continue;
             }
-            if (isCovered)
+            if (isCovered || HasEachLevelLater(world, plan, shown, index))
             {
                 shown.RemoveAt(index);
                 continue;
             }
-            isCovered = before.Step.SecondsOfWay is not { } seconds || world.Tick - shown[index].Since >= seconds * world.TicksPerSecond;
+            // A level covers only its own kinds of sounds.
+            isCovered = before.Step.AudioLevel is null && IsOver(world, before, shown[index]);
         }
         shown.Add(_scenes.FindShown(world, outcome.Run, next) with { Began = began });
         changes.SetList<ShownStep>(outcome.Run, _scenes.ShownSteps, CollectionsMarshal.AsSpan(shown));
+    }
+
+    private static bool IsOver(WorldView world, PlannedStep step, ShownStep shown) =>
+        step.Step.SecondsOfWay is not { } seconds || world.Tick - shown.Since >= seconds * world.TicksPerSecond;
+
+    // Whether each kind of sounds of a level has come to the level of a later step.
+    private static bool HasEachLevelLater(WorldView world, ScenePlan plan, List<ShownStep> shown, int index)
+    {
+        if (plan.Showing[shown[index].Number].Step.AudioLevel is not { } level)
+        {
+            return false;
+        }
+        for (int kind = 0; kind < level.Of.Count; kind++)
+        {
+            if (!HasLevelLater(world, plan, shown, index, level.Of[kind]))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool HasLevelLater(WorldView world, ScenePlan plan, List<ShownStep> shown, int index, string kind)
+    {
+        for (int later = index + 1; later < shown.Count; later++)
+        {
+            PlannedStep step = plan.Showing[shown[later].Number];
+            for (int its = 0; its < step.Step.AudioLevel?.Of.Count; its++)
+            {
+                if (step.Step.AudioLevel.Of[its] == kind && IsOver(world, step, shown[later]))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     // Forgets the steps of a script that is over, or else the oldest beyond those that are kept, and gives when the script began.
