@@ -106,10 +106,17 @@ public sealed partial class WorldHostTests
     [DataRow("input", 1)]
     [DataRow("step", 0.5)]
     [DataRow("input", 0.5)]
-    public async Task ThePictureInWhichTheSpeedChangesLastsForThePlayerAsLongAsTheOthers(string when, double watchedShare)
+    [DataRow("picture", 1, true)]
+    public async Task ThePictureInWhichTheSpeedChangesLastsForThePlayerAsLongAsTheOthers(string when, double watchedShare, bool anotherHostHasLeft = false)
     {
         GameSpeed speed = new(_host);
         Show(_world);
+        if (anotherHostHasLeft)
+        {
+            WorldHost other = new();
+            _host.GetParent().AddChild(other);
+            other.Free();
+        }
         _host.WatchedShare = watchedShare;
         Asking asking = new() { ProcessPriority = 1 };
         _host.AddChild(asking);

@@ -35,6 +35,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `WorldView.GetOutermostHolder` tells who has something in the end, through all bags.
 - `RuleContext.EndAttached` ends all rules of one kind that a rule has attached.
 
+### Fixed
+
+- Two `WorldHost` nodes in one tree no longer log an error, and the first keeps the seconds of the player right once the second has left.
+
 ## 0.5.1 - 2026-12-30
 
 ### Upgrade notes

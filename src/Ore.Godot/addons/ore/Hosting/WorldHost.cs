@@ -601,18 +601,21 @@ public sealed partial class WorldHost : Node
     {
         RenderingServer.FramePreDraw += StepAhead;
         // After the input and the steps, and before the scripts of the frame.
-        GetTree().ProcessFrame += GameSpeed.KeepScaleOfFrame;
+        GetTree().ProcessFrame += KeepScaleOfFrame;
     }
 
     public override void _ExitTree()
     {
         RenderingServer.FramePreDraw -= StepAhead;
-        GetTree().ProcessFrame -= GameSpeed.KeepScaleOfFrame;
+        GetTree().ProcessFrame -= KeepScaleOfFrame;
         (WatchedShare, HasOneStepPerFrame) = (1, false);
         GameSpeed.ForgetScaleOfFrame();
         // The step stays, and is shown if the host comes back.
         _worker?.Dispose();
     }
+
+    // Of the host and not static, since Godot takes the same static method of two hosts for one connection.
+    private void KeepScaleOfFrame() => GameSpeed.KeepScaleOfFrame();
 
     // The scripts of this frame are done, and the next thing that the main thread does is to draw.
     private void StepAhead()
