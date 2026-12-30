@@ -39,6 +39,7 @@ An entity has at most one of `body`, `volume`, `projectile`, `isItem` and `isGro
 | `learns` | flag | false | Whether it gains [experience](attributes.md#growth-with-experience), in all attributes that grow. |
 | `worth` | formula | none | The experience that it brings as a foe. |
 | `weapon` | object | none | [What its blows do](items.md#the-numbers-of-a-weapon) while it holds no weapon. |
+| `weaponSwings` | object: name to list | none | [Its swings](items.md#swings-by-who-strikes) with the weapons that name them. |
 | `equipment` | layout id | none | [The slots](equipment.md) in which it wears things. |
 | `holds` | list | none | [What it has from the start](#holds). |
 | `drops` | list | none | [What lies beside it](#drops) once it has died. |

@@ -20,9 +20,9 @@ internal sealed class ContentWeapons(EntityDefinitions entities, FactNames names
     private readonly EntityDefinitions _entities = entities;
     private readonly FactNames _names = names;
     private readonly Func<Hands?> _getHands = getHands;
-    private readonly Lazy<bool> _hasSwings = new(() => entities.All.Any(static one => one.Weapon is { Swings.Count: > 0 }));
+    private readonly Lazy<bool> _hasSwings = new(() => entities.All.Any(static one => one.AllSwings.Any()));
 
-    private readonly Lazy<bool> _namesFirstWeapons = new(() => entities.All.Any(static one => one.Weapon?.Swings.Any(static swing => swing.Blows is [{ Weapon: not null }, ..]) == true));
+    private readonly Lazy<bool> _namesFirstWeapons = new(() => entities.All.Any(static one => one.AllSwings.Any(static swing => swing.Blows is [{ Weapon: not null }, ..])));
 
     /// <summary>Whether the first blow of any swing names its weapon, so that the reach before the wind-up depends on what can be drawn.</summary>
     public bool NamesFirstWeapons => _namesFirstWeapons.Value;
@@ -30,7 +30,7 @@ internal sealed class ContentWeapons(EntityDefinitions entities, FactNames names
     /// <summary>Whether the content has any, so that a strike can do without harm of its own.</summary>
     public bool HasAny => _entities.All.Any(static one => one.Weapon is not null);
 
-    /// <summary>Whether any of them has swings, so that a use without them asks for no weapon.</summary>
+    /// <summary>Whether there are any swings, so that a use without them asks for no weapon.</summary>
     public bool HasSwings => _hasSwings.Value;
 
     /// <summary>Draws one of the swings of a weapon by their weights, or gives the only one. The random numbers go on only if there are several.</summary>
@@ -93,8 +93,11 @@ internal sealed class ContentWeapons(EntityDefinitions entities, FactNames names
         }
     }
 
-    /// <summary>The swings of a weapon, or none if all are alike.</summary>
-    public IReadOnlyList<WeaponSwing> FindSwings(WorldView world, EntityId user, EntityId weapon) => FindNumbers(world, user, weapon)?.Swings ?? [];
+    /// <summary>The swings that somebody has with a weapon, or none if all are alike.</summary>
+    public IReadOnlyList<WeaponSwing> FindSwings(WorldView world, EntityId user, EntityId weapon) =>
+        FindNumbers(world, user, weapon)?.Swings is not { } swings ? []
+            : swings.Name is not { } name ? swings.Own
+            : _entities.TryGet(world, user, out EntityDefinition? kind) && kind.WeaponSwings.TryGetValue(name, out IReadOnlyList<WeaponSwing>? named) ? named : [];
 
     private WeaponNumbers? FindNumbers(WorldView world, EntityId user, EntityId weapon) =>
         _entities.TryGet(world, weapon == default ? user : weapon, out EntityDefinition? kind) ? kind.Weapon : null;

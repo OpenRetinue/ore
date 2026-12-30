@@ -206,30 +206,78 @@ public sealed partial class EntityDefinitions
 
     private IEnumerable<DefinitionFault> CheckWeapon(EntityDefinition definition)
     {
+        IEnumerable<(string Path, Formula Formula)> formulas = (definition.Weapon?.Formulas ?? []).Select(static one => ($"$.weapon{one.Member}", one.Formula))
+            .Concat(definition.WeaponSwings.SelectMany(static named => named.Value.SelectMany((swing, index) => swing.Formulas.Select(one => ($"$.weaponSwings.{named.Key}[{index}]{one.Member}", one.Formula)))));
+        foreach ((string path, _) in formulas.Where(one => Names.RolesIn(one.Formula).Any(static role => role != FactNames.Owner)))
+        {
+            yield return new(path, "The numbers of a weapon read only whoever strikes, without a role.");
+        }
         if (definition.Weapon is { } weapon)
         {
-            foreach ((string member, Formula formula) in weapon.Formulas.Where(one => Names.RolesIn(one.Formula).Any(static role => role != FactNames.Owner)))
-            {
-                yield return new($"$.weapon{member}", "The numbers of a weapon read only whoever strikes, without a role.");
-            }
             foreach (string wrong in AbilityPlan.FindFaultsOfBlow(weapon.Harm, weapon.HitChance, weapon.CriticalChance))
             {
                 yield return new("$.weapon", wrong);
             }
-            for (int index = 0; index < weapon.Swings.Count; index++)
+            foreach (DefinitionFault fault in CheckSwings(weapon.Swings.Own, "$.weapon.swings"))
             {
-                WeaponSwing swing = weapon.Swings[index];
-                if (!(swing.Weight > 0 && double.IsFinite(swing.Weight)) || weapon.Swings.Take(index).Any(other => other.Id == swing.Id))
+                yield return fault;
+            }
+            foreach ((string path, string name) in FindNumbersOfSwings(weapon.Swings.Own, "$.weapon.swings").Where(one => one.Name != WeaponNumbers.Range && !weapon.Numbers.ContainsKey(one.Name)))
+            {
+                yield return new(path, OnlyTimes);
+            }
+        }
+        foreach ((DefinitionId name, IReadOnlyList<WeaponSwing> swings) in definition.WeaponSwings)
+        {
+            foreach (DefinitionFault fault in CheckSwings(swings, $"$.weaponSwings.{name}"))
+            {
+                yield return fault;
+            }
+        }
+    }
+
+    private const string OnlyTimes = "A swing changes only times, by numbers that the weapon has too.";
+
+    private static IEnumerable<(string Path, string Name)> FindNumbersOfSwings(IReadOnlyList<WeaponSwing> swings, string path) =>
+        swings.SelectMany((swing, index) => swing.Numbers.Keys.Select(name => ($"{path}[{index}].numbers.{name}", name)));
+
+    private static IEnumerable<DefinitionFault> CheckSwings(IReadOnlyList<WeaponSwing> swings, string path)
+    {
+        for (int index = 0; index < swings.Count; index++)
+        {
+            WeaponSwing swing = swings[index];
+            if (!(swing.Weight > 0 && double.IsFinite(swing.Weight)) || swings.Take(index).Any(other => other.Id == swing.Id))
+            {
+                yield return new($"{path}[{index}]", "A swing has an id of its own and a weight above 0.");
+            }
+            foreach ((int blow, string fault) in FindFaultsOfBlows(swing.Blows))
+            {
+                yield return new($"{path}[{index}].blows[{blow}]", fault);
+            }
+        }
+        foreach ((string number, _) in FindNumbersOfSwings(swings, path).Where(static one => one.Name == WeaponNumbers.Range))
+        {
+            yield return new(number, OnlyTimes);
+        }
+    }
+
+    /// <summary>What is wrong between the weapons whose swings are a name and those who have swings by that name, once all are known.</summary>
+    internal static IEnumerable<ContentProblem> FindFaultsOfNamedSwings<T>(IReadOnlyList<FoundValue<T>> all)
+        where T : EntityDefinition
+    {
+        HashSet<DefinitionId> had = [.. all.SelectMany(static one => one.Value.WeaponSwings.Keys)];
+        ILookup<DefinitionId, WeaponNumbers> weapons = all.Select(static one => one.Value.Weapon).OfType<WeaponNumbers>().Where(static weapon => weapon.Swings.Name is not null).ToLookup(static weapon => weapon.Swings.Name!.Value);
+        foreach (FoundValue<T> one in all)
+        {
+            if (one.Value.Weapon?.Swings.Name is { } wanted && !had.Contains(wanted))
+            {
+                yield return one.Problem($"Nobody has swings by the name '{wanted}' in 'weaponSwings'.", ".weapon.swings");
+            }
+            foreach ((DefinitionId name, IReadOnlyList<WeaponSwing> swings) in one.Value.WeaponSwings.Where(entry => weapons.Contains(entry.Key)))
+            {
+                foreach ((string path, string number) in FindNumbersOfSwings(swings, $".weaponSwings.{name}").Where(found => found.Name != WeaponNumbers.Range && !weapons[name].Any(weapon => weapon.Numbers.ContainsKey(found.Name))))
                 {
-                    yield return new($"$.weapon.swings[{index}]", "A swing has an id of its own and a weight above 0.");
-                }
-                if (swing.Numbers.Keys.FirstOrDefault(name => name == WeaponNumbers.Range || !weapon.Numbers.ContainsKey(name)) is { } wrong)
-                {
-                    yield return new($"$.weapon.swings[{index}].numbers.{wrong}", "A swing changes only times, by numbers that the weapon has too.");
-                }
-                foreach ((int blow, string fault) in FindFaultsOfBlows(swing.Blows))
-                {
-                    yield return new($"$.weapon.swings[{index}].blows[{blow}]", fault);
+                    yield return one.Problem($"No weapon whose swings are '{name}' has the number '{number}'.", path);
                 }
             }
         }

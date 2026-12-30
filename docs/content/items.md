@@ -70,7 +70,7 @@ They count for an ability whose `strike` has no `harm` of its own.
 | `criticalFactor` | formula | 2 | What a critical blow multiplies the harm by. |
 | `canBeCritical` | flag | true | Whether it can be critical at all. |
 | `numbers` | object: name to formula | none | Other numbers, which abilities read by name. |
-| `swings` | list | none | The ways to strike with it, see below. |
+| `swings` | list, or a name | none | [The ways to strike with it](#swings), or the name [under which whoever strikes has them](#swings-by-who-strikes). |
 
 - The formulas read whoever strikes, without a role. A shot keeps the numbers of the moment in which it left.
 - Harm below 0 counts as 0.
@@ -167,6 +167,24 @@ Whoever has two swords can strike with the one and then with the other in a sing
 - Once the target is dead or gone the rest is left out, but a strike in an `area` goes on where the target was. An ability in a direction looks for its target anew at each blow.
 - Whatever ends the use ends the rest of the blows. The rest is also left out once the weapon that has the swing is no longer the first in hand, or with `alternate` in no hand.
 - With `"weapons": "alternate"` a blow without `weapon` strikes with the hand after the one that struck last, also after a blow that named it. A later blow that misses uses up the turn of its hand.
+
+#### Swings by who strikes
+
+With one and the same sword a person strikes once in a swing, and an ogre twice. The weapon names a kind of swing, and the definition of whoever strikes says in `weaponSwings` which swings that is for them:
+
+```json
+[{ "id": "person", "body": { "radius": 0.4, "height": 1.8 }, "weaponSwings": { "one_handed": [{ "id": "side_swing" }, { "id": "overhead_swing" }] } },
+ { "id": "ogre", "inherits": "person", "weaponSwings": { "one_handed": [{ "id": "left_right", "blows": [{}, { "after": 0.4 }] }] } },
+ { "id": "sword", "isItem": true, "takes": { "hand": 1 }, "weapon": { "harm": [{ "least": 6, "most": 10 }], "swings": "one_handed" } }]
+```
+
+- Each name in `weaponSwings` has a list as in [`swings`](#swings). A definition that inherits adds names and replaces the list of a name.
+- A weapon with a list of its own keeps it for everybody.
+- Whoever has no entry for the name strikes once, as with a weapon without `swings`. A name that nothing has in its `weaponSwings` is a problem at load.
+- With several weapons the name of the first counts, or with `alternate` that of the one whose turn it is.
+- The `weapon` of a body, such as a bite, can have a name too.
+- A number in `numbers` has to be in some weapon with the name.
+- The swing is drawn as the wind-up begins, and the use goes on with it whatever becomes of its user.
 
 ## items/hands.json
 

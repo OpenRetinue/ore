@@ -153,6 +153,13 @@ public record EntityDefinition : IDefinition, ITrains
     /// <summary>What a blow with it does: for an item in a hand that strikes, or for somebody themselves while they hold none, such as the bite of a wolf.</summary>
     public WeaponNumbers? Weapon { get; init; }
 
+    /// <summary>For somebody who strikes: their swings with the weapons whose <see cref="WeaponNumbers.Swings"/> are a name, by that name. With a weapon whose name is not here they strike as with one
+    /// without swings.</summary>
+    public OrderedDictionary<DefinitionId, IReadOnlyList<WeaponSwing>> WeaponSwings { get; init; } = [];
+
+    /// <summary>All swings that it writes, for its weapon and by name.</summary>
+    internal IEnumerable<WeaponSwing> AllSwings => (Weapon?.Swings.Own ?? []).Concat(WeaponSwings.Values.SelectMany(static swings => swings));
+
     /// <summary>What it holds from the start.</summary>
     public IReadOnlyList<HeldAtStart> Holds { get; init; } = [];
 

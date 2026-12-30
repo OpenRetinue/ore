@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
+using System.Text;
 using System.Text.Json;
 using Ore.Content;
 using Ore.Content.Tests;
@@ -493,6 +494,72 @@ public sealed class WeaponNumbersTests
         Assert.AreEqual(seconds, (starts[^1] - starts[0]) / 10.0 / (starts.Count - 1), 0.04);
     }
 
+    // The ogre inherits what the troll has for the axe in its bag, and changes what that has for a bite.
+    private const string Ogres = """
+        , { "id": "troll", "inherits": "twin", "weaponSwings": { "one_handed": [{ "id": "left_right", "numbers": { "pause": 0.3 }, "blows": [{}, { "after": 0.4 }] }], "bite": [{ "id": "once" }] } },
+          { "id": "ogre", "inherits": "troll", "holds": [{ "item": "axe" }], "weapon": { "harm": [{ "least": 1 }], "swings": "bite" }, "weaponSwings": { "bite": [{ "id": "snap", "blows": [{}, { "after": 0.2 }, { "after": 0.7 }] }] } }
+        """;
+
+    private static string AxeWith(string swings) => $$"""{ "harm": [{ "least": 10 }], "numbers": { "pause": 1 }, "swings": {{swings}} }""";
+
+    private const string Cut = """, { "id": "cut", "targets": "enemy", "range": { "most": 2 }, "windUp": "user.weapon(pause)", "recovery": 0.3, "do": [{ "strike": {} }] }, { "id": "venom", "targets": "self", "isCosmetic": true }""";
+
+    // In the wind-up the world is saved, and loaded with somebody else in place of the one who strikes.
+    [TestMethod]
+    [DataRow("twin", "\"one_handed\"", null, 1, 1.3, "troll", DisplayName = "Without an entry it is one blow")]
+    [DataRow("troll", "\"one_handed\"", "left_right", 2, 1, "twin")]
+    [DataRow("ogre", "\"one_handed\"", "snap", 3, 1.1, "ogre")]
+    [DataRow("troll", "[{ \"id\": \"own\" }]", "own", 1, 1.3, "twin", DisplayName = "A weapon keeps its own list")]
+    public void AWeaponThatNamesItsSwingsHasThoseOfWhoeverStrikes(string who, string swings, string? swing, int blows, double seconds, string turnsInto)
+    {
+        Assert.AreEqual("", string.Join('\n', Load(more: Twins + Ogres, axe: AxeWith(swings), abilities: Cut)));
+        (EntityId user, EntityId post) = (Create(who, 0), Create("post", 1.5f));
+        AbilityDefinition cut = _abilities.Find(new("cut"))!;
+        Assert.AreEqual(blows, FindBlows(_world.View, user, "cut").Sum(static blow => blow.PerUse));
+        Assert.AreEqual(seconds, _abilities.GetSecondsBetweenUses(_world.View, user, cut)!.Value, 1e-6);
+
+        Assert.IsNull(_abilities.Use(_world, user, cut, new AbilityTarget(post)));
+        _world.Step();
+        Reload(save => save.Replace($"\"{who}\"", $"\"{turnsInto}\"", StringComparison.Ordinal));
+        Assert.IsTrue(_entities.TryGet(_world.View, user, out EntityDefinition? now) && now.Id == new DefinitionId(turnsInto));
+        Assert.IsTrue(GameAbilities.TryGetProgress(_world.View, user, out AbilityProgress progress));
+        Assert.AreEqual(swing, progress.Swing?.Value);
+        int struck = 0;
+        _world.Events.Listen<Struck>(_ => struck++);
+        for (int step = 0; step < 15; step++)
+        {
+            _world.Step();
+            _world.Events.Deliver();
+        }
+        Assert.AreEqual(blows, struck);
+    }
+
+    [TestMethod]
+    public void AWeaponInTheBagIsAskedAboutWithTheSwingsOfWhoeverWouldHoldIt()
+    {
+        Assert.AreEqual("", string.Join('\n', Load(more: Twins + Ogres, axe: AxeWith("\"one_handed\""), abilities: Cut)));
+        EntityId ogre = Create("ogre", 0);
+        List<EntityId> held = [];
+        _world.View.FindHeld(ogre, held);
+        List<ItemMove> moves = [];
+        Assert.IsNull(_equipment.Plan(_world.View, ogre, held[0], moves, "main"));
+        AsIf wears = new() { Moves = moves };
+
+        Assert.AreEqual(2, _world.View.AsIf(wears, world => FindBlows(world, ogre, "cut").Sum(static blow => blow.PerUse)));
+        Assert.AreEqual(1, _world.View.AsIf(wears, world => _abilities.GetSecondsBetweenUses(world, ogre, _abilities.Find(new("cut"))!))!.Value, 1e-6);
+    }
+
+    [TestMethod]
+    [DataRow("\"two_handed\"", "", ".weapon.swings Nobody has swings by the name 'two_handed'")]
+    [DataRow("[null]", "", ".weapon.swings A swing cannot be null.")]
+    [DataRow("2", "", ".weapon.swings The swings of a weapon are a list, or a name")]
+    [DataRow("\"one_handed\"", """{ "id": "low", "numbers": { "speed": 1 } }""", ".weaponSwings.one_handed[0].numbers.speed No weapon whose swings are 'one_handed' has the number")]
+    [DataRow("\"one_handed\"", """{ "id": "low", "numbers": { "range": 1 } }""", ".weaponSwings.one_handed[0].numbers.range A swing changes only times")]
+    [DataRow("\"one_handed\"", """{ "id": "low", "numbers": { "pause": "target.haste" } }""", ".weaponSwings.one_handed[0].numbers.pause The numbers of a weapon read only")]
+    [DataRow("\"one_handed\"", """{ "id": "low", "blows": [{}, {}] }""", ".weaponSwings.one_handed[0].blows[1] A blow after the first says with 'after'")]
+    public void AWrongNameOrAWrongSwingOfABodyIsAProblem(string swings, string swing, string problem) =>
+        Assert.Contains(problem, Assert.ContainsSingle(Load(axe: AxeWith(swings), more: $$""", { "id": "troll", "body": { "radius": 0.4, "height": 1.8 }, "weaponSwings": { "one_handed": [{{swing}}] } }""")));
+
     // The brand has a modifier and a gem, and lies in the bag of the one who only thinks of wearing it.
     private const string Brand = """
         , { "id": "duelist", "body": { "radius": 0.4, "height": 1.8 }, "equipment": "human", "attributes": { "heat": 0.5 }, "holds": [{ "item": "brand", "worn": true }, { "item": "knife", "worn": true }],
@@ -804,7 +871,7 @@ public sealed class WeaponNumbersTests
         return parts;
     }
 
-    private void Reload()
+    private void Reload(Func<string, string>? change = null)
     {
         using MemoryStream json = new();
         using (Utf8JsonWriter writer = new(json))
@@ -813,7 +880,8 @@ public sealed class WeaponNumbersTests
             _world.CopyTo(snapshot);
             snapshot.Write(writer);
         }
-        _world = World.Load(_schema, json.ToArray(), navigator: new DotRecastNavigator(Ground));
+        byte[] save = change is null ? json.ToArray() : Encoding.UTF8.GetBytes(change(Encoding.UTF8.GetString(json.ToArray())));
+        _world = World.Load(_schema, save, navigator: new DotRecastNavigator(Ground));
         _world.ThrowsOnRuleError = true;
     }
 

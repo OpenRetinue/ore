@@ -22,6 +22,11 @@ public sealed record WeaponSwing(DefinitionId Id)
 
     /// <summary>Its blows in their order, or none for a single one at the effect. At each, the strikes in hand of the ability happen that have no harm of their own.</summary>
     public IReadOnlyList<SwingBlow> Blows { get; init; } = [];
+
+    /// <summary>Its formulas with the members that hold them, such as <c>.numbers.raise</c>.</summary>
+    public IEnumerable<(string Member, Formula Formula)> Formulas =>
+        Numbers.Select(static number => (Member: $".numbers.{number.Key}", Formula: number.Value))
+            .Concat(Blows.Index().Where(static blow => blow.Item.After is not null).Select(static blow => (Member: $".blows[{blow.Index}].after", Formula: blow.Item.After!)));
 }
 
 /// <summary>One blow of a <see cref="WeaponSwing"/>.</summary>

@@ -96,6 +96,7 @@ public static class EntityRules
             FoundValue<T>[] whole = [.. setup.Content.FindAll<T>().Where(one => !built.Contains(one.Value.Id) && all.Contains(one.Value))];
             return whole.Where(static one => one.Value is { Weapon: not null, IsItem: false, Body: null })
                 .Select(static one => one.Problem("Only an item or somebody with a body strikes.", ".weapon"))
+                .Concat(whole.Where(static one => one.Value is { WeaponSwings.Count: > 0, Body: null }).Select(static one => one.Problem("Only somebody with a body has swings by name. A weapon has them in 'weapon.swings'.", ".weaponSwings")))
                 .Concat(whole.Where(static one => !one.Value.IsItem).SelectMany(
                     static one => one.Value.Rules.Where(static rule => rule.Value is WeaponHarm or WeaponNumberBonus),
                     static (one, rule) => one.Problem("Only an item gives something to the blows that are struck with it.", $".rules.{rule.Key}")))
@@ -104,6 +105,7 @@ public static class EntityRules
                     static (one, rule) => one.Problem($"Only a group {(rule.Value is Formation ? "has a formation" : rule.Value is OffersStances or ChoosesStance ? "has stances" : "is defeated")}, and this is no group.", $".rules.{rule.Key}")))
                 .Concat(whole.Where(static one => one.Value.IsGroup).SelectMany(FindStancesNotOffered));
         });
+        setup.AddLastStep(() => EntityDefinitions.FindFaultsOfNamedSwings(setup.Content.FindAll<T>()));
         setup.AddLastStep(() => definitions.FindItemsFor(tables.All, setup.Content));
         setup.AddLastStep(() => setup.Content.FindAll<T>().SelectMany(static one => EntityDefinitions.FindHoldsOfItself(one.Value).Select(fault => one.Problem(fault.Message, fault.Path))));
         setup.AddLastStep(() =>

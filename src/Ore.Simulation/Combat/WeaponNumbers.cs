@@ -18,8 +18,8 @@ public sealed record WeaponNumbers(IReadOnlyList<AbilityHarm> Harm)
     /// <summary>Other numbers of it by name, which the formulas of an ability read as <c>user.weapon(range)</c>. A weapon without the number gives 0.</summary>
     public OrderedDictionary<string, Formula> Numbers { get; init; } = [];
 
-    /// <summary>The ways to strike with it, or none if all are alike.</summary>
-    public IReadOnlyList<WeaponSwing> Swings { get; init; } = [];
+    /// <summary>The ways to strike with it, for everybody or by the name that whoever strikes has them under.</summary>
+    public WeaponSwings Swings { get; init; } = new();
 
     /// <summary>The chance to hit, or null for always.</summary>
     public Formula? HitChance { get; init; }
@@ -38,7 +38,6 @@ public sealed record WeaponNumbers(IReadOnlyList<AbilityHarm> Harm)
         new (string Member, Formula? Formula)[] { (".hitChance", HitChance), (".criticalChance", CriticalChance), (".criticalFactor", CriticalFactor) }
             .Concat(Harm.SelectMany(static (part, index) => new (string Member, Formula? Formula)[] { ($".harm[{index}].least", part.Least), ($".harm[{index}].most", part.Most) }))
             .Concat(Numbers.Select(static number => (Member: $".numbers.{number.Key}", Formula: (Formula?)number.Value)))
-            .Concat(Swings.SelectMany(static (swing, index) => swing.Numbers.Select(number => (Member: $".swings[{index}].numbers.{number.Key}", Formula: (Formula?)number.Value))))
-            .Concat(Swings.SelectMany(static (swing, index) => swing.Blows.Select((blow, place) => (Member: $".swings[{index}].blows[{place}].after", Formula: blow.After))))
+            .Concat(Swings.Own.SelectMany(static (swing, index) => swing.Formulas.Select(one => (Member: $".swings[{index}]{one.Member}", Formula: (Formula?)one.Formula))))
             .Where(static one => one.Formula is not null).Select(static one => (one.Member, one.Formula!));
 }
