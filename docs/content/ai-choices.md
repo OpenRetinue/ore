@@ -166,6 +166,7 @@ Walks out of the [signs](ability-effects.md#signs-of-what-comes) of enemies, suc
 | `waits` | flag | true | Whether the actor waits when a later choice would lead it into a sign. |
 
 - It takes the nearest free place up to 10 m away to which a straight way leads in time. Whoever cannot get out goes on to the next choice, such as a shield with `"if": "user.seconds_to_impact < 1"`.
+- Whoever is out of the sign stops if another one appears on the rest of the way.
 - It breaks off an ability in its wind-up, unless that has `"moveEnds": false` or is past its `moveEndsUntil`.
 - `waits` holds back only walks: an archer in range goes on shooting. Followers in a formation wait only if their place or the way there is in a sign. Without a formation all wait outside while the leader stands in one.
 - An order of a player goes on, unless the game allows otherwise.

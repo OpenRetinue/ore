@@ -31,6 +31,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 ### Fixed
 
 - A stage of a mood whose `until` comes to no finite number no longer breaks the rule of the mood.
+- `ai:avoid-telegraphs` no longer walks on into a sign that appears on the rest of its way.
 
 ## 0.5.0 - 2026-12-30
 

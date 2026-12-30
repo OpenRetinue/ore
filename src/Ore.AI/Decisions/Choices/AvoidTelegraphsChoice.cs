@@ -48,13 +48,15 @@ internal sealed class AvoidTelegraphsChoice : Choice<AvoidTelegraphs>
         float given = SpeedOf(context, settings);
         float speed = world.GetMoveSpeed(new MoveSpeed(actor, context.Rule, given));
         Way way = new(world, actor, place.Position, speed);
-        if (context.Present is MoveTo present && speed > 0 && !way.EndsBadly(signs.List, present.Walk.Goals[0].Position, SetsOut, settings.Margin))
+        MoveTo? present = speed > 0 ? context.Present as MoveTo : null;
+        if (present is not null && !way.EndsBadly(signs.List, present.Walk.Goals[0].Position, SetsOut, settings.Margin))
         {
             return DecisionContext.Order(present);
         }
         if (!IsInOne(world, actor, place.Position, signs.List))
         {
-            return DecisionContext.No("they are in no sign");
+            // Their own way would lead them into one, so they stop.
+            return present is null ? DecisionContext.No("they are in no sign") : DecisionContext.Order(WalkTo(place, given), isRenewed: true);
         }
         return speed > 0 && TryFindWayOut(context, signs.List, way, settings.Margin, out NavigationPlace found)
             ? DecisionContext.Order(WalkTo(found, given), isRenewed: true)

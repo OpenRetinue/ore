@@ -87,6 +87,24 @@ public sealed partial class AbilityChoiceTests
         Assert.AreEqual(100, _world.View.Get(user, _life));
     }
 
+    [TestMethod]
+    public void WhoeverIsOutOfASignStopsBeforeTheyWalkIntoAnother()
+    {
+        Start(Quake("5"));
+        EntityId user = Create(0, 0, [new Brain([new AvoidTelegraphs { Speed = 1 }]) { Period = 1000 }]);
+        EntityId enemy = CreateEnemy(12);
+        Run(0.05f);
+        UseQuake(enemy, Vector3.Zero);
+        while (_world.View.GetPlace(user).Position.Length() < 1.95f)
+        {
+            Run(0.05f);
+        }
+        Vector3 goal = GoalOf(user);
+        UseQuake(enemy, goal + (Vector3.Normalize(goal) * 1.8f));
+        RunOutsideOfSigns(user, 6);
+        Assert.AreEqual(100, _world.View.Get(user, _life));
+    }
+
     // The sign lies between them and their enemy, who stands 6 m away.
     [TestMethod]
     [DataRow(Bolt, "bolt", true, DisplayName = "from where they stand")]
