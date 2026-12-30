@@ -60,6 +60,59 @@ public sealed partial class BrainTests
     }
 
     [TestMethod]
+    [DataRow(true, true, DisplayName = "after a journey of all")]
+    [DataRow(true, false, DisplayName = "after the leader was away alone")]
+    [DataRow(false, true, DisplayName = "after all were put elsewhere")]
+    public void AFollowerGoesOnFollowingAtOnce(bool leaves, bool isPut)
+    {
+        // Two pieces of ground without a way between them.
+        _ground = NavigationMesh.Build(
+            new NavigationGeometry
+            {
+                Vertices = [new(-20, 0, -20), new(-20, 0, 20), new(-5, 0, 20), new(-5, 0, -20), new(5, 0, -20), new(5, 0, 20), new(20, 0, 20), new(20, 0, -20)],
+                Triangles = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7],
+                TriangleLayers = [1, 1, 1, 1],
+            },
+            new NavigationMeshSettings());
+        // The formation and the follower look every five steps.
+        for (int phase = 0; phase < 5; phase++)
+        {
+            Build();
+            EntityId group = CreateGroup();
+            EntityId leader = CreateAt(-10, -15, new Member(group));
+            EntityId follower = CreateAt(-10, -17, new Brain([new KeepNear(2, 4)]), new Member(group));
+            Step(20 + phase);
+            _world.Attach(leader, new MoveTo(new Walk(At(-10, 0), 4)));
+            Step(20);
+            Assert.IsTrue(Has<KeepPlace>(follower));
+            EntityId[] leaving = !leaves ? [] : isPut ? [leader, follower] : [leader];
+            Array.ForEach(leaving, who => _world.Leave(who));
+            Step(leaves ? 10 : 0);
+            if (isPut)
+            {
+                _world.PutBodies([new BodyPlacement(leader, At(12, -15)), new BodyPlacement(follower, At(12, -17))]);
+                Step(1);
+            }
+            Array.ForEach(leaving, who => _world.Return(who));
+            Step(1);
+            _world.Attach(leader, new MoveTo(new Walk(At(isPut ? 12 : -10, 15), 4)));
+            for (int step = 0; step < 3 * TicksPerSecond; step++)
+            {
+                Step(1);
+                Assert.IsLessThan(6, Vector3.Distance(PositionOf(leader), PositionOf(follower)), $"Phase {phase}, step {step}");
+            }
+        }
+
+        void Step(int steps)
+        {
+            for (int step = 0; step < steps; step++)
+            {
+                _world.Step();
+            }
+        }
+    }
+
+    [TestMethod]
     [DataRow(0.6f)]
     [DataRow(2)]
     public void AFollowerWhosePlaceIsTakenRestsBesideIt(float distance)

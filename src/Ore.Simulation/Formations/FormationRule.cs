@@ -12,8 +12,8 @@ using Ore.Simulation.Volumes;
 
 namespace Ore.Simulation.Formations;
 
-internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, FormationState>, IReactTo<Attached>, IReactTo<MemberJoined>, IReactTo<MemberLeft>,
-    IReactTo<LeaderChanged>, IReactTo<FormationFaced>, IReactToWatched<WalkBegan>, IReactToWatched<RideBegan>, IReactToWatched<RideEnded>, IReactToTimer<FormationTimer>
+internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, FormationState>, IReactTo<Attached>, IReactTo<Awoke>, IReactTo<MemberJoined>, IReactTo<MemberLeft>,
+    IReactTo<LeaderChanged>, IReactTo<FormationFaced>, IReactToWatched<WalkBegan>, IReactToWatched<BodyPut>, IReactToWatched<RideBegan>, IReactToWatched<RideEnded>, IReactToTimer<FormationTimer>
 {
     private static readonly Refusal InFormation = new("they are in this formation already") { Kind = new("ore:same-as-present") };
 
@@ -52,6 +52,9 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
         Look(rule);
     }
 
+    // It slept while the whole group was away, and they can have come back elsewhere.
+    public void React(RuleContext rule, in Awoke happened) => Look(rule);
+
     public void React(RuleContext rule, in MemberJoined happened) => Look(rule);
 
     public void React(RuleContext rule, in MemberLeft happened) => Look(rule);
@@ -63,6 +66,16 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
         FormationState state = State(rule);
         SetState(rule, state with { TurnOfAsked = -FrameOf(rule.World, state.Deck.Target).Facing });
         Look(rule);
+    }
+
+    // Nobody is sent back to where the leader was. Their walk from there ends only after this, so the next look lays the places anew.
+    public void ReactToWatched(RuleContext rule, EntityId watched, in BodyPut happened)
+    {
+        FormationState state = State(rule);
+        if (state.Leader.Target == watched && IsPutFar(state, FrameOf(rule.World, state.Deck.Target).ToDeck(happened.Place.Position)))
+        {
+            SetState(rule, state with { Followers = [] });
+        }
     }
 
     public void ReactToWatched(RuleContext rule, EntityId watched, in WalkBegan happened)
@@ -177,6 +190,8 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
         };
     }
 
+    private static bool IsPutFar(in FormationState state, Vector3 leader) => state.Trail is [.., Vector3 last] && Vector3.Distance(last, leader) > LongestMove;
+
     private static PlatformFrame FrameOf(WorldView world, EntityId deck) => deck != default && world.IsVolume(deck) ? PlatformFrame.Of(world.GetVolume(deck)) : default;
 
     // Whoever has come onto the deck of the leader or has left it stays where they are until places are laid anew. Once it has arrived, so does whoever did not ride.
@@ -238,9 +253,10 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
         }
         PlatformFrame frame = FrameOf(world, deck);
         state = OnGround(world, state, deck, frame);
-        bool isNew = state.Leader.Target != leader || state.Followers is null;
         NavigationPlace middle = world.GetPlaceOnGround(leader);
         Vector3 leaderAt = middle.Position;
+        bool isNew = state.Leader.Target != leader || state.Followers is null;
+        bool isPutFar = !isNew && IsPutFar(state, frame.ToDeck(leaderAt));
         if (isNew)
         {
             rule.Watch(leader);
@@ -254,7 +270,7 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
         }
         bool isWalking = path.List.Count > 0;
         // A walk looks for its way anew as a ride begins and ends, and may lead where it did before.
-        if (!isNew && state.IsWalking && !isWalking && hasWalk && walk.WaitsFor == WalkWait.Nothing && world.IsAwake(walk.Walk))
+        if (!isNew && !isPutFar && state.IsWalking && !isWalking && hasWalk && walk.WaitsFor == WalkWait.Nothing && world.IsAwake(walk.Walk))
         {
             SetState(rule, state with { Trail = trail });
             return;
@@ -270,6 +286,7 @@ internal sealed class FormationRule(StateKind<float> facing) : Rule<Formation, F
         Vector3 laidAround = frame.ToWorld(state.Middle);
         bool isTurned = faces is { } direction && MathF.Abs(MathF.IEEERemainder(direction - laidFacing, MathF.Tau)) > Parameters(rule).StartAngle;
         bool isLaidAnew = isNew
+            || isPutFar
             || isTurned
             || GroundRunner.LengthAlongGround(middle.Position - laidAround) > (isWalking ? LeastMoved : Parameters(rule).StartDistance);
         bool isShared = !isLaidAnew && AreFollowers(state.Followers!, followers.List);

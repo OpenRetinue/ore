@@ -78,7 +78,7 @@ A rule of a group. It gives the members places around their leader, and [`ai:kee
 
 ## `ore:keep-place`
 
-An order to go to the own place in the formation. `ai:keep-near` gives it, and it ends there. It follows the place when that is laid anew, and fails without a place or a way. It also ends when a platform parts its owner from the leader, and when one leaves with its owner, unless they are walking to a place on its deck.
+An order to go to the own place in the formation. `ai:keep-near` gives it, and it ends there. It follows the place when that is laid anew, waits while none is laid, such as right after a journey, and fails without a formation or a way. It also ends when its owner leads the group, when a platform parts its owner from the leader, and when one leaves with its owner, unless they are walking to a place on its deck.
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|

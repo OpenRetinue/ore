@@ -103,6 +103,9 @@ internal sealed class KeepPlaceRule(StackId line, ConditionKind moves, Formation
             case WalkResult.Arrived or WalkResult.Taken:
                 Go(rule, isNew: false);
                 break;
+            // Until the next look the places are laid where the leader is now.
+            case WalkResult.Put:
+                break;
             case WalkResult.StoppedNearGoal:
                 rule.End();
                 break;
@@ -201,6 +204,25 @@ internal sealed class KeepPlaceRule(StackId line, ConditionKind moves, Formation
         return null;
     }
 
+    // Such as while the leader is away, or before the formation has looked at who came back.
+    private static bool GetsPlaceLater(WorldView world, EntityId group)
+    {
+        if (group == default || world.GetLeader(group) == default)
+        {
+            return false;
+        }
+        using RentedList<EntityId> formations = new();
+        world.FindStack(group, new StackId(FormationRule.Name), formations.List);
+        foreach (EntityId formation in formations.List)
+        {
+            if (world.IsAwake(formation))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /// <summary>Whether somebody is on a walk that no ride holds up.</summary>
     internal static bool WalksOn(WorldView world, EntityId who) => world.TryGetWalk(who, out CurrentWalk walk) && walk.WaitsFor == WalkWait.Nothing;
 
@@ -217,9 +239,18 @@ internal sealed class KeepPlaceRule(StackId line, ConditionKind moves, Formation
             rule.End();
             return;
         }
+        // Such as while the one whom they followed is away.
+        if (group != default && world.GetLeader(group) == rule.Owner)
+        {
+            rule.End();
+            return;
+        }
         if (!world.TryGetFormationPlace(rule.Owner, out NavigationPlace place))
         {
-            rule.Fail(NoPlaceInFormation);
+            if (!GetsPlaceLater(world, group))
+            {
+                rule.Fail(NoPlaceInFormation);
+            }
             return;
         }
         switch (isNew ? BodyHolder.None : BodyHolders.Find(world, rule.Owner, _moves, State(rule).Walk.Target))
