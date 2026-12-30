@@ -244,6 +244,8 @@ public sealed class StatusTests
     [DataRow("""{ "id": "a", "gives": { "g": { "rule": "ore:harm-over-time", "amount": 1, "seconds": 2 } } }""", "$[0].gives.g A dose in a status lasts as long as that")]
     [DataRow("""{ "id": "a", "gives": { "g": { "rule": "ore:hold", "condition": "stunned", "seconds": 2 } } }""", "$[0].gives.g A hold in a status lasts as long as that")]
     [DataRow("""{ "id": "a", "gives": { "g": { "rule": "ore:harm-over-time", "amount": "value(x)" } } }, { "id": "b", "values": { "x": 1 } }""", "$[0].gives.g The status has no value 'x'")]
+    [DataRow("""{ "id": "a", "gives": { "g": { "rule": "ore:absorbs", "amount": "value(x)" } } }, { "id": "b", "values": { "x": 1 } }""", "$[0].gives.g The status has no value 'x'")]
+    [DataRow("""{ "id": "a", "gives": { "g": { "rule": "ore:shares-harm", "share": "value(x)" } } }, { "id": "b", "values": { "x": 1 } }""", "$[0].gives.g The status has no value 'x'")]
     [DataRow("""{ "id": "a", "gives": { "g": { "rule": "attributes:change", "of": "strength", "add": 1, "while": "has_status(a)" } } }""", "$[0].gives.g.while The 'while' of a rule cannot read 'has_status(a)'")]
     public void WhatCannotWorkIsAProblemOfTheContent(string statuses, string problem) => Assert.StartsWith(problem, Assert.ContainsSingle(Load(statuses)));
 

@@ -103,7 +103,14 @@ public static class StatusRules
             {
                 yield return new($"$.gives.{key}", "A hold in a status lasts as long as that, so it has no 'seconds'.");
             }
-            IEnumerable<Formula> read = rule is OverTime { Amount: var amount } ? [amount] : rule is AttributeChange change ? change.Formulas : [];
+            IEnumerable<Formula> read = rule switch
+            {
+                OverTime beats => [beats.Amount],
+                AttributeChange change => change.Formulas,
+                Absorbs shield => [shield.Amount],
+                SharesHarm shares => [shares.Share],
+                _ => [],
+            };
             if (read.Select(FindUnknown).FirstOrDefault(static name => name is not null) is { } unknown)
             {
                 yield return new($"$.gives.{key}", NoValue(unknown));

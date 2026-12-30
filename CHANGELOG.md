@@ -23,6 +23,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - The maxima of life and other amounts that come from the content take a fraction of the time when many rules are attached or end in one step.
 - A gain of experience that raises no level works out and judges anew only what reads that experience.
 - A number below 0 as `range.least` of an ability is a problem at load.
+- A `value(name)` that the status does not have is a problem at load also in `ore:absorbs` and `ore:shares-harm`.
 
 ### Added
 
