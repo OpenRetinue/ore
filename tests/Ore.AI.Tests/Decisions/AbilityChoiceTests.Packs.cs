@@ -104,17 +104,42 @@ public sealed partial class AbilityChoiceTests
     }
 
     [TestMethod]
-    public void WhoeverLeavesTheirPackStaysAloneForAWhile()
+    [DataRow(false)]
+    [DataRow(true, DisplayName = "also if they were away meanwhile")]
+    public void WhoeverLeavesTheirPackStaysAloneForAWhile(bool isAway)
     {
         StartStrays();
         EntityId[] wolves = [CreateStray("stray", 0), CreateStray("stray", 2), CreateStray("stray", 4)];
         Run(3);
         Assert.IsTrue(_world.View.TryGetGroup(wolves[2], out EntityId pack));
         _world.End(_world.View.GetMembership(wolves[2]));
+        Run(0.1f);
+        if (isAway)
+        {
+            _world.Leave(wolves[2]);
+            Run(0.1f);
+            _world.Return(wolves[2]);
+        }
         Run(3);
         Assert.IsFalse(_world.View.TryGetGroup(wolves[2], out _));
         Run(3);
         Assert.IsTrue(_world.View.TryGetGroup(wolves[2], out EntityId again) && again == pack);
+    }
+
+    [TestMethod]
+    public void NobodyTakesWhoeverHasJustLeftTheirPackIntoAnother()
+    {
+        StartStrays();
+        EntityId[] leavers = [CreateStray("stray", 0), CreateStray("stray", 2)];
+        Run(3);
+        EntityId pack = _world.View.TryGetGroup(leavers[0], out EntityId found) ? found : default;
+        Assert.AreNotEqual(default, pack);
+        _world.Remove(pack);
+        EntityId other = CreateStray("stray", 4);
+        Run(3);
+        Assert.IsFalse(_world.View.TryGetGroup(other, out _));
+        Run(3);
+        Assert.IsTrue(_world.View.TryGetGroup(other, out _));
     }
 
     [TestMethod]

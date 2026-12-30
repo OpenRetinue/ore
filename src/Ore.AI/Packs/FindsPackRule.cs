@@ -23,6 +23,9 @@ internal enum PackTimer
 
     /// <summary>They look as soon as it is their turn.</summary>
     Turn,
+
+    /// <summary>They have stayed alone for long enough after they left a group, and the regular looks begin.</summary>
+    Alone,
 }
 
 internal sealed class FindsPackRule(EntityDefinitions definitions, Func<WorldView, EntityId, EntityId, bool> isHostile, FactNames names, TurnKind looks)
@@ -73,7 +76,7 @@ internal sealed class FindsPackRule(EntityDefinitions definitions, Func<WorldVie
     // Whoever is made again from a record hears only this, and is in no group.
     public void React(RuleContext rule, in Awoke happened)
     {
-        if (!rule.World.TryGetGroup(rule.Owner, out _))
+        if (!rule.World.TryGetGroup(rule.Owner, out _) && !StaysAlone(rule.World, rule.Id))
         {
             rule.StartTimer(PackTimer.First, 0);
         }
@@ -88,6 +91,7 @@ internal sealed class FindsPackRule(EntityDefinitions definitions, Func<WorldVie
         rule.StopTimer(PackTimer.First);
         rule.StopTimer(PackTimer.Look);
         rule.StopTimer(PackTimer.Turn);
+        rule.StopTimer(PackTimer.Alone);
         FindsPack finds = Parameters(rule);
         WorldView world = rule.World;
         if (finds.Leads is { } leads && IsPackOf(world, happened.Group, finds) && Holds(world, rule.Owner, leads)
@@ -101,7 +105,7 @@ internal sealed class FindsPackRule(EntityDefinitions definitions, Func<WorldVie
     {
         if (happened.Who == rule.Owner && !rule.World.TryGetGroup(rule.Owner, out _))
         {
-            rule.StartTimer(PackTimer.First, Parameters(rule).RejoinsAfter);
+            rule.StartTimer(PackTimer.Alone, Parameters(rule).RejoinsAfter);
         }
     }
 
@@ -117,7 +121,7 @@ internal sealed class FindsPackRule(EntityDefinitions definitions, Func<WorldVie
             rule.StartTimer(PackTimer.Turn, 1f / rule.World.TicksPerSecond);
             return;
         }
-        if (timer == PackTimer.First)
+        if (timer is PackTimer.First or PackTimer.Alone)
         {
             rule.StartTimer(PackTimer.Look, Parameters(rule).Every, repeat: true);
         }
@@ -185,7 +189,9 @@ internal sealed class FindsPackRule(EntityDefinitions definitions, Func<WorldVie
         _definitions.TryGet(world, group, out EntityDefinition? definition) && definition.Id == finds.What.Id;
 
     private static bool LooksForTheSame(WorldView world, EntityId other, FindsPack finds) =>
-        world.FindParameters<FindsPack>(other, alsoIdle: false) is { } others && others.What.Id == finds.What.Id;
+        world.TryFindRule(other, out EntityId rule, out FindsPack? others, alsoIdle: false) && others.What.Id == finds.What.Id && !StaysAlone(world, rule);
+
+    private static bool StaysAlone(WorldView world, EntityId rule) => world.GetSecondsOfTimer(rule, PackTimer.Alone) is not null;
 
     private static bool HasRoom(WorldView world, EntityId group, int most)
     {

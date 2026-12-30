@@ -34,6 +34,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `ai:avoid-telegraphs` no longer walks on into a sign that appears on the rest of its way.
 - `ai:forced-target` ends when its giver dies also if the owner does not know them.
 - A rank is refused for lack of points also if it costs them only once it is bought, or makes another bought rank dearer in other points.
+- Whoever has left a group stays alone for `rejoinsAfter` of `ai:finds-pack` also if somebody else looks for a pack or they come back into the world.
 
 ## 0.5.0 - 2026-12-30
 
