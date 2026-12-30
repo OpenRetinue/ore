@@ -18,7 +18,6 @@ using Ore.Simulation.Combat;
 using Ore.Simulation.Definitions;
 using Ore.Simulation.Facts;
 using Ore.Simulation.Groups;
-using Ore.Simulation.Movement;
 using Ore.Simulation.Orders;
 using Ore.Simulation.Projectiles;
 using Ore.Simulation.Rules;
@@ -32,11 +31,9 @@ namespace Ore.Benchmarks.Scenes;
 /// measured steps are over: <see cref="Replenish"/> puts a new fighter in the place of each that fell.</summary>
 public sealed class Battle : IScene
 {
-    private const int TicksPerSecond = 20;
     private const float SideDistanceMeters = 10;
     private const float SideWidthMeters = 20;
     private const float SideDepthMeters = 40;
-    private const float FloorHalfSizeMeters = 50;
 
     private const string Strike = """{ "strike": { "harm": [{ "kind": "steel", "least": 6, "most": 14 }] } }""";
 
@@ -54,15 +51,6 @@ public sealed class Battle : IScene
         """;
 
     private const string Entities = """[{ "id": "ball", "projectile": { "speed": 15, "seconds": 2, "radius": 0.2 } }]""";
-
-    private static readonly NavigationMesh Floor = NavigationMesh.Build(
-        new NavigationGeometry
-        {
-            Vertices = [new(-FloorHalfSizeMeters, 0, -FloorHalfSizeMeters), new(-FloorHalfSizeMeters, 0, FloorHalfSizeMeters), new(FloorHalfSizeMeters, 0, FloorHalfSizeMeters), new(FloorHalfSizeMeters, 0, -FloorHalfSizeMeters)],
-            Triangles = [0, 1, 2, 0, 2, 3],
-            TriangleLayers = [1, 1],
-        },
-        new NavigationMeshSettings());
 
     private readonly Random _random;
     private readonly Life _life;
@@ -112,11 +100,7 @@ public sealed class Battle : IScene
         rules.AddProjectiles(new ProjectileOptions());
         Life life = rules.AddLife(new StandardLife());
         setup.Facts.AddName(new GameName("target.life_share", FormulaType.Number, scope => (float)(scope.World.Get(scope["target"], life) / 100)));
-        rules.AddMovement(new MovementOptions
-        {
-            Walks = new WalkSettings { LeastProgressMeters = 0.05f, WaitSeconds = 1, ForceSeconds = 1, StallSeconds = 4, BlockedSeconds = 10, ArrivalMeters = 0.05f, NearGoalMeters = 0.5f, NearGoalSeconds = 1 },
-            AgentTypes = [new() { Radius = 0.4f, Height = 1.8f, StandingLayers = 1, PathLayers = 1 }],
-        });
+        rules.AddMovement(SceneParts.Movement);
         ActorOrders orders = rules.AddOrders(SceneParts.Orders);
         rules.AddGroups(new GroupOptions());
         setup.AddClocks();
@@ -143,8 +127,7 @@ public sealed class Battle : IScene
         setup.AddBrain(new BrainOptions { Life = life, Awareness = awareness, Orders = orders, IsHostile = hostile, MakeAttack = static (_, _, _) => null, Abilities = abilities });
         RuleSchema schema = SceneParts.Build(setup, "battle");
 
-        BepuSpatialIndexProvider indexes = new();
-        World world = new(schema, TicksPerSecond, (ulong)seed, navigator: new DotRecastNavigator(Floor), physics: new(SpatialIndexes: indexes));
+        World world = SceneParts.Open(schema, seed, out BepuSpatialIndexProvider indexes);
         Battle battle = new(world, indexes, life, red, names => SceneParts.Knows(abilities, names), seed);
         world.Events.Listen<Died>(died => battle._fallen.Add(died.Event.Who));
         for (int side = 0; side < 2; side++)

@@ -377,12 +377,8 @@ public sealed class Spells : IScene
 
     private static NavigationGeometry CreateGeometry(int fights)
     {
-        const float Half = SceneParts.FloorHalfSizeMeters;
-        return new NavigationGeometry
+        return SceneParts.FloorGeometry with
         {
-            Vertices = [new(-Half, 0, -Half), new(-Half, 0, Half), new(Half, 0, Half), new(Half, 0, -Half)],
-            Triangles = [0, 1, 2, 0, 2, 3],
-            TriangleLayers = [1, 1],
             PreparedObstacles = Enumerable.Range(0, fights)
                 .SelectMany(static fight => new[] { new NavigationObstacle(MiddleOf(fight) + WallAt, WallSize, 0), new NavigationObstacle(MiddleOf(fight) + FenceAt, FenceSize, 0) })
                 .Index().ToDictionary(static one => (ulong)one.Index + 1, static one => one.Item),

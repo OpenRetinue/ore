@@ -86,9 +86,8 @@ public sealed class Tumblers : IScene
         EntityDefinitions entities = setup.AddEntities(new EntityOptions { GetStates = _ => [life.WithFull()] });
         setup.AddRagdolls(mostFalling: MostFalling);
         RuleSchema schema = SceneParts.Build(setup, "tumblers");
-        const float Half = SceneParts.FloorHalfSizeMeters;
         BepuSolidGround ground = new();
-        ground.Add(1, [new(-Half, 0, -Half), new(-Half, 0, Half), new(Half, 0, Half), new(Half, 0, -Half)], [0, 1, 2, 0, 2, 3], default, Quaternion.Identity);
+        ground.Add(1, [.. SceneParts.FloorGeometry.Vertices], [.. SceneParts.FloorGeometry.Triangles], default, Quaternion.Identity);
         IRagdollWorld ragdolls = new BepuRagdollProvider().Create(ground);
         BepuSpatialIndexProvider indexes = new();
         World world = SceneParts.Open(schema, seed, new WorldPhysics(ground, indexes, ragdolls));

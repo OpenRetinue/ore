@@ -19,7 +19,7 @@ using Ore.Simulation.Statuses;
 
 namespace Ore.Benchmarks.Scenes;
 
-/// <summary>What the scenes that are not a battle have in common: an open floor, walking that is not strict, and a world on them.</summary>
+/// <summary>What the scenes have in common: an open floor, walking that is not strict, and a world on them.</summary>
 internal static class SceneParts
 {
     public const int TicksPerSecond = 20;
