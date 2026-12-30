@@ -17,6 +17,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 - Followers in a formation set off with their leader also on a way that winds.
 - Followers in a formation go on following at once after a journey, after they were put elsewhere and after their leader was away.
+- `MoveItems.Takes`, and with it `take_item`, asks whoever loses the items for room as a move does: a worn backpack stays if what it made room for would have no place, and what waits for a cell gets one.
 
 ## 0.5.0 - 2026-12-30
 

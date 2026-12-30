@@ -120,6 +120,10 @@ internal sealed class MoveItemsOperation(
         }
         using RentedList<EntityId> holders = new();
         FindHolders(request, holders.List);
+        for (int index = 0; index < placing.Plan.Taken?.Count; index++)
+        {
+            holders.List.Add(placing.Plan.Taken[index].From);
+        }
         return ItemsAfter.FindRoom(holders.List, roomOf, world, placing, request.Moves);
     }
 

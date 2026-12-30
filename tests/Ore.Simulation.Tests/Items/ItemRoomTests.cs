@@ -32,6 +32,8 @@ public sealed partial class ItemRoomTests
         public int? RowsPerPage { get; init; }
 
         public int Stack { get; init; } = 1;
+
+        public string Name { get; init; } = "";
     }
 
     private sealed class Grid(Dictionary<EntityId, Kind> kinds) : GridRoom
@@ -155,6 +157,7 @@ public sealed partial class ItemRoomTests
             RoomOf = (world, holder) => _hasHardLimit.Contains(holder) ? hard : _kinds[holder].Grid is null ? null : _grid,
         });
         rules.FindMostInPile = (_, item) => _kinds.TryGetValue(item, out Kind? kind) ? kind.Stack : 1;
+        rules.GoesBy = (_, item, name) => _kinds[item].Name == name.Value;
         rules.AddRule("strong", 1, new StrongRule());
         rules.AddRule("encumbered", 1, new EncumberedRule());
         rules.AddRule("burden", 1, new BurdenRule(_kinds, limit), RoomForms.Default.BurdenState);
@@ -339,6 +342,27 @@ public sealed partial class ItemRoomTests
         // Once there is room, what lay in the lost cells gets others.
         Move(takeOff, new(gem, hero, default) { Place = At(0) });
         AssertCell(bar, 0, 0);
+    }
+
+    [TestMethod]
+    public void WhatIsUsedUpChangesTheRoomOfItsHolderAsWhatMovesDoes()
+    {
+        EntityId hero = CreateHolder(new(new(1, 1)) { Grid = new(1, 1) });
+        EntityId pack = Create(new(new(1, 1)) { AddsRows = 1, Name = "pack" }, new NewItem(hero, Back));
+        (EntityId gem, EntityId other) = (Create(new(new(1, 1)) { Name = "gem" }, new NewItem(hero)), Create(new(new(1, 1)), new NewItem(hero)));
+        EntityId waits = Create(new(new(1, 1)), new NewItem(At(0)));
+        _world.Step();
+        _world.MoveItems(new MoveItems([new ItemMove(waits, default, hero) { MayWait = true }]));
+        _world.Step();
+        Assert.IsFalse(_world.View.TryGetCell(waits, out _));
+
+        Refusal? refusal = _world.Check(new MoveItems([]) { Takes = [new(new("pack"), 1, hero) { TakesWorn = true }] });
+        Assert.AreEqual((ItemRefusals.NoRoom, other), (refusal?.Kind, refusal?.About));
+
+        _world.MoveItems(new MoveItems([]) { Takes = [new(new("gem"), 1, hero)] });
+        _world.Step();
+        Assert.AreEqual((true, false), (_world.Exists(pack), _world.Exists(gem)));
+        AssertCell(waits, 0, 0);
     }
 
     [TestMethod]
