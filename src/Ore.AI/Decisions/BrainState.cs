@@ -25,9 +25,11 @@ namespace Ore.AI.Decisions;
 /// <param name="BeatDraw">What was drawn for the beat that waits, or null.</param>
 /// <param name="Incoming">The blow for which an enemy winds up, or the default for none.</param>
 /// <param name="AnswersBlow">Whether the decision that is due answers a shot or a sign that comes, for which nobody waits for their turn.</param>
+/// <param name="Share">How much of <see cref="Brain.ReactionSpreadSeconds"/> was drawn for the wait until <paramref name="DueTick"/>, or null if nothing was.</param>
 internal readonly record struct BrainState(
     WeakId Order, WeakId Target, int Choice, bool IsDue, long DueTick, ulong FailedChoices, long FailedUntil,
-    bool IsAbility, double Draw, WeakId Kept, WeakId Told, long? SetsOutAt = null, long? GapAt = null, long? BeatAt = null, double? BeatDraw = null, IncomingBlow Incoming = default, bool AnswersBlow = false)
+    bool IsAbility, double Draw, WeakId Kept, WeakId Told, long? SetsOutAt = null, long? GapAt = null, long? BeatAt = null, double? BeatDraw = null, IncomingBlow Incoming = default, bool AnswersBlow = false,
+    double? Share = null)
 {
     public BrainState WithoutKeeping(EntityId target) => Kept == new WeakId(target) ? this with { Kept = default } : this;
 }

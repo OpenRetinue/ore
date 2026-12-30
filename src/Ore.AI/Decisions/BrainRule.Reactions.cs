@@ -96,21 +96,30 @@ internal sealed partial class BrainRule
 
     public void React(RuleContext rule, in Woke happened) => SetDue(rule, atOnce: true);
 
-    public void React(RuleContext rule, in Noticed happened) => SetDue(rule, atOnce: false, happened.Place.Position);
+    public void React(RuleContext rule, in Noticed happened) => SetDue(rule, atOnce: false, happened.HeardFrom);
 
-    public void React(RuleContext rule, in NearnessChanged happened) => SetDue(rule, atOnce: false, happened.Place.Position);
+    public void React(RuleContext rule, in NearnessChanged happened) => SetDue(rule, atOnce: false);
 
-    public void React(RuleContext rule, in ThreatRose happened) => SetDue(rule, atOnce: false, PlaceOf(rule, happened.Other));
-
-    public void React(RuleContext rule, in ThreatFell happened)
+    public void React(RuleContext rule, in ThreatRose happened)
     {
-        if (State(rule).Target == new WeakId(happened.Other))
+        if (!(happened.IsByMood && WaitsWithNews(rule)))
         {
-            SetDue(rule, atOnce: false, PlaceOf(rule, happened.Other));
+            SetDue(rule, atOnce: false, happened.HeardFrom);
         }
     }
 
-    public void React(RuleContext rule, in Rethink happened) => SetDue(rule, atOnce: false, PlaceOf(rule, happened.Source));
+    public void React(RuleContext rule, in ThreatFell happened)
+    {
+        if (State(rule).Target == new WeakId(happened.Other) && !(happened.IsByMood && WaitsWithNews(rule)))
+        {
+            SetDue(rule, atOnce: false);
+        }
+    }
+
+    // What a mood does as news raises it comes no sooner than the news. The mood asks for the decision by itself.
+    private static bool WaitsWithNews(RuleContext rule) => Parameters(rule).NewsDelay is not null && State(rule).IsDue;
+
+    public void React(RuleContext rule, in Rethink happened) => SetDue(rule, atOnce: false, happened.HeardFrom);
 
     public void React(RuleContext rule, in BeginBeats happened)
     {
@@ -127,7 +136,7 @@ internal sealed partial class BrainRule
         // Most answer no shot, so that is asked first.
         if ((_options.Warnings & BrainWarnings.Shots) != 0 && _brains.AnswersShots(rule.World, rule.Owner, Parameters(rule)) && IsOfEnemy(rule, happened.Projectile))
         {
-            SetDue(rule, atOnce: false, PlaceOf(rule, happened.Shooter), isBlow: true);
+            SetDue(rule, atOnce: false, isBlow: true);
         }
     }
 
@@ -135,7 +144,7 @@ internal sealed partial class BrainRule
     {
         if (_brains.AnswersShotsAtOthers(rule.World, rule.Owner, Parameters(rule)) && IsOfEnemy(rule, happened.Projectile))
         {
-            SetDue(rule, atOnce: false, PlaceOf(rule, happened.Shooter), isBlow: true);
+            SetDue(rule, atOnce: false, isBlow: true);
         }
     }
 
@@ -150,7 +159,7 @@ internal sealed partial class BrainRule
         {
             return;
         }
-        double seconds = brain.ReactionSeconds + (brain.ReactionSpreadSeconds > 0 ? rule.Random.NextDouble() * brain.ReactionSpreadSeconds : 0) + DelayFrom(rule, PlaceOf(rule, happened.User));
+        double seconds = brain.ReactionSeconds + (brain.ReactionSpreadSeconds > 0 ? rule.Random.NextDouble() * brain.ReactionSpreadSeconds : 0);
         IncomingBlow blow = new(new WeakId(happened.Action), Math.Max(rule.Tick + 1, TickAfter(rule, seconds)),
             rule.Tick + (long)MathF.Round(happened.WindUp * rule.World.TicksPerSecond));
         BrainState state = State(rule);
@@ -165,7 +174,7 @@ internal sealed partial class BrainRule
         if (rule.World.Exists(happened.Source) && _options.IsHostile(rule.World, happened.Source, rule.Owner)
             && _brains.AnswersTelegraphs(rule.World, rule.Owner, Parameters(rule)))
         {
-            SetDue(rule, atOnce: false, rule.World.IsVolume(happened.Sign) ? rule.World.GetVolume(happened.Sign).Position : null, isBlow: true);
+            SetDue(rule, atOnce: false, isBlow: true);
         }
     }
 
@@ -209,7 +218,7 @@ internal sealed partial class BrainRule
             RememberBlow(rule, happened);
         }
         // Whoever is on the way turns at once, or the walk to the place before could end meanwhile, and this one would count as seen.
-        SetDue(rule, atOnce: IsOnTheWay(rule, State(rule)), happened.Place.Position);
+        SetDue(rule, atOnce: IsOnTheWay(rule, State(rule)));
     }
 
     private static EntityId FindBlow(RuleContext rule) => rule.World.TryFindRule<Investigates>(rule.Owner, out EntityId blow, out _) ? blow : default;
@@ -347,14 +356,16 @@ internal sealed partial class BrainRule
             ForgetFailure(rule, reached);
         }
         long tick = rule.Tick;
+        double? share = null;
         float spread = Parameters(rule).ReactionSpreadSeconds;
         // All who were on somebody who falls lose their order in the same step.
         if (spread > 0 && state.Target != default
             && (!rule.World.TryResolve(state.Target, out EntityId target) || _options.Life.CheckThatItCanAct(rule.World, target) is not null))
         {
-            tick = TickAfter(rule, rule.Random.NextDouble() * spread);
+            share = rule.Random.NextDouble();
+            tick = TickAfter(rule, share.Value * spread);
             tick = state.IsDue ? Math.Min(tick, Math.Max(state.DueTick, rule.Tick)) : tick;
         }
-        SetState(rule, state with { Order = default, Target = default, IsDue = true, DueTick = tick });
+        SetState(rule, state with { Order = default, Target = default, IsDue = true, DueTick = tick, Share = share });
     }
 }

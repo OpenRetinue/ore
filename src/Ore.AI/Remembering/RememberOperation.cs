@@ -152,7 +152,7 @@ internal sealed class RememberOperation(
             switch (told.Kind)
             {
                 case ToldKind.Noticed:
-                    events.Tell(observer, new Noticed(observer, told.Other, told.How, told.Place, told.Flag));
+                    events.Tell(observer, new Noticed(observer, told.Other, told.How, told.Place, told.Flag) { HeardFrom = told.HeardFrom });
                     break;
                 case ToldKind.LostSight:
                     events.Tell(observer, new LostSightOf(observer, told.Other, told.Place));
@@ -164,10 +164,10 @@ internal sealed class RememberOperation(
                     events.Tell(observer, new NearnessChanged(observer, told.Other, told.Place, told.Flag));
                     break;
                 case ToldKind.ThreatRose:
-                    events.Tell(observer, new ThreatRose(observer, told.Other, told.Threat, told.How));
+                    events.Tell(observer, new ThreatRose(observer, told.Other, told.Threat, told.How) { HeardFrom = told.HeardFrom, IsByMood = told.Flag });
                     break;
                 case ToldKind.ThreatFell:
-                    events.Tell(observer, new ThreatFell(observer, told.Other, told.Threat));
+                    events.Tell(observer, new ThreatFell(observer, told.Other, told.Threat) { IsByMood = told.Flag });
                     break;
                 case ToldKind.StruckUnseen:
                     events.Tell(observer, new StruckUnseen(observer, told.Other, told.Place));
@@ -202,7 +202,7 @@ internal sealed class RememberOperation(
         }
         if (added > 0)
         {
-            told.Add(new Told(ToldKind.ThreatRose, other, request.How, default, false, threat));
+            told.Add(new Told(ToldKind.ThreatRose, other, request.How, default, false, threat) { HeardFrom = request.HeardFrom });
         }
         if (!row.IsSeen && IsBlow(request))
         {
@@ -230,10 +230,10 @@ internal sealed class RememberOperation(
         double first = ThreatOf(world, request, changes);
         long forget = isSeen ? long.MaxValue : ForgetTickOf(world, request, request.How, request.Since, changes);
         rows.Add(new KnownRow(other == default ? default : new WeakId(other), request.How, at, isSeen, IsJustSeen: false, IsNear: false, AlarmAfter(request.How), first, tick, forget, tick, first > 0 ? tick : null) { HasAttacked = IsAttack(request) });
-        told.Add(new Told(ToldKind.Noticed, other, request.How, at, isSeen, 0));
+        told.Add(new Told(ToldKind.Noticed, other, request.How, at, isSeen, 0) { HeardFrom = request.HeardFrom });
         if (first > 0)
         {
-            told.Add(new Told(ToldKind.ThreatRose, other, request.How, default, false, first));
+            told.Add(new Told(ToldKind.ThreatRose, other, request.How, default, request.IsByMood, first) { HeardFrom = request.HeardFrom });
         }
         if (IsBlow(request))
         {
@@ -457,7 +457,7 @@ internal sealed class RememberOperation(
             rows[index] = row with { Threat = after, ThreatTick = world.Tick, RoseTick = after > before ? world.Tick : row.RoseTick };
             if (after != before && world.TryResolve(row.Other, out EntityId other))
             {
-                told.Add(new Told(after > before ? ToldKind.ThreatRose : ToldKind.ThreatFell, other, NoticedBy.ThreatChange, default, false, after));
+                told.Add(new Told(after > before ? ToldKind.ThreatRose : ToldKind.ThreatFell, other, NoticedBy.ThreatChange, default, request.IsByMood, after));
             }
         }
         double first = request.ShareOfGreatest is null ? Changed(request, 0) : least;

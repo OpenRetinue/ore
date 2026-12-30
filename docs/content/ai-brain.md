@@ -24,6 +24,7 @@ The guard fights enemies within 12 m and then goes back to where they first stoo
 | `period` | seconds | 0.5 | After how long it decides again although nothing happened. The first decision comes at a random time within it. |
 | `reactionSeconds` | seconds | 0 | The time between something that happens and the decision. |
 | `reactionSpreadSeconds` | seconds | 0 | Up to how much more it may take, drawn each time. It also counts when the target of an order has fallen, even without `reactionSeconds`. |
+| `newsDelay` | object | none | How much later the actor reacts to [news of a friend](#news-of-a-friend) who is farther away. |
 | `blowNoticeChance` | number | 1 | How likely the actor notices [a raised weapon](ai-choices.md#a-raised-weapon), from 0 to 1. Drawn once for each blow. |
 
 A choice is an object with the member `choice`, which names its kind: one of the [choices](ai.md#the-choices-of-a-brain) of the engine or one of the game. Each choice has an order, has none, so that the next one is asked, or says to rest.
@@ -42,6 +43,30 @@ A choice is an object with the member `choice`, which names its kind: one of the
 - Shots and signs of enemies wake a brain only if something in it asks for them: `seconds_to_shot`, `seconds_to_impact` or `ai:avoid-telegraphs`. A shot at somebody else in the group wakes it only for `target.seconds_to_shot` in the `ai` of an ability.
 - The reaction time has to fit into the warning of a sign or shot, together with the way out.
 - Without a spread a whole group decides in the step in which its enemy falls. That is slow with many, and looks drilled.
+
+### News of a friend
+
+With `newsDelay` those near a friend who is struck react first and those farther away a little later, as if an alarm went through the crowd. It also spreads the work of many who decide.
+
+```json
+{ "rule": "ai:brain", "choices": [{ "choice": "ai:abilities" }],
+  "newsDelay": { "freeMeters": 3, "secondsPerMeter": 0.015, "mostSeconds": 0.25 } }
+```
+
+Somebody 15 m from the friend decides 0.18 seconds later than somebody beside them.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `freeMeters` | metres | 3 | Within this distance to the friend there is no delay by the distance. |
+| `secondsPerMeter` | seconds | 0.015 | The delay for each metre beyond that. |
+| `mostSeconds` | seconds | 0.25 | The longest delay by the distance. |
+| `spreadSeconds` | seconds | 0 | Up to how much more it may take, drawn for each actor, so that those at the same distance do not react together. |
+
+- It comes on top of `reactionSeconds` and `reactionSpreadSeconds`.
+- News is what a friend tells of an enemy or of a blow, that a friend falls or feels a [mood](moods.md#events), that the leader changes, and a blow to whom the actor [guards](#aiguard). The distance is that to the friend, or to where they stood if the blow killed them. If one attack strikes several friends, the nearest counts.
+- What happens to the actor itself, what it sees by itself and a shot, a sign or a blow that comes have no such delay.
+- While an actor waits, more news never makes it react later, and the same news again not sooner. A blow on itself or news of a friend who is nearer can.
+- Only the decision waits. The threat, the memory, a mood and its [forced target](moods.md#aiforced-target) are there at once. If the news brings a mood to its limit, the actor turns to the forced target when the news is due.
 
 ### Orders
 

@@ -58,9 +58,6 @@ public sealed record BrainOptions
     /// <summary>Of what brains are warned at once. What is left out costs nothing.</summary>
     public BrainWarnings Warnings { get; init; } = BrainWarnings.Shots | BrainWarnings.Telegraphs | BrainWarnings.EnteredTelegraphs;
 
-    /// <summary>How much later brains react to what happens farther away. Without it, the distance does not matter.</summary>
-    public ReactionDelay? DelayByDistance { get; init; }
-
     /// <summary>For how many seconds somebody ignores a target that they let go or could not attack, unless <see cref="GetIgnoreSeconds"/> says it.
     /// <see cref="RetrySeconds"/> can be shorter for the second.</summary>
     public float IgnoreSeconds { get; init; } = 5;

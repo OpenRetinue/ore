@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Numerics;
 using Ore.Content;
 using Ore.Navigation;
 using Ore.Simulation.Combat;
@@ -81,6 +82,12 @@ internal readonly record struct MemoryChange(MemoryChangeKind Kind, EntityId Obs
 
     /// <summary>When somebody was noticed whom the observer learns of only now, or null for now.</summary>
     public long? Since { get; init; }
+
+    /// <summary>Where the friend stood from whom or of whom the observer hears it, or null if it is no such news.</summary>
+    public Vector3? HeardFrom { get; init; }
+
+    /// <summary>For a change of threat on purpose, whether a stage of a mood of the observer does it as it begins. When they decide about that is up to what raised the mood.</summary>
+    public bool IsByMood { get; init; }
 }
 
 /// <summary>What a change to what an observer knows tells, in that order.</summary>
@@ -104,6 +111,8 @@ internal enum ToldKind
 internal readonly record struct Told(ToldKind Kind, EntityId Other, DefinitionId How, NavigationPlace Place, bool Flag, double Threat)
 {
     public long? ForgetTick { get; init; }
+
+    public Vector3? HeardFrom { get; init; }
 }
 
 /// <summary>What an observer knows has changed. It is told to them, to their awareness and to whoever was newly noticed.</summary>

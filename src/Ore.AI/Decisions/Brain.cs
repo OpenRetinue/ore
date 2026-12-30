@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Numerics;
 using System.Text.Json.Serialization;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
@@ -62,6 +63,9 @@ public sealed record Brain : RuleParameters
     /// It also counts, without <see cref="ReactionSeconds"/>, when the target of its order has died, went down or is gone.</summary>
     public float ReactionSpreadSeconds { get; init; }
 
+    /// <summary>How much later they react to news of a friend who is farther away, or null for no later.</summary>
+    public NewsDelay? NewsDelay { get; init; }
+
     /// <summary>How likely they notice a blow of an enemy while the enemy winds up for it, where 1 is always. It is drawn once for each blow, and only if something in the brain answers one.</summary>
     public float BlowNoticeChance { get; init; } = 1;
 
@@ -95,17 +99,17 @@ public sealed record Brain : RuleParameters
     /// <summary>Whether the other has the same choices in the same order.</summary>
     public bool Equals(Brain? other) =>
         other is not null && Choices.SequenceEqual(other.Choices) && Period == other.Period && ReactionSeconds == other.ReactionSeconds
-            && ReactionSpreadSeconds == other.ReactionSpreadSeconds && BlowNoticeChance == other.BlowNoticeChance && Priority == other.Priority;
+            && ReactionSpreadSeconds == other.ReactionSpreadSeconds && NewsDelay == other.NewsDelay && BlowNoticeChance == other.BlowNoticeChance && Priority == other.Priority;
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(Choices[0], Choices.Count, Period, ReactionSeconds, ReactionSpreadSeconds, BlowNoticeChance, Priority);
+    public override int GetHashCode() => HashCode.Combine(Choices[0], Choices.Count, Period, ReactionSeconds, ReactionSpreadSeconds, NewsDelay, BlowNoticeChance, Priority);
 }
 
 /// <summary>Asks an actor to decide again, see <see cref="Brains.Rethink"/>.</summary>
 /// <param name="Actor">Who decides.</param>
-/// <param name="Source">Where it comes from, or the default. The farther away that is, the later they react, see <see cref="BrainOptions.DelayByDistance"/>.</param>
+/// <param name="HeardFrom">Where the friend is of whom it is news, or null if it is none. The farther away that is, the later they react, see <see cref="Brain.NewsDelay"/>.</param>
 /// <remarks>They decide soon, and not after an exact time: first comes the time that they need to react, and where many have to decide it can be later still.</remarks>
-public readonly record struct Rethink(EntityId Actor, EntityId Source = default);
+public readonly record struct Rethink(EntityId Actor, Vector3? HeardFrom = null);
 
 /// <summary>Asks that the beat of an actor is there now, see <see cref="Brains.BeginBeats"/>.</summary>
 /// <param name="Actor">Whose beats begin anew.</param>

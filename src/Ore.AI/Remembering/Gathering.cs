@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Numerics;
 using System.Runtime.InteropServices;
 using Ore.Content;
 using Ore.Navigation;
@@ -41,6 +42,9 @@ internal readonly record struct Deed(EntityId Source, DefinitionId How, Definiti
     public double Amount { get; init; }
 
     public double Threat { get; init; }
+
+    /// <summary>Where the nearest one stood to whom it was done, of those of whom they hear.</summary>
+    public Vector3 Nearest { get; init; }
 
     /// <summary>The first that they hear of, by its place in the list.</summary>
     public int First { get; init; }
@@ -265,7 +269,15 @@ internal sealed class Gathering(Awareness awareness, ListKind<Gathered> rows, Ga
             ref Deed deed = ref heard[deedOf[index]];
             if (teller.Hears(rule, listener, deed.Source, one, out double threat))
             {
-                deed = deed with { IsHeard = true, Amount = deed.Amount + one.Amount, Threat = deed.Threat + threat, First = deed.IsHeard ? deed.First : index };
+                bool isNearest = !deed.IsHeard || Vector3.DistanceSquared(one.From, at.Position) < Vector3.DistanceSquared(deed.Nearest, at.Position);
+                deed = deed with
+                {
+                    IsHeard = true,
+                    Amount = deed.Amount + one.Amount,
+                    Threat = deed.Threat + threat,
+                    Nearest = isNearest ? one.From : deed.Nearest,
+                    First = deed.IsHeard ? deed.First : index,
+                };
             }
         }
         foreach (Deed deed in deeds)

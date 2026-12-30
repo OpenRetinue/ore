@@ -212,7 +212,7 @@ internal sealed class SightRule(AwarenessOptions options, TellOperation<Looked> 
         // Once one of them is asked for, what that friend knows cannot be read any more in this call.
         foreach ((EntityId friend, EntityId other, NavigationPlace at) in tellings.List)
         {
-            _awareness.Notice(rule, friend, other, NoticedBy.Friend, place: at);
+            _awareness.Notice(rule, new MemoryChange(MemoryChangeKind.Notice, friend, default) { Other = other, How = NoticedBy.Friend, Place = at, HeardFrom = place.Position });
         }
     }
 
@@ -302,7 +302,7 @@ internal sealed class SightRule(AwarenessOptions options, TellOperation<Looked> 
                 && RememberOperation.IsThere(world, other, _options.Life) && world.CanTarget(owner, other) && !AreTogether(world, owner, other))
             {
                 room--;
-                _awareness.Notice(rule, new MemoryChange(MemoryChangeKind.Notice, owner, default) { Other = other, How = NoticedBy.Friend, Place = one.Place, Since = one.Tick });
+                _awareness.Notice(rule, new MemoryChange(MemoryChangeKind.Notice, owner, default) { Other = other, How = NoticedBy.Friend, Place = one.Place, Since = one.Tick, HeardFrom = one.From });
             }
         }
     }

@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using Ore.AI.Remembering;
+using Ore.Navigation;
 using Ore.Simulation;
 using Ore.Simulation.Actors;
 using Ore.Simulation.Combat;
@@ -62,7 +64,13 @@ internal sealed class GuardRule(Life life, Awareness awareness)
         EntityId source = outcome.Context.Source;
         if (source != rule.Owner && source != watched && rule.World.Exists(source) && rule.World.TryGetPlace(source, out _))
         {
-            _awareness.Notice(rule, rule.Owner, source, NoticedBy.Friend, Parameters(rule).Share * outcome.LifeLost);
+            _awareness.Notice(rule, new MemoryChange(MemoryChangeKind.Notice, rule.Owner, default)
+            {
+                Other = source,
+                How = NoticedBy.Friend,
+                Amount = Parameters(rule).Share * outcome.LifeLost,
+                HeardFrom = rule.World.TryGetPlace(watched, out NavigationPlace place) ? place.Position : null,
+            });
         }
     }
 

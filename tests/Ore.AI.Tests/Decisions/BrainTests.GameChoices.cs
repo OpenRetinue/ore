@@ -51,7 +51,7 @@ public sealed partial class BrainTests
         Run(1, actor);
         AssertOrders();
 
-        _world.Request(_brains.Rethink, new Rethink(actor, other));
+        _world.Request(_brains.Rethink, new Rethink(actor));
         Run(0.2f, actor);
         AssertOrders();
         Run(0.2f, actor);

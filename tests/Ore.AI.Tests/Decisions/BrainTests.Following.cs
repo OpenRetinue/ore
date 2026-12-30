@@ -214,7 +214,7 @@ public sealed partial class BrainTests
             Stops = new Dictionary<ulong, NavigationStop> { [1] = stop },
         };
         _ground = NavigationMesh.Build(geometry, new NavigationMeshSettings());
-        Build(delay: null);
+        Build();
         EntityId platform = _world.Create(new NewEntity { Volume = new Volume(VolumeShape.Box(new(10, 2.2f, 10)), new Vector3(0, 1, 0)), Rules = [new Stops()] });
         _world.Step();
         EntityId group = CreateGroup();

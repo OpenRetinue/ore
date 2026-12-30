@@ -489,6 +489,9 @@ public sealed class Brains
         return false;
     }
 
+    /// <summary>Whether somebody reacts later to news of a friend who is farther away.</summary>
+    internal static bool HasNewsDelay(WorldView world, EntityId actor) => TryFind(world, actor, out _, out Brain? brain, out _) && brain.NewsDelay is not null;
+
     /// <summary>Finds the brain that is awake, or else the one of the highest priority.</summary>
     internal static bool TryFind(WorldView world, EntityId actor, out EntityId rule, [NotNullWhen(true)] out Brain? brain, out BrainState state)
     {

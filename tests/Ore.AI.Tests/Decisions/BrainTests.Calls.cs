@@ -42,7 +42,7 @@ public sealed partial class BrainTests
             _calls = new Random(run);
             _bodies.Clear();
             _enemies.Clear();
-            Build(delay: null);
+            Build();
             _world.ThrowsOnRuleError = false;
             EntityId group = CreateGroup(new SharedAwareness(0.5) { Range = 20 }, new FacesEnemy());
             EntityId leader = CreateAt(0, 0, new Sight(12), new Member(group));

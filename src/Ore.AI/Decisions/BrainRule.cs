@@ -23,6 +23,9 @@ internal sealed partial class BrainRule(BrainOptions options, Brains brains, Tur
 {
     private static readonly Refusal DecidesLikeThat = new("they decide like that already") { Kind = new("ore:same-as-present") };
 
+    // Which of the numbers that follow from the draw of a brain is for the spread of news. The choices take those from 0 on.
+    private const int NewsDraw = int.MaxValue;
+
     private readonly BrainOptions _options = options;
     private readonly Brains _brains = brains;
     private readonly TurnKind _turns = turns;
@@ -50,7 +53,7 @@ internal sealed partial class BrainRule(BrainOptions options, Brains brains, Tur
             ? "nobody decides in such times"
             : !(parameters.BlowNoticeChance is >= 0 and <= 1) ? "'blowNoticeChance' is a chance, from 0 to 1"
             : parameters.Choices.Count > 64 ? "nobody has more than 64 choices"
-            : FindChoiceFault(parameters.Choices);
+            : parameters.NewsDelay?.FindFault() ?? FindChoiceFault(parameters.Choices);
 
     private string? FindChoiceFault(IReadOnlyList<ChoiceSettings> choices)
     {
@@ -113,7 +116,7 @@ internal sealed partial class BrainRule(BrainOptions options, Brains brains, Tur
             SetState(rule, state);
             return;
         }
-        state = isDue ? state with { IsDue = false, AnswersBlow = false } : state;
+        state = isDue ? state with { IsDue = false, AnswersBlow = false, Share = null } : state;
         // First, since a choice of the game may throw, and they would ask it again in each step.
         SetState(rule, state);
         Decide(rule, state);
@@ -181,10 +184,13 @@ internal sealed partial class BrainRule(BrainOptions options, Brains brains, Tur
     private static Vector3? PlaceOf(RuleContext rule, EntityId who) =>
         who != default && rule.World.Exists(who) && rule.World.TryGetPlace(who, out NavigationPlace place) ? place.Position : null;
 
-    private double DelayFrom(RuleContext rule, Vector3? from) =>
-        _options.DelayByDistance is { } delay && from is { } there && rule.World.TryGetPlace(rule.Owner, out NavigationPlace own) ? delay.SecondsAt(Vector3.Distance(own.Position, there)) : 0;
+    // It is not drawn for each piece of news, or the more often they hear of something, the sooner they would react.
+    private static double NewsDelayOf(RuleContext rule, in BrainState state, Brain brain, Vector3? heardFrom) =>
+        brain.NewsDelay is { } delay && heardFrom is { } there && rule.World.TryGetPlace(rule.Owner, out NavigationPlace own)
+            ? delay.SecondsAt(Vector3.Distance(own.Position, there), RandomNumbers.Derive(state.Draw, NewsDraw)) : 0;
 
-    private void SetDue(RuleContext rule, bool atOnce, Vector3? from = null, bool isBlow = false)
+    // Of several reasons the one that asks for the earliest decision counts.
+    private static void SetDue(RuleContext rule, bool atOnce, Vector3? heardFrom = null, bool isBlow = false)
     {
         BrainState state = State(rule);
         if (isBlow && !state.AnswersBlow)
@@ -193,6 +199,7 @@ internal sealed partial class BrainRule(BrainOptions options, Brains brains, Tur
             SetState(rule, state);
         }
         long tick = rule.Tick;
+        double? share = null;
         if (!atOnce)
         {
             Brain brain = Parameters(rule);
@@ -200,18 +207,18 @@ internal sealed partial class BrainRule(BrainOptions options, Brains brains, Tur
             if (brain.ReactionSpreadSeconds > 0)
             {
                 // Whoever is about to react is not drawn for again, or the more happens, the sooner they would.
-                if (state.IsDue)
+                share = state.IsDue ? state.Share : rule.Random.NextDouble();
+                if (share is not { } drawn)
                 {
                     return;
                 }
-                seconds += rule.Random.NextDouble() * brain.ReactionSpreadSeconds;
+                seconds += drawn * brain.ReactionSpreadSeconds;
             }
-            seconds += DelayFrom(rule, from);
-            tick = TickAfter(rule, seconds);
+            tick = TickAfter(rule, seconds + NewsDelayOf(rule, state, brain, heardFrom));
         }
         if (!state.IsDue || tick < state.DueTick)
         {
-            SetState(rule, state with { IsDue = true, DueTick = tick });
+            SetState(rule, state with { IsDue = true, DueTick = tick, Share = share });
         }
     }
 
@@ -425,7 +432,7 @@ internal sealed partial class BrainRule(BrainOptions options, Brains brains, Tur
             if (Brains.TryFind(world, one, out _, out Brain? brain, out _) && brain.CountsFromOrder
                 && !(_options.Awareness.TryGetKnown(world, one, rule.Owner, out KnownOther known) && known.Threat > 0))
             {
-                rule.Request(_brains.Rethink, new Rethink(one, rule.Owner)).MayBeRefused();
+                rule.Request(_brains.Rethink, new Rethink(one, one == target ? null : PlaceOf(rule, target))).MayBeRefused();
             }
         }
     }
@@ -453,7 +460,7 @@ internal sealed partial class BrainRule(BrainOptions options, Brains brains, Tur
         BrainState state = State(rule) with { Kept = before.Kept };
         if (refusal.Claim is null && refusal.Condition is null && BlamesTarget(state, refusal))
         {
-            state = AfterFailure(rule, state) with { IsDue = true, DueTick = rule.Tick + 1 };
+            state = AfterFailure(rule, state) with { IsDue = true, DueTick = rule.Tick + 1, Share = null };
         }
         // The order that was to be replaced goes on.
         SetState(rule, state with { Order = before.Order, Target = before.Target, Choice = before.Choice, IsAbility = before.IsAbility });

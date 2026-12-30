@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Numerics;
+using Ore.AI.Decisions;
 using Ore.AI.Targets;
 using Ore.Content;
 using Ore.Content.Formulas;
@@ -46,14 +48,16 @@ internal sealed class FeelsMoodRule(GameMoods moods)
     /// <param name="Status">What it gives, or null for the status of the stage.</param>
     /// <param name="Factor">How much later rises count, or null for as the mood says.</param>
     /// <param name="IsAnew">Whether it begins the stage also while that holds.</param>
-    private readonly record struct Cause(EntityId Source, ActiveStatus? Status = null, double? Factor = null, bool IsAnew = false);
+    /// <param name="HeardFrom">Where the friend was of whom it is news, or null if it is none.</param>
+    private readonly record struct Cause(EntityId Source, ActiveStatus? Status = null, double? Factor = null, bool IsAnew = false, Vector3? HeardFrom = null);
 
     /// <summary>What was asked for as a stage began.</summary>
     /// <param name="Rule">The rule of the mood.</param>
     /// <param name="Status">The status that was asked for.</param>
     /// <param name="Before">The state before.</param>
     /// <param name="Acts">Whether the stage does something as it begins.</param>
-    private readonly record struct Asked(FeelsMoodRule Rule, WeakId Status, MoodState Before, bool Acts);
+    /// <param name="HeardFrom">As <see cref="Cause.HeardFrom"/>.</param>
+    private readonly record struct Asked(FeelsMoodRule Rule, WeakId Status, MoodState Before, bool Acts, Vector3? HeardFrom);
 
     /// <summary>What has happened.</summary>
     /// <param name="On">The event.</param>
@@ -62,7 +66,9 @@ internal sealed class FeelsMoodRule(GameMoods moods)
     /// <param name="Harm">The harm, for a mood that reads it.</param>
     /// <param name="Friend">To whom it happened, if not to the owner.</param>
     /// <param name="IsLeader">Whether that one leads the group.</param>
-    private readonly record struct Happened(MoodEvent On, EntityId Source, DefinitionId Kind = default, AnsweredHarm? Harm = null, EntityId Friend = default, bool IsLeader = false);
+    /// <param name="HeardFrom">As <see cref="Cause.HeardFrom"/>.</param>
+    private readonly record struct Happened(
+        MoodEvent On, EntityId Source, DefinitionId Kind = default, AnsweredHarm? Harm = null, EntityId Friend = default, bool IsLeader = false, Vector3? HeardFrom = null);
 
     protected override StackId? GetStack(FeelsMood parameters) => _moods.PlanOf(parameters.Mood.Definition).Stack;
 
@@ -127,9 +133,9 @@ internal sealed class FeelsMoodRule(GameMoods moods)
 
     public void ReactInRole(RuleContext rule, in Harmed happened, AsSource role) => Kill(rule, happened.Outcome);
 
-    public void React(RuleContext rule, in ThreatRose happened) => Hear(rule, new(MoodEvent.Threat, happened.Other, happened.Kind));
+    public void React(RuleContext rule, in ThreatRose happened) => Hear(rule, new(MoodEvent.Threat, happened.Other, happened.Kind, HeardFrom: happened.HeardFrom));
 
-    public void React(RuleContext rule, in Noticed happened) => Hear(rule, new(MoodEvent.Noticed, happened.Other));
+    public void React(RuleContext rule, in Noticed happened) => Hear(rule, new(MoodEvent.Noticed, happened.Other, HeardFrom: happened.HeardFrom));
 
     public void React(RuleContext rule, in LostSightOf happened) => Hear(rule, new(MoodEvent.LostSight, happened.Other));
 
@@ -140,7 +146,9 @@ internal sealed class FeelsMoodRule(GameMoods moods)
 
     // Whoever died can be gone already, and who did it too.
     public void React(RuleContext rule, in FriendEvent happened) =>
-        Hear(rule, new(happened.On, rule.World.Exists(happened.Source) ? happened.Source : default, happened.Mood, Friend: rule.World.Exists(happened.Friend) ? happened.Friend : default, IsLeader: happened.IsLeader));
+        Hear(rule, new(
+            happened.On, rule.World.Exists(happened.Source) ? happened.Source : default, happened.Mood, Friend: rule.World.Exists(happened.Friend) ? happened.Friend : default,
+            IsLeader: happened.IsLeader, HeardFrom: happened.Place));
 
     public void React(RuleContext rule, in MoodOfKindChanged happened)
     {
@@ -226,7 +234,7 @@ internal sealed class FeelsMoodRule(GameMoods moods)
             state = state with { Level = level, Source = level > state.Level && state.Stage == 0 ? WeakOf(happened.Source) : state.Source };
             if (raises && cause is null && FindStage(rule, plan, state) > state.Stage)
             {
-                cause = new Cause(happened.Source, rise.Status, rise.Of.DiminishesBy);
+                cause = new Cause(happened.Source, rise.Status, rise.Of.DiminishesBy, HeardFrom: happened.HeardFrom);
             }
         }
         GoOn(rule, plan, state, cause);
@@ -354,7 +362,7 @@ internal sealed class FeelsMoodRule(GameMoods moods)
         Attach attach = new(rule.Wearer, status) { Source = rule.World.Exists(cause.Source) ? cause.Source : default(EntityId), Lasts = Lasts.WithRule };
         Request<AttachOutcome> request = rule.Attach(attach, out EntityId use);
         SetState(rule, next with { Status = new WeakId(use) });
-        Asked asked = new(this, new WeakId(use), state, acts);
+        Asked asked = new(this, new WeakId(use), state, acts, cause.HeardFrom);
         request.Then(asked, static (rule, outcome, asked) => asked.Rule.Arrive(rule, outcome.Use, asked))
             .IfRefused(asked, static (rule, _, asked) => asked.Rule.GoBack(rule, asked));
     }
@@ -379,10 +387,30 @@ internal sealed class FeelsMoodRule(GameMoods moods)
         {
             EndStatus(rule, asked.Before.Status);
         }
+        if (GivesTarget(rule.World, use) && Brains.HasNewsDelay(rule.World, rule.Wearer))
+        {
+            rule.Request(_moods.Brains.Rethink, new Rethink(rule.Wearer, asked.HeardFrom)).MayBeRefused();
+        }
         if (asked.Acts)
         {
             HasBegun(rule, PlanOf(rule), state.Stage, asked.Before.Stage);
         }
+    }
+
+    private static bool GivesTarget(WorldView world, EntityId status)
+    {
+        if (world.GetSource(status) is var source && source != default && source != world.GetOwner(status)
+            && world.GetParameters(status) is ActiveStatus { Status.Definition.Gives: { } gives })
+        {
+            for (int index = 0; index < gives.Count; index++)
+            {
+                if (gives.GetAt(index).Value is ForcedTarget)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     // The next event tries again.

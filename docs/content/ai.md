@@ -64,11 +64,10 @@ These things are set in code, so ask whoever writes it:
 | How long an actor ignores a target that it let go or could not attack | 5 seconds |
 | After how long a target that could not be attacked counts again if there is no other enemy | As long as it is ignored |
 | Whether a brain may replace an order of the player | No |
-| Whether an actor reacts later to what happens farther away | No |
 
 ## Common mistakes
 
 - **It does nothing:** a brain needs an `ai:sight`, or a friend who tells of enemies, and `ai:abilities` needs abilities from [`abilities:known`](ability-rules.md#abilitiesknown).
 - **It never goes home:** without a home, a leader or somebody to guard, `ai:keep-near` has nothing to go to.
 - **It heals only in a fight:** an ability for friends without an `if` in its [`ai`](abilities.md#ai) is used only while an enemy is known.
-- **All react in the same moment:** give the brain a `reactionSpreadSeconds`, such as 0.2.
+- **All react in the same moment:** give the brain a `reactionSpreadSeconds`, such as 0.2, or a [`newsDelay`](ai-brain.md#news-of-a-friend).

@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using Ore.AI.Decisions;
+using Ore.AI.Moods;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
 
@@ -24,14 +25,15 @@ internal sealed class ForcedTargetRule(Brains brains)
 {
     private readonly Brains _brains = brains;
 
-    public void React(RuleContext rule, in Attached happened) => Begin(rule);
+    public void React(RuleContext rule, in Attached happened) => Begin(rule, isAskedByMood: GameMoods.HasGiven(rule.World, rule.Owner, rule.World.GetAttachedBy(rule.Id)));
 
-    public void React(RuleContext rule, in Awoke happened) => Begin(rule);
+    public void React(RuleContext rule, in Awoke happened) => Begin(rule, isAskedByMood: false);
 
     // Another may have given it anew.
-    public void React(RuleContext rule, in Renewed happened) => Begin(rule);
+    public void React(RuleContext rule, in Renewed happened) => Begin(rule, isAskedByMood: GameMoods.IsGiving(rule.World, rule.Owner));
 
-    private void Begin(RuleContext rule)
+    // For a brain with a delay of news a mood asks for the decision by itself, since it knows whether news has raised it.
+    private void Begin(RuleContext rule, bool isAskedByMood)
     {
         if (rule.Source == default || rule.Source == rule.Owner)
         {
@@ -39,7 +41,10 @@ internal sealed class ForcedTargetRule(Brains brains)
             return;
         }
         rule.WatchSource();
-        rule.Request(_brains.Rethink, new Rethink(rule.Owner, rule.Source)).MayBeRefused();
+        if (!(isAskedByMood && Brains.HasNewsDelay(rule.World, rule.Owner)))
+        {
+            rule.Request(_brains.Rethink, new Rethink(rule.Owner)).MayBeRefused();
+        }
     }
 
     public void React(RuleContext rule, in Forgotten happened) => EndIfFrom(rule, happened.Other);

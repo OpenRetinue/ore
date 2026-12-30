@@ -61,7 +61,7 @@ internal sealed class CallsOfAllRule(BrainOptions options) : Rule<CallsOfAll>, I
         WorldView world = rule.World;
         news = Awareness.HarmTo(
             listener, deed.Source, deed.Amount, _options.Awareness.TryGetKnown(world, listener, deed.Source, out _) ? deed.How : NoticedBy.Friend,
-            first.Harm.GetValueOrDefault().ToContext(world, first.To, deed.Source));
+            first.Harm.GetValueOrDefault().ToContext(world, first.To, deed.Source), deed.Nearest);
         return true;
     }
 }

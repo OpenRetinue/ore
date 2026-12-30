@@ -107,9 +107,10 @@ internal sealed class SharedAwarenessRule(
                 LeaveOutTheFar(world, who, friends.List, shared.AtOnce);
             }
         }
+        Vector3? heardFrom = world.TryGetPlace(who, out NavigationPlace from) ? from.Position : null;
         foreach (EntityId friend in friends.List)
         {
-            _awareness.TellFriend(rule, friend, other, 0, place);
+            _awareness.TellFriend(rule, friend, other, 0, place, heardFrom);
         }
     }
 
@@ -183,7 +184,7 @@ internal sealed class SharedAwarenessRule(
     {
         if (first.Harm is { } harm)
         {
-            news = Awareness.HarmTo(listener, deed.Source, deed.Amount, deed.How, harm.ToContext(rule.World, first.To, deed.Source));
+            news = Awareness.HarmTo(listener, deed.Source, deed.Amount, deed.How, harm.ToContext(rule.World, first.To, deed.Source), deed.Nearest);
             return _awareness.IsNews(rule.World, news);
         }
         news = default;

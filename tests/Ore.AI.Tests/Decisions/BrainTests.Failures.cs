@@ -55,7 +55,7 @@ public sealed partial class BrainTests
     [TestMethod]
     public void WhoeverCouldNotBeAttackedIsTriedAgainSoonerIfThereIsNobodyElse()
     {
-        Build(delay: null, retrySeconds: 0.5f);
+        Build(retrySeconds: 0.5f);
         _standsStill = true;
         EntityId actor = CreateAt(0, 0, new Sight(30), new Brain([new AttackThreat()]));
         _ = CreateEnemy(0, 3);
@@ -82,7 +82,7 @@ public sealed partial class BrainTests
     [TestMethod]
     public void WhoeverIsLetGoAfterASecondTryIsIgnoredForTheWholeTime()
     {
-        Build(delay: null, retrySeconds: 0.5f);
+        Build(retrySeconds: 0.5f);
         _standsStill = true;
         EntityId leader = CreateAt(0, 0);
         EntityId actor = CreateAt(0, 1, new Sight(30), new Brain([new AttackThreat()]), new Guard(leader));

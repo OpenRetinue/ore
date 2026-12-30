@@ -3,8 +3,10 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Collections.Concurrent;
+using System.Numerics;
 using Ore.AI.Decisions;
 using Ore.Content;
+using Ore.Navigation;
 using Ore.Simulation;
 using Ore.Simulation.Commands;
 using Ore.Simulation.Facts;
@@ -93,6 +95,27 @@ public sealed class GameMoods
         }
     }
 
+    /// <summary>Whether a mood of somebody has given a status, as its stage that holds.</summary>
+    internal static bool HasGiven(WorldView world, EntityId who, EntityId status) => world.Exists(status) && FindGiving(world, who, status);
+
+    /// <summary>Whether a mood of somebody has asked for the status of its stage and does not know yet what came of it.</summary>
+    internal static bool IsGiving(WorldView world, EntityId who) => FindGiving(world, who, default);
+
+    private static bool FindGiving(WorldView world, EntityId who, EntityId status)
+    {
+        using RentedList<(EntityId Rule, FeelsMood Feels)> rules = new();
+        FindRules(world, who, rules.List);
+        foreach ((EntityId rule, _) in rules.List)
+        {
+            if (world.IsAwake(rule) && world.TryGetState(rule, out MoodState state) && state.Stage > 0 && state.Status != default
+                && (world.TryResolve(state.Status, out EntityId given) ? given == status : status == default))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     internal IEnumerable<DefinitionFault> Check(MoodDefinition mood) => new MoodPlan(mood, Names, _commands).FindFaults();
 
     internal MoodPlan PlanOf(MoodDefinition mood) => _plans.TryGetValue(mood, out MoodPlan? plan) ? plan : MakePlan(mood);
@@ -115,13 +138,14 @@ public sealed class GameMoods
             return;
         }
         bool isLeader = world.GetLeader(group) == friend;
+        Vector3? place = world.TryGetPlace(friend, out NavigationPlace at) ? at.Position : null;
         using RentedList<EntityId> members = new();
         world.FindMembers(group, members.List);
         foreach (EntityId member in members.List)
         {
             if (member != friend && IsRaisedBy(world, member, on, mood))
             {
-                rule.Request(TellFriend, new FriendEvent(member, friend, on, mood, source, isLeader)).MayBeRefused();
+                rule.Request(TellFriend, new FriendEvent(member, friend, on, mood, source, isLeader, place)).MayBeRefused();
             }
         }
     }

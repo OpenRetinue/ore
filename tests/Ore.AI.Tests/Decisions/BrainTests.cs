@@ -71,10 +71,10 @@ public sealed partial class BrainTests
     private RuleSchema _schema;
     private World _world;
 
-    public BrainTests() => Build(delay: null);
+    public BrainTests() => Build();
 
     [MemberNotNull(nameof(_life), nameof(_awareness), nameof(_brains), nameof(_reader), nameof(_schema), nameof(_world))]
-    private void Build(ReactionDelay? delay, float? retrySeconds = null, TurnOptions? turns = null)
+    private void Build(float? retrySeconds = null, TurnOptions? turns = null)
     {
         GameSetup setup = new(new MemoryContentFiles());
         RuleSchemaBuilder rules = setup.Rules;
@@ -131,7 +131,6 @@ public sealed partial class BrainTests
             MayReplace = _calls is null ? null : (_, _) => Call("replace", true),
             GetRetrySeconds = _calls is null ? null : (_, _) => Call("retry", 1f, share: 0.3),
             RetrySeconds = retrySeconds,
-            DelayByDistance = delay,
         });
         _brains.AddChoice("dance-when-alone", new DanceWhenAloneChoice());
         _brains.AddChoice("count-asks", new CountAsksChoice(this));
@@ -174,7 +173,7 @@ public sealed partial class BrainTests
     [TestMethod]
     public void ManyWhoComeBackTogetherLookAndDecideInTurns()
     {
-        Build(delay: null, turns: new TurnOptions { Least = 3 });
+        Build(turns: new TurnOptions { Least = 3 });
         EntityId[] all = [.. Enumerable.Range(0, 10).Select(index => CreateAt(index, 0, new Sight(30) { Period = 30 }, new Brain([new CountAsks()]) { Period = 30 }))];
         Array.ForEach(all, one => _world.Leave(one));
         _world.Step();
@@ -193,7 +192,7 @@ public sealed partial class BrainTests
     [TestMethod]
     public void ManyWhoAreMadeTogetherLookAndDecideAtOnceInTurnsAndSpreadTheirLaterLooks()
     {
-        Build(delay: null, turns: new TurnOptions { Least = 3 });
+        Build(turns: new TurnOptions { Least = 3 });
         EntityId enemy = CreateEnemy(0, 5);
         EntityId[] all = [.. Enumerable.Range(0, 10).Select(index => CreateAt(index, 0, new Sight(30) { Period = 10, FirstAfter = 0 }, new Brain([new CountAsks()]) { Period = 30 }))];
         _world.Step();
@@ -385,7 +384,7 @@ public sealed partial class BrainTests
     {
         _ground = CreateGround(1, 20);
         _mayBeMoved = true;
-        Build(delay: null);
+        Build();
         EntityId group = CreateGroup();
         EntityId leader = CreateAt(0, 8, new Member(group));
         RuleParameters belongs = isInFormation ? new Member(group) : new Guard(leader);
@@ -608,22 +607,78 @@ public sealed partial class BrainTests
         }
     }
 
+    // As in ai-brain.md: 12 m beyond the 3 m that are free, at 0.015 s a metre and 20 steps a second, are 4 steps, and 3 m are 1.
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void ABrainFartherFromWhatItNoticesReactsLaterWithADelayByDistance(bool delays)
+    [DataRow(new[] { 0f }, 1, 4, DisplayName = "one friend")]
+    [DataRow(new[] { 0f }, 1000, 4, DisplayName = "one who dies of it")]
+    [DataRow(new[] { 0f, -9 }, 1, 1, DisplayName = "several, of whom the nearest counts")]
+    public void NewsOfAFriendReachesThoseFartherFromThemLaterAndWhoeverIsStruckAtOnce(float[] struckAt, int harm, int steps)
     {
-        Build(delays ? new ReactionDelay() : null);
-        Brain brain = new([new CountAsks()]) { Period = 30 };
-        EntityId near = CreateAt(0, 2, new Sight(30, Period: 0.05f), brain);
-        EntityId far = CreateAt(0, 15, new Sight(30, Period: 0.05f), brain);
+        const string Delay = """{ "freeMeters": 3, "secondsPerMeter": 0.015, "mostSeconds": 0.25 }""";
+        Brain delays = _reader.Read<Brain>(JsonDocument.Parse($$"""{ "choices": [{ "choice": "count-asks" }], "period": 1000, "newsDelay": {{Delay}} }""").RootElement, "brain");
+        Member member = new(CreateGroup(new SharedAwareness(1)));
+        EntityId[] struck = [.. struckAt.Select(z => CreateAt(0, z, new Sight(1), delays, member))];
+        EntityId near = CreateAt(2, 0, new Sight(1), delays, member);
+        EntityId far = CreateAt(0, -15, new Sight(1), delays, member);
+        EntityId prompt = CreateAt(1, -15, new Sight(1), delays with { NewsDelay = null }, member);
+        EntityId archer = CreateEnemy(0, 18);
+        Run(0.5f, near);
+        _askTicks.Clear();
+        Array.ForEach(struck, one => _world.Request(_life.Harm, new Harm(one, harm) { Source = archer }));
+        Run(0.5f, near);
+
+        long first = _askTicks.Min(static ask => ask.Tick);
+        Assert.IsTrue(struck.All(one => harm > 1 ? !_askTicks.Exists(ask => ask.Actor == one) : StepsUntil(one) == 0));
+        Assert.AreEqual((0, 0, steps), (StepsUntil(near), StepsUntil(prompt), StepsUntil(far)));
+
+        long StepsUntil(EntityId who) => _askTicks.First(ask => ask.Actor == who).Tick - first;
+    }
+
+    [TestMethod]
+    public void MoreNewsHastensNobodyWhoWaitsButABlowOnThemselvesDoes()
+    {
+        Brain brain = new([new CountAsks()]) { Period = 1000, ReactionSpreadSeconds = 0.5f, NewsDelay = new() { SecondsPerMeter = 0.1f, MostSeconds = 2, SpreadSeconds = 0.5f } };
+        int[] once = StepsUntilEachDecides((step, friend, _) => step == 0 ? [friend] : []);
+        Assert.IsTrue(once.All(static steps => steps is >= 24 and <= 45), string.Join(' ', once));
+        Assert.IsGreaterThan(1, once.Distinct().Count());
+        Assert.AreSequenceEqual(once, StepsUntilEachDecides((_, friend, _) => [friend]));
+        int[] struck = StepsUntilEachDecides((step, friend, actors) => step == 0 ? [friend] : step == 5 ? actors : []);
+        Assert.IsTrue(struck.All(static steps => steps is >= 5 and <= 15), string.Join(' ', struck));
+
+        // In a world of its own each time, so that all runs draw the same.
+        int[] StepsUntilEachDecides(Func<int, EntityId, EntityId[], EntityId[]> strikes)
+        {
+            Build();
+            Member member = new(CreateGroup(new SharedAwareness(1)));
+            EntityId friend = CreateAt(0, 0, new Sight(1), member);
+            EntityId[] actors = [.. Enumerable.Range(-3, 6).Select(x => CreateAt(x, -15, new Sight(1), brain, member))];
+            EntityId archer = CreateEnemy(0, 18);
+            Run(0.5f, friend);
+            _askTicks.Clear();
+            int[] steps = [.. actors.Select(static _ => -1)];
+            for (int step = 0; step < 50; step++)
+            {
+                Array.ForEach(strikes(step, friend, actors), one => _world.Request(_life.Harm, new Harm(one, 0.1) { Source = archer }));
+                Run(1f / TicksPerSecond, friend);
+                for (int index = 0; index < actors.Length; index++)
+                {
+                    steps[index] = steps[index] < 0 && _askTicks.Exists(ask => ask.Actor == actors[index]) ? step : steps[index];
+                }
+            }
+            return steps;
+        }
+    }
+
+    [TestMethod]
+    public void WhoeverSeesAnEnemyByThemselvesReactsAsSoonFromAfar()
+    {
+        Brain brain = new([new CountAsks()]) { Period = 1000, NewsDelay = new() };
+        EntityId[] actors = [CreateAt(0, 2, new Sight(30, Period: 0.05f), brain), CreateAt(0, 15, new Sight(30, Period: 0.05f), brain)];
+        Run(0.5f, actors[0]);
         _askTicks.Clear();
         _ = CreateEnemy(0, 0);
-        Run(1, near);
-        long nearTick = _askTicks.First(ask => ask.Actor == near).Tick;
-        long farTick = _askTicks.First(ask => ask.Actor == far).Tick;
-        // 12 m beyond the 3 m without delay, at 0.015 s a metre and 20 steps a second.
-        Assert.AreEqual(delays ? 4 : 0, farTick - nearTick);
+        Run(1, actors[0]);
+        Assert.AreEqual(_askTicks.First(ask => ask.Actor == actors[0]).Tick, _askTicks.First(ask => ask.Actor == actors[1]).Tick);
     }
 
     [TestMethod]

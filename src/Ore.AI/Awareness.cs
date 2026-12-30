@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
+using Ore.AI.Moods;
 using Ore.AI.Remembering;
 using Ore.AI.Threats;
 using Ore.Content;
@@ -87,12 +88,12 @@ public sealed class Awareness
 
     // Of somebody in sight it would say nothing new, and most of what a group is told is of that kind. It reads what the friend knows, so a call
     // may tell each friend once only.
-    internal void TellFriend(RuleContext rule, EntityId friend, EntityId other, double amount, NavigationPlace? place) =>
-        TellFriend(rule, new MemoryChange(MemoryChangeKind.Notice, friend, default) { Other = other, How = NoticedBy.Friend, Amount = amount, Place = place });
+    internal void TellFriend(RuleContext rule, EntityId friend, EntityId other, double amount, NavigationPlace? place, Vector3? heardFrom) =>
+        TellFriend(rule, new MemoryChange(MemoryChangeKind.Notice, friend, default) { Other = other, How = NoticedBy.Friend, Amount = amount, Place = place, HeardFrom = heardFrom });
 
     /// <summary>What a friend is told of harm to others by one source, which has a place.</summary>
-    internal static MemoryChange HarmTo(EntityId friend, EntityId source, double amount, DefinitionId how, in HarmContext harm) =>
-        new(MemoryChangeKind.Notice, friend, default) { Other = source, How = how, Amount = amount, Harm = harm };
+    internal static MemoryChange HarmTo(EntityId friend, EntityId source, double amount, DefinitionId how, in HarmContext harm, Vector3 heardFrom) =>
+        new(MemoryChangeKind.Notice, friend, default) { Other = source, How = how, Amount = amount, Harm = harm, HeardFrom = heardFrom };
 
     internal bool Sees(WorldView world, EntityId observer, EntityId other) => TryFindKnown(world, observer, other, out _, out KnownRow row) && row.IsSeen;
 
@@ -169,9 +170,12 @@ public sealed class Awareness
     {
         if (change.Other != default || TryFindTable(rule.World, change.Observer, out _))
         {
-            Notice(rule, change);
+            Notice(rule, change with { IsByMood = IsByMood(rule, change.Observer) });
         }
     }
+
+    private static bool IsByMood(RuleContext rule, EntityId observer) =>
+        rule.World.GetAttachedBy(rule.Id) is var by && rule.World.Exists(by) && rule.World.TryGetState(by, out MoodState mood) && mood.Feeler == new WeakId(observer);
 
     /// <summary>Lets the threats to the owner of a rule fade from now on as their rules say.</summary>
     internal void UpdateThreatRate(RuleContext rule)

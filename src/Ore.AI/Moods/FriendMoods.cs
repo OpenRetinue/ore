@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Numerics;
 using Ore.Content;
 using Ore.Simulation;
 using Ore.Simulation.Actors;
@@ -17,7 +18,8 @@ namespace Ore.AI.Moods;
 /// <param name="Mood">The mood that the friend is in now, if it is that.</param>
 /// <param name="Source">Who caused it, or the default.</param>
 /// <param name="IsLeader">Whether the friend leads the group.</param>
-internal readonly record struct FriendEvent(EntityId Who, EntityId Friend, MoodEvent On, DefinitionId Mood, EntityId Source, bool IsLeader);
+/// <param name="Place">Where the friend was, or null if they had no place.</param>
+internal readonly record struct FriendEvent(EntityId Who, EntityId Friend, MoodEvent On, DefinitionId Mood, EntityId Source, bool IsLeader, Vector3? Place);
 
 /// <summary>A mood of a kind has begun to hold a stage, or no longer holds one, so the others of that kind look again.</summary>
 /// <param name="Who">Whose mood.</param>

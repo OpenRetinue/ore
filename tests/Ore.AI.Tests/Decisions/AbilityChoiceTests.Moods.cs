@@ -11,6 +11,7 @@ using Ore.Navigation;
 using Ore.Simulation.Abilities;
 using Ore.Simulation.Actors;
 using Ore.Simulation.Combat;
+using Ore.Simulation.Groups;
 using Ore.Simulation.Items;
 using Ore.Simulation.Movement;
 using Ore.Simulation.Rules;
@@ -99,6 +100,46 @@ public sealed partial class AbilityChoiceTests
         _world.Attach(user, new Menace(second));
         Run(0.2f);
         Assert.AreEqual((21, 0), LevelAndStage(user));
+    }
+
+    // The friend is 12 m away, so news of them takes 0.9 s. The threat of whom the user attacks falls as the mood begins, which hastens nothing.
+    [TestMethod]
+    [DataRow("friendDied", 1000, false, false)]
+    [DataRow("threat", 5, false, false)]
+    [DataRow("threat", 5, false, true, DisplayName = "threat, and it renews what another gave")]
+    [DataRow("threat", 5, true, false, DisplayName = "threat, by a blow on themselves")]
+    public void AMoodThatNewsOfAFriendBringsToItsLimitTurnsAnActorAsLateAsTheNews(string raisedBy, int harm, bool isStruck, bool isRenewed)
+    {
+        _moreFiles.Add(("statuses/more.json", """[{ "id": "drawn", "gives": { "target": { "rule": "ai:forced-target", "interruptsAbility": true } } }]"""));
+        StartWithMood($$"""
+            { "id": "fury", "raisedBy": [{ "on": "{{raisedBy}}", "to": 100 }],
+              "stages": [{ "at": 30, "status": "drawn", "do": [{ "command": "change_threat", "who": "user", "factor": 0 }] }] }
+            """, Slam);
+        Brain brain = new([new UseAbilities { Within = 8 }]) { Period = 1000, NewsDelay = new() { SecondsPerMeter = 0.1f, MostSeconds = 1 } };
+        EntityId user = Create(0, 0, [new Sight(15), new KnownAbilities([new(_abilities.Find(new("slam"))!)]), brain]);
+        EntityId friend = Create(-12, 0, [new Sight(1)]);
+        EntityId group = _world.Create(new NewEntity { IsGroup = true, Rules = [new SharedAwareness(1)] });
+        _world.Attach(user, new Member(group));
+        _world.Attach(friend, new Member(group));
+        EntityId first = CreateEnemy(3);
+        EntityId second = CreateEnemy(-6);
+        _world.Attach(user, new Menace(first));
+        Run(1);
+        _world.Attach(user, Feels("fury"));
+        if (isRenewed)
+        {
+            _world.Attach(new Attach(user, new ActiveStatus(new DefinitionReference<StatusDefinition>(_statuses[new("drawn")]))) { Source = first });
+            Run(0.1f);
+        }
+        Assert.AreEqual(first, _brains.FindTarget(_world.View, user));
+
+        _world.Request(_life.Harm, new Harm(isStruck ? user : friend, harm) { Source = second });
+        Run(0.1f);
+        Assert.IsTrue(GameStatuses.Has(_world.View, user, new("drawn"), second));
+        Run(0.6f);
+        Assert.AreEqual(isStruck ? second : first, _brains.FindTarget(_world.View, user));
+        Run(0.5f);
+        Assert.AreEqual(second, _brains.FindTarget(_world.View, user));
     }
 
     [TestMethod]
