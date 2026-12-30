@@ -42,4 +42,19 @@ public sealed class RandomNumbersTests
         Assert.IsTrue(Enumerable.Range(0, 1000).All(_ => numbers.NextDouble() is >= 0 and < 1));
         Assert.AreEqual(0, numbers.Next(1));
     }
+
+    [TestMethod]
+    public void AChoiceByWeightTakesOneNumberAlsoWithoutAnyWeight()
+    {
+        RandomNumbers numbers = new(1);
+        RandomNumbers others = new(1);
+
+        Assert.AreEqual(1, numbers.ChooseByWeight([0, 2, 0]));
+        Assert.AreEqual(-1, numbers.ChooseByWeight([0, 0]));
+        Assert.AreEqual(-1, numbers.ChooseByWeight([]));
+        others.NextDouble();
+        others.NextDouble();
+        others.NextDouble();
+        Assert.AreEqual(others.State, numbers.State);
+    }
 }

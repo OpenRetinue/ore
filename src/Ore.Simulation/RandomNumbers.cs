@@ -50,6 +50,35 @@ public sealed class RandomNumbers
     /// <summary>True with a probability from 0, never, to 1, always.</summary>
     public bool Chance(double probability) => NextDouble() < probability;
 
+    /// <summary>The index of one of several weights, each as likely as its share of their sum, or -1 if none is above 0. It always takes one number.</summary>
+    /// <param name="weights">The weights, each finite and not below 0.</param>
+    public int ChooseByWeight(IReadOnlyList<double> weights)
+    {
+        ArgumentNullException.ThrowIfNull(weights);
+        double all = 0;
+        for (int index = 0; index < weights.Count; index++)
+        {
+            all += weights[index];
+        }
+        double left = NextDouble() * all;
+        int last = -1;
+        for (int index = 0; index < weights.Count; index++)
+        {
+            if (weights[index] <= 0)
+            {
+                continue;
+            }
+            last = index;
+            left -= weights[index];
+            if (left < 0)
+            {
+                break;
+            }
+        }
+        // Rounding can leave a little after the last one.
+        return last;
+    }
+
     /// <summary>One of many numbers from 0 up to, but not including, 1 that follow from one that was drawn, for what must not change the world, such as a decision that is only
     /// looked at. The same two always give the same number.</summary>
     /// <param name="drawn">A number of <see cref="NextDouble"/>.</param>

@@ -133,34 +133,16 @@ internal sealed class FittingItems(IReadOnlyList<EntityDefinition> items, ItemMo
 
     private EntityDefinition? Choose(ItemRarity? rarity, bool isNamed, in Wanted wanted, long distance, RandomNumbers random)
     {
-        double all = 0;
+        using RentedList<double> weights = new();
+        bool isAny = false;
         foreach (EntityDefinition item in _items)
         {
-            all += Counts(item, wanted) ? item.Loot!.Weight : 0;
+            bool counts = item.OnlyRarity is not null == isNamed && Fits(item, rarity, wanted) && GetDistance(item.Loot!.Levels, wanted) == distance;
+            weights.List.Add(counts ? item.Loot!.Weight : 0);
+            isAny |= counts;
         }
-        if (all <= 0)
-        {
-            return null;
-        }
-        double left = random.NextDouble() * all;
-        EntityDefinition? last = null;
-        foreach (EntityDefinition item in _items)
-        {
-            if (!Counts(item, wanted))
-            {
-                continue;
-            }
-            last = item;
-            left -= item.Loot!.Weight;
-            if (left < 0)
-            {
-                break;
-            }
-        }
-        return last;
-
-        bool Counts(EntityDefinition item, in Wanted wanted) =>
-            item.OnlyRarity is not null == isNamed && Fits(item, rarity, wanted) && GetDistance(item.Loot!.Levels, wanted) == distance;
+        // Without one it takes no random number.
+        return isAny ? _items[random.ChooseByWeight(weights.List)] : null;
     }
 
     // Whether an item can come in a rarity. Of those that name none it is only the plain item, or others in its place if it is gone in the rarity.

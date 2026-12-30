@@ -57,28 +57,12 @@ public sealed record ItemRarity(DefinitionId Id, int Rank) : IDefinition
             return 0;
         }
         double scale = Math.Max(1 + (luck * LuckScale), 0);
-        double all = 0;
+        using RentedList<double> weights = new();
         foreach (ModifierCount count in Counts)
         {
-            all += WeightOf(count, scale, above);
+            weights.List.Add(WeightOf(count, scale, above));
         }
-        double left = random.NextDouble() * all;
-        int chosen = 0;
-        foreach (ModifierCount count in Counts)
-        {
-            double weight = WeightOf(count, scale, above);
-            if (weight <= 0)
-            {
-                continue;
-            }
-            chosen = count.Count;
-            left -= weight;
-            if (left < 0)
-            {
-                break;
-            }
-        }
-        return chosen;
+        return random.ChooseByWeight(weights.List) is >= 0 and int chosen ? Counts[chosen].Count : 0;
     }
 
     private static double WeightOf(ModifierCount count, double scale, int above) =>

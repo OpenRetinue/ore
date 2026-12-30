@@ -127,29 +127,12 @@ public sealed record LootTable<TItem>(DefinitionId Id, IReadOnlyList<LootPool<TI
 
     private LootEntry<TItem>? Choose(IReadOnlyList<LootEntry<TItem>> entries, IFormulaScope scope, RandomNumbers random)
     {
-        double all = 0;
+        using RentedList<double> weights = new();
         foreach (LootEntry<TItem> entry in entries)
         {
-            all += GetWeight(entry, scope);
+            weights.List.Add(GetWeight(entry, scope));
         }
-        double left = random.NextDouble() * all;
-        LootEntry<TItem>? last = null;
-        foreach (LootEntry<TItem> entry in entries)
-        {
-            double weight = GetWeight(entry, scope);
-            if (weight <= 0)
-            {
-                continue;
-            }
-            last = entry;
-            left -= weight;
-            if (left < 0)
-            {
-                break;
-            }
-        }
-        // Rounding can leave a little after the last one.
-        return last;
+        return random.ChooseByWeight(weights.List) is >= 0 and int chosen ? entries[chosen] : null;
     }
 
     private int? GetLevel(LootEntry<TItem> entry, IFormulaScope scope) => entry.Level is { } level ? (int)Math.Clamp(Evaluate(level, scope), 0, int.MaxValue) : null;

@@ -45,18 +45,12 @@ internal sealed class ContentWeapons(EntityDefinitions entities, FactNames names
         {
             return swings[0];
         }
-        double all = 0;
+        using RentedList<double> weights = new();
         for (int index = 0; index < swings.Count; index++)
         {
-            all += swings[index].Weight;
+            weights.List.Add(swings[index].Weight);
         }
-        double left = random.NextDouble() * all;
-        int drawn = 0;
-        while (drawn < swings.Count - 1 && (left -= swings[drawn].Weight) >= 0)
-        {
-            drawn++;
-        }
-        return swings[drawn];
+        return swings[random.ChooseByWeight(weights.List)];
     }
 
     /// <summary>The blows of a swing for a use that begins now. Each comes at least one step after the one before, also if a formula puts it earlier.

@@ -17,28 +17,12 @@ public static class RarityChoice
     {
         ArgumentNullException.ThrowIfNull(rarities);
         ArgumentNullException.ThrowIfNull(random);
-        double all = 0;
+        using RentedList<double> weights = new();
         foreach (ItemRarity rarity in rarities)
         {
-            all += WeightAt(rarity, itemLevel, luck, withOnlyNamed);
+            weights.List.Add(WeightAt(rarity, itemLevel, luck, withOnlyNamed));
         }
-        double left = random.NextDouble() * all;
-        ItemRarity? last = null;
-        foreach (ItemRarity rarity in rarities)
-        {
-            double weight = WeightAt(rarity, itemLevel, luck, withOnlyNamed);
-            if (weight <= 0)
-            {
-                continue;
-            }
-            last = rarity;
-            left -= weight;
-            if (left < 0)
-            {
-                break;
-            }
-        }
-        return last;
+        return random.ChooseByWeight(weights.List) is >= 0 and int chosen ? rarities[chosen] : null;
     }
 
     /// <summary><paramref name="wanted"/> when <paramref name="itemLevel"/> allows it, else the first that takes its place, or null.</summary>

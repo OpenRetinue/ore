@@ -31,7 +31,7 @@ internal sealed class ModifierPicker<TGift>(ModifierCatalog<TGift> catalog)
     private ItemModifier<TGift>? Choose(in ModifierRequest request, List<PickedModifier> picked, RandomNumbers random)
     {
         _candidates.Clear();
-        double all = 0;
+        using RentedList<double> weights = new();
         bool onlyFirst = false;
         foreach (ItemModifier<TGift> modifier in _catalog.All)
         {
@@ -42,24 +42,13 @@ internal sealed class ModifierPicker<TGift>(ModifierCatalog<TGift> catalog)
                 {
                     onlyFirst = true;
                     _candidates.Clear();
-                    all = 0;
+                    weights.List.Clear();
                 }
                 _candidates.Add(modifier);
-                all += modifier.Weight;
+                weights.List.Add(modifier.Weight);
             }
         }
-        double left = random.NextDouble() * all;
-        ItemModifier<TGift>? last = null;
-        foreach (ItemModifier<TGift> candidate in _candidates)
-        {
-            last = candidate;
-            left -= candidate.Weight;
-            if (left < 0)
-            {
-                break;
-            }
-        }
-        return last;
+        return random.ChooseByWeight(weights.List) is >= 0 and int chosen ? _candidates[chosen] : null;
     }
 
     private bool Fits(ItemModifier<TGift> modifier, in ModifierRequest request, List<PickedModifier> picked)

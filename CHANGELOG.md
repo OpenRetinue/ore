@@ -9,6 +9,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `TellOperation` can name a source of its event, by `getSource`.
 - `PlainOperation` is a base for operations whose outcome is their request and that no rule replaces.
 - `WorldView.FindAllHeld` finds what somebody holds with all that is inside bags.
+- `RandomNumbers.ChooseByWeight` draws one of several by their weights.
 - A `FactScope` from `FactScope.Rent` can be given back with `using`.
 - `FactScope.Evaluate` and `FactScope.Holds` read a formula or a condition for its owner alone.
 - `StateSnapshot.ToJson()` gives a save as bytes.
