@@ -402,17 +402,8 @@ internal sealed class MoveItemsOperation(
     };
 
     // A pile of which some stay is still worn.
-    private static bool Leaves(IReadOnlyList<ItemMove> moves, EntityId item, WorldView world)
-    {
-        for (int index = 0; index < moves.Count; index++)
-        {
-            if (moves[index].Item == item)
-            {
-                return moves[index].Into == default && !(moves[index].Count < world.GetCount(item));
-            }
-        }
-        return false;
-    }
+    private static bool Leaves(IReadOnlyList<ItemMove> moves, EntityId item, WorldView world) =>
+        ItemsAfter.IndexOf(moves, item) is >= 0 and int index && moves[index].Into == default && !(moves[index].Count < world.GetCount(item));
 
     private static int CountOf(IReadOnlyList<ItemMove> moves, EntityId item)
     {

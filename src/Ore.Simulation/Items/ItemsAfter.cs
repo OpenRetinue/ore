@@ -12,16 +12,20 @@ namespace Ore.Simulation.Items;
 /// <summary>Who holds what once some items have moved, while nothing has moved yet.</summary>
 internal static class ItemsAfter
 {
-    public static EntityId FindHolder(EntityId item, IReadOnlyList<ItemMove> moves, WorldView world)
+    public static EntityId FindHolder(EntityId item, IReadOnlyList<ItemMove> moves, WorldView world) =>
+        IndexOf(moves, item) is >= 0 and int index ? moves[index].To : world.TryGetHolder(item, out EntityId holder) ? holder : default;
+
+    /// <summary>The index of the first move of an item, or -1.</summary>
+    public static int IndexOf(IReadOnlyList<ItemMove> moves, EntityId item)
     {
         for (int index = 0; index < moves.Count; index++)
         {
             if (moves[index].Item == item)
             {
-                return moves[index].To;
+                return index;
             }
         }
-        return world.TryGetHolder(item, out EntityId holder) ? holder : default;
+        return -1;
     }
 
     /// <summary>Lists all that somebody has, with what is inside bags.</summary>

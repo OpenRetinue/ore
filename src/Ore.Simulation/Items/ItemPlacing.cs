@@ -2,7 +2,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-using System.Runtime.InteropServices;
 using Ore.Simulation.State;
 
 namespace Ore.Simulation.Items;
@@ -24,30 +23,13 @@ public sealed class ItemPlacing
     /// <param name="wanted">The cell that was asked for, or null for any.</param>
     public bool IsMoved(in HeldItem item, out GridCell? wanted)
     {
-        foreach (ref readonly PlannedMove place in CollectionsMarshal.AsSpan(Plan.Places))
-        {
-            if (place.Move.Item == item.Item && place.IsPart == item.IsPart)
-            {
-                wanted = place.Move.Cell;
-                return true;
-            }
-        }
-        wanted = null;
-        return false;
+        int index = Plan.IndexOf(item.Item, item.IsPart);
+        wanted = index < 0 ? null : Plan.Places[index].Move.Cell;
+        return index >= 0;
     }
 
     /// <summary>Whether an item may stay without a cell, by <see cref="ItemMove.MayWait"/>.</summary>
-    internal bool MayWait(in HeldItem item)
-    {
-        foreach (ref readonly PlannedMove place in CollectionsMarshal.AsSpan(Plan.Places))
-        {
-            if (place.Move.Item == item.Item && place.IsPart == item.IsPart)
-            {
-                return place.Move.MayWait;
-            }
-        }
-        return false;
-    }
+    internal bool MayWait(in HeldItem item) => Plan.IndexOf(item.Item, item.IsPart) is >= 0 and int index && Plan.Places[index].Move.MayWait;
 
     /// <summary>Gives an item that the holder carries afterwards a cell. It counts if the change happens.</summary>
     public void Put(in HeldItem item, GridCell cell) => _cells.Add((Plan.IdOf(item.Item, item.IsPart), item.Holder, cell));

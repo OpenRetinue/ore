@@ -86,16 +86,20 @@ internal sealed class PlannedMoves
     public SettledPayments Payments { get; private init; } = SettledPayments.None;
 
     /// <summary>Whether an item, or what is left of a pile, is where it was.</summary>
-    public bool Stays(EntityId item)
+    public bool Stays(EntityId item) => IndexOf(item, isPart: false) < 0 && FindLeft(item, isPart: false) != 0;
+
+    /// <summary>The index in <see cref="Places"/> of the first move of an item, or of a part of it, or -1.</summary>
+    public int IndexOf(EntityId item, bool isPart)
     {
-        foreach (ref readonly PlannedMove place in CollectionsMarshal.AsSpan(Places))
+        ReadOnlySpan<PlannedMove> places = CollectionsMarshal.AsSpan(Places);
+        for (int index = 0; index < places.Length; index++)
         {
-            if (place.Move.Item == item && !place.IsPart)
+            if (places[index].Move.Item == item && places[index].IsPart == isPart)
             {
-                return false;
+                return index;
             }
         }
-        return FindLeft(item, isPart: false) != 0;
+        return -1;
     }
 
     public int CountOf(EntityId item, bool isPart, WorldView world) =>
@@ -104,17 +108,7 @@ internal sealed class PlannedMoves
     private double LeftOf(EntityId item, bool isPart, WorldView world) => FindLeft(item, isPart) ?? world.GetLeft(item);
 
     /// <summary>The identifier of an item, or of the part of it that moves.</summary>
-    public EntityId IdOf(EntityId item, bool isPart)
-    {
-        foreach (PlannedMove place in Places)
-        {
-            if (isPart && place.IsPart && place.Move.Item == item)
-            {
-                return place.Id;
-            }
-        }
-        return item;
-    }
+    public EntityId IdOf(EntityId item, bool isPart) => isPart && IndexOf(item, isPart: true) is >= 0 and int index ? Places[index].Id : item;
 
     /// <summary>Whether something gets more of an amount, as a bag can too.</summary>
     public bool IsPurse(EntityId who)
@@ -280,7 +274,7 @@ internal sealed class PlannedMoves
         world.FindHeld(move.To, held.List);
         foreach (EntityId one in held.List)
         {
-            if (world.GetSlots(one).IsEmpty && !Moves(moves, one) && world.AreAlike(move.Item, one, move.To))
+            if (world.GetSlots(one).IsEmpty && ItemsAfter.IndexOf(moves, one) < 0 && world.AreAlike(move.Item, one, move.To))
             {
                 AddPile(piles, new HeldItem(one, move.To, default), one, world);
             }
@@ -292,18 +286,6 @@ internal sealed class PlannedMoves
                 AddPile(piles, new HeldItem(place.Move.Item, move.To, default) { IsPart = place.IsPart }, place.Id, world);
             }
         }
-    }
-
-    private static bool Moves(IReadOnlyList<ItemMove> moves, EntityId item)
-    {
-        for (int index = 0; index < moves.Count; index++)
-        {
-            if (moves[index].Item == item)
-            {
-                return true;
-            }
-        }
-        return false;
     }
 
     // Behind those that have as much, so that they keep their order.
