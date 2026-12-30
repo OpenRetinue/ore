@@ -4,6 +4,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-30
+
 ### Upgrade notes
 
 - Let these change nothing that another call uses, since a load calls them on several threads at once: the `check` of `ContentCatalog.AddDefinitions`, the `findFault` of `GameCommands.Add`, `EntityOptions.GetStates`, the functions of `ContentCatalog.AddNamesOf` and `AddFreeNames`, and your own `IContentFiles`, converters and record constructors.
