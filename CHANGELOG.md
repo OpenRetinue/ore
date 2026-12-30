@@ -33,6 +33,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 ### Fixed
 
 - `seconds` of a command in a scene can be a formula, as for the same command elsewhere.
+- A rule that has asked for a change gets a `QuestionException` for an attribute that reads what changes, also if the attribute was asked before.
+- An attribute that the game asks for while a world is loaded no longer stays at its value from before all items were there.
 
 ## 0.4.0 - 2026-12-29
 

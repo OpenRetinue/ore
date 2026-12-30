@@ -260,6 +260,7 @@ public sealed class World
         }
         EntityId entity = SavedWorld.Check(schema, store, content ?? schema.Content);
         World world = new(schema, store, entity, logger, navigator, avoidance, physics);
+        world._runner.IsLoading = true;
         world._runner.RegisterNames();
         foreach (EntityId use in store.With(schema.Rule))
         {
@@ -289,6 +290,7 @@ public sealed class World
         world._runner.ListBodyChanges(timePassed: false);
         world._runner.LookAtGround();
         world._runner.Projectiles.ListProjectileChanges();
+        world._runner.IsLoading = false;
         return world;
     }
 

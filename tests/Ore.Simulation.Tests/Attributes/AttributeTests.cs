@@ -5,6 +5,7 @@
 using System.Numerics;
 using System.Text.Json;
 using CsCheck;
+using Ore.Characters.Equipment;
 using Ore.Content;
 using Ore.Content.Formulas;
 using Ore.Content.Tests;
@@ -97,7 +98,22 @@ public sealed class AttributeTests
         }
     }
 
+    private sealed record PutsAway(EntityId Item) : RuleParameters;
+
+    private sealed class PutsAwayRule(Action<WorldView> tell) : Rule<PutsAway>, IReactTo<Attached>
+    {
+        private readonly Action<WorldView> _tell = tell;
+
+        public void React(RuleContext rule, in Attached happened)
+        {
+            rule.MoveItems(new MoveItems([new ItemMove(Parameters(rule).Item, rule.Owner, default) { Place = new NavigationPlace(default) }]));
+            _tell(rule.World);
+        }
+    }
+
     private readonly List<double> _told = [];
+    private Action<WorldView> _whenPutAway = static _ => { };
+    private Func<WorldView, EntityId, EquipmentLayout?>? _layoutOf;
     private bool _hasSteadyKnacks = true;
     private string _fullLife = "full_life";
     private Value<Resistance> _resistance = null!;
@@ -129,9 +145,12 @@ public sealed class AttributeTests
         _names.AddName(new GameName("hour", FormulaType.Number, _ => _hour));
         _asks = setup.Content.AddDefinitions<Ask>("asks");
         Room room = new();
-        setup.Rules.AddItems(new ItemOptions { RoomOf = (_, _) => room });
+        setup.Rules.AddItems(new ItemOptions { RoomOf = (_, _) => room, LayoutOf = _layoutOf });
         _entities = setup.AddEntities<EntityDefinition>();
-        setup.AddEquipment(_entities);
+        if (_layoutOf is null)
+        {
+            setup.AddEquipment(_entities);
+        }
         setup.Rules.AddGroups(new GroupOptions());
         setup.Rules.AddVolumes(new VolumeOptions());
         _attributes = setup.AddAttributes();
@@ -139,6 +158,7 @@ public sealed class AttributeTests
         _life = setup.Rules.AddLife(_attributes.AsValue<FullLife>(_fullLife, static question => question.Of), resistance: _resistance);
         setup.Rules.AddRule("piercing", 1, new PiercingRule());
         setup.Rules.AddRule("knack", 1, new KnackRule(_hasSteadyKnacks, () => _hour));
+        setup.Rules.AddRule("puts-away", 1, new PutsAwayRule(world => _whenPutAway(world)));
         setup.Rules.AddRule("charm", 1, new CharmRule((world, who) => _told.Add(_attributes.Get(world, who, _attributes[new("strength")]))));
         _movement = setup.Rules.AddMovement(new MovementOptions
         {
@@ -379,6 +399,61 @@ public sealed class AttributeTests
         EntityId hero = Create();
         _world.Attach(hero, new Knack(["level"], 1));
         _world.Step();
+
+        World loaded = SaveAndLoad();
+
+        Assert.AreEqual((6, 20), (_attributes.Get(loaded.View, hero, _attributes[new("level")]), _attributes.Get(loaded.View, hero, _attributes[new("burden")])));
+    }
+
+    [TestMethod]
+    public void WhatIsAskedWhileAWorldIsLoadedIsNotKept()
+    {
+        double seen = 0;
+        EquipmentLayout layout = new(new DefinitionId("human")) { Slots = new() { ["waist"] = new("belt") } };
+        _layoutOf = (world, who) =>
+        {
+            seen = world.GetMaximum(who, _life);
+            return layout;
+        };
+        Assert.IsEmpty(Load(Content, """[{ "id": "hero", "body": { "radius": 0.4, "height": 1.8 } }]"""));
+        EntityId hero = Create();
+        _world.Create(new NewEntity { Item = new NewItem(hero, SlotSet.Of(0)), Rules = [Change("strength", "5")] });
+        _world.Step();
+        Assert.AreEqual(95, _world.View.GetMaximum(hero, _life));
+
+        seen = 0;
+        World loaded = SaveAndLoad();
+
+        Assert.AreEqual(80, seen, "Before the item is there.");
+        Assert.AreEqual((95, 15), (loaded.View.GetMaximum(hero, _life), _attributes.Get(loaded.View, hero, _attributes[new("strength")])));
+    }
+
+    [TestMethod]
+    public void ARuleCannotReadAKeptValueThatItHasAskedToChange()
+    {
+        Assert.IsEmpty(Load(
+            """[{ "id": "strength", "is": 1 }, { "id": "level", "is": 1 }, { "id": "full_life", "is": "holds(belt) ? 10 : 20" }]""", Entities()));
+        EntityId hero = Create();
+        List<EntityId> held = [];
+        _world.View.FindHeld(hero, held);
+        _world.ChecksKeptValues = false;
+        Assert.AreEqual((10, 10), (Get(hero, "full_life"), _world.View.GetMaximum(hero, _life)));
+        int refused = 0;
+        _whenPutAway = world =>
+        {
+            Assert.ThrowsExactly<QuestionException>(() => _attributes.Get(world, hero, _attributes[new("full_life")]));
+            Assert.ThrowsExactly<QuestionException>(() => world.GetMaximum(hero, _life));
+            refused++;
+        };
+
+        _world.Attach(hero, new PutsAway(held[0]));
+        _world.Step();
+
+        Assert.AreEqual((1, 20, 20), (refused, Get(hero, "full_life"), _world.View.GetMaximum(hero, _life)));
+    }
+
+    private World SaveAndLoad()
+    {
         StateSnapshot snapshot = _world.CreateSnapshot();
         _world.CopyTo(snapshot);
         using MemoryStream save = new();
@@ -386,10 +461,7 @@ public sealed class AttributeTests
         {
             snapshot.Write(writer);
         }
-
-        World loaded = World.Load(_schema, save.ToArray());
-
-        Assert.AreEqual((6, 20), (_attributes.Get(loaded.View, hero, _attributes[new("level")]), _attributes.Get(loaded.View, hero, _attributes[new("burden")])));
+        return World.Load(_schema, save.ToArray());
     }
 
     [TestMethod]

@@ -39,14 +39,18 @@ internal sealed partial class RuleRunner
 
     public KeptValues Kept { get; }
 
+    /// <summary>Whether a save is being taken up.</summary>
+    public bool IsLoading { get; set; }
+
     private readonly SharedNames _sharedNames = new();
     private readonly List<DefinitionId> _namedAttributes = [];
 
     /// <summary>Whether nothing is under way that changes what contributes to values without raising a number: what is only taken as given, rules of
-    /// somebody dead or away that answer for once, or a contributing rule that has asked to end or has used itself up. A call that has asked to set a fact must not read it,
-    /// which would not show in a kept value.</summary>
+    /// somebody dead or away that answer for once, or a contributing rule that has asked to end or has used itself up. A call that has asked for a change must not read what
+    /// changes, which would not show in a kept value. While a world is loaded not all that contributes is there yet.</summary>
     public bool HasSettledValues =>
-        !TakesAsGiven && CountedOwner == default && _hasItsTurn == default && _askedFacts.Count == 0 && !Questions.HasUsedUp && !IsContributorEnding();
+        !IsLoading && !TakesAsGiven && (AskedChanges.Count == 0 || ReadsWhatStillIs)
+            && CountedOwner == default && _hasItsTurn == default && _askedFacts.Count == 0 && !Questions.HasUsedUp && !IsContributorEnding();
 
     /// <summary>Whether a question is under way that takes something as given, so that its answer holds for nothing else.</summary>
     public bool TakesAsGiven => _asIf is not null || _given is not null || _givenRanks is not null || _givenPlaces is not null || _givenAmounts is not null || _givenMade is not null || _judged is not null;
