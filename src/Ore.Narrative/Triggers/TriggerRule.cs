@@ -125,7 +125,7 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         {
             SetState(rule, State(rule) with { IsActing = false });
         }
-        bool looks = NoteSignal(rule, happened.Trigger, happened.Activator);
+        bool looks = Note(rule, Happening.Signal, happened.Trigger, happened.Activator);
         // Its cooldown can be over, and only now it has done everything.
         if (!looks && happened.Trigger == Parameters(rule).Trigger && _triggers.GetPlan(happened.Trigger) is { } plan)
         {
@@ -143,90 +143,45 @@ internal sealed class TriggerRule(LevelTriggers triggers)
 
     public void React(RuleContext rule, in TalkEnded happened)
     {
-        NoteTalk(rule, happened, happened.Speaker, happened.Listener);
-        NoteTalk(rule, happened, happened.Listener, happened.Speaker);
+        Note(rule, Happening.TalkEnded, happened.Speaker, happened.Listener, happened);
+        Note(rule, Happening.TalkEnded, happened.Listener, happened.Speaker, happened);
     }
 
-    public void ReactInRole(RuleContext rule, in EnteredVolume happened, AsPlace role)
-    {
-        if (rule.World.TryGetName(happened.Volume, out DefinitionId name))
-        {
-            Note(rule, Happening.Entered, name, happened.Who);
-        }
-    }
+    public void ReactInRole(RuleContext rule, in EnteredVolume happened, AsPlace role) => Note(rule, Happening.Entered, happened.Volume, happened.Who);
 
-    public void ReactInRole(RuleContext rule, in LeftVolume happened, AsPlace role)
-    {
-        if (rule.World.TryGetName(happened.Volume, out DefinitionId name))
-        {
-            Note(rule, Happening.Left, name, happened.Who, left: happened.Reason);
-        }
-    }
+    public void ReactInRole(RuleContext rule, in LeftVolume happened, AsPlace role) => Note(rule, Happening.Left, happened.Volume, happened.Who, left: happened.Reason);
 
-    public void ReactInRole(RuleContext rule, in VolumeChanged happened, AsPlace role) => NoteSwitched(rule, happened.Volume);
+    public void ReactInRole(RuleContext rule, in VolumeChanged happened, AsPlace role) => Note(rule, Happening.Switched, happened.Volume, default);
 
-    public void ReactInRole(RuleContext rule, in VolumeCreated happened, AsPlace role) => NoteSwitched(rule, happened.Volume);
+    public void ReactInRole(RuleContext rule, in VolumeCreated happened, AsPlace role) => Note(rule, Happening.Switched, happened.Volume, default);
 
-    public void ReactInRole(RuleContext rule, in VolumeRemoved happened, AsPlace role) => NoteSwitched(rule, happened.Volume);
+    public void ReactInRole(RuleContext rule, in VolumeRemoved happened, AsPlace role) => Note(rule, Happening.Switched, happened.Volume, default);
 
-    public void ReactInRole(RuleContext rule, in Died happened, AsPlace role)
-    {
-        if (rule.World.TryGetName(happened.Who, out DefinitionId name))
-        {
-            Note(rule, Happening.Died, name, happened.Source);
-        }
-    }
+    public void ReactInRole(RuleContext rule, in Died happened, AsPlace role) => Note(rule, Happening.Died, happened.Who, happened.Source);
 
     public void ReactInRole(RuleContext rule, in Harmed happened, AsPlace role) => NoteHarm(rule, happened.Outcome);
 
     public void ReactInRole(RuleContext rule, in Struck happened, AsPlace role)
     {
-        if (rule.World.TryGetName(happened.Outcome.Context.Target, out DefinitionId name))
-        {
-            Note(rule, Happening.Struck, name, happened.Outcome.Context.Source);
-        }
+        Note(rule, Happening.Struck, happened.Outcome.Context.Target, happened.Outcome.Context.Source);
         NoteHarm(rule, happened.Outcome);
     }
 
-    public void ReactInRole(RuleContext rule, in Signal happened, AsPlace role)
-    {
-        if (rule.World.TryGetName(happened.Thing, out DefinitionId name))
-        {
-            NoteSignal(rule, name, happened.By);
-        }
-    }
+    public void ReactInRole(RuleContext rule, in Signal happened, AsPlace role) => Note(rule, Happening.Signal, happened.Thing, happened.By);
 
-    public void ReactInRole(RuleContext rule, in UseRefused happened, AsPlace role)
-    {
-        if (rule.World.TryGetName(happened.Thing, out DefinitionId name))
-        {
-            Note(rule, Happening.Refused, name, happened.User);
-        }
-    }
+    public void ReactInRole(RuleContext rule, in UseRefused happened, AsPlace role) => Note(rule, Happening.Refused, happened.Thing, happened.User);
 
     public void ReactInRole(RuleContext rule, in SpawnedOne happened, AsPlace role)
     {
-        if (!happened.IsReturning && rule.World.TryGetName(happened.Spawner, out DefinitionId name))
+        if (!happened.IsReturning)
         {
-            Note(rule, Happening.Spawned, name, happened.Who);
+            Note(rule, Happening.Spawned, happened.Spawner, happened.Who);
         }
     }
 
-    public void ReactInRole(RuleContext rule, in SpawnedDied happened, AsPlace role)
-    {
-        if (rule.World.TryGetName(happened.Spawner, out DefinitionId name))
-        {
-            Note(rule, Happening.SpawnedDied, name, happened.Source);
-        }
-    }
+    public void ReactInRole(RuleContext rule, in SpawnedDied happened, AsPlace role) => Note(rule, Happening.SpawnedDied, happened.Spawner, happened.Source);
 
-    public void ReactInRole(RuleContext rule, in SpawnerCleared happened, AsPlace role)
-    {
-        if (rule.World.TryGetName(happened.Spawner, out DefinitionId name))
-        {
-            Note(rule, Happening.Cleared, name, default);
-        }
-    }
+    public void ReactInRole(RuleContext rule, in SpawnerCleared happened, AsPlace role) => Note(rule, Happening.Cleared, happened.Spawner, default);
 
     public void ReactInRole(RuleContext rule, in ItemMoved happened, AsPlace role)
     {
@@ -299,27 +254,11 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         return found.Contains(volume);
     }
 
-    private void NoteSwitched(RuleContext rule, EntityId volume)
-    {
-        if (rule.World.TryGetName(volume, out DefinitionId name))
-        {
-            Note(rule, Happening.Switched, name, default);
-        }
-    }
-
     private void NoteHarm(RuleContext rule, in HarmOutcome outcome)
     {
-        if (outcome.LifeLost > 0 && rule.World.TryGetName(outcome.Context.Target, out DefinitionId name))
+        if (outcome.LifeLost > 0)
         {
-            Note(rule, Happening.Harmed, name, outcome.Context.Source);
-        }
-    }
-
-    private void NoteTalk(RuleContext rule, in TalkEnded talk, EntityId who, EntityId with)
-    {
-        if (rule.World.TryGetName(who, out DefinitionId name))
-        {
-            Note(rule, Happening.TalkEnded, name, with, talk);
+            Note(rule, Happening.Harmed, outcome.Context.Target, outcome.Context.Source);
         }
     }
 
@@ -332,8 +271,6 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         }
         return holder;
     }
-
-    private bool NoteSignal(RuleContext rule, DefinitionId name, EntityId by) => Note(rule, Happening.Signal, name, by);
 
     private bool HasHappened(WorldView world, TriggerCause cause, Happening what, DefinitionId name, EntityId by, LeftVolumeReason? left) => what switch
     {
@@ -384,6 +321,9 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         }
         return false;
     }
+
+    private bool Note(RuleContext rule, Happening what, EntityId thing, EntityId by, TalkEnded? talk = null, LeftVolumeReason? left = null) =>
+        rule.World.TryGetName(thing, out DefinitionId name) && Note(rule, what, name, by, talk, left);
 
     // Returns whether it has looked whether the trigger fires.
     private bool Note(RuleContext rule, Happening what, DefinitionId name, EntityId by, TalkEnded? talk = null, LeftVolumeReason? left = null, bool allHaveCrossed = false)
