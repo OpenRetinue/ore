@@ -209,6 +209,22 @@ public sealed partial class ConversationTests
     }
 
     [TestMethod]
+    public void AFactIsReadAsItWasSetAlsoByAnotherRoleOfTheSamePerson()
+    {
+        float read = 0;
+        _script.Nodes["start"] = teller =>
+        {
+            teller.Set("speaker.mood", 5);
+            read = teller.Read("thief.mood");
+            teller.Say("hello");
+        };
+        _thief = CreateAt(0, 0);
+        Begin(_thief, CreateAt(0, 2));
+
+        Assert.AreEqual(5, read);
+    }
+
+    [TestMethod]
     public void WhoeverCannotTalkIsRefusedAndTheOneWhoAskedIsTold()
     {
         EntityId speaker = CreateAt(0, 0);

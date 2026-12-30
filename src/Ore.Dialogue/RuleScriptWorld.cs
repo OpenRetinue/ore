@@ -7,6 +7,7 @@ using Ore.Content.Formulas;
 using Ore.Simulation;
 using Ore.Simulation.Facts;
 using Ore.Simulation.Rules;
+using Ore.Simulation.State;
 
 namespace Ore.Dialogue;
 
@@ -15,7 +16,8 @@ internal sealed class RuleScriptWorld(
     FactNames names, FactScope scope, RandomNumbers random, Func<string, float> getCount, Func<Type, DefinitionId, IDefinition?> findDefinition)
     : IScriptWorld
 {
-    private readonly Dictionary<string, float> _set = new(StringComparer.Ordinal);
+    // By whose fact it is, since somebody can have several roles.
+    private readonly Dictionary<(FactDefinition Fact, EntityId Of), float> _set = [];
 
     public RandomNumbers Random { get; } = random;
 
@@ -24,7 +26,10 @@ internal sealed class RuleScriptWorld(
 
     public Dictionary<string, float> Counts { get; } = new(StringComparer.Ordinal);
 
-    public float Read(string name) => _set.TryGetValue(name, out float value) ? value : scope.Read(name);
+    public float Read(string name) =>
+        names.Find(name) is { } fact && (fact.Role is null || scope.Has(fact.Role)) && _set.TryGetValue((fact.Fact, OwnerOf(fact)), out float value) ? value : scope.Read(name);
+
+    private EntityId OwnerOf(FactName fact) => fact.Role is { } role ? scope[role] : default;
 
     public float Ask(string name, string id, string? second = null)
     {
@@ -40,8 +45,9 @@ internal sealed class RuleScriptWorld(
     public void SetFact(string name, float value)
     {
         FactName fact = names.Find(name) ?? throw new KeyNotFoundException($"There is no fact '{name}'.");
-        _set[name] = fact.Fact.OnlyRises ? MathF.Max(Read(name), value) : value;
-        Facts.Add(new SetFact(fact.Fact, value, fact.Role is { } role ? scope[role] : default));
+        EntityId of = OwnerOf(fact);
+        _set[(fact.Fact, of)] = fact.Fact.OnlyRises ? MathF.Max(Read(name), value) : value;
+        Facts.Add(new SetFact(fact.Fact, value, of));
     }
 
     public float GetCount(string name) => Counts.TryGetValue(name, out float count) ? count : getCount(name);
