@@ -56,16 +56,19 @@ internal sealed class EarnExperienceRule(Earning earning)
     private void CreditHarm(RuleContext rule, in HarmOutcome outcome)
     {
         HarmContext harm = outcome.Context;
-        if (outcome.LifeLost <= 0 || (_earning.WorthOf(rule.World, harm.Target) == 0 && _earning.WorthOf(rule.World, harm.Source) == 0))
+        if (outcome.LifeLost <= 0)
         {
             return;
         }
         (EntityId doer, AttributeDefinition? trains) = _earning.FindDoer(rule.World, harm.Source, harm.Ability, harm.Means);
+        if (_earning.WorthOf(rule.World, harm.Target) == 0 && _earning.WorthOf(rule.World, doer) == 0)
+        {
+            return;
+        }
         // Own harm trains nothing, or it could be repeated without end.
         bool isOwn = doer == harm.Target;
         EntityId learner = !isOwn && _earning.CanGain(rule.World, doer) ? doer : default;
-        EntityId source = !isOwn && rule.World.Exists(harm.Source) ? harm.Source : default;
-        TrainAfter(rule.Request(_earning.CreditHarm, new(harm.Target, source, learner, _earning.FindSide(rule.World, doer), outcome.LifeLost)), learner, trains, harm);
+        TrainAfter(rule.Request(_earning.CreditHarm, new(harm.Target, isOwn ? default : doer, learner, _earning.FindSide(rule.World, doer), outcome.LifeLost)), learner, trains, harm);
     }
 
     private void TrainAfter(Request<HealingCredit> request, EntityId healer, AttributeDefinition? trains, EntityId target) =>

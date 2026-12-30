@@ -23,6 +23,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `ChangeDefeat.Life` gets up those who are down also if it is below `LifeSettings.WakesAt` or `LeastLife`, as it does the dead.
 - `shake_camera` and `animate` in a talk can have a variable for `strength`, `clip` or `seconds`. The load threw an exception.
 - `end_cooldowns` with a `what` that cannot be an id is a problem at load. It threw an exception in play.
+- Harm by what a foe has summoned trains armour and healing by the `worth` of that foe, and harm by a foe whom somebody controls by the `worth` of whoever controls it.
 
 ## 0.5.0 - 2026-12-30
 

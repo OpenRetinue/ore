@@ -468,6 +468,29 @@ public sealed class EarningTests
     }
 
     [TestMethod]
+    public void HarmByWhomAFoeSummonedIsWorthWhatTheFoeIs()
+    {
+        LoadWell();
+        (EntityId knight, EntityId wolf) = (Create("knight"), Create("wolf"));
+        EntityId spirit = Create("guard", 0, default, new AbilityMade(new("summon"), wolf, IsReaction: false, Seconds: null));
+        Harm(knight, spirit, 30);
+        Assert.AreEqual("20 10", string.Join(' ', Gained(knight, "heavy"), Gained(knight, "light")));
+    }
+
+    [TestMethod]
+    public void HarmByAFoeWhomAHeroControlsIsWorthNothing()
+    {
+        LoadWell();
+        (EntityId knight, EntityId hero, EntityId wolf) = (Create("knight"), Create("hero"), Create("wolf"));
+        _world.Attach(new Attach(wolf, new Controlled()) { Source = hero });
+        _world.Step();
+
+        Harm(knight, wolf, 30);
+
+        Assert.AreEqual("0 0", string.Join(' ', Gained(knight, "heavy"), Gained(knight, "light")));
+    }
+
+    [TestMethod]
     public void WhatSomebodyControlledKillsCountsForWhoeverControlsThem()
     {
         LoadWell();
