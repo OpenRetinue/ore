@@ -45,6 +45,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A light with the id `Usual` is a problem when the content loads, as `usual` is.
 - `play` in a talk can have a variable for `scene` together with an `origin`. The load threw an exception.
 - `status:` without a valid id in the `while` of a cue is a problem when the content loads. The load threw an exception.
+- What an amount has no room for stays on the pointer when an item that becomes that amount is laid down.
 
 ## 0.5.0 - 2026-12-30
 

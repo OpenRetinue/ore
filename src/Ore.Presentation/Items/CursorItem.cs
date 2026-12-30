@@ -154,7 +154,7 @@ public sealed class CursorItem(ItemActions actions, PlayerOrders orders)
     public OrderReply? Release(WorldView world, ItemPlace? place, bool isDrag, in OrderGiving giving = default) =>
         place is null || !place.Takes.HasFlag(ItemPlaceTakes.OnRelease) || (_isOfThisPress && !isDrag) ? null : LayDown(world, place, giving);
 
-    /// <summary>Lays it down, such as for a key. If it is refused, it stays on the pointer. So does what a pile has no room for. If one other item has made room for it, that one is on the
+    /// <summary>Lays it down, such as for a key. If it is refused, it stays on the pointer. So does what a pile or an amount has no room for. If one other item has made room for it, that one is on the
     /// pointer afterwards, and lies where this one came from or in the first free place there, or waits without a cell with whoever had it.</summary>
     /// <param name="world">The world of the orders.</param>
     /// <param name="place">Where to.</param>
@@ -198,12 +198,15 @@ public sealed class CursorItem(ItemActions actions, PlayerOrders orders)
             return;
         }
         ItemMove move = action.Request.Moves?.FirstOrDefault(move => move.Item == Item) ?? default;
-        bool canLeaveSome = move.Into != default || (move.Joins && ItemActions.FindOuter(world, move.To) != _carrier);
-        if (canLeaveSome && world.Exists(Item) && FindCarrier(world, Item) == _carrier)
+        if (world.Exists(Item) && FindCarrier(world, Item) == _carrier)
         {
             int now = world.GetCount(Item);
+            // What an amount has no room for stays where it was.
+            bool isLeftByAnAmount = now < before && before - now < (move.Count ?? before)
+                && (!move.Joins || (move.From != move.To && (world.TryGetHolder(Item, out EntityId holder) ? holder : default) == move.From));
+            bool canLeaveSome = move.Into != default || isLeftByAnAmount || (move.Joins && ItemActions.FindOuter(world, move.To) != _carrier);
             int left = Count is { } part ? part - (before - now) : now;
-            if (left > 0)
+            if (canLeaveSome && left > 0)
             {
                 Set(Item, left < now ? left : null, By);
                 return;

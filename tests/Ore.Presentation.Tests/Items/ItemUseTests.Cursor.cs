@@ -9,6 +9,7 @@ using Ore.Navigation;
 using Ore.Presentation.Items;
 using Ore.Simulation;
 using Ore.Simulation.Actors;
+using Ore.Simulation.Amounts;
 using Ore.Simulation.Items;
 using Ore.Simulation.Loot;
 using Ore.Simulation.Orders;
@@ -154,6 +155,48 @@ public sealed partial class ItemUseTests
 
         cursor.LayDown(_world.View, ItemPlace.InGrid(other, new(3, 1)));
         Assert.IsTrue(cursor.IsEmpty);
+    }
+
+    [TestMethod]
+    [DataRow(null, null, 15)]
+    [DataRow(8, 3, 15)]
+    [DataRow(4, null, 16)]
+    public void WhatAPurseHasNoRoomForStaysOnThePointer(int? taken, int? left, int stayed)
+    {
+        EntityId chest = _world.Create(new NewEntity { Volume = new Volume(VolumeShape.Box(new Vector3(1, 1, 1)), new Vector3(5, 0.5f, 0)) });
+        _world.Step();
+        EntityId coins = Give("coin", chest, 20);
+        CursorItem cursor = MakeCursor();
+        cursor.Take(_world.View, _hero, coins, taken);
+
+        Assert.IsNull(cursor.LayDown(_world.View, ItemPlace.InGrid(_hero, new(0, 0)))!.Value.Refusal);
+        Assert.AreEqual((taken == 4 ? default : coins, left), (cursor.Item, cursor.Count));
+        Assert.AreEqual((chest, stayed), (HolderOf(coins), _world.View.GetCount(coins)));
+    }
+
+    [TestMethod]
+    public void OutOfOnesOwnBagOnlyWhatAPurseHasNoRoomForStaysOnThePointer()
+    {
+        EntityId chest = _world.Create(new NewEntity { Volume = new Volume(VolumeShape.Box(new Vector3(1, 1, 1)), new Vector3(5, 0.5f, 0)) });
+        _world.Step();
+        EntityId bag = Give("book", chest);
+        (EntityId coins, EntityId arrows) = (Give("coin", bag, 15), Give("arrow", bag, 15));
+        Give("arrow", count: 18);
+        _world.ChangeAmount(new ChangeAmount(_hero, _amounts[new("gold")], 5));
+        _world.Step();
+        _world.MoveItems(new MoveItems([new ItemMove(bag, chest, _hero)]));
+        _world.Step();
+        _world.ChangeAmount(new ChangeAmount(_hero, _amounts[new("gold")], -3));
+        _world.Step();
+        CursorItem cursor = MakeCursor();
+
+        cursor.Take(_world.View, _hero, coins);
+        Assert.IsNull(cursor.LayDown(_world.View, ItemPlace.With(_hero))!.Value.Refusal);
+        Assert.AreEqual((coins, bag, 12), (cursor.Item, HolderOf(coins), _world.View.GetCount(coins)));
+
+        cursor.Take(_world.View, _hero, arrows);
+        Assert.IsNull(cursor.LayDown(_world.View, ItemPlace.With(_hero))!.Value.Refusal);
+        Assert.AreEqual((true, _hero, 13), (cursor.IsEmpty, HolderOf(arrows), _world.View.GetCount(arrows)));
     }
 
     [TestMethod]

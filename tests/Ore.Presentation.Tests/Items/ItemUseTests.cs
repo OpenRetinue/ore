@@ -11,6 +11,7 @@ using Ore.Presentation.Items;
 using Ore.Simulation;
 using Ore.Simulation.Abilities;
 using Ore.Simulation.Actors;
+using Ore.Simulation.Amounts;
 using Ore.Simulation.Definitions;
 using Ore.Simulation.Items;
 using Ore.Simulation.Movement;
@@ -48,6 +49,7 @@ public sealed partial class ItemUseTests
     private readonly Equipment _equipment;
     private readonly Abilities _abilities;
     private readonly Life _life;
+    private readonly GameAmounts _amounts;
     private readonly ItemActions _actions;
     private readonly EntityId _hero;
 
@@ -65,14 +67,16 @@ public sealed partial class ItemUseTests
                  { "id": "spell_book", "slots": { "first": "rune", "second": "rune" } }]
                 """,
             ["entities/all.json"] = """
-                [{ "id": "hero", "body": { "radius": 0.4, "height": 1.8 }, "equipment": "human" },
+                [{ "id": "hero", "body": { "radius": 0.4, "height": 1.8 }, "equipment": "human", "amounts": ["gold"] },
                  { "id": "sword", "isItem": true, "takes": { "hand": 1 } }, { "id": "halberd", "isItem": true, "takes": { "hand": 2 } },
                  { "id": "potion", "isItem": true, "takes": { "belt": 1 }, "use": { "ability": "drink" } }, { "id": "bomb", "isItem": true, "use": { "ability": "throw" } },
                  { "id": "book", "isItem": true, "equipment": "spell_book", "takes": { "book": 1 } }, { "id": "rune", "isItem": true, "takes": { "rune": 1 } },
                  { "id": "phial", "isItem": true, "use": { "ability": "sip", "holds": 40, "pours": "healing" } }, { "id": "flask", "isItem": true, "use": { "ability": "sip", "holds": 100, "pours": "healing" } },
                  { "id": "stone", "isItem": true }, { "id": "arrow", "isItem": true, "stack": 20 },
-                 { "id": "dart", "isItem": true, "stack": 20, "takes": { "belt": 1 } }]
+                 { "id": "dart", "isItem": true, "stack": 20, "takes": { "belt": 1 } },
+                 { "id": "coin", "isItem": true, "stack": 20, "becomes": "gold" }]
                 """,
+            ["amounts/all.json"] = """[{ "id": "gold", "most": 5, "starts": 0 }]""",
         });
         Grid grid = new();
         RuleSchemaBuilder rules = setup.Rules;
@@ -96,6 +100,7 @@ public sealed partial class ItemUseTests
         _life = rules.AddLife(new Hundred());
         _entities = setup.AddEntities(new EntityOptions { GetStates = made => made.Body is null ? [] : [_life.WithFull()] });
         grid.Entities = _entities;
+        _amounts = setup.AddAmounts();
         _equipment = setup.AddEquipment(_entities);
         ActorOrders orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
         rules.AddHandingOver(new HandOverOptions { Orders = orders, ReachMeters = 1 });
