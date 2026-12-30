@@ -80,7 +80,7 @@ To act only when a door begins to open, use its `signal` with `"when": "goes_to(
 
 - Something that happens counts only if the trigger is on, is not cooling down, and `when` holds at that moment. `when` is asked again as it fires.
 - A change of a fact or a quest is noticed at once, and any other change in `when` within half a second.
-- `delay` and `cooldown` both count from the firing. With a `delay`, it does not fire again before it has acted.
+- `delay` and `cooldown` both count from the firing. With a `delay`, it does not fire again before it has acted. Without one it can fire again while it acts, if what it does fulfils it once more, and `times` or a `delay` prevents that.
 - Its own signal comes after its last action.
 - Without `repeats`, it fires again only after something in it has stopped to hold or has happened again.
 - Each action sees what the one before has changed. If one is refused, the rest goes on. One that needs an activator who is not there is left out.
