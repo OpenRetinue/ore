@@ -79,7 +79,7 @@ internal sealed class RagdollRule(ConditionsByName conditions, FactNames names) 
         }
         // It outlasts the status that gave it, since whoever is let go has yet to come down.
         Limp limp = new(ragdoll.Condition, ragdoll.Bone, ragdoll.SettleSeconds) { Struggles = ragdoll.Strength is { } strength ? new(strength, rule.World.Tick) : null };
-        rule.Attach(new Attach(rule.Owner, limp), out _).MayBeRefused();
+        rule.Attach(new Attach(rule.Owner, limp), out _).IfRefused(static (rule, _) => rule.End());
     }
 
     public void React(RuleContext rule, in StartedRuleEnded happened) => rule.End();

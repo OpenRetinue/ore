@@ -47,7 +47,7 @@ internal sealed class HoldRule(IReadOnlyList<ConditionKind> conditions) : Rule<H
         }
         if (IndexOf(hold.Condition) is int index and >= 0)
         {
-            _ = rule.Attach(rule.Owner, _held[index], Lasts.WithRule);
+            rule.Attach(new Attach(rule.Owner, _held[index]) { Lasts = Lasts.WithRule }, out _).IfRefused(static (rule, _) => rule.End());
         }
     }
 

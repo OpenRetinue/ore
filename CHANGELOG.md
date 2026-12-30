@@ -48,6 +48,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A `timeline` that follows a `first` in the same line of a scene is played and no longer skipped.
 - `alive_from` and `made_by` no longer give 0 after a load for a spawner that nobody has come near since.
 - Whoever has `KeepsAwake` can travel to a region that is never there together with the one that they leave.
+- `ore:lift`, `ore:ragdoll` and `ore:hold` end when a rule of the game refuses their effect, and no longer stay without one.
 
 ## 0.4.0 - 2026-12-29
 

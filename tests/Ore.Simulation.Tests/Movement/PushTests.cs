@@ -63,6 +63,15 @@ public sealed class PushTests
         }
     }
 
+    private sealed record Unmoved : RuleParameters;
+
+    /// <summary>Refuses what a lift, a ragdoll and a hold have attached, as a rule of a game can.</summary>
+    private sealed class UnmovedRule : Rule<Unmoved>, IRefuse<Attach>
+    {
+        public Refusal? Refuse(RuleAnswer rule, in Attach request, Role role) =>
+            role.IsTarget && request.Parameters is not (Lift or Ragdoll or Hold) ? new Refusal("nothing moves them") : null;
+    }
+
     /// <summary>A parapet along the edge of the terrace.</summary>
     private sealed class Parapet : ISolidGround
     {
@@ -365,6 +374,27 @@ public sealed class PushTests
     }
 
     [TestMethod]
+    [DataRow("lift")]
+    [DataRow("ragdoll")]
+    [DataRow("hold")]
+    public void WhatARuleOfTheGameRefusesDoesNotStayWithoutAnEffect(string what)
+    {
+        Start(entities: "[]");
+        EntityId body = Create(-10);
+        _world.Attach(body, new Unmoved());
+
+        EntityId rule = _world.Attach(body, what switch
+        {
+            "lift" => new Lift { Height = 1 },
+            "ragdoll" => new Ragdoll { Condition = "stunned" },
+            _ => new Hold { Condition = "stunned" },
+        });
+        Run(1);
+
+        Assert.IsFalse(_world.View.Exists(rule));
+    }
+
+    [TestMethod]
     public void WhoeverIsThrownFromTheAirComesDownAlongTheWayAndWhoeverFallsCanBeCaught()
     {
         Start();
@@ -547,9 +577,9 @@ public sealed class PushTests
 
     private static Push From(float x, float metres) => new(At(x), metres, metres, seconds: 0.4f);
 
-    private void Start(float mostMetersToFall = 20, bool countsJumps = false)
+    private void Start(float mostMetersToFall = 20, bool countsJumps = false, string? entities = null)
     {
-        GameSetup setup = _setup = SetUp(mostMetersToFall, countsJumps);
+        GameSetup setup = _setup = SetUp(mostMetersToFall, countsJumps, entities);
         Assert.IsTrue(setup.TryBuild(out _schema!, out IReadOnlyList<ContentProblem> problems), string.Join('\n', problems));
         _world = new World(_schema, ticksPerSecond: 10, seed: 1, navigator: new DotRecastNavigator(Cliff), physics: _physics) { ThrowsOnRuleError = true };
         Listen();
@@ -586,6 +616,7 @@ public sealed class PushTests
         setup.AddHolds(_stunned);
         setup.AddOrderCommands(setup.Rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } }), pushKinds: ["wind", "blast"]);
         setup.Rules.AddRule("heavy", 1, new HeavyRule());
+        setup.Rules.AddRule("unmoved", 1, new UnmovedRule());
         if (entities is not null)
         {
             setup.AddEntities();

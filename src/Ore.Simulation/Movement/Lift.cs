@@ -66,7 +66,7 @@ internal sealed class LiftRule : Rule<Lift>, IReactTo<Attached>, IReactTo<Starte
             rule.End();
             return;
         }
-        rule.Attach(new Attach(rule.Owner, new Aloft(lift.Height, lift.RiseSeconds, lift.MoveSpeed, lift.MoveRange)) { Lasts = Lasts.WithRule }, out _).MayBeRefused();
+        rule.Attach(new Attach(rule.Owner, new Aloft(lift.Height, lift.RiseSeconds, lift.MoveSpeed, lift.MoveRange)) { Lasts = Lasts.WithRule }, out _).IfRefused(static (rule, _) => rule.End());
     }
 
     public void React(RuleContext rule, in StartedRuleEnded happened) => rule.End();
