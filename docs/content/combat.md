@@ -56,11 +56,15 @@ The formulas read the `source` and the `target`, always with the role, and `behi
 | | `kinds` | list of harm kinds | all | The kinds that it lowers, with those that belong to them. |
 | `share` | `kept` | formula | required | The share of the harm that is left, as in `100 / (100 + target.armour)`. |
 | | `least` | number | 0 | The least share that is left, from 0 to 1. |
+| | `leastAmount` | formula | none | The least harm that is left, as an amount before resistance. |
 | | `kinds` | list of harm kinds | all | As for `armour`. |
 | `threshold` | `least` | formula | 0 | A blow that does less than this in all does nothing. |
 
 - A `kept` above 1 makes the harm grow, as a resistance below 0 does. Write `min(1, ...)` where it must not.
 - A `kept` that names a `source` who is gone leaves all of the harm.
+- `leastAmount` raises a blow that was smaller. With `"kept": 0.1, "leastAmount": 2` a blow of 50 does 5, and one of 10 or of 1 does 2. A blow of 0 stays 0.
+- It is compared with the harm before resistance, and resistance comes after it: whoever resists half takes 1 of these 2. What the other steps of `mitigation` take away comes off it too, wherever they stand.
+- It counts for all parts of the `kinds` together, and each keeps its proportion: with a `leastAmount` of 4, 6 fire and 2 ice become 3 and 1.
 
 ### Limits of resistance
 

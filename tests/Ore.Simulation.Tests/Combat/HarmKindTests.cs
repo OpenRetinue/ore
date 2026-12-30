@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Globalization;
 using System.Numerics;
 using Ore.Content;
 using Ore.Content.Tests;
@@ -46,6 +47,7 @@ public sealed class HarmKindTests
           { "id": "plated", "equipment": "human", "body": { "radius": 0.4, "height": 1.8 }, "holds": [{ "item": "plate", "slots": ["main"] }] },
           { "id": "elemental", "body": { "radius": 0.4, "height": 1.8 }, "attributes": { "fire_resistance": 1, "slashing_resistance": 3 } },
           { "id": "fencer", "body": { "radius": 0.4, "height": 1.8 }, "attributes": { "physical_damage": 0.2 } },
+          { "id": "resistant", "body": { "radius": 0.4, "height": 1.8 }, "attributes": { "ember_resistance": 1 } },
           { "id": "warded", "body": { "radius": 0.4, "height": 1.8 }, "attributes": { "ember_resistance": 0.9, "fire_resistance": 0.1 } },
           { "id": "bare", "equipment": "human", "body": { "radius": 0.4, "height": 1.8 }, "attributes": { "barrier": 1 } },
           { "id": "unskilled", "inherits": "bare", "attributes": { "barrier": 0 }, "holds": [{ "item": "buckler", "slots": ["off"] }] },
@@ -180,6 +182,29 @@ public sealed class HarmKindTests
         Assert.AreEqual(50, lost, 0.001);
     }
 
+    // The target resists a tenth of what is blunt and all of what is ember, and nothing of the rest.
+    [TestMethod]
+    [DataRow(6, 2, "", "3+1")]
+    [DataRow(60, 20, "", "6+2")]
+    [DataRow(1, 0, "", "4+0")]
+    [DataRow(0, 0, "", "0+0")]
+    [DataRow(6, 2, """, "kinds": ["fire"] """, "4+2")]
+    [DataRow(6, 2, "", "2.7+1", "blunt")]
+    [DataRow(6, 2, "", "0+1", "ember")]
+    public void TheLeastAmountOfAShareCountsForAllPartsTogetherBeforeResistance(double first, double second, string more, string expected, string kind = "fire")
+    {
+        Assert.IsEmpty(Load(Kinds, blows: $$"""{ "mitigation": [{ "kind": "share", "kept": 0.1, "leastAmount": "40 * target.physical_resistance"{{more}} }] }"""));
+        EntityId to = Create("resistant");
+        _world.Step();
+        HarmList<HarmPart> parts = default;
+        _world.Events.Listen<Attacked>(attacked => parts = attacked.Event.Outcome.Parts);
+        _world.Request(_life.Strike, new Strike(to, Create("bare"), new BlowNumbers([new HarmRange(new(kind), first, first), new HarmRange(new("curse"), second, second)], 1, 0)));
+        _world.Step();
+        _world.Events.Deliver();
+
+        Assert.AreEqual(expected, string.Create(CultureInfo.InvariantCulture, $"{parts[0].AfterResistance:0.###}+{parts[1].AfterResistance:0.###}"));
+    }
+
     // Steps of a game beside the file: a tenth of what is left of curses is blocked.
     private sealed class Parry(ContentRecord<BlowSettings> record, FactNames names) : BlowSteps(record, names)
     {
@@ -262,6 +287,7 @@ public sealed class HarmKindTests
     [TestMethod]
     [DataRow("""{ "kind": "armour", "base": -1 }""", "Its base is below 0.")]
     [DataRow("""{ "kind": "share", "kept": 0.5, "least": 1.5 }""", "Its least is from 0 to 1.")]
+    [DataRow("""{ "kind": "share", "kept": 0.5, "leastAmount": -1 }""", "Its leastAmount is below 0.")]
     public void ContentRefusesAStepThatIsNotValid(string step, string problem) =>
         Assert.Contains($"$.mitigation[0] {problem}", Load(Kinds, blows: $$"""{ "mitigation": [{{step}}] }"""));
 

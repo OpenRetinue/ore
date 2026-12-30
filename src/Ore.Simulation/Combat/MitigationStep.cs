@@ -48,6 +48,17 @@ public abstract record MitigationStep
         return total;
     }
 
+    /// <summary>As <see cref="Total"/>, but before resistance and all steps.</summary>
+    private protected static double TotalBeforeResistance(in HarmList<HarmPart> parts, IReadOnlyList<DefinitionId> counts, HarmKinds? kinds)
+    {
+        double total = 0;
+        foreach (HarmPart part in parts)
+        {
+            total += Counts(counts, part.Kind, kinds) ? part.BeforeResistance : 0;
+        }
+        return total;
+    }
+
     private static bool Counts(IReadOnlyList<DefinitionId> counts, DefinitionId kind, HarmKinds? kinds)
     {
         for (int index = 0; index < counts.Count; index++)
