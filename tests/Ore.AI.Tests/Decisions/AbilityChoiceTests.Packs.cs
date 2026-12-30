@@ -180,11 +180,20 @@ public sealed partial class AbilityChoiceTests
     }
 
     [TestMethod]
-    public void ThoseWhoLookedAtOnceAndFoundNobodyGoOnLookingOneAfterTheOther()
+    [DataRow("as they are made")]
+    [DataRow("as they come back")]
+    public void ThoseWhoLookedAtOnceAndFoundNobodyGoOnLookingOneAfterTheOther(string when)
     {
         StartStrays();
         EntityId[] strays = [.. Enumerable.Range(0, 10).Select(index => CreateStray("hasty_stray", index * 20))];
         Run(0.1f);
+        if (when == "as they come back")
+        {
+            Array.ForEach(strays, stray => _world.Leave(stray));
+            Run(0.1f);
+            Array.ForEach(strays, stray => _world.Return(stray));
+            Run(0.1f);
+        }
         for (int index = 0; index < strays.Length; index++)
         {
             CreateStray("late_stray", (index * 20) + 2);

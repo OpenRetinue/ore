@@ -73,12 +73,13 @@ internal sealed class FindsPackRule(EntityDefinitions definitions, Func<WorldVie
         rule.StartTimer(PackTimer.First, untilRegular);
     }
 
-    // Whoever is made again from a record hears only this, and is in no group.
+    // Whoever is made again from a record hears only this, and is in no group. Many wake in the same step, such as those of a region.
     public void React(RuleContext rule, in Awoke happened)
     {
         if (!rule.World.TryGetGroup(rule.Owner, out _) && !StaysAlone(rule.World, rule.Id))
         {
-            rule.StartTimer(PackTimer.First, 0);
+            rule.StartTimer(PackTimer.Turn, 0);
+            rule.StartTimer(PackTimer.First, (float)(rule.Random.NextDouble() * Parameters(rule).Every));
         }
     }
 
