@@ -403,8 +403,16 @@ public sealed class FactNames
         return RoleBefore(name) ?? (_actorFunctions.Any(one => one.Name == name) ? Owner : _functions.Find(one => one.Function.Name == name)?.Needs);
     }
 
-    private string? RoleBefore(string name) =>
-        name.IndexOf('.', StringComparison.Ordinal) is > 0 and int dot && name[..dot] is var role && (role == Owner || _roles.Contains(role)) ? role : null;
+    // The role itself and not the piece of the name, since many names have the same one.
+    private string? RoleBefore(string name)
+    {
+        if (name.IndexOf('.', StringComparison.Ordinal) is not (> 0 and int dot))
+        {
+            return null;
+        }
+        ReadOnlySpan<char> before = name.AsSpan(0, dot);
+        return before.SequenceEqual(Owner) ? Owner : _roles.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(before, out string? role) ? role : null;
+    }
 
     internal FactDefinition? FactOf(string name) => All.Facts.GetValueOrDefault(name);
 

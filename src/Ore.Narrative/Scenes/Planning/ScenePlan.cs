@@ -63,8 +63,11 @@ internal sealed record PlannedStep(StepKind Kind, string Place, SceneStep Step)
 {
     private const string InRound = ".repeat";
 
+    // Nearly every scene has a step at the same place, so all of them share its name.
+    public string Place { get; } = string.Intern(Place);
+
     /// <summary>The line that does the round in which it is, or null for a step that does not repeat.</summary>
-    public string? Round { get; } = Place.LastIndexOf(InRound + "[", StringComparison.Ordinal) is >= 0 and int at ? Place[..(at + InRound.Length)] : null;
+    public string? Round { get; } = Place.LastIndexOf(InRound + "[", StringComparison.Ordinal) is >= 0 and int at ? string.Intern(Place[..(at + InRound.Length)]) : null;
 
     private const string InEntry = ".timeline.entries[";
 

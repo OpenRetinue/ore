@@ -7,6 +7,7 @@ using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Ore.Content.Reading;
 using Ore.Content.References;
 
 namespace Ore.Content.Formulas;
@@ -38,7 +39,7 @@ public abstract class FormulaTextJsonConverter<T> : JsonConverter<T>, IReadsRefe
     {
         string text = reader.TokenType switch
         {
-            JsonTokenType.String => reader.GetString()!,
+            JsonTokenType.String => SharedTextJsonConverter.Read(ref reader, options)!,
             JsonTokenType.Number => Encoding.UTF8.GetString(
                 reader.HasValueSequence ? reader.ValueSequence.ToArray() : reader.ValueSpan),
             _ => throw new JsonException("A formula is a text or a number."),
