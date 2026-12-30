@@ -143,7 +143,7 @@ internal sealed class CanBeDefeatedRule(GroupDefeats defeats, Life life, FactNam
                     rule.Request(_life.Revive, new Revive(member, life)).MayBeRefused();
                     break;
                 case LifeCondition.Down:
-                    rule.Request(_life.SetLife, new SetLife(member, life) { Wakes = true }).MayBeRefused();
+                    rule.Request(_life.SetLife, new SetLife(member, life) { GetsUp = true }).MayBeRefused();
                     break;
             }
         }

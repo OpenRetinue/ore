@@ -43,6 +43,7 @@ public sealed class DefeatTests
     }
 
     private readonly List<LifeCondition> _told = [];
+    private LifeSettings _settings = new() { CanGoDown = true };
     private RuleSchema _schema = null!;
     private Life _life = null!;
     private EntityDefinitions _entities = null!;
@@ -119,6 +120,26 @@ public sealed class DefeatTests
     }
 
     [TestMethod]
+    [DataRow(0.25, 25)]
+    [DataRow(0.05, 10)]
+    public void WhoeverIsDownGetsUpWithTheShareAsTheDeadDoThoughHealingWouldNotWakeThemYet(double share, double life)
+    {
+        _settings = new() { CanGoDown = true, WakesAt = 0.4, LeastLife = 10 };
+        Start("party");
+        Fell(_mule);
+        Fell(_hero);
+        Kill(_friend);
+        Run(35);
+        Assert.AreEqual(DefeatStage.Defeated, Stage);
+
+        _world.Request(_defeats.Change, new ChangeDefeat(_party, DefeatStage.Returning) { Life = share });
+        Run(3);
+
+        Assert.AreEqual((LifeCondition.Up, LifeCondition.Up), (Of(_hero), Of(_friend)));
+        Assert.AreEqual((life, life), (_world.View.Get(_hero, _life), _world.View.Get(_friend, _life)));
+    }
+
+    [TestMethod]
     public void ARuleThatReplacesTheOneOfAFallGivesItItsOwnTime()
     {
         Start("party");
@@ -186,7 +207,7 @@ public sealed class DefeatTests
                  { "id": "mule" }{{more}}]
                 """,
         });
-        _life = setup.Rules.AddLife(new Hundred(), static (_, _) => new LifeSettings { CanGoDown = true });
+        _life = setup.Rules.AddLife(new Hundred(), (_, _) => _settings);
         setup.Rules.AddGroups(new GroupOptions());
         setup.Rules.AddRule("watches", 1, new WatchesRule(this));
         _defeats = setup.AddDefeats(_life);

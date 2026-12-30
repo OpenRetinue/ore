@@ -320,13 +320,14 @@ public sealed class Life : Amount
                 ? CouldNotStand
                 : null;
 
-    internal LifeChange WorkOutSetting(WorldView world, EntityId actor, double life, bool wakes = false)
+    internal LifeChange WorkOutSetting(WorldView world, in SetLife request)
     {
-        LifeSettings settings = SettingsOf(world, actor);
-        double full = world.GetMaximum(actor, this);
+        LifeSettings settings = SettingsOf(world, request.Target);
+        double full = world.GetMaximum(request.Target, this);
+        double life = request.GetsUp ? Math.Max(request.Amount, settings.LeastLife) : request.Amount;
         double after = Math.Clamp(life, LineOf(settings, full) ?? 0, full);
-        LifeChange change = Begin(world, actor, 0, LifeChangeReason.Setting) with { After = after };
-        return wakes && change.ConditionBefore == LifeCondition.Down && CanStand(after, settings) && after >= settings.WakesAt * full
+        LifeChange change = Begin(world, request.Target, 0, LifeChangeReason.Setting) with { After = after };
+        return change.ConditionBefore == LifeCondition.Down && CanStand(after, settings) && (request.GetsUp || (request.Wakes && after >= settings.WakesAt * full))
             ? change with { ConditionAfter = LifeCondition.Up }
             : change;
     }

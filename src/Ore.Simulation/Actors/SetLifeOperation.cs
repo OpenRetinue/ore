@@ -28,7 +28,7 @@ internal sealed class SetLifeOperation(Life life) : Operation<SetLife, LifeChang
     protected internal override LifeChange Resolve(in SetLife request, OperationRolls rolls) => default;
 
     protected internal override LifeChange Conclude(in SetLife request, in LifeChange outcome, WorldView world) =>
-        _life.WorkOutSetting(world, request.Target, request.Amount, request.Wakes);
+        _life.WorkOutSetting(world, request);
 
     protected internal override void Apply(in SetLife request, in LifeChange outcome, OperationChanges changes) =>
         _life.Apply(outcome, request.Source, changes);
