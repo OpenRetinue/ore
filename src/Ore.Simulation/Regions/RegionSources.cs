@@ -36,6 +36,9 @@ internal sealed class RegionSources(World world, RegionMap map, ISpatialIndex pi
     private readonly Dictionary<int, Vector3> _places = [];
     private readonly Dictionary<int, int> _placeRegions = [];
     private readonly HashSet<EntityId> _keptByThemselves = [];
+
+    // The numbers of the uses of KeepsAwake without a place of their own, with those who have them.
+    private readonly Dictionary<int, EntityId> _ownersByKeeper = [];
     private readonly HashSet<EntityId> _followed = [];
     private readonly List<EntityId> _ended = [];
     private readonly List<EntityId> _rooms = [];
@@ -188,9 +191,10 @@ internal sealed class RegionSources(World world, RegionMap map, ISpatialIndex pi
             }
         }
         who = default;
-        foreach (int own in _placeRegions.Values)
+        foreach ((int source, int own) in _placeRegions)
         {
-            if (own >= 0 && _map.AreApart(own, region))
+            bool holdsNothing = _ownersByKeeper.TryGetValue(source, out EntityId owner) && (travellers.Contains(owner) || IsAwayForLong(_world.View, owner));
+            if (own >= 0 && !holdsNothing && _map.AreApart(own, region))
             {
                 held = own;
                 return true;
@@ -265,7 +269,9 @@ internal sealed class RegionSources(World world, RegionMap map, ISpatialIndex pi
         {
             int region = _map.FindRegionAt(at, _placeRegions.GetValueOrDefault(source, -1), _pieces, out _);
             _placeRegions[source] = region;
-            Put(source, at, region, _map.NumbersApart.Count > 0 && _keepers.ContainsValue(source) ? SourceRank.Keeps : SourceRank.Follows);
+            Put(source, at, region, _map.NumbersApart.Count == 0 || !_keepers.ContainsValue(source) ? SourceRank.Follows
+                : _ownersByKeeper.TryGetValue(source, out EntityId owner) && IsAwayForLong(view, owner) ? SourceRank.Away
+                : SourceRank.Keeps);
         }
     }
 
@@ -341,6 +347,7 @@ internal sealed class RegionSources(World world, RegionMap map, ISpatialIndex pi
     private void PlaceKeepers(WorldView view)
     {
         _keptByThemselves.Clear();
+        _ownersByKeeper.Clear();
         foreach ((EntityId keeper, int source) in _keepers)
         {
             if (!view.Exists(keeper))
@@ -361,6 +368,7 @@ internal sealed class RegionSources(World world, RegionMap map, ISpatialIndex pi
             if (place is null)
             {
                 _keptByThemselves.Add(owner);
+                _ownersByKeeper.Add(source, owner);
             }
         }
     }
@@ -399,9 +407,11 @@ internal sealed class RegionSources(World world, RegionMap map, ISpatialIndex pi
         Feet.Add(at);
     }
 
+    private static bool IsAwayForLong(WorldView view, EntityId who) => view.IsAway(who) && !view.KeepsBonds(who);
+
     private SourceRank RankOf(WorldView view, EntityId who) =>
         _map.NumbersApart.Count == 0 ? SourceRank.Follows
-        : view.IsAway(who) && !view.KeepsBonds(who) ? SourceRank.Away
+        : IsAwayForLong(view, who) ? SourceRank.Away
         : view.TryGetGroup(who, out EntityId group) && view.GetLeader(group) == who ? SourceRank.Leads
         : SourceRank.Follows;
 

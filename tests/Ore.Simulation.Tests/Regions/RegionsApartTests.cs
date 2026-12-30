@@ -157,10 +157,16 @@ public sealed class RegionsApartTests : IDisposable
 
     // From the cellar, with the one who travels still counted there until the ground of the arrival has come.
     [TestMethod]
-    public void AJourneyLeadsToARegionThatIsApartFromTheOneThatIsLeft()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AJourneyLeadsToARegionThatIsApartFromTheOneThatIsLeft(bool keepsWhatIsAround)
     {
         EntityId walker = Create(InCellar);
         _regions.AddSource(walker);
+        if (keepsWhatIsAround)
+        {
+            _world.Attach(walker, new KeepsAwake());
+        }
         Run(2);
         _journeys = new Journeys(_world, _regions, _arrivals, new JourneyOptions());
 

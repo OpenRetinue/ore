@@ -47,6 +47,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - An ability with `takesPlace` works if the formula of its `range.least` comes below 0, which counts as 0.
 - A `timeline` that follows a `first` in the same line of a scene is played and no longer skipped.
 - `alive_from` and `made_by` no longer give 0 after a load for a spawner that nobody has come near since.
+- Whoever has `KeepsAwake` can travel to a region that is never there together with the one that they leave.
 
 ## 0.4.0 - 2026-12-29
 
