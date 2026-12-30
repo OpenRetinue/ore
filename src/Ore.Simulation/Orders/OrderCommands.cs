@@ -22,6 +22,9 @@ public static class OrderCommands
     // The least that a formula for a speed in metres per second or for the seconds of a jump counts as, since neither can be 0.
     private const double Least = 0.01;
 
+    // For whoever is to be somewhere in time in a game that does not say how fast they walk. Nobody needs more, so nobody hurries, and what rules multiply it by stays finite.
+    private const float UnknownSpeed = 10_000;
+
     private const string Warp = "timeWarp";
 
     /// <summary>Adds commands for content: <c>walk {who} {to} {speed} {nearEnough} {seconds} {faces}</c>, which ends on arrival and needs no speed with <see cref="OrderOptions.GetSpeed"/> or with the seconds that it takes,
@@ -115,7 +118,7 @@ public static class OrderCommands
     private static Walk MakeWalk(CommandCall call, ActorOrders orders)
     {
         (WorldView world, EntityId who) = (call.World, call["who"]);
-        float speed = call.Has("speed") ? call.GetNumber("speed") : orders.GetSpeed?.Invoke(world, who) ?? float.MaxValue;
+        float speed = call.Has("speed") ? call.GetNumber("speed") : orders.GetSpeed?.Invoke(world, who) ?? UnknownSpeed;
         long? arrivesAt = call.Has("seconds") ? world.Tick + Math.Max(1, (long)MathF.Round(call.GetNumber("seconds") * world.TicksPerSecond)) : null;
         Face? faces = call.Has("faces") ? MakeFace(call, "faces") : null;
         if (call.TryGetPoint("to", out Vector3 point))

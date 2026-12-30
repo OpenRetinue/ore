@@ -86,7 +86,14 @@ public sealed class FarCommandsTests : IDisposable
         protected internal override double GetBase(in FullLife question, WorldView world) => 100;
     }
 
-    // Each is a command with its arguments, or "attach" and who gets a rule. They are given one after the other in one step.
+    private sealed record Hurried : RuleParameters;
+
+    private sealed class HurriedRule : Rule<Hurried>, IContribute<MoveSpeed>
+    {
+        public void Contribute(RuleAnswer rule, in MoveSpeed question, Role role, Contributions contributions) => contributions.Multiply(1.5);
+    }
+
+    // Each is a command with its arguments, "-" for one that is left out, or "attach" and who gets a rule. They are given one after the other in one step.
     private sealed record Orders(IReadOnlyList<string> Lines) : RuleParameters;
 
     private sealed class OrdersRule(FarCommandsTests test, GameCommands commands) : Rule<Orders>, IReactTo<Attached>, IActionGiver
@@ -106,7 +113,7 @@ public sealed class FarCommandsTests : IDisposable
                     Assert.IsTrue(action.Start(rule, scope, default, this));
                     continue;
                 }
-                Assert.IsTrue(_commands.TryRead(words[0], words[1..], out PreparedCommand? command, out string? problem), problem);
+                Assert.IsTrue(_commands.TryRead(words[0], [.. words[1..].Select(static word => word == "-" ? null : word)], out PreparedCommand? command, out string? problem), problem);
                 if (command.CanStart(scope))
                 {
                     command.Start(rule, scope, this);
@@ -344,6 +351,21 @@ public sealed class FarCommandsTests : IDisposable
         TriangleLayers = [1, 1],
     };
 
+    // The game of this test does not say how fast anybody walks.
+    [TestMethod]
+    public void AWalkThatTakesAGivenTimeGoesOnWithWhatMakesTheWalkerFaster()
+    {
+        _files["levels/west.json"] = """[{ "id": "walker", "what": "wolf", "at": [4, 0, 4] }]""";
+        Start();
+        EntityId walker = Find("walker");
+        _world.Attach(walker, new Hurried());
+        Give("walk walker [8,0,4] - - 2");
+        Run(1);
+        Assert.AreEqual(6, _world.View.GetPlace(walker).Position.X, 0.3f);
+        Run(1.2f);
+        Assert.AreEqual(8, _world.View.GetPlace(walker).Position.X, 0.1f);
+    }
+
     private void Start()
     {
         GameSetup setup = new(_files);
@@ -364,6 +386,7 @@ public sealed class FarCommandsTests : IDisposable
         });
         setup.Rules.AddVolumes(new VolumeOptions());
         setup.Rules.AddRule("test:orders", 1, new OrdersRule(this, setup.Commands));
+        setup.Rules.AddRule("test:hurried", 1, new HurriedRule());
         _life = setup.Rules.AddLife(new Hundred());
         setup.AddOrderCommands(setup.Rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } }));
         _map = setup.AddPieces();
