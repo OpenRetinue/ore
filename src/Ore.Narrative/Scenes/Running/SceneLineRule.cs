@@ -421,7 +421,7 @@ internal sealed partial class SceneLineRule
         rule.StopTimer(LineTimer.Limit);
         rule.StopTimer(LineTimer.Retry);
         rule.StopTimer(LineTimer.Report);
-        SetState(rule, State(rule) with { Index = State(rule).Index + 1, Order = null, IsLate = false, IsMet = false, IsForAbsent = false, Open = 0, Retried = 0, Heard = null, Next = 0 });
+        SetState(rule, State(rule) with { Index = State(rule).Index + 1, Order = null, IsLate = false, IsMet = false, IsForAbsent = false, Open = 0, HasFirst = false, Retried = 0, Heard = null, Next = 0 });
         Begin(rule);
     }
 

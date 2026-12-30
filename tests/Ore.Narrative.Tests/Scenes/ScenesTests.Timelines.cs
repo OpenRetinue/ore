@@ -32,6 +32,19 @@ public sealed partial class ScenesTests
     }
 
     [TestMethod]
+    public void ATimelineBehindAFirstPlays()
+    {
+        Start("""
+            { "id": "a", "steps": [
+              { "first": [{ "wait": 0.1 }, { "wait": 5 }] },
+              { "timeline": { "seconds": 0.3, "entries": [{ "time": 0.1, "command": "say", "text": "shown" }] } }] }
+            """);
+        Play("a");
+        Run(8);
+        AssertTold("shown", "a Finished");
+    }
+
+    [TestMethod]
     public void EachEntryOfATimelineBeginsAtItsTime()
     {
         Start("""

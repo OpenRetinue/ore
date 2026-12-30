@@ -45,6 +45,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `Abilities.PlanGiving` counts a use under way for whoever it is aimed at, takes nothing more from an item whose use is paid for, and plans an ability that `spends` an amount once for each member.
 - An `area` with `angle` and `speed` reaches whoever comes into its cone after the edge has passed beside it.
 - An ability with `takesPlace` works if the formula of its `range.least` comes below 0, which counts as 0.
+- A `timeline` that follows a `first` in the same line of a scene is played and no longer skipped.
 
 ## 0.4.0 - 2026-12-29
 
