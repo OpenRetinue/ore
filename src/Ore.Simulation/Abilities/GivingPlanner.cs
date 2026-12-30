@@ -38,19 +38,15 @@ internal sealed class GivingPlanner(Abilities abilities, WorldView world, Amount
                 lacking.Add((member, most - world.Get(member, amount) - world.GetComing(member, amount), most));
             }
         }
+        HashSet<EntityId> busy = [];
         for (int index = lacking.Count - 1; index >= 0; index--)
         {
-            (EntityId who, double lacks, double most) = lacking[index];
-            bool isBusy = ReadUsesUnderWay(who, ref lacks);
-            if (isBusy || lacks <= most * LeastMissing)
+            if (ReadUsesUnderWay(index, lacking))
             {
-                lacking.RemoveAt(index);
-            }
-            else
-            {
-                lacking[index] = (who, lacks, most);
+                busy.Add(lacking[index].Who);
             }
         }
+        lacking.RemoveAll(one => busy.Contains(one.Who) || one.Lacks <= one.Most * LeastMissing);
         // The sort keeps the order in which they joined among those who lack the same.
         foreach ((EntityId who, double lacks, double most) in lacking.OrderByDescending(static one => one.Lacks / one.Most))
         {
@@ -66,7 +62,7 @@ internal sealed class GivingPlanner(Abilities abilities, WorldView world, Amount
                     return;
                 }
                 // Another order would take the place of this one, or be refused until it is paid for.
-                if (ability is not { IsImmediate: true, Cooldown: null, Costs.Count: 0, Takes.Count: 0 })
+                if (ability is not { IsImmediate: true, Cooldown: null, Costs.Count: 0, Spends.Count: 0, Takes.Count: 0 })
                 {
                     break;
                 }
@@ -90,21 +86,42 @@ internal sealed class GivingPlanner(Abilities abilities, WorldView world, Amount
         }
     }
 
-    // Whether they are at an order that gives the amount, whose place another would take.
-    private bool ReadUsesUnderWay(EntityId who, ref double lacks)
+    // Whether they are at an order that gives the amount, whose place another would take. What it gives is taken off what each of them lacks.
+    private bool ReadUsesUnderWay(int user, List<(EntityId Who, double Lacks, double Most)> lacking)
     {
+        EntityId who = lacking[user].Who;
         List<EntityId> rules = [];
         world.FindRules(who, rules);
         bool isBusy = false;
         foreach (EntityId rule in rules)
         {
-            if (world.GetParameters(rule) is UseAbility order && order.Item != default && world.TryGetState(rule, out AbilityOrderState state) && !state.HadEffect
-                && Abilities.ItemNow(world, order.Item, state.Item) is var item && world.Exists(item) && abilities.FindUse(world, item) is { } use)
+            if (world.GetParameters(rule) is not UseAbility order || order.Item == default || !world.TryGetState(rule, out AbilityOrderState state) || state.HadEffect)
             {
-                double given = Take(who, item, use, lacks);
-                lacks -= given;
-                isBusy |= given > 0 && !use.Ability.Definition.IsImmediate;
+                continue;
             }
+            AbilityDefinition ability = order.Ability.Definition;
+            EntityId? target = order.Target.Who != default ? order.Target.Who : null;
+            if (state.HasPaid)
+            {
+                // Its item has lost this use already, and may be gone.
+                _gifts.Clear();
+                abilities.FindGifts(world, who, abilities.PlanOf(ability), offer: null, _gifts, target);
+            }
+            else if (Abilities.ItemNow(world, order.Item, state.Item) is var item && world.Exists(item) && abilities.FindUse(world, item) is { } use)
+            {
+                ability = use.Ability.Definition;
+                Take(who, item, use, lacking[user].Lacks, target);
+            }
+            else
+            {
+                continue;
+            }
+            for (int index = 0; index < lacking.Count; index++)
+            {
+                (EntityId to, double lacks, double most) = lacking[index];
+                lacking[index] = (to, lacks - GivenIn(_gifts, to), most);
+            }
+            isBusy |= !ability.IsImmediate && _gifts.Any(gift => gift.What == amount && gift.Arrives > 0);
         }
         return isBusy;
     }
@@ -131,10 +148,10 @@ internal sealed class GivingPlanner(Abilities abilities, WorldView world, Amount
     }
 
     // What is of no use goes back into the item before the next one takes from it.
-    private double Take(EntityId who, EntityId item, ItemUse use, double lacks)
+    private double Take(EntityId who, EntityId item, ItemUse use, double lacks, EntityId? target = null)
     {
         double taken = _taken.GetValueOrDefault(item);
-        double offered = abilities.FindGifts(world, who, item, use, taken, _gifts);
+        double offered = abilities.FindGifts(world, who, item, use, taken, _gifts, target);
         double given = GivenIn(_gifts, who);
         double share = 1;
         if (use.Holds is not null && abilities.PlanOf(use.Ability.Definition).OnlyGives)

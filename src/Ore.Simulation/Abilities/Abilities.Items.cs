@@ -43,6 +43,18 @@ public sealed partial class Abilities
         {
             return 0;
         }
+        FindGifts(world, user, plan, offer, found, target);
+        return offered;
+    }
+
+    /// <param name="world">Reads the state.</param>
+    /// <param name="user">Who uses it.</param>
+    /// <param name="plan">The ability.</param>
+    /// <param name="offer">The item, or null for a use that is paid for already, which can read none.</param>
+    /// <param name="found">Gets them beside what it has.</param>
+    /// <param name="target">Whom it is used on, or null for the user if it is for them.</param>
+    internal void FindGifts(WorldView world, EntityId user, AbilityPlan plan, ItemInUse? offer, List<ItemGift> found, EntityId? target)
+    {
         FactScope scope = RentScopeOf(world, user, target ?? (plan.IsForSelf ? user : null), plan.Ability);
         scope.Lent = offer;
         try
@@ -51,7 +63,6 @@ public sealed partial class Abilities
             {
                 plan.Do[index].Giving?.FindGifts(scope, user, found);
             }
-            return offered;
         }
         finally
         {

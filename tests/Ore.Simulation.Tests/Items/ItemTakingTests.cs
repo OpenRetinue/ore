@@ -119,6 +119,9 @@ public sealed class ItemTakingTests
         { "id": "sip_both", "targets": "self", "windUp": 0.3, "do": [{ "gives": { "life": "item.offered", "mana": "item.offered" }, "to": "user", "over": 2.5 }] },
         { "id": "gulp", "targets": "self", "do": [{ "gives": { "life": 20 }, "to": "user" }, { "gives": { "life": "item.offered" }, "to": "user", "over": 2.5 }] },
         { "id": "rest", "targets": "self", "needs": [{ "if": "user.life_coming == 0", "reason": "test:rests" }], "do": [{ "gives": { "life": 40 }, "to": "user", "over": 3.35 }] },
+        { "id": "nibble", "targets": "self", "windUp": 0.3, "paysAt": "start", "do": [{ "gives": { "life": 40 }, "to": "user" }] },
+        { "id": "dress", "targets": ["self", "ally"], "range": { "most": 5 }, "windUp": 0.3, "do": [{ "gives": { "life": 40 }, "to": "target" }] },
+        { "id": "rally", "targets": "self", "isImmediate": true, "spends": "mana", "do": [{ "gives": { "life": 40 }, "to": "user" }] },
         { "id": "drink_all", "targets": "self", "windUp": 0.3, "repeats": true, "cooldown": { "seconds": 0.5 }, "do": [{ "gives": { "life": "item.offered / 2" }, "to": "user" }] }
         """;
 
@@ -139,6 +142,9 @@ public sealed class ItemTakingTests
         { "id": "dregs", "isItem": true, "use": { "ability": "sip_twice", "holds": 100 } },
         { "id": "bread", "isItem": true, "use": { "ability": "chew", "uses": 2 } },
         { "id": "pill", "isItem": true, "use": { "ability": "swallow" } },
+        { "id": "wafer", "isItem": true, "stack": 5, "use": { "ability": "nibble" } },
+        { "id": "bandage", "isItem": true, "stack": 5, "use": { "ability": "dress" } },
+        { "id": "horn", "isItem": true, "stack": 5, "use": { "ability": "rally" } },
         { "id": "tonic", "isItem": true, "use": { "ability": "sip_both", "holds": 100 } },
         { "id": "coffee", "isItem": true, "use": { "ability": "sip_and_wake", "holds": 100 } },
         { "id": "slow", "isItem": true, "stack": 5, "use": { "ability": "drink_all", "holds": 40 } },
@@ -1175,6 +1181,59 @@ public sealed class ItemTakingTests
         Lose(_hero, 70, 0);
         _abilities.PlanGiving(_world.View, _life, _group, plan);
         Assert.AreSequenceEqual([new PlannedGift(_hero, small, 40)], plan);
+    }
+
+    [TestMethod]
+    public void AUseThatIsPaidForAlreadyStillComesAndTakesNoMoreOfItsItem()
+    {
+        Assert.IsEmpty(Load());
+        EntityId wafers = Give("wafer", _hero, 2);
+        Lose(_hero, 40, 0);
+        Lose(_friend, 40, 0);
+        List<PlannedGift> plan = [];
+
+        Use(_hero, wafers);
+        Step(2);
+        Assert.AreEqual(1, _world.View.GetCount(wafers));
+        _abilities.PlanGiving(_world.View, _life, _group, plan);
+        Assert.AreSequenceEqual([new PlannedGift(_friend, wafers, 40)], plan);
+        Assert.AreEqual(1, _abilities.Give(_world, plan));
+        Step(2);
+        Assert.IsFalse(_world.Exists(wafers));
+        Give("flask", _hero);
+        _abilities.PlanGiving(_world.View, _life, _group, plan);
+        Assert.IsEmpty(plan);
+        Step(10);
+        Assert.AreEqual((100d, 100d), (_world.View.Get(_hero, _life), _world.View.Get(_friend, _life)));
+    }
+
+    [TestMethod]
+    public void WhatOneGivesAnotherCountsForThatOne()
+    {
+        Assert.IsEmpty(Load());
+        EntityId bandage = Give("bandage", _hero);
+        Give("flask", _hero);
+        Lose(_hero, 40, 0);
+        Lose(_friend, 40, 0);
+        List<PlannedGift> plan = [];
+
+        Assert.IsNull(_abilities.UseItem(_world, _hero, bandage, new(_friend), isOnce: true));
+        Step(1);
+        // The hero is at work, and the friend gets all that they lack.
+        _abilities.PlanGiving(_world.View, _life, _group, plan);
+        Assert.IsEmpty(plan);
+    }
+
+    [TestMethod]
+    public void WhatSpendsAnAmountIsPlannedOnce()
+    {
+        Assert.IsEmpty(Load());
+        EntityId horns = Give("horn", _hero, 4);
+        Lose(_hero, 70, 0);
+        List<PlannedGift> plan = [];
+
+        _abilities.PlanGiving(_world.View, _life, _group, plan);
+        Assert.AreSequenceEqual([new PlannedGift(_hero, horns, 40)], plan);
     }
 
     [TestMethod]
