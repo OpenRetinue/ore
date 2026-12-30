@@ -7,6 +7,7 @@ using Ore.Content;
 using Ore.Presentation.Bodies;
 using Ore.Presentation.Scenes;
 using Ore.Simulation;
+using Ore.Simulation.Actors;
 using Ore.Simulation.State;
 
 namespace Ore.Narrative.Tests.Scenes;
@@ -90,6 +91,23 @@ public sealed partial class ScenesTests
         Run(2);
         Assert.IsNull(gaze.Find(_world.View, captain));
         Assert.AreEqual(reach, new SceneReach(_scenes).Find(_world.View, captain, BodySide.Right));
+    }
+
+    [TestMethod]
+    public void NobodyLooksAtADeadActivatorAnyMoreOnceTheyAreRemoved()
+    {
+        Start("""{ "id": "a", "roles": { "captain": {}, "activator": { "optional": true } }, "steps": [{ "gaze": { "who": "captain", "at": "activator" } }, { "wait": 5 }] }""");
+        SceneGaze gaze = new(_scenes);
+        _world.Request(_life.Kill, new Kill(_hero));
+        Run(1);
+        Play("a");
+        Run(4);
+        Assert.AreEqual(new GazeTarget(new BodyTarget(_hero)), gaze.Find(_world.View, Find("captain")));
+
+        _world.Remove(_hero);
+        Run(2);
+        Assert.IsNull(gaze.Find(_world.View, Find("captain")));
+        AssertTold();
     }
 
     [TestMethod]

@@ -380,7 +380,7 @@ public sealed partial class LevelScenes
                 return world.Exists(cast[index].Who) ? cast[index].Who : default;
             }
         }
-        return FindWho(world, name, ActivatorOf(world, run));
+        return FindWho(world, name, ActivatorOf(world, run)) is var who && world.Exists(who) ? who : default;
     }
 
     /// <summary>Whether a scene at work holds somebody.</summary>

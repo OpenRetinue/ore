@@ -49,6 +49,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - What an amount has no room for stays on the pointer when an item that becomes that amount is laid down.
 - `BodyClipReader` gives `Repeats` for a clip of `animate` with `loops`.
 - Clips that a body repeats, such as those of `animate` with `loops`, begin again at their end also if their animation in Godot does not loop.
+- Nobody looks at, or reaches for, the activator of a scene any more once they are removed from the world.
 
 ## 0.5.0 - 2026-12-30
 
