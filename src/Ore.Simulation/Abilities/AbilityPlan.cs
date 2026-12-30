@@ -241,6 +241,10 @@ internal sealed class AbilityPlan
         {
             yield return new("$.range", "Whatever is not for the user alone needs a range.");
         }
+        if (ability.Range?.Least is { } leastRange && IsOutside(leastRange, 0, float.MaxValue))
+        {
+            yield return new("$.range.least", "It is not below 0.");
+        }
         if (ability.Range?.Spare is { } spareRange && IsOutside(spareRange, 0, float.MaxValue))
         {
             yield return new("$.range.spare", "It is not below 0.");

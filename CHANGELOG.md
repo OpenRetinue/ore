@@ -22,6 +22,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - Folders are read, and definitions resolved and checked, on several threads, so content loads faster.
 - The maxima of life and other amounts that come from the content take a fraction of the time when many rules are attached or end in one step.
 - A gain of experience that raises no level works out and judges anew only what reads that experience.
+- A number below 0 as `range.least` of an ability is a problem at load.
 
 ### Added
 
@@ -42,6 +43,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A shot that a body with `abilities:deflects` to `bounce` overtakes flies on and no longer back through that body.
 - `Abilities.PlanGiving` counts a use under way for whoever it is aimed at, takes nothing more from an item whose use is paid for, and plans an ability that `spends` an amount once for each member.
 - An `area` with `angle` and `speed` reaches whoever comes into its cone after the edge has passed beside it.
+- An ability with `takesPlace` works if the formula of its `range.least` comes below 0, which counts as 0.
 
 ## 0.4.0 - 2026-12-29
 

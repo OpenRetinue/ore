@@ -1312,7 +1312,7 @@ public sealed partial class Abilities
             : throw new InvalidOperationException($"'{formula}' of the ability '{ability.Id}' is {weight}, which is no weight of an attack.");
     }
 
-    internal float? GetLeastRange(WorldView world, EntityId user, AbilityDefinition ability) => ability.Range?.Least is { } least ? Evaluate(least, world, user, ability) : null;
+    internal float? GetLeastRange(WorldView world, EntityId user, AbilityDefinition ability) => ability.Range?.Least is { } least ? Math.Max(0, Evaluate(least, world, user, ability)) : null;
 
     internal Refusal? CheckLeast(WorldView world, EntityId user, AbilityDefinition ability, AbilityTarget target) =>
         GetLeastRange(world, user, ability) is { } least && !IsForOneself(user, target) && !IsInDirection(ability, target)

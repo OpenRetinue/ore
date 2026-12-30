@@ -34,6 +34,15 @@ public sealed partial class AbilityTests
         Assert.IsLessThanOrEqualTo(1, _told.Count(static told => told == "ended blow: Failed"), string.Join(", ", _told));
     }
 
+    [TestMethod]
+    public void ALeastRangeThatAFormulaBringsBelowZeroIsZero()
+    {
+        Start(enemyAt: 3, Blow.Replace("\"most\": 1", "\"least\": \"user.level - 9\", \"most\": 1", StringComparison.Ordinal));
+        Assert.IsNull(Use("blow"));
+        RunUntil("used blow");
+        Assert.AreEqual(90, EnemyLife);
+    }
+
     // The bodies are 5.8 m apart by the effect with 6.6 m from middle to middle.
     [TestMethod]
     [DataRow("", 0f, 6.5f, true)]

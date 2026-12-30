@@ -247,6 +247,7 @@ public sealed partial class AbilityTests
             new(""" "targets": "self", "usableWhileHeld": true """, "only with 'isImmediate'"),
             new(""" "targets": "enemy", "range": { "most": "target.level" } """, "only the 'user'"),
             new(""" "targets": "enemy", "range": { "most": 5, "spare": -1 } """, "not below 0"),
+            new(""" "targets": "enemy", "range": { "most": 5, "least": -1 } """, "not below 0"),
             new(""" "targets": "enemy", "range": { "most": 5, "spare": "target.level" } """, "only the 'user'"),
             new(""" "targets": "enemy", "range": { "most": 5, "settlesAt": 1.5 } """, "a share of the wind-up"),
             new(""" "targets": "self", "moveEndsUntil": -0.5 """, "a share of the wind-up"),
