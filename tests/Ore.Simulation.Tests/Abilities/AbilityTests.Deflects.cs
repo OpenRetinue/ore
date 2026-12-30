@@ -11,6 +11,8 @@ using Ore.Physics;
 using Ore.Physics.Bepu;
 using Ore.Physics.Shapes;
 using Ore.Simulation.Abilities;
+using Ore.Simulation.Movement;
+using Ore.Simulation.Orders;
 using Ore.Simulation.Projectiles;
 using Ore.Simulation.State;
 
@@ -99,8 +101,6 @@ public sealed partial class AbilityTests
         }
     }
 
-    // Others stand at 12 and at 16, behind whoever turns it at 8.
-    [TestMethod]
     [TestMethod]
     public void AStatusThatIsRenewedTurnsAsManyShotsAsAtFirst()
     {
@@ -133,6 +133,8 @@ public sealed partial class AbilityTests
         Assert.AreEqual((1, 1f), (turned.Deflections, turned.Velocity.X));
     }
 
+    // Others stand at 12 and at 16, behind whoever turns it at 8.
+    [TestMethod]
     [DataRow(DeflectsTo.Nearest, 0f, "12")]
     [DataRow(DeflectsTo.Facing, -TowardsUser, "12")]
     [DataRow(DeflectsTo.Facing, TowardsUser, "0")]

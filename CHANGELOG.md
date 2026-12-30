@@ -39,6 +39,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - An attribute that the game asks for while a world is loaded no longer stays at its value from before all items were there.
 - `abilities:guarded` and `ore:shares-harm` of a status that somebody else renews belong to the new giver, so they end with that one and no longer with the one before.
 - A status that is renewed counts the `times` of its `abilities:guarded` and the `shots` of its `abilities:deflects` anew.
+- A shot that a body with `abilities:deflects` to `bounce` overtakes flies on and no longer back through that body.
 
 ## 0.4.0 - 2026-12-29
 

@@ -137,8 +137,7 @@ internal sealed class DeflectsRule(Abilities abilities) : Rule<Deflects, Deflect
                     return deflects.Bursts ? ProjectileDeflection.Drop(projectile.Gravity > 0 ? projectile.Gravity : Gravity.MetersPerSecondSquared, seconds ?? projectile.Seconds) : ProjectileDeflection.Fall();
                 case DeflectsTo.Facing:
                     return Fly(world, deflects, arriving, who, PlannedEffect.Forward(world, who) * projectile.Velocity.Length(), target: default, seconds);
-                // If a body runs into it from behind, it flies away from the surface already.
-                case DeflectsTo.Bounce when Vector3.Dot(projectile.Velocity, arriving.Normal) < 0:
+                case DeflectsTo.Bounce:
                     Vector3 off = ProjectileBounce.Reflect(projectile.Velocity, arriving.Normal, deflects.Bounce?.Elasticity ?? 1, deflects.Bounce?.Friction ?? 0);
                     return Fly(world, deflects, arriving, who, off, target: default, seconds);
                 case DeflectsTo.Shooter when TryAim(world, projectile, projectile.Shooter, out Vector3 back) && LeadsAway(world, arriving, back):
