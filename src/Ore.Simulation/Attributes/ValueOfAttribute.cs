@@ -19,6 +19,9 @@ internal sealed class ValueOfAttribute<TQuestion>(
     private readonly Func<TQuestion, EntityId> _who = who;
     private readonly Func<TQuestion, double, double>? _workOut = workOut;
 
+    // Whoever takes part beside the one asked about is not followed, and the function of a game may read anything.
+    internal override bool IsSteady => _workOut is null && !typeof(TQuestion).IsAssignableTo(typeof(INamesParticipants));
+
     protected internal override void Describe(in TQuestion question, QuestionScope scope)
     {
         if (question is INamesParticipants all)

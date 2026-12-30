@@ -80,6 +80,13 @@ public sealed class AmountTests
         public void Contribute(RuleAnswer rule, in ChangeAmount question, Role role, Contributions to) => to.Add(-5);
     }
 
+    private sealed record Calm : RuleParameters;
+
+    private sealed class CalmRule : Rule<Calm>, IContribute<AmountMaximum>
+    {
+        public void Contribute(RuleAnswer rule, in AmountMaximum question, Role role, Contributions to) => to.AtMost(30);
+    }
+
     private GameAmounts _amounts = null!;
     private GameAttributes _attributes = null!;
     private EntityDefinitions _entities = null!;
@@ -87,7 +94,7 @@ public sealed class AmountTests
     private RuleSchema _schema = null!;
     private World _world = null!;
 
-    private string[] Load(string amounts = Amounts, string entities = Entities, string? life = null, string attributes = Attributes, bool givesLife = true)
+    private string[] Load(string amounts = Amounts, string entities = Entities, string? life = null, string attributes = Attributes, bool givesLife = true, Func<FullLife, double, double>? workOut = null)
     {
         GameSetup setup = new(new MemoryContentFiles
         {
@@ -105,7 +112,7 @@ public sealed class AmountTests
         _amounts = setup.AddAmounts();
         setup.AddSlowTime();
         _life = setup.Rules.AddLife(
-            read.AsValue<FullLife>("full_life", static question => question.Of),
+            read.AsValue("full_life", static question => question.Of, workOut),
             static (_, _) => new LifeSettings { CanGoDown = true, WakesAt = 0.3 });
         setup.AddHarmBonuses(_life);
         if (life is null)
@@ -117,6 +124,7 @@ public sealed class AmountTests
             setup.AddLifeRegaining(_life);
         }
         setup.Rules.AddRule("spring", 1, new SpringRule());
+        setup.Rules.AddRule("calm", 1, new CalmRule());
         setup.Rules.AddRule("die-when-healed", 1, new DieWhenHealedRule(() => _life));
         setup.Rules.AddRule("leak", 1, new LeakRule());
         if (!setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems))
@@ -129,6 +137,8 @@ public sealed class AmountTests
     }
 
     private EntityId Create(string definition) => _world.Create(_entities.Make(new DefinitionId(definition), new NavigationPlace(default)));
+
+    private double MostOf(EntityId who, string amount) => _world.View.GetMaximum(who, _amounts[new(amount)]);
 
     private double Get(EntityId who, string amount) => _world.View.Get(who, _amounts[new(amount)]);
 
@@ -217,6 +227,38 @@ public sealed class AmountTests
         _world.Step();
         _world.Events.Deliver();
         Assert.AreEqual("amounts:mana empty True", Assert.ContainsSingle(told));
+    }
+
+    // The most fury is a plain number, so nothing that it reads can change.
+    [TestMethod]
+    public void AMaximumThatReadsNothingFollowsARuleOfTheWorld()
+    {
+        Assert.IsEmpty(Load());
+        EntityId hero = Create("hero");
+        _world.Step();
+        Assert.AreEqual((50, 100), (Get(hero, "fury"), MostOf(hero, "fury")));
+
+        EntityId calm = _world.Attach(_world.Entity, new Calm());
+        _world.Step();
+        Assert.AreEqual(30, MostOf(hero, "fury"));
+
+        _world.End(calm);
+        _world.Step();
+        Assert.AreEqual((30, 100), (Get(hero, "fury"), MostOf(hero, "fury")));
+    }
+
+    [TestMethod]
+    public void AFunctionOfTheGameIsAskedForEachMaximum()
+    {
+        double share = 1;
+        Assert.IsEmpty(Load(workOut: (_, full) => full * share));
+        EntityId hero = Create("hero");
+        _world.Step();
+        Assert.AreEqual(100, _world.View.GetMaximum(hero, _life));
+
+        share = 0.5;
+
+        Assert.AreEqual(50, _world.View.GetMaximum(hero, _life));
     }
 
     [TestMethod]

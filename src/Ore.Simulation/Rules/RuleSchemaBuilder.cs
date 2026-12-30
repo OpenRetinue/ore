@@ -250,7 +250,7 @@ public sealed class RuleSchemaBuilder
         Check(name, maximum);
         ArgumentNullException.ThrowIfNull(ask);
         var amount = Amount.Create(
-            States.AddState(name, 1, RuleForms.Default.Double, isLasting: true), (world, entity) => world.Get(maximum, ask(entity)));
+            States.AddState(name, 1, RuleForms.Default.Double, isLasting: true), (world, entity) => world.Get(maximum, ask(entity)), maximum.IsSteady);
         _amounts.Add(amount);
         return amount;
     }

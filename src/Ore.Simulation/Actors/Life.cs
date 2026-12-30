@@ -42,7 +42,7 @@ public sealed class Life : Amount
         BlowSteps? steps,
         Value<Mass>? mass,
         HarmKinds? kinds)
-        : base(state, (world, actor) => world.Get(full, new FullLife(actor)))
+        : base(state, (world, actor) => world.Get(full, new FullLife(actor)), full.IsSteady)
     {
         _condition = condition;
         _fell = fell;

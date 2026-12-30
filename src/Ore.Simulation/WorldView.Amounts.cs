@@ -171,12 +171,14 @@ public sealed partial class WorldView
     internal double GetRegained(EntityId who, Amount amount) => _runner.GetRegained(who, amount);
 
     // The rules of somebody dead or away count for what it can have, so that nobody sees another number until they wake.
-    internal double GetMaximum(Func<WorldView, EntityId, double> maximum, EntityId entity)
+    internal double WorkOutMaximum(Amount amount, EntityId entity)
     {
         EntityId outer = _runner.CountSleepingRulesOf(entity);
         try
         {
-            return maximum(this, entity);
+            return amount.KeepsMaximum
+                ? Kept.GetMaximum(entity, amount, (amount, world: this, entity), static asked => asked.amount.WorkOutMaximum(asked.world, asked.entity))
+                : amount.WorkOutMaximum(this, entity);
         }
         finally
         {

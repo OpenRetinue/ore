@@ -49,6 +49,8 @@ public sealed class GameAmounts
         private readonly FactNames _names = names;
         private readonly Lazy<AmountDefinition> _definition = definition;
 
+        internal override bool IsSteady => true;
+
         protected internal override void Describe(in AmountMaximum question, QuestionScope scope) => scope.AddTarget(question.Of);
 
         protected internal override double GetBase(in AmountMaximum question, WorldView world) =>

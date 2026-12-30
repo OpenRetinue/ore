@@ -22,7 +22,7 @@ internal sealed class KeptValues(RuleRunner runner)
 
     private readonly Dictionary<EntityId, OfOwner> _owners = [];
     private readonly Stack<OfOwner> _free = new();
-    private readonly Dictionary<DefinitionId, ulong> _bitsOfValues = new(Bits);
+    private readonly Dictionary<KeptName, ulong> _bitsOfValues = new(Bits);
     private readonly Dictionary<FactDefinition, ulong> _bitsOfFacts = new(Bits, ReferenceEqualityComparer.Instance);
     private int _nextBit;
 
@@ -75,7 +75,7 @@ internal sealed class KeptValues(RuleRunner runner)
     public ulong BitOf(FactDefinition fact) => _bitsOfFacts.GetValueOrDefault(fact);
 
     /// <summary>The bit of a value, or 0 if it was never worked out.</summary>
-    public ulong BitOf(DefinitionId name) => _bitsOfValues.GetValueOrDefault(name);
+    public ulong BitOf(DefinitionId name) => _bitsOfValues.GetValueOrDefault(new KeptName(name, null));
 
     /// <summary>Forgets the values of somebody that read what has changed. A change of the world is one for everybody.</summary>
     public void Forget(EntityId owner, ulong changed)
@@ -106,7 +106,13 @@ internal sealed class KeptValues(RuleRunner runner)
         }
     }
 
-    public double Get<TState>(EntityId owner, DefinitionId name, TState state, Func<TState, double> workOut)
+    /// <summary>A value of somebody by its name.</summary>
+    public double Get<TState>(EntityId owner, DefinitionId name, TState state, Func<TState, double> workOut) => Get(owner, new KeptName(name, null), state, workOut);
+
+    /// <summary>The maximum of an amount of somebody.</summary>
+    public double GetMaximum<TState>(EntityId owner, Amount amount, TState state, Func<TState, double> workOut) => Get(owner, new KeptName(default, amount), state, workOut);
+
+    private double Get<TState>(EntityId owner, KeptName name, TState state, Func<TState, double> workOut)
     {
         // Nothing would forget what was kept for somebody who is gone.
         if (!runner.HasSettledValues || !runner.Store.Exists(owner))
@@ -136,7 +142,7 @@ internal sealed class KeptValues(RuleRunner runner)
             EndReading(outer);
         }
         return !isKept || before.Value.Equals(value) ? value
-            : throw new QuestionException($"The value '{name}' of {owner} was kept as {before.Value} and is {value}.");
+            : throw new QuestionException($"The value '{name.Maximum?.ToString() ?? name.Value.Value}' of {owner} was kept as {before.Value} and is {value}.");
     }
 
     private ulong BitOf<T>(Dictionary<T, ulong> bits, T read)
@@ -177,7 +183,7 @@ internal sealed class KeptValues(RuleRunner runner)
         }
         else if (kept.Changed != 0)
         {
-            foreach ((DefinitionId name, Kept value) in kept.Values)
+            foreach ((KeptName name, Kept value) in kept.Values)
             {
                 if ((value.Read & kept.Changed) != 0)
                 {
@@ -201,6 +207,9 @@ internal sealed class KeptValues(RuleRunner runner)
         }
     }
 
+    // Either a value or the maximum of an amount, which may be called the same.
+    private readonly record struct KeptName(DefinitionId Value, Amount? Maximum);
+
     private readonly record struct Kept(double Value, ulong Read);
 
     private sealed class OfOwner
@@ -210,6 +219,6 @@ internal sealed class KeptValues(RuleRunner runner)
 
         public long SeenForAll { get; set; }
 
-        public Dictionary<DefinitionId, Kept> Values { get; } = new(4);
+        public Dictionary<KeptName, Kept> Values { get; } = new(4);
     }
 }

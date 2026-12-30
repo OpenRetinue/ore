@@ -20,6 +20,9 @@ public abstract class Value<TQuestion>
 
     internal string Name { get; }
 
+    /// <summary>Whether <see cref="GetBase"/> reads nothing but what <see cref="KeptValues"/> follows or is told of. The code of a game may read anything.</summary>
+    internal virtual bool IsSteady => false;
+
     /// <summary>States whose rules are asked.</summary>
     protected internal abstract void Describe(in TQuestion question, QuestionScope scope);
 

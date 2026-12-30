@@ -16,11 +16,15 @@ public class Amount
 {
     private readonly Func<WorldView, EntityId, double> _maximum;
 
-    private protected Amount(StateKind<double> state, Func<WorldView, EntityId, double> maximum)
+    private protected Amount(StateKind<double> state, Func<WorldView, EntityId, double> maximum, bool keepsMaximum)
     {
         State = state;
         _maximum = maximum;
+        KeepsMaximum = keepsMaximum;
     }
+
+    /// <summary>Whether <see cref="KeptValues"/> can keep the maximum, since it notices or is told of all that can change it.</summary>
+    internal bool KeepsMaximum { get; }
 
     internal StateKind<double> State { get; }
 
@@ -52,14 +56,17 @@ public class Amount
     /// <summary>The name of its state.</summary>
     public override string ToString() => State.ToString()!;
 
-    internal static Amount Create(StateKind<double> state, Func<WorldView, EntityId, double> maximum) => new(state, maximum);
+    internal static Amount Create(StateKind<double> state, Func<WorldView, EntityId, double> maximum, bool keepsMaximum) => new(state, maximum, keepsMaximum);
+
+    /// <summary>Works out the maximum from the game's value.</summary>
+    internal double WorkOutMaximum(WorldView world, EntityId entity) => _maximum(world, entity);
 
     internal virtual void AllowChange(Participants participants, EntityId entity) => participants.AllowChange(entity, State);
 
     /// <exception cref="InvalidOperationException">The game's value is not finite.</exception>
     internal double GetMaximum(WorldView world, EntityId entity)
     {
-        double maximum = world.GetMaximum(_maximum, entity);
+        double maximum = world.WorkOutMaximum(this, entity);
         return double.IsFinite(maximum)
             ? Math.Max(LeastMaximum, maximum)
             : throw new InvalidOperationException($"The maximum of '{State}' of {entity} is {maximum}.");
