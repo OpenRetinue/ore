@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Ore.Content;
 using Ore.Content.Formulas;
 
@@ -77,6 +78,11 @@ public sealed record FactDefinition : IDefinition
 
     /// <summary>The value before it is set.</summary>
     public float DefaultValue { get; }
+
+    /// <summary>What keeps it, as a message names it, such as "the clock", or null for a fact that anybody may set. One that is kept is only read: content that changes it is a problem, and
+    /// <see cref="SetFact"/> is refused. Whatever keeps it sets it in an operation, with <see cref="Rules.OperationChanges.SetFact"/>. Only code declares such a fact.</summary>
+    [JsonIgnore]
+    public string? KeptBy { get; init; }
 
     internal FormulaType FormulaType { get; }
 

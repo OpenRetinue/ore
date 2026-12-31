@@ -227,6 +227,54 @@ How do I make chests, doors, traps and other things? The examples use the hero, 
 - The second wave comes 2 seconds after the last of the first is dead. `nextAtLeft` lets it come earlier.
 - `ai:knows-starter` tells each wolf who walked into the ambush. What it does then is up to its [brain](ai.md). See [spawners](spawners.md).
 
+## A gate that closes at night
+
+`levels/gate.json`
+
+```json
+[{ "id": "town_gate", "volume": { "shape": { "kind": "box", "size": [4, 4, 0.4], "facing": 0 }, "offset": [0, 2, 0] }, "at": [0, 0, 20],
+   "rules": {
+     "mechanism": { "rule": "things:mechanism", "positions": ["open", "closed"], "seconds": 3 },
+     "blocks": { "rule": "things:blocks", "in": ["closed"] } } }]
+```
+
+`triggers/gate.json`
+
+```json
+[{ "id": "gate_closes", "when": "day_part == night", "do": [{ "command": "move", "thing": "town_gate", "position": "closed" }] },
+ { "id": "gate_opens", "when": "day_part != night", "do": [{ "command": "move", "thing": "town_gate", "position": "open" }] }]
+```
+
+- `night` is a part of the day that the game defines. See [the hour and the day](clock.md).
+- It moves also while nobody is near, and is right after somebody has slept through the evening.
+- What a thing does only at night needs no trigger: give its rule `"while": "day_part == night"`, such as the [`things:cue`](things.md#thingscue) of a torch.
+
+## A bed to sleep in until morning
+
+`entities/inn.json`
+
+```json
+[{ "id": "bed", "body": { "radius": 0.6, "height": 0.6 },
+   "rules": { "usable": { "rule": "things:usable", "needs": [{ "if": "hour >= 20 or hour < 5", "reason": "not_tired" }] } } }]
+```
+
+`levels/inn.json`
+
+```json
+[{ "id": "inn_bed", "what": "bed", "at": [4, 0, 4] }]
+```
+
+`triggers/inn.json`
+
+```json
+[{ "id": "sleeps", "on": [{ "signal": "inn_bed" }],
+   "do": [{ "command": "pass_time_until", "hour": 7 }, { "command": "heal", "who": "activator", "amount": 100 }] }]
+```
+
+- It is seven at once. For a picture that goes dark before, play a [scene](scenes.md) that gives the command.
+- An innkeeper does the same with `<<pass_time_until 7>>` in a [talk](talks.md).
+- The [cause `hour`](clock.md#the-cause-hour) of other triggers happens for the hours that were slept through.
+
 ## Difficulty
 
 `facts/difficulty.json`

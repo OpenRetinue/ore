@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 
+using System.Globalization;
 using System.Text.Json.Serialization;
 using Ore.Content;
 using Ore.Simulation.Things;
@@ -30,7 +31,8 @@ public sealed record TriggerCause
     /// <param name="left">Happens each time that somebody leaves this volume for one of the <paramref name="reasons"/>.</param>
     /// <param name="foundInside">Happens for each one who is inside this volume already when the trigger begins or is turned on.</param>
     /// <param name="reasons">With <paramref name="left"/>, why they leave. Null for <see cref="LeftVolumeReason.Outside"/> alone.</param>
-    /// <exception cref="ArgumentException">There is not one of them, or it names no volume.</exception>
+    /// <param name="hour">Happens each time that it is this hour, from 0 to below 24, and once if time was passed beyond it.</param>
+    /// <exception cref="ArgumentException">There is not one of them, it names no volume, or the hour is none of a day.</exception>
     public TriggerCause(
         IReadOnlyList<DefinitionReference<PlacedThing>>? inside = null,
         IReadOnlyList<DefinitionReference<PlacedThing>>? empty = null,
@@ -48,14 +50,20 @@ public sealed record TriggerCause
         string? who = null,
         DefinitionReference<PlacedThing>? left = null,
         DefinitionReference<PlacedThing>? foundInside = null,
-        IReadOnlyList<LeftVolumeReason>? reasons = null)
+        IReadOnlyList<LeftVolumeReason>? reasons = null,
+        float? hour = null)
     {
-        (Inside, Empty, Entered, Died, Harmed, Struck, Signal, Refused, Spawned, SpawnedDied, Cleared, TalkEnded, Taken, Left, FoundInside) =
-            (inside, empty, entered, died, harmed, struck, signal, refused, spawned, spawnedDied, cleared, talkEnded, taken, left, foundInside);
-        if (new object?[] { inside, empty, entered, died, harmed, struck, signal, refused, spawned, spawnedDied, cleared, talkEnded, taken, left, foundInside }.Count(one => one is not null) != 1)
+        (Inside, Empty, Entered, Died, Harmed, Struck, Signal, Refused, Spawned, SpawnedDied, Cleared, TalkEnded, Taken, Left, FoundInside, Hour) =
+            (inside, empty, entered, died, harmed, struck, signal, refused, spawned, spawnedDied, cleared, talkEnded, taken, left, foundInside, hour);
+        if (new object?[] { inside, empty, entered, died, harmed, struck, signal, refused, spawned, spawnedDied, cleared, talkEnded, taken, left, foundInside, hour }.Count(one => one is not null) != 1)
         {
-            throw new ArgumentException("It needs one of 'inside', 'empty', 'entered', 'left', 'foundInside', 'died', 'harmed', 'struck', 'signal', 'refused', 'spawned', 'spawnedDied', 'cleared', 'talkEnded' and 'taken'.", nameof(inside));
+            throw new ArgumentException("It needs one of 'inside', 'empty', 'entered', 'left', 'foundInside', 'died', 'harmed', 'struck', 'signal', 'refused', 'spawned', 'spawnedDied', 'cleared', 'talkEnded', 'taken' and 'hour'.", nameof(inside));
         }
+        if (hour is not null and not (>= 0 and < 24))
+        {
+            throw new ArgumentException($"An 'hour' is from 0 to below 24, and not {hour.Value.ToString(CultureInfo.InvariantCulture)}.", nameof(hour));
+        }
+        HourName = hour is { } at ? NameOfHour(at) : null;
         DefinitionReference<PlacedThing>? crossed = entered ?? left ?? foundInside;
         if (who is not null && (inside ?? empty) is null && crossed is null)
         {
@@ -120,6 +128,9 @@ public sealed record TriggerCause
     /// <summary>The item that somebody takes from the ground. Null for a cause of another kind.</summary>
     public DefinitionReference<PlacedThing>? Taken { get; }
 
+    /// <summary>The hour that it is, with its fraction. Null for a cause of another kind.</summary>
+    public float? Hour { get; }
+
     /// <summary>For whom a volume is, a kind that <see cref="TriggerOptions.Kinds"/> names. Only the causes about a volume have it, and null counts everybody.</summary>
     public string? Who { get; }
 
@@ -129,9 +140,12 @@ public sealed record TriggerCause
 
     internal IReadOnlyList<DefinitionReference<PlacedThing>> Volumes { get; }
 
+    // An hour is waited for by a name, as everything else that happens is.
+    private DefinitionId? HourName { get; }
+
     /// <summary>What it names: things, or a trigger as the signal.</summary>
     internal IEnumerable<DefinitionId> Things =>
-        (Inside ?? Empty ?? []).Select(static volume => volume.Id).Concat(Enum.GetValues<Happening>().Select(NameOf).OfType<DefinitionId>());
+        (Inside ?? Empty ?? []).Select(static volume => volume.Id).Concat(Enum.GetValues<Happening>().Where(static what => what != Happening.Hour).Select(NameOf).OfType<DefinitionId>());
 
     /// <summary>The name of whom or what this has to happen to, or null if the cause does not wait for it.</summary>
     [NoAllocation]
@@ -150,6 +164,10 @@ public sealed record TriggerCause
         Happening.Cleared => Cleared?.Id,
         Happening.TalkEnded => TalkEnded?.Id,
         Happening.Taken => Taken?.Id,
+        Happening.Hour => HourName,
         _ => null,
     };
+
+    /// <summary>The name of an hour for <see cref="Happening.Hour"/>. Two that are equal have the same.</summary>
+    internal static DefinitionId NameOfHour(float hour) => new((hour + 0f).ToString("R", CultureInfo.InvariantCulture));
 }

@@ -15,6 +15,8 @@ Each answer has the smallest content that works, and links to the page that expl
 - [A ghost that sets off no traps](how-to-things.md#a-ghost-that-sets-off-no-traps)
 - [A trap that somebody lays](how-to-things.md#a-trap-that-somebody-lays)
 - [An ambush with waves](how-to-things.md#an-ambush-with-waves)
+- [A gate that closes at night](how-to-things.md#a-gate-that-closes-at-night)
+- [A bed to sleep in until morning](how-to-things.md#a-bed-to-sleep-in-until-morning)
 - [Difficulty](how-to-things.md#difficulty)
 
 **[People and creatures](how-to-people.md)**

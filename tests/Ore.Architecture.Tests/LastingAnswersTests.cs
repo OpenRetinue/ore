@@ -203,6 +203,7 @@ public sealed partial class LastingAnswersTests
         "JumpRule",
         "JumpRecoveryRule",
         "JumpToRule",
+        "KeepClockRule",
         "KeepExploringRule",
         "KeepPlaceRule",
         "KeepQuestsRule",

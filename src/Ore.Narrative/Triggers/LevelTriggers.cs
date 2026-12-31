@@ -12,6 +12,7 @@ using Ore.Simulation.Setup;
 using Ore.Simulation.Spawning;
 using Ore.Simulation.State;
 using Ore.Simulation.Things;
+using Ore.Simulation.TimeOfDay;
 using Ore.Simulation.Triggers;
 
 namespace Ore.Narrative.Triggers;
@@ -32,6 +33,7 @@ public sealed class LevelTriggers
     private readonly Levels _levels;
     private readonly GameCommands _commands;
     private readonly IReadOnlyDictionary<string, Func<WorldView, EntityId, bool>> _kinds;
+    private readonly WorldClock? _clock;
     private readonly Lazy<TriggerIndex> _index;
 
     // To plan a trigger is most of the work of its check, so the plans of the checks are kept.
@@ -41,6 +43,7 @@ public sealed class LevelTriggers
     {
         Levels levels = options.Levels;
         _kinds = options.Kinds;
+        _clock = options.Clock;
         (_triggers, _levels, Names, _commands, Signals) = (triggers, levels, setup.Facts, setup.Commands, setup.Signals);
         Waiting = new(setup.Rules);
         _index = new Lazy<TriggerIndex>(() => new TriggerIndex([.. triggers.All.Select(PlanAt)]));
@@ -72,10 +75,13 @@ public sealed class LevelTriggers
 
     internal FactNames Names { get; }
 
-    /// <summary>Plans all triggers while the game loads, which would hold up the step that asks for the first one.</summary>
+    /// <summary>Plans all triggers while the game loads, which would hold up the step that asks for the first one, and tells the clock for which hours they wait.</summary>
     internal IEnumerable<ContentProblem> Prepare()
     {
-        _ = _index.Value;
+        foreach (float hour in Index.All.SelectMany(static plan => plan.Trigger.On.Select(static cause => cause.Hour).OfType<float>().Distinct()))
+        {
+            _clock?.AddHour(hour);
+        }
         return [];
     }
 
@@ -101,6 +107,10 @@ public sealed class LevelTriggers
             if (cause.Signal is { } signal && _levels.Find(signal) is null && Find(signal) is null)
             {
                 faults.Add(new($"$.on[{index}].signal", $"There is no thing and no trigger '{signal}'."));
+            }
+            if (cause.Hour is not null && _clock is null)
+            {
+                faults.Add(new($"$.on[{index}].hour", $"The triggers of this game have no clock. AddWorldClock makes one for {nameof(TriggerOptions)}.{nameof(TriggerOptions.Clock)}."));
             }
             if (cause.Volumes.FirstOrDefault(static thing => !thing.Definition.IsVolume) is { } solid)
             {

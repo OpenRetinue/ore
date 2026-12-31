@@ -35,6 +35,7 @@ using Ore.Simulation.Stances;
 using Ore.Simulation.State;
 using Ore.Simulation.Statuses;
 using Ore.Simulation.Things;
+using Ore.Simulation.TimeOfDay;
 using Ore.Simulation.Trade;
 using Ore.Simulation.Volumes;
 
@@ -502,6 +503,7 @@ public sealed partial class HowToPageTests
         setup.AddClocks();
         setup.AddAmounts();
         setup.AddSlowTime();
+        WorldClock clock = setup.AddWorldClock(new ClockOptions { Parts = [new("day", 6), new("night", 21)] });
         entities = setup.AddEntities(new EntityOptions());
         setup.AddBelonging(entities);
         setup.AddRoster();
@@ -529,6 +531,7 @@ public sealed partial class HowToPageTests
         setup.AddTriggers(new TriggerOptions
         {
             Levels = levels,
+            Clock = clock,
             Kinds = new Dictionary<string, Func<WorldView, EntityId, bool>> { ["party"] = static (_, _) => true },
         });
         setup.Content.AddVariant<QuestReward, Gold>("gold");

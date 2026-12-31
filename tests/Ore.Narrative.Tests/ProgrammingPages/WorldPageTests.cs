@@ -20,6 +20,7 @@ using Ore.Simulation.Saves;
 using Ore.Simulation.Setup;
 using Ore.Simulation.State;
 using Ore.Simulation.Things;
+using Ore.Simulation.TimeOfDay;
 using Ore.Simulation.Volumes;
 
 namespace Ore.Narrative.Tests.ProgrammingPages;
@@ -69,6 +70,35 @@ public sealed class WorldPageTests
         _levels = setup.AddLevels(_entities);
         Assert.IsTrue(setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems), string.Join('\n', problems));
         _schema = schema;
+    }
+
+    [TestMethod]
+    public void TheScreenHearsOfANightThatWasSleptThrough()
+    {
+        GameSetup setup = new(new MemoryContentFiles());
+        WorldClock clock;
+        clock = setup.AddWorldClock(new ClockOptions
+        {
+            MinutesPerDay = 48,
+            StartsAt = 8,
+            Parts = [new("morning", 6), new("day", 10), new("evening", 19), new("night", 21)],
+        });
+        Assert.IsTrue(setup.TryBuild(out RuleSchema? schema, out _));
+        World world = new(schema, ticksPerSecond: 10, seed: 1);
+        clock.Begin(world);
+        List<string> lines = [];
+
+        world.Events.Listen<ClockChanged>(told =>
+        {
+            if (told.Event is { How: ClockChange.Passed, From: var from, To: var to })
+            {
+                lines.Add($"From {from.Hour:0} on day {from.Day} to {to.Hour:0} on day {to.Day}");
+            }
+        });
+        world.TryRequest(clock.Pass, new PassTime(world.Entity) { Until = 7 }, out _, out _);
+
+        world.Events.Deliver();
+        Assert.AreEqual("From 8 on day 1 to 7 on day 2", lines.Single());
     }
 
     [TestMethod]

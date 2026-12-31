@@ -52,6 +52,7 @@ A cause has exactly one of these members. `inside` and `empty` take one id or a 
 | `cleared` | spawner | None of its own is left and no more will come. With `respawnsAfter`, each time. | Nobody |
 | `talkEnded` | thing | A [talk](talks.md) that they began or listened to is over. See [below](#the-end-of-a-talk). | The other one |
 | `taken` | item | Somebody takes it from the ground. See [below](#an-item-that-is-taken). | Who took it |
+| `hour` | number, from 0 to below 24 | It is this hour of a day, or time has passed beyond it at once. Only in a game with a [clock](clock.md#the-cause-hour). | Nobody |
 
 Add `who` to `inside`, `empty`, `entered`, `left` or `foundInside` to count only people of one kind, such as `"who": "party"`. The game names the kinds.
 
@@ -64,7 +65,7 @@ Add `who` to `inside`, `empty`, `entered`, `left` or `foundInside` to count only
 - `has_played(scene)`, `alive_from(spawner)`, `made_by(spawner)`, `is_open(thing)`, `goes_to(thing, position)`, `distance(one, other)`, `quest_active(quest)`, `quest_done(quest)` and `quest_failed(quest)`, see [formulas](formulas.md#functions). A condition with `distance` does not hold while one of the two is not there.
 - What needs a source and a target cannot be read: `bearing`, `behind`, `height` and `distance` without brackets.
 - With `talkEnded` there are the roles `speaker` and `listener` too.
-- If nobody can set the trigger off, since it has no `on` or only `empty` and `cleared`, there is no `activator`.
+- If nobody can set the trigger off, since it has no `on` or only `empty`, `cleared` and `hour`, there is no `activator`.
 
 To act only when a door begins to open, use its `signal` with `"when": "goes_to(north_gate, open)"`.
 
@@ -79,7 +80,7 @@ To act only when a door begins to open, use its `signal` with `"when": "goes_to(
 ## How it fires
 
 - Something that happens counts only if the trigger is on, is not cooling down, and `when` holds at that moment. `when` is asked again as it fires.
-- A change of a fact or a quest is noticed at once, and any other change in `when` within half a second.
+- A change of a fact, a quest or the [part of the day](clock.md#names) is noticed at once, and any other change in `when` within half a second.
 - `delay` and `cooldown` both count from the firing. With a `delay`, it does not fire again before it has acted. Without one it can fire again while it acts, if what it does fulfils it once more, and `times` or a `delay` prevents that.
 - Its own signal comes after its last action.
 - Without `repeats`, it fires again only after something in it has stopped to hold or has happened again.

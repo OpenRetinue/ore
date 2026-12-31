@@ -68,6 +68,7 @@ In the columns "whose", "any" means the owner of the formula or, with a role in 
 |---|---|---|
 | each [fact](facts.md) | world, or a role | A fact of actors always has a role: `speaker.mood`, `owner.mood`. |
 | each [attribute](attributes.md) | any | Its value. |
+| `hour`, `day`, `day_part` | | What time it is in the world, only in a game with a [clock](clock.md#names). |
 | `rank` | | The rank that is being bought, only in its costs and needs. |
 | `value`, `item_level`, `rarity_rank`, `traded_for` | any | [What an item is worth](trade.md#what-an-item-is-worth), its level, the rank of its rarity, and [what was last paid](trade.md#buying-back) for one. |
 | `life_share` | any | The life left, 1 for full and 0 for what has none. |

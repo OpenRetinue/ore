@@ -30,6 +30,9 @@ internal enum Happening
     TalkEnded,
     Taken,
 
+    /// <summary>It is an hour, by the name of <see cref="TriggerIndex.FindHour"/>.</summary>
+    Hour,
+
     /// <summary>A trigger has fired, which is a signal for others.</summary>
     Fired,
 }
@@ -42,6 +45,7 @@ internal sealed class TriggerIndex
     private readonly Dictionary<DefinitionId, TriggerPlan> _byId;
     private readonly Dictionary<(Happening What, DefinitionId Name), TriggerPlan[]> _waiting;
     private readonly Dictionary<string, TriggerPlan[]> _byFact;
+    private readonly Dictionary<float, DefinitionId> _hours;
 
     public TriggerIndex(TriggerPlan[] plans)
     {
@@ -53,6 +57,7 @@ internal sealed class TriggerIndex
         _byFact = plans.SelectMany(static plan => plan.Facts.Select(fact => (Fact: fact, Plan: plan)))
             .GroupBy(static one => one.Fact, static one => one.Plan, StringComparer.Ordinal)
             .ToDictionary(static group => group.Key, static group => group.ToArray(), StringComparer.Ordinal);
+        _hours = plans.SelectMany(static plan => plan.Trigger.On).Select(static cause => cause.Hour).OfType<float>().Distinct().ToDictionary(static hour => hour, TriggerCause.NameOfHour);
         AskingForQuests = [.. plans.Where(static plan => plan.AsksForQuests)];
         MayNeedLooks = [.. plans.Where(static plan => plan.AsksForWhatIsNotTold || plan.AsksWhoIsInside)];
     }
@@ -72,6 +77,10 @@ internal sealed class TriggerIndex
 
     [NoAllocation]
     public TriggerPlan[] FindReading(string fact) => _byFact.TryGetValue(fact, out TriggerPlan[]? found) ? found : None;
+
+    /// <summary>The name of an hour that some trigger waits for, or the default.</summary>
+    [NoAllocation]
+    public DefinitionId FindHour(float hour) => _hours.GetValueOrDefault(hour);
 
     private static IEnumerable<(Happening What, DefinitionId Name)> WaitsFor(TriggerPlan plan)
     {

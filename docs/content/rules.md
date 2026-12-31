@@ -147,6 +147,7 @@ The engine gives these itself, and content has no need to write them:
 | what somebody [holds](entities.md#holds), [drops](entities.md#drops) and what becomes of [the dead](entities.md#death) | `entities:hold-at-start`, `entities:hold-again`, `entities:drop-loot`, `ore:dropped`, `ore:vanishing` |
 | [items](items.md), [their modifiers](item-modifiers.md) and [trade](trade.md) | `items:pick-up`, `items:hand-over`, `items:make`, `items:made`, `items:kept-stock`, `ore:switching-set` |
 | [things](things.md) | `things:occupied`, `things:ride`, `things:show`, `things:use` |
+| [the hour and the day](clock.md) | `clock:world` |
 | [explored ground](pieces.md#explored-ground) | `exploration:world`, `exploration:explorer` |
 | [movement](movement.md) and [orders](order-rules.md) | `ore:aloft`, `ore:limp`, `ore:approach`, `ore:keep-place`, `ore:wait`, `ore:awaits`, `ore:jump-recovery` |
 | [`ore:hold`](combat.md#orehold) | `ore:held` |

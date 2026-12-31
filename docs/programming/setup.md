@@ -91,6 +91,7 @@ A claim, as in the tables below, is what a rule holds on an entity under a name,
 | `AddPieces` | `pieces` | `regions:exit`, `regions:keeps-awake` |
 | `AddArrivals` | `arrivals` | |
 | `AddExploration` | | `uncover` |
+| `AddWorldClock` | | `hour`, `day`, `day_part`, `pass_time`, `pass_time_until`, `set_hour`, `start_clock`, `stop_clock` |
 | `AddTriggers` | `triggers` | `turn_on`, `turn_off`, `signal` |
 | `AddQuests` | `quests` | |
 | `AddScenes` | `scenes`, `shots`, `lights`, `timelines` | `play`, `stop_scene` |

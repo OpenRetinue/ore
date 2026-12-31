@@ -12,6 +12,7 @@ using Ore.Simulation.Rules;
 using Ore.Simulation.Spawning;
 using Ore.Simulation.State;
 using Ore.Simulation.Things;
+using Ore.Simulation.TimeOfDay;
 using Ore.Simulation.Triggers;
 using Ore.Simulation.Volumes;
 
@@ -21,7 +22,7 @@ namespace Ore.Narrative.Triggers;
 /// rule of the world attaches comes from nobody.</summary>
 [NoAllocation]
 internal sealed class KeepTriggersRule(LevelTriggers triggers)
-    : Rule<KeepTriggers>, IReactTo<TriggerTurned>, IReactTo<TriggerFired>, IReactTo<TriggerActs>, IReactTo<AllHaveLeft>, IReactTo<NextHasLeft>, IReactTo<QuestChanged>, IReactTo<TalkEnded>,
+    : Rule<KeepTriggers>, IReactTo<TriggerTurned>, IReactTo<TriggerFired>, IReactTo<TriggerActs>, IReactTo<AllHaveLeft>, IReactTo<NextHasLeft>, IReactTo<QuestChanged>, IReactTo<TalkEnded>, IReactTo<HourStruck>,
         IReactInRole<EnteredVolume, AsPlace>, IReactInRole<LeftVolume, AsPlace>, IReactInRole<VolumeChanged, AsPlace>, IReactInRole<VolumeCreated, AsPlace>,
         IReactInRole<VolumeRemoved, AsPlace>, IReactInRole<Died, AsPlace>, IReactInRole<Harmed, AsPlace>,
         IReactInRole<Struck, AsPlace>, IReactInRole<Signal, AsPlace>,
@@ -76,6 +77,8 @@ internal sealed class KeepTriggersRule(LevelTriggers triggers)
             }
         }
     }
+
+    public void React(RuleContext rule, in HourStruck happened) => PassOn(rule, _triggers.Index.FindWaiting(Happening.Hour, _triggers.Index.FindHour(happened.Hour)));
 
     public void React(RuleContext rule, in TriggerActs happened)
     {

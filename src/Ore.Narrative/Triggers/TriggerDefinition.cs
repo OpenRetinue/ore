@@ -74,7 +74,7 @@ public sealed record TriggerDefinition : IDefinition
     public IReadOnlyList<TriggerCause> On { get; }
 
     /// <summary>Whether any cause can have an activator.</summary>
-    internal bool CanHaveActivator => On.Any(static cause => cause.Empty is null && cause.Cleared is null);
+    internal bool CanHaveActivator => On.Any(static cause => cause.Empty is null && cause.Cleared is null && cause.Hour is null);
 
     /// <summary>What has to hold besides, read when something happens and again when the trigger fires. Null for nothing more.</summary>
     public Condition? When { get; }

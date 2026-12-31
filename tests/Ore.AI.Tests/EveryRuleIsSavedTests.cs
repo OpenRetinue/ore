@@ -48,6 +48,7 @@ using Ore.Simulation.Stances;
 using Ore.Simulation.State;
 using Ore.Simulation.Statuses;
 using Ore.Simulation.Things;
+using Ore.Simulation.TimeOfDay;
 using Ore.Simulation.Trade;
 using Ore.Simulation.Volumes;
 using Ore.Simulation.Waiting;
@@ -176,7 +177,7 @@ public sealed partial class EveryRuleIsSavedTests
         "ai:forced-target", "amounts:fill", "entities:hold-again", "entities:hold-at-start", "growth:share", "items:make", "ore:let-fall", "ore:push", "ore:remove", "ore:turn-to", "things:end-cooldowns", "things:show",
     ];
 
-    private static readonly HashSet<string> OfTheWorld = ["growth:earn", "narrative:play-scene", "narrative:quests", "narrative:triggers"];
+    private static readonly HashSet<string> OfTheWorld = ["clock:world", "growth:earn", "narrative:play-scene", "narrative:quests", "narrative:triggers"];
 
     // Those that are for something else than a body.
     private static readonly Dictionary<string, string> Others = new()
@@ -409,6 +410,7 @@ public sealed partial class EveryRuleIsSavedTests
             _setup.AddClocks();
             _setup.AddAmounts();
             _setup.AddSlowTime();
+            _setup.AddWorldClock(new ClockOptions());
             _setup.AddModifiers();
             _setup.AddDefeats(_life);
             RegionMap map = _setup.AddPieces();

@@ -154,6 +154,17 @@ The party hands over five pelts, and the listener gets a cloak for them.
 | `play` | `scene` id, `activator`?, `origin` place?, `facing` number? | Plays a [scene](scenes.md), with `origin` [elsewhere](scene-actors.md#a-scene-that-is-played-elsewhere) than it was written. |
 | `stop_scene` | `scene` id, `activator`? | Breaks it off, or only the play of this `activator`. |
 
+## The hour and the day
+
+Only in a game with a [clock](clock.md).
+
+| Command | Parameters | What it does |
+|---|---|---|
+| `pass_time` | `hours` formula | So many hours pass at once, more than 0. See [what happens then](clock.md#commands). |
+| `pass_time_until` | `hour` formula | Time passes at once until it is this hour, from 0 to below 24, today or tomorrow. |
+| `set_hour` | `hour` formula | It is this hour of the same day, and nothing of the time between happens. |
+| `start_clock`, `stop_clock` | | The clock runs on, or stands still. |
+
 ## Regions
 
 | Command | Parameters | What it does |

@@ -16,6 +16,7 @@ using Ore.Simulation.Rules;
 using Ore.Simulation.Spawning;
 using Ore.Simulation.State;
 using Ore.Simulation.Things;
+using Ore.Simulation.TimeOfDay;
 using Ore.Simulation.Triggers;
 using Ore.Simulation.Volumes;
 
@@ -24,7 +25,7 @@ namespace Ore.Narrative.Triggers;
 [NoAllocation]
 internal sealed class TriggerRule(LevelTriggers triggers)
     : Rule<RunTrigger, TriggerMemory>, IReactTo<Attached>, IReactTo<TriggerBegins>, IReactTo<TriggerLooksAgain>, IReactTo<TriggerFinds>, IReactTo<NextHasLeft>, IReactTo<TriggerTurned>, IReactTo<TriggerFired>,
-        IReactTo<QuestChanged>, IReactTo<TalkEnded>, IReactInRole<EnteredVolume, AsPlace>, IReactInRole<LeftVolume, AsPlace>, IReactInRole<VolumeChanged, AsPlace>, IReactInRole<VolumeCreated, AsPlace>, IReactInRole<VolumeRemoved, AsPlace>,
+        IReactTo<QuestChanged>, IReactTo<TalkEnded>, IReactTo<HourStruck>, IReactInRole<EnteredVolume, AsPlace>, IReactInRole<LeftVolume, AsPlace>, IReactInRole<VolumeChanged, AsPlace>, IReactInRole<VolumeCreated, AsPlace>, IReactInRole<VolumeRemoved, AsPlace>,
         IReactInRole<Died, AsPlace>, IReactInRole<Harmed, AsPlace>, IReactInRole<Struck, AsPlace>, IReactInRole<Signal, AsPlace>, IReactInRole<UseRefused, AsPlace>, IReactInRole<SpawnedOne, AsPlace>, IReactInRole<SpawnedDied, AsPlace>, IReactInRole<SpawnerCleared, AsPlace>, IReactInRole<ItemMoved, AsPlace>,
         IReactInRole<FactChanged, AsPlace>, IReactToTimer<TriggerTimer>
 {
@@ -146,6 +147,8 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         Note(rule, Happening.TalkEnded, happened.Speaker, happened.Listener, happened);
         Note(rule, Happening.TalkEnded, happened.Listener, happened.Speaker, happened);
     }
+
+    public void React(RuleContext rule, in HourStruck happened) => Note(rule, Happening.Hour, _triggers.Index.FindHour(happened.Hour), default(EntityId));
 
     public void ReactInRole(RuleContext rule, in EnteredVolume happened, AsPlace role) => Note(rule, Happening.Entered, happened.Volume, happened.Who);
 

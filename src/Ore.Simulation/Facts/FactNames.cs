@@ -25,6 +25,9 @@ public sealed class FactNames
         ("is_down", true, "AddHarmBonuses"),
         ("seconds_since_down", true, "AddHarmBonuses"),
         ("life_coming", true, "AddLifeEffects"),
+        ("hour", false, "AddWorldClock"),
+        ("day", false, "AddWorldClock"),
+        ("day_part", false, "AddWorldClock"),
     ];
 
     private readonly List<FactDefinition> _facts = [];

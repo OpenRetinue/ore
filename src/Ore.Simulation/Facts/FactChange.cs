@@ -15,13 +15,17 @@ public sealed record FactChange
     /// <param name="fact">The fact.</param>
     /// <param name="to">Its new value: true or false, a number, or a name.</param>
     /// <param name="add">What to add to a number instead.</param>
-    /// <exception cref="ArgumentException">There is not one of the two, or it does not fit the type of the fact.</exception>
+    /// <exception cref="ArgumentException">There is not one of the two, it does not fit the type of the fact, or the fact is one that is only read.</exception>
     public FactChange(FactName fact, JsonElement? to = null, float? add = null)
     {
         ArgumentNullException.ThrowIfNull(fact);
         if (to is null == add is null)
         {
             throw new ArgumentException($"A change of '{fact}' needs either 'to' or 'add'.", nameof(to));
+        }
+        if (fact.Fact.KeptBy is { } keeper)
+        {
+            throw new ArgumentException($"'{fact}' is set only by {keeper}.", nameof(fact));
         }
         if (add is not null && (fact.Fact.Type != FactType.Number || !float.IsFinite(add.Value)))
         {

@@ -142,6 +142,45 @@ A fact is what the game wrote down, such as that somebody was met or how far a q
 _beaten = setup.Facts.Add(new FactDefinition(new DefinitionId("bandits_beaten"), FactType.Number));
 ```
 
+A fact with `KeptBy` is only read: content that changes it is a problem, and `SetFact` is refused. An operation of whatever keeps it sets it with `OperationChanges.SetFact`.
+
+## The hour and the day
+
+`AddWorldClock` gives the worlds of a game [a clock](../content/clock.md). Give it to `TriggerOptions.Clock` too, for triggers that wait for an hour, and call its `Begin` for each new or loaded world, after that of the triggers.
+
+```csharp
+clock = setup.AddWorldClock(new ClockOptions
+{
+    MinutesPerDay = 48,
+    StartsAt = 8,
+    Parts = [new("morning", 6), new("day", 10), new("evening", 19), new("night", 21)],
+});
+```
+
+| Call | What it does |
+|---|---|
+| `Read(view)` | The day, the hour and the part of the day now |
+| `GetSecondsUntil(view, hour)` | How long it is until then, or null while the clock stands still |
+| `Pass`, `Set`, `Turn` | The operations behind the commands, with `PassTime`, `SetHour` and `TurnClock` |
+| `AddHour(hour)` | Has the clock tell `HourStruck` at this hour each day. Only while the game is set up |
+
+`ClockChanged` tells the world of each jump, start and stop, such as for a screen that goes dark:
+
+```csharp
+world.Events.Listen<ClockChanged>(told =>
+{
+    if (told.Event is { How: ClockChange.Passed, From: var from, To: var to })
+    {
+        lines.Add($"From {from.Hour:0} on day {from.Day} to {to.Hour:0} on day {to.Day}");
+    }
+});
+world.TryRequest(clock.Pass, new PassTime(world.Entity) { Until = 7 }, out _, out _);
+```
+
+- `HourStruck` comes also for an hour that a jump went beyond, once and in one of the next steps.
+- To refuse a jump, such as in a fight, attach a rule with `IRefuse<PassTime>` to `world.Entity`. The commands ask it too.
+- The time follows from the count of steps, so it is exact after any number of days. The length of a day is rounded to a whole step.
+
 ## Saving
 
 A `WaypointSave` keeps what lasts and is no picture of the moment. A fight, a walk or an effect that was on is not in it.
@@ -177,7 +216,7 @@ regions.AddSource(party.Members[0]);
 ```
 
 - `CreateWorld` and `CreateIn` throw an `InvalidDataException` if the save cannot be loaded, and its message says why.
-- Between these two, make the `WorldRegions` and `Journeys` of the new world, and call `Begin` of the triggers, quests and orders that you have. Listen to its events anew too.
+- Between these two, make the `WorldRegions` and `Journeys` of the new world, and call `Begin` of the triggers, quests, orders and clock that you have. Listen to its events anew too.
 - Call `CreateIn` before the regions have made anything. Its members come in the order of the save, so find the character of the player by name.
 - Then step and update as always. The party stands there when `IsTravelling` is false.
 - For a fresh world with the same party, such as the next difficulty, make a `new World` in place of `CreateWorld`.

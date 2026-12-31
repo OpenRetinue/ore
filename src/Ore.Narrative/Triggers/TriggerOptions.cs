@@ -5,6 +5,7 @@
 using Ore.Simulation;
 using Ore.Simulation.State;
 using Ore.Simulation.Things;
+using Ore.Simulation.TimeOfDay;
 
 namespace Ore.Narrative.Triggers;
 
@@ -16,6 +17,9 @@ public sealed record TriggerOptions
 
     /// <summary>The things that triggers name.</summary>
     public required Levels Levels { get; init; }
+
+    /// <summary>The clock whose hours a <see cref="TriggerCause.Hour"/> means, or null for a game without one.</summary>
+    public WorldClock? Clock { get; init; }
 
     /// <summary>Those for whom <see cref="TriggerCause.Who"/> can say that a volume is, such as <c>party</c>, and who is one of them.</summary>
     public IReadOnlyDictionary<string, Func<WorldView, EntityId, bool>> Kinds { get; init; } = new Dictionary<string, Func<WorldView, EntityId, bool>>();

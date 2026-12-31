@@ -16,7 +16,9 @@ internal sealed class SetFactOperation : Operation<SetFact, FactSet>
     }
 
     protected internal override Refusal? Check(in SetFact request, WorldView world) =>
-        request.Adds && request.Fact.Type != FactType.Number
+        request.Fact.KeptBy is { } keeper
+            ? Refusal.Mistake("'{Of}' is set only by {Subject}", subject: keeper, of: request.Fact.Id)
+            : request.Adds && request.Fact.Type != FactType.Number
             ? Refusal.Mistake("'{Of}' is no number to add to", of: request.Fact.Id)
             : !request.Fact.Fits(request.GetAsked(world.GetFact(request.Fact, request.Of)))
                 ? Refusal.Mistake("{Number} is no value for '{Of}'", number: request.Value, of: request.Fact.Id)

@@ -22,6 +22,7 @@ public sealed class YarnTalksTests
         [
             new(new("met"), FactType.Flag),
             new(new("bolts"), FactType.Number),
+            new(new("noon"), FactType.Number) { KeptBy = "the clock" },
             new(new("mood"), FactType.Choice, ["calm", "angry"], of: FactOwner.Actor),
         ],
         ["speaker", "listener", "thief"],
@@ -54,6 +55,7 @@ public sealed class YarnTalksTests
     [DataRow("<<if $owner_mood == .angry>>\n<<endif>>", "YARN-NAME", 4)]
     [DataRow("\n<<declare $mine = 1>>", "YARN-NAME", 5)]
     [DataRow("\n<<set $hour = 3>>", "YARN-NAME", 5)]
+    [DataRow("\n<<set $noon = 3>>", "YARN-NAME", 5)]
     [DataRow("<<if hold(\"key\")>>\n<<endif>>", "YARN-NAME", 4)]
     [DataRow("<<if is_here(\"cook\")>>\n<<endif>>", "YARN-NAME", 4)]
     [DataRow("<<if visited(\"Fin\")>>\n<<endif>>", "YARN-NAME", 4)]

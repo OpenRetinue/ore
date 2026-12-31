@@ -202,9 +202,11 @@ internal sealed partial class YarnCompilation(
             if (instruction.InstructionTypeCase == Instruction.InstructionTypeOneofCase.StoreVariable)
             {
                 string variable = instruction.StoreVariable.VariableName;
-                if (_names.TryGetValue(variable, out FormulaVariable? name) && options.Names.Find(name.Name) is null)
+                FactName? fact = _names.TryGetValue(variable, out FormulaVariable? name) ? options.Names.Find(name.Name) : null;
+                if (name is not null && (fact is null || fact.Fact.KeptBy is not null))
                 {
-                    ReportAt(index, YarnErrors.Name, $"'{variable}' is no fact, so it cannot be set. A command can change the world.");
+                    string why = fact is null ? "is no fact, so it cannot be set" : $"is set only by {fact.Fact.KeptBy}";
+                    ReportAt(index, YarnErrors.Name, $"'{variable}' {why}. A command can change the world.");
                 }
             }
             else if (instruction.InstructionTypeCase == Instruction.InstructionTypeOneofCase.RunCommand)

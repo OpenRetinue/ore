@@ -7,6 +7,9 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 ### Added
 
 - A light can have `hours`: it goes through other lights in the course of a day, for the hour that `WorldLight.Hour` gives.
+- `AddWorldClock` gives worlds an hour and a day: the names `hour`, `day` and `day_part`, and the commands `pass_time`, `pass_time_until`, `set_hour`, `start_clock` and `stop_clock`.
+- The cause `hour` lets a trigger fire at an hour of each day, with `TriggerOptions.Clock`.
+- `FactDefinition.KeptBy` declares a fact that content and `SetFact` cannot change.
 
 ## 0.5.2 - 2026-12-30
 
