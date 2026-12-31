@@ -172,6 +172,6 @@ internal sealed class HomeRule(BrainOptions options, Brains brains) : Rule<Home,
     }
 
     // Where they stand if the platform is gone.
-    private static NavigationPlace? InWorld(WorldView world, EntityId actor, in KeptPlace kept) =>
+    internal static NavigationPlace? InWorld(WorldView world, EntityId actor, in KeptPlace kept) =>
         world.TryGetKeptPlace(kept, out NavigationPlace place) || world.TryGetPlaceOnGround(actor, out place) ? place : null;
 }

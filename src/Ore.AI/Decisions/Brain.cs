@@ -38,6 +38,7 @@ public sealed record Brain : RuleParameters
             Investigates |= choice is Investigate { Status: null };
             CountsFromOrder |= choice is AgainstEnemies { CountsFromOrder: true };
             SecondsPerRank ??= (choice as KeepNear)?.SecondsPerRank;
+            LastKeepNear = choice as KeepNear ?? LastKeepNear;
             if (choice is UseAbilities { Every: { } every } atBeats)
             {
                 BeatsInFight = atBeats.Beats == AbilityBeats.InFight ? atBeats : null;
@@ -83,6 +84,10 @@ public sealed record Brain : RuleParameters
     /// <summary>The first <see cref="KeepNear.SecondsPerRank"/> of the choices, or null.</summary>
     [JsonIgnore]
     internal float? SecondsPerRank { get; }
+
+    /// <summary>The last <see cref="KeepNear"/> of the choices, which leads to where they belong, or null. Those before it break off a fight.</summary>
+    [JsonIgnore]
+    internal KeepNear? LastKeepNear { get; }
 
     /// <summary>The <see cref="UseAbilities.Every"/> of the choice that has one, or null.</summary>
     [JsonIgnore]

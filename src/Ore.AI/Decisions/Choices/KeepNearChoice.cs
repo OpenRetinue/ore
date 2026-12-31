@@ -33,6 +33,7 @@ internal sealed class KeepNearChoice : Choice<KeepNear>
             && context.World.TryGetFormationPlace(context.Actor, out own);
         place = isInFormation ? own
             : settings.SecondsPerRank is not null && who != default && TryGetEndOfWalk(context.World, who, out NavigationPlace end) ? end
+            : context.LeashOnTheWay is { } from && context.OnlyBreaksOff(settings) ? (context.Present is MoveTo back ? back.Walk.Goals[0] : from)
             : place;
         float distance = Vector3.Distance(context.World.GetPlace(context.Actor).Position, place.Position);
         float least = isInFormation ? 0.5f : settings.LeastWithin;

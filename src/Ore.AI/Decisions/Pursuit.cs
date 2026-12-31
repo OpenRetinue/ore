@@ -12,7 +12,8 @@ namespace Ore.AI.Decisions;
 /// <summary>An attack by own choice that leads away from where somebody belongs.</summary>
 /// <param name="Actor">Who attacks.</param>
 /// <param name="Target">Whom.</param>
-/// <param name="Anchor">Where the actor belongs now, see <see cref="DecisionContext.TryGetAnchor"/>.</param>
+/// <param name="Anchor">Where the actor belongs now, see <see cref="DecisionContext.TryGetAnchor"/>. On the way to the place of a <see cref="Routines.Routine"/>, it is where the fight found
+/// them.</param>
 /// <param name="Distance">How far apart the two are, in metres.</param>
 /// <param name="Threat">How much of a threat the target is.</param>
 public readonly record struct Pursuit(EntityId Actor, EntityId Target, NavigationPlace Anchor, float Distance, double Threat)

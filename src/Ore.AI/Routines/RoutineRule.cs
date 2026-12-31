@@ -4,6 +4,7 @@
 
 using System.Text.Json.Serialization;
 using Ore.AI.Decisions;
+using Ore.Navigation;
 using Ore.Simulation;
 using Ore.Simulation.Movement;
 using Ore.Simulation.Regions;
@@ -16,7 +17,9 @@ namespace Ore.AI.Routines;
 /// <param name="Sleeps">Whether they sleep since nobody is near. Whoever is away for another reason is brought back by whatever has sent them away.</param>
 /// <param name="HasJumped">Whether the clock has jumped and they have not been looked at since.</param>
 /// <param name="Face">What turns them at their place, or the default.</param>
-internal readonly record struct RoutineState(bool Sleeps, bool HasJumped, WeakId Face);
+/// <param name="Reached">Which entry they have come to the place of, or null while they are on the way to that of the present one.</param>
+/// <param name="FoughtFrom">Where the last fight found them, or null.</param>
+internal readonly record struct RoutineState(bool Sleeps, bool HasJumped, WeakId Face, int? Reached = null, KeptPlace? FoughtFrom = null);
 
 internal enum RoutineTimer
 {
@@ -98,7 +101,14 @@ internal sealed class RoutineRule(GameRoutines routines)
 
     public void React(RuleContext rule, in WalkEnded happened) => Settle(rule, _routines.Judge(rule.World, rule.Owner, rule.Id));
 
-    public void React(RuleContext rule, in TargetChanged happened) => Settle(rule, _routines.Judge(rule.World, rule.Owner, rule.Id));
+    public void React(RuleContext rule, in TargetChanged happened)
+    {
+        if (happened.Before == default && rule.World.TryKeepPlaceOf(rule.Owner, out KeptPlace place))
+        {
+            SetState(rule, State(rule) with { FoughtFrom = place });
+        }
+        Settle(rule, _routines.Judge(rule.World, rule.Owner, rule.Id));
+    }
 
     // Whoever is awake notices it with the next decision of their brain.
     public void ReactToWatched(RuleContext rule, EntityId watched, in HourStruck happened)
@@ -154,8 +164,21 @@ internal sealed class RoutineRule(GameRoutines routines)
         }
     }
 
+    /// <summary>Finds where a leash counts from while somebody is on the way to the place of an entry: where their fight found them, or else where they are. Null once they have been there.</summary>
+    internal static NavigationPlace? FindLeashOnTheWay(Brains brains, WorldView world, EntityId actor, EntityId rule, int entry) =>
+        !world.TryGetState(rule, out RoutineState state) || state.Reached == entry ? null
+            : state.FoughtFrom is { } place && brains.IsInFight(world, actor) ? HomeRule.InWorld(world, actor, place)
+            : world.TryGetPlaceOnGround(actor, out NavigationPlace own) ? own
+            : null;
+
     private void Settle(RuleContext rule, in RoutineStanding standing)
     {
+        RoutineState state = State(rule);
+        int? reached = standing.IsNear || state.Reached == standing.Index ? standing.Index : null;
+        if (reached != state.Reached)
+        {
+            SetState(rule, state with { Reached = reached });
+        }
         SetInPlace(rule, standing.IsInPlace);
         if (!rule.World.IsAway(rule.Owner))
         {

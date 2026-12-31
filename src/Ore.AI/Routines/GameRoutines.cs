@@ -38,8 +38,8 @@ public sealed class GameRoutines
 
     internal Operation<StandInPlace, FactSet> Stand { get; }
 
-    /// <summary>Finds the present entry of a routine, or null if the condition of none holds.</summary>
-    internal RoutineEntry? FindPresent(WorldView world, EntityId who, Routine routine)
+    /// <summary>Finds the place of the present entry in a routine, or null if the condition of none holds.</summary>
+    internal int? FindPresent(WorldView world, EntityId who, Routine routine)
     {
         IReadOnlyList<RoutineEntry> entries = routine.Entries;
         float hour = _options.Clock.Read(world).Hour;
@@ -50,10 +50,10 @@ public sealed class GameRoutines
         }
         for (int back = 1; back <= entries.Count; back++)
         {
-            RoutineEntry entry = entries[(come - back + entries.Count) % entries.Count];
-            if (entry.When is not { } when || FactScope.Holds(_names, world, who, when))
+            int index = (come - back + entries.Count) % entries.Count;
+            if (entries[index].When is not { } when || FactScope.Holds(_names, world, who, when))
             {
-                return entry;
+                return index;
             }
         }
         return null;
@@ -103,6 +103,7 @@ public sealed class GameRoutines
         float reach = ReachOf(brain);
         return new(entry, reach)
         {
+            Index = context.EntryIndex,
             IsNear = Vector3.Distance(own.Position, entry.Where.Position) <= reach,
             IsBusy = !IsUp(world, who) || Brains.IsSteered(world, rules.List) || _brains.HasOrderOfOthers(world, who) || _brains.IsInFight(world, who),
             IsWalking = world.TryGetWalk(who, out _),
@@ -158,6 +159,9 @@ internal enum RoutineSight
 /// <param name="Reach">How near the place they are there, in metres.</param>
 internal readonly record struct RoutineStanding(RoutineEntry? Entry, float Reach)
 {
+    /// <summary>The place of the entry in the routine.</summary>
+    public int? Index { get; init; }
+
     public bool IsNear { get; init; }
 
     /// <summary>Whether they are down or dead, fight or carry out an order of others.</summary>

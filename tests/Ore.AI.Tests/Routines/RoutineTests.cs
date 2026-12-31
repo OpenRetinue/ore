@@ -41,6 +41,8 @@ public sealed class RoutineTests : IDisposable
     private static readonly Vector3 Bed = new(-10, 0, 0);
     private static readonly Vector3 Well = new(0, 0, -10);
     private static readonly Vector3 Far = new(0, 0, 60);
+    private static readonly Vector3 Barracks = new(15, 0, 20);
+    private static readonly Vector3 Gate = new(15, 0, 60);
 
     private static readonly NavigationMesh Floor = NavigationMesh.Build(
         new NavigationGeometry { Vertices = [new(-20, 0, -20), new(-20, 0, 80), new(20, 0, 80), new(20, 0, -20)], Triangles = [0, 1, 2, 0, 2, 3], TriangleLayers = [1, 1] },
@@ -55,12 +57,14 @@ public sealed class RoutineTests : IDisposable
     private Arrivals _arrivals = null!;
     private WorldClock _clock = null!;
     private FactNames _facts = null!;
+    private Brains _brains = null!;
     private GameRoutines _routines = null!;
     private World _world = null!;
     private WorldRegions _regions = null!;
     private Journeys _journeys = null!;
     private Vector3 _player;
     private float? _sleepsFor;
+    private float _leash = float.PositiveInfinity;
     private readonly List<string> _warnings = [];
 
     private sealed class Full : Value<FullLife>
@@ -102,7 +106,11 @@ public sealed class RoutineTests : IDisposable
                  { "id": "worker", "inherits": "person", "rules": {
                      "sight": { "rule": "ai:sight", "range": 8 },
                      "home": { "rule": "ai:home" },
-                     "brain": { "rule": "ai:brain", "choices": [{ "choice": "ai:attack-threat" }, { "choice": "ai:keep-near", "distance": 0.5, "within": 0.3, "speed": 4 }] } } }]
+                     "brain": { "rule": "ai:brain", "choices": [{ "choice": "ai:attack-threat" }, { "choice": "ai:keep-near", "distance": 0.5, "within": 0.3, "speed": 4 }] } } },
+                 { "id": "sentry", "inherits": "worker", "rules": { "day": { "rule": "ai:routine", "entries": [{ "at": 7, "place": [15, 0, 20] }, { "at": 22, "place": [15, 0, 60] }] } } },
+                 { "id": "watchman", "inherits": "sentry", "rules": {
+                     "brain": { "rule": "ai:brain", "choices": [{ "choice": "ai:keep-near", "distance": 15, "within": 0.3, "speed": 4 }, { "choice": "ai:attack-threat" },
+                         { "choice": "ai:keep-near", "distance": 0.5, "within": 0.3, "speed": 4 }] } } }]
                 """,
             ["levels/village.json"] = $$"""
                 [{ "id": "anvil_spot", "volume": { "shape": { "kind": "box", "size": [1, 1, 1], "facing": 0 } }, "at": [10, 0, 0], "facing": 2 },
@@ -133,12 +141,13 @@ public sealed class RoutineTests : IDisposable
         });
         ActorOrders orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
         Awareness awareness = rules.AddAwareness(new AwarenessOptions { Life = _life, CanNotice = (_, one, other) => _enemies.Contains(one) != _enemies.Contains(other) });
-        Brains brains = setup.AddBrain(new BrainOptions
+        _brains = setup.AddBrain(new BrainOptions
         {
             Life = _life,
             Awareness = awareness,
             Orders = orders,
             IsHostile = (_, one, other) => _enemies.Contains(one) != _enemies.Contains(other),
+            GetLeash = (_, _) => _leash,
             MakeAttack = static (view, _, target) => new MoveTo(new Walk(view.GetPlace(target), 4, 1)),
         });
         setup.AddTransient();
@@ -147,7 +156,7 @@ public sealed class RoutineTests : IDisposable
         _entities = setup.AddEntities(new EntityOptions { GetStates = made => made.Body is null ? [] : [_life.WithFull()] });
         _levels = setup.AddLevels(_entities, pieces: _map);
         _clock = setup.AddWorldClock(new ClockOptions { MinutesPerDay = 24, StartsAt = startsAt });
-        _routines = setup.AddRoutines(brains, new RoutineOptions
+        _routines = setup.AddRoutines(_brains, new RoutineOptions
         {
             Clock = _clock,
             Levels = _levels,
@@ -258,6 +267,72 @@ public sealed class RoutineTests : IDisposable
         _world.Request(_life.Kill, new Kill(enemy));
         Run(6);
         AssertStandsAt(Bed);
+    }
+
+    /// <summary>One who walks 40 m from the barracks to the gate at 22 and may be led 15 m away, by the game or by the first choice of their brain.</summary>
+    private EntityId MakeGuard(bool hasLeashOfGame, float startsAt)
+    {
+        _leash = hasLeashOfGame ? 15 : float.PositiveInfinity;
+        Begin(startsAt, Barracks);
+        EntityId guard = _world.Create(_entities.Make(new DefinitionId(hasLeashOfGame ? "sentry" : "watchman"), new NavigationPlace(startsAt < 22 ? Barracks : Gate)));
+        _regions.AddSource(guard);
+        Run(1);
+        return guard;
+    }
+
+    private EntityId MakeEnemy(Vector3 at)
+    {
+        EntityId enemy = _world.Create(_entities.Make(new DefinitionId("person"), new NavigationPlace(at)));
+        _enemies.Add(enemy);
+        _regions.AddSource(enemy);
+        return enemy;
+    }
+
+    private Vector3 PositionOf(EntityId who) => _world.View.GetPlace(who).Position;
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AFightHalfWayOnALongWayIsFoughtAndTheyGoOnAfterIt(bool hasLeashOfGame)
+    {
+        EntityId guard = MakeGuard(hasLeashOfGame, startsAt: 21.98f);
+        Vector3 halfWay = new(15, 0, 40);
+        EntityId enemy = MakeEnemy(halfWay);
+        Run(9);
+        Assert.IsLessThan(2, Vector3.Distance(halfWay, PositionOf(guard)));
+
+        _world.Request(_life.Kill, new Kill(enemy));
+        Run(8);
+        Assert.IsLessThan(0.6f, Vector3.Distance(Gate, PositionOf(guard)));
+        Assert.IsTrue(IsInPlace(guard));
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void WhoeverIsLedAwayGivesUpAtTheLeash(bool hasLeashOfGame, bool isOnTheWay)
+    {
+        EntityId guard = MakeGuard(hasLeashOfGame, isOnTheWay ? 21.98f : 23);
+        EntityId enemy = MakeEnemy((isOnTheWay ? new Vector3(15, 0, 40) : Gate) - new Vector3(7.5f, 0, 0));
+        Vector3? found = null;
+        float farthest = 0;
+        for (int step = 0; step < 40 * TicksPerSecond; step++)
+        {
+            Step();
+            if (found is null && _brains.FindTarget(_world.View, guard) == enemy)
+            {
+                found = PositionOf(guard);
+                _world.Attach(enemy, new MoveTo(new Walk(new NavigationPlace(PositionOf(enemy) with { X = -19 }), 3.5f, 0.5f)));
+            }
+            // The enemy runs along X, and the way to the gate leads along Z.
+            farthest = Math.Max(farthest, found is { } from ? from.X - PositionOf(guard).X : 0);
+        }
+
+        Assert.IsTrue(farthest is > 12 and < 17, $"{farthest}");
+        Assert.IsLessThan(0.6f, Vector3.Distance(Gate, PositionOf(guard)));
+        Assert.IsTrue(IsInPlace(guard));
     }
 
     [TestMethod]

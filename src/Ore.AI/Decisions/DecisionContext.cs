@@ -23,6 +23,7 @@ public readonly ref struct DecisionContext
     private readonly float _sightRange;
     private readonly EntityId _anchor;
     private readonly NavigationPlace? _anchorPlace;
+    private readonly KeepNear? _lastKeepNear;
     private readonly bool _ignoresSomebody;
     private readonly EntityId _investigates;
 
@@ -37,11 +38,12 @@ public readonly ref struct DecisionContext
         Brains = brains;
         World = world;
         Actor = actor;
-        (Rule, Period) = (its, brain.Period);
+        (Rule, Period, _lastKeepNear) = (its, brain.Period, brain.LastKeepNear);
         _rules = rules;
         EntityId guarded = default;
         NavigationPlace? home = null;
         Routine? routine = null;
+        EntityId routineRule = default;
         bool isBeforeLeader = false;
         foreach (EntityId rule in rules)
         {
@@ -59,7 +61,7 @@ public readonly ref struct DecisionContext
                     isBeforeLeader = at.BeforeLeader;
                     break;
                 case Routine day:
-                    routine = day;
+                    (routine, routineRule) = (day, rule);
                     break;
                 case ForcedTarget:
                     _forced = rule;
@@ -94,7 +96,12 @@ public readonly ref struct DecisionContext
         {
             // Whom they guard or follow can be away for a moment, such as on a journey.
             bool isAlone = guarded == default && (leader == default || leader == actor);
-            Entry = routine is null || !isAlone || (isBeforeLeader && home is not null) ? null : brains.Routines?.FindPresent(world, actor, routine);
+            EntryIndex = routine is null || !isAlone || (isBeforeLeader && home is not null) ? null : brains.Routines?.FindPresent(world, actor, routine);
+            if (EntryIndex is { } index)
+            {
+                Entry = routine!.Entries[index];
+                LeashOnTheWay = RoutineRule.FindLeashOnTheWay(brains, world, actor, routineRule, index);
+            }
             _anchorPlace = Entry?.Where ?? home;
         }
     }
@@ -201,6 +208,15 @@ public readonly ref struct DecisionContext
     /// <summary>The entry of their <see cref="Routine"/> that says where the actor belongs, or null if something else does.</summary>
     internal RoutineEntry? Entry { get; }
 
+    /// <summary>The place of <see cref="Entry"/> in the routine.</summary>
+    internal int? EntryIndex { get; }
+
+    /// <summary>Where a leash counts from while the actor is on the way to the place of <see cref="Entry"/>, or null once they have been there.</summary>
+    internal NavigationPlace? LeashOnTheWay { get; }
+
+    /// <summary>Whether a choice only breaks off a fight, since another one below it leads to where the actor belongs.</summary>
+    internal bool OnlyBreaksOff(KeepNear choice) => !ReferenceEquals(choice, _lastKeepNear);
+
     /// <summary>Finds where the actor belongs: near whom they <see cref="Guard"/>, else near the leader of their group, else where their <see cref="Routine"/> has them at this hour, else at their
     /// <see cref="Home"/>, which can count <see cref="Home.BeforeLeader"/>.</summary>
     /// <param name="who">Whom they belong to, or the default for a place.</param>
@@ -209,6 +225,13 @@ public readonly ref struct DecisionContext
     {
         who = _anchor;
         place = _anchorPlace ?? default;
+        return _anchorPlace is not null;
+    }
+
+    /// <summary>Finds from where it counts how far a fight leads the actor away: where they belong, or on the way there where the fight found them.</summary>
+    internal bool TryGetLeashPlace(out NavigationPlace place)
+    {
+        place = LeashOnTheWay ?? _anchorPlace ?? default;
         return _anchorPlace is not null;
     }
 
@@ -352,7 +375,7 @@ public readonly ref struct DecisionContext
 
     internal bool IsOnLeash(EntityId target, NavigationPlace place, double threat, bool isBeginning)
     {
-        if (Options.GetLeash is not { } getLeash || !TryGetAnchor(out _, out NavigationPlace anchor))
+        if (Options.GetLeash is not { } getLeash || !TryGetLeashPlace(out NavigationPlace anchor))
         {
             return true;
         }

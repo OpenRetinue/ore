@@ -127,7 +127,8 @@ The `entries` stand in the order of their hours. The present one is the last who
 | `when` | [condition](formulas.md) | none | When the entry counts. It reads the world and the `owner`. |
 
 - **The walk** is that of [`ai:keep-near`](ai-choices.md#aikeep-near), so whatever stands above it in the `choices`, a talk and an order come first, and the actor goes on afterwards. Give it a small `within` and `distance`, such as 0.3 and 0.5, for somebody who is to stand right there.
-- **On a long way** an `ai:keep-near` above the attacks and the leash of the game count from the place to which the actor goes. So they fight nobody on the way while they are farther from it than that.
+- **A fight on the way** is one as anywhere else. Until the actor has come to the place, the leash of the game, the `within` of a choice against enemies and each `ai:keep-near` but the last count from where the fight found them, and afterwards from the place. After the fight they go on.
+- **The last `ai:keep-near`** of the brain leads to the place. If a brain has only one and it stands above the attacks, the actor fights nobody on the way while they are farther from the place than its `distance`.
 - **Whoever nobody can see** is put there without a walk: people who are far from the player at an hour, all whom the clock leaves behind in a jump, such as a night at the inn, and those who come into the world with their level, a region or a load. The game says what the player may see. Whoever may be seen, or would come to stand in sight, walks.
 - **Nobody is put** while they are down, held, in a talk, a scene or a fight, in the air, on a platform or under an order. They walk later. If there is no room at the place, sleepers try again and all others walk.
 - **Whoever follows a leader or guards somebody** has no routine meanwhile, such as a companion who was hired.

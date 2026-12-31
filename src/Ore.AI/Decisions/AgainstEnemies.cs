@@ -116,7 +116,8 @@ public abstract record AgainstEnemies : ChoiceSettings
     {
         WorldView world = context.World;
         Vector3 own = world.GetPlace(context.Actor).Position;
-        bool belongs = context.TryGetAnchor(out EntityId friend, out NavigationPlace anchor);
+        context.TryGetAnchor(out EntityId friend, out _);
+        bool belongs = context.TryGetLeashPlace(out NavigationPlace anchor);
         context.TryGetForcedTarget(out EntityId forced);
         using RentedList<KnownOther> known = new();
         context.Options.Awareness.FindKnown(world, context.Actor, known.List);
