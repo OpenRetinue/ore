@@ -44,6 +44,7 @@ internal sealed class RegionStates
         setup.Rules.AddOperation("regions:keep-taken-down", KeepTakenDown);
         setup.Rules.AddOperation("regions:drop-left", DropLeft);
         setup.Rules.AddOperation("regions:draw-respawn", DrawRespawn);
+        setup.Rules.AddOperation("regions:tell-loaded", TellLoaded);
         setup.Rules.AddOperation(FreeFromLevelsOperation.Name, FreeFromLevels);
         setup.Rules.AddOperation("regions:send-home", SendHome);
     }
@@ -92,6 +93,8 @@ internal sealed class RegionStates
     public KeepTakenDownOperation KeepTakenDown { get; } = new();
 
     public DrawRespawnOperation DrawRespawn { get; } = new();
+
+    public TellOperation<RegionLoaded> TellLoaded { get; } = new(static loaded => loaded.World);
 
     public FreeFromLevelsOperation FreeFromLevels { get; }
 

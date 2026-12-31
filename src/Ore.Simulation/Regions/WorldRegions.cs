@@ -308,6 +308,7 @@ public sealed class WorldRegions : IDisposable
         }
         _added.NoteLoaded(number);
         KeepLoaded();
+        _world.Request(_map.States.TellLoaded, new RegionLoaded(_world.Entity, region));
     }
 
     /// <summary>How much is made in a step at most. It begins as <see cref="RegionOptions.MostMadeInAStep"/>, and is not saved. Behind a loading screen, where nobody

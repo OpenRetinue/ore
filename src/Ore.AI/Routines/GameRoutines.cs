@@ -39,6 +39,7 @@ public sealed class GameRoutines
     internal Operation<StandInPlace, FactSet> Stand { get; }
 
     /// <summary>Finds the place of the present entry in a routine, or null if the condition of none holds.</summary>
+    [NoAllocation]
     internal int? FindPresent(WorldView world, EntityId who, Routine routine)
     {
         IReadOnlyList<RoutineEntry> entries = routine.Entries;
@@ -87,6 +88,7 @@ public sealed class GameRoutines
     /// <param name="world">The world.</param>
     /// <param name="who">Who.</param>
     /// <param name="rule">The use of the routine.</param>
+    [NoAllocation]
     internal RoutineStanding Judge(WorldView world, EntityId who, EntityId rule)
     {
         if (!Brains.TryFind(world, who, out _, out Brain? brain, out _) || !world.TryGetPlace(who, out NavigationPlace own))
@@ -105,13 +107,15 @@ public sealed class GameRoutines
         {
             Index = context.EntryIndex,
             IsNear = Vector3.Distance(own.Position, entry.Where.Position) <= reach,
-            IsBusy = !IsUp(world, who) || Brains.IsSteered(world, rules.List) || _brains.HasOrderOfOthers(world, who) || _brains.IsInFight(world, who),
+            IsBusy = !IsUp(world, who) || Brains.IsSteered(world, rules.List) || _brains.HasOrderOfOthers(world, who)
+                // The brain of a sleeper lets go of nobody before they wake.
+                || (!world.IsAway(who) && _brains.IsInFight(world, who)),
             IsWalking = world.TryGetWalk(who, out _),
         };
     }
 
-    // Also of somebody who is away.
-    private bool IsUp(WorldView world, EntityId who) => _brains.Options.Life.CheckThatItCanAct(world, who) is not { } why || why.Kind == Away;
+    /// <summary>Whether somebody is neither down nor dead, also if they are away.</summary>
+    internal bool IsUp(WorldView world, EntityId who) => _brains.Options.Life.CheckThatItCanAct(world, who) is not { } why || why.Kind == Away;
 
     // Nearer than that no brain goes.
     private static float ReachOf(Brain brain)
@@ -131,15 +135,13 @@ public sealed class GameRoutines
     internal bool IsNewOfLevel(WorldView world, EntityId who) =>
         world.CameInThisStep(who) && world.TryGetName(who, out DefinitionId name) && _options.Levels.Find(name) is not null;
 
-    /// <summary>Whether somebody can be put to where they belong.</summary>
-    /// <param name="world">The world.</param>
-    /// <param name="who">Who.</param>
-    /// <param name="to">The place.</param>
-    /// <param name="from">Who may see it.</param>
-    internal bool MayBePut(WorldView world, EntityId who, NavigationPlace to, RoutineSight from) =>
-        !world.IsHeld(who) && !world.IsAloft(who) && !world.TryGetPlatform(who, out _) && !world.IsTransient(who) && !WorldRegions.IsSource(world, who)
-        && (from == RoutineSight.New
-            || ((from == RoutineSight.Hidden || !_options.MayBeSeen(world, world.GetPlace(who).Position)) && !_options.MayBeSeen(world, to.Position)));
+    /// <summary>Whether nothing but the sight of the player keeps somebody from being put to where they belong.</summary>
+    [NoAllocation]
+    internal static bool CanBePut(WorldView world, EntityId who) =>
+        !world.IsHeld(who) && !world.IsAloft(who) && !world.TryGetPlatform(who, out _) && !world.IsTransient(who) && !WorldRegions.IsSource(world, who);
+
+    /// <summary>Whether the player may see somebody at a place.</summary>
+    internal bool MayBeSeen(WorldView world, NavigationPlace place) => _options.MayBeSeen(world, place.Position);
 }
 
 /// <summary>Whether the player may have seen somebody where they are now.</summary>

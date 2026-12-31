@@ -19,7 +19,9 @@ namespace Ore.AI.Routines;
 /// <param name="Face">What turns them at their place, or the default.</param>
 /// <param name="Reached">Which entry they have come to the place of, or null while they are on the way to that of the present one.</param>
 /// <param name="FoughtFrom">Where the last fight found them, or null.</param>
-internal readonly record struct RoutineState(bool Sleeps, bool HasJumped, WeakId Face, int? Reached = null, KeptPlace? FoughtFrom = null);
+/// <param name="WaitsForGround">Whether they sleep and the region of their place is not loaded.</param>
+/// <param name="Keeper">What keeps them awake on the way to a place in sight, though nobody is near them, or the default.</param>
+internal readonly record struct RoutineState(bool Sleeps, bool HasJumped, WeakId Face, int? Reached = null, KeptPlace? FoughtFrom = null, bool WaitsForGround = false, WeakId Keeper = default);
 
 internal enum RoutineTimer
 {
@@ -32,13 +34,14 @@ internal sealed partial class RoutineForms : JsonSerializerContext;
 /// <summary>Puts whoever nobody sees to where they belong, and notices when they are there. The walk is that of their brain.</summary>
 internal sealed class RoutineRule(GameRoutines routines)
     : Rule<Routine, RoutineState>, IReactTo<Attached>, IReactTo<Awoke>, IReactTo<FellAsleep>, IReactTo<Ended>, IReactTo<Left>, IReactTo<Returned>, IReactTo<BodyPut>, IReactTo<WalkBegan>,
-        IReactTo<WalkEnded>, IReactTo<TargetChanged>, IReactToWatched<HourStruck>, IReactToWatched<ClockChanged>, IReactToTimer<RoutineTimer>
+        IReactTo<WalkEnded>, IReactTo<TargetChanged>, IReactToWatched<HourStruck>, IReactToWatched<ClockChanged>, IReactToWatched<RegionLoaded>, IReactToTimer<RoutineTimer>
 {
     // As often as a brain decides by default.
     private const float LookSeconds = 0.5f;
     private const float RetrySeconds = 1;
 
     private static readonly StackId Stack = new("ai:routine");
+    private static readonly KeepsAwake AroundThem = new();
 
     private readonly GameRoutines _routines = routines;
 
@@ -65,7 +68,11 @@ internal sealed class RoutineRule(GameRoutines routines)
         Look(rule, _routines.IsNewOfLevel(rule.World, rule.Owner) ? RoutineSight.New : RoutineSight.Usual);
     }
 
-    public void React(RuleContext rule, in FellAsleep happened) => Leave(rule);
+    public void React(RuleContext rule, in FellAsleep happened)
+    {
+        KeepAwake(rule, keeps: false);
+        Leave(rule);
+    }
 
     public void React(RuleContext rule, in Ended happened)
     {
@@ -128,6 +135,14 @@ internal sealed class RoutineRule(GameRoutines routines)
         }
     }
 
+    public void ReactToWatched(RuleContext rule, EntityId watched, in RegionLoaded happened)
+    {
+        if (State(rule).WaitsForGround)
+        {
+            ReactToTimer(rule, RoutineTimer.Look, times: 1);
+        }
+    }
+
     public void ReactToTimer(RuleContext rule, RoutineTimer timer, int times)
     {
         bool isAway = rule.World.IsAway(rule.Owner);
@@ -146,25 +161,54 @@ internal sealed class RoutineRule(GameRoutines routines)
         bool isAway = world.IsAway(rule.Owner);
         // First, since a condition or an answer of the game may throw. Those who come together look again one after the other.
         rule.StartTimer(RoutineTimer.Look, isAway ? RetrySeconds : from == RoutineSight.Usual ? LookSeconds : (float)rule.Random.NextDouble() * LookSeconds);
-        if (state.HasJumped)
-        {
-            SetState(rule, state with { HasJumped = false });
-        }
+        bool sleeps = isAway && state.Sleeps;
         RoutineStanding standing = _routines.Judge(world, rule.Owner, rule.Id);
-        bool isToBePut = standing is { Entry: not null, IsNear: false, IsBusy: false } && (isAway ? state.Sleeps : from != RoutineSight.Usual || state.HasJumped);
-        bool isPut = isToBePut && _routines.MayBePut(world, rule.Owner, standing.Entry!.Where, from);
-        if (isAway && !isToBePut)
+        bool isElsewhere = standing is { Entry: not null, IsNear: false };
+        bool isToBePut = isElsewhere && !standing.IsBusy && (isAway ? sleeps : from != RoutineSight.Usual || state.HasJumped);
+        bool waitsForGround = isToBePut && sleeps && WorldRegions.IsToBeLoaded(world, standing.Entry!.Where.Position);
+        bool canBePut = isToBePut && !waitsForGround && GameRoutines.CanBePut(world, rule.Owner);
+        bool isKept = world.TryResolve(state.Keeper, out _);
+        bool isPlaceSeen = (canBePut || (isKept && isElsewhere)) && from != RoutineSight.New && _routines.MayBeSeen(world, standing.Entry!.Where);
+        bool isPut = canBePut && !isPlaceSeen && (from != RoutineSight.Usual || !_routines.MayBeSeen(world, world.GetPlace(rule.Owner)));
+        // Whoever sleeps cannot walk to a place in sight.
+        bool keepsAwake = isPlaceSeen && (isAway ? sleeps : isKept) && _routines.IsUp(world, rule.Owner);
+        if (isAway && !keepsAwake && (!isToBePut || waitsForGround))
         {
             rule.StopTimer(RoutineTimer.Look);
         }
+        // Whoever is away for a scene is put once they are back.
+        RoutineState next = state with { HasJumped = state.HasJumped && isAway && !sleeps, WaitsForGround = waitsForGround };
+        if (next != state)
+        {
+            SetState(rule, next);
+        }
         Settle(rule, standing);
+        KeepAwake(rule, keepsAwake);
         if (isPut)
         {
             rule.PutBodies([new BodyPlacement(rule.Owner, standing.Entry!.Where, standing.Entry.FacingThere)], standing.Reach).MayBeRefused();
         }
     }
 
+    // It counts as a source of the regions, so it ends as soon as they are there, belong elsewhere or cannot walk.
+    private static void KeepAwake(RuleContext rule, bool keeps)
+    {
+        RoutineState state = State(rule);
+        bool isKept = rule.World.TryResolve(state.Keeper, out EntityId keeper);
+        if (keeps && !isKept)
+        {
+            rule.Attach(new Attach(rule.Owner, AroundThem) { Lasts = Lasts.WithRule }, out EntityId use).MayBeRefused();
+            SetState(rule, state with { Keeper = new WeakId(use) });
+        }
+        else if (!keeps && isKept)
+        {
+            rule.End(keeper);
+            SetState(rule, state with { Keeper = default });
+        }
+    }
+
     /// <summary>Finds where a leash counts from while somebody is on the way to the place of an entry: where their fight found them, or else where they are. Null once they have been there.</summary>
+    [NoAllocation]
     internal static NavigationPlace? FindLeashOnTheWay(Brains brains, WorldView world, EntityId actor, EntityId rule, int entry) =>
         !world.TryGetState(rule, out RoutineState state) || state.Reached == entry ? null
             : state.FoughtFrom is { } place && brains.IsInFight(world, actor) ? HomeRule.InWorld(world, actor, place)

@@ -16,6 +16,8 @@ A level in [pieces](../content/pieces.md) comes and goes by regions. `WorldRegio
 2. In `Stepped`, call `WorldRegions.Update`, then `RegionLoader.Update`, then `Journeys.Update`.
 3. Look at `Failed` while a loading screen waits. A region that could not be loaded is there, and `Retry` tries it again.
 
+The event `RegionLoaded` tells a rule that watches the world, and whoever listens, that the ground of a region is there.
+
 What comes with a region, such as its ground, is an `IRegionPart`:
 
 | Method | Runs on | Do there |

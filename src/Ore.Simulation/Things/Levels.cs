@@ -389,7 +389,8 @@ public sealed class Levels
     /// <summary>What is wrong with the rules of something that is made from an entity and writes none itself, or null.</summary>
     internal Func<PlacedThing, string?> FindFaultOfRules { get; set; } = static _ => null;
 
-    internal string LevelOf(PlacedThing thing) => ContentGroups.Of(_things.PathOf(thing.Id), _folder);
+    /// <summary>The name of the level that places a thing, as <see cref="Create"/> takes it.</summary>
+    public string LevelOf(PlacedThing thing) => ContentGroups.Of(_things.PathOf(thing.Id), _folder);
 }
 
 /// <summary>The setup call for the levels of a game.</summary>

@@ -4,6 +4,8 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
+using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Ore.AI.Decisions;
 using Ore.AI.Routines;
@@ -64,6 +66,7 @@ public sealed class RoutineTests : IDisposable
     private Journeys _journeys = null!;
     private Vector3 _player;
     private float? _sleepsFor;
+    private float _reachOfRegions = 200;
     private float _leash = float.PositiveInfinity;
     private readonly List<string> _warnings = [];
 
@@ -90,7 +93,7 @@ public sealed class RoutineTests : IDisposable
         }
     }
 
-    private bool TryBuild(float startsAt, out IReadOnlyList<ContentProblem> problems, string bed = "-10, 0, 0")
+    private bool TryBuild(float startsAt, out IReadOnlyList<ContentProblem> problems, string bed = "-10, 0, 0", string neighbour = "")
     {
         GameSetup setup = new(new MemoryContentFiles
         {
@@ -117,7 +120,7 @@ public sealed class RoutineTests : IDisposable
                  { "id": "smith", "what": "worker", "at": [0, 0, 15], "rules": { "day": { "rule": "ai:routine", "entries": [
                      { "at": 7, "thing": "anvil_spot" },
                      { "at": 7, "place": [0, 0, -10], "when": "is_dry" },
-                     { "at": 22, "place": [{{bed}}], "facing": -1 }] } } }]
+                     { "at": 22, "place": [{{bed}}], "facing": -1 }] } } }{{neighbour}}]
                 """,
         });
         RuleSchemaBuilder rules = setup.Rules;
@@ -188,7 +191,7 @@ public sealed class RoutineTests : IDisposable
         _regions = new WorldRegions(_world, _map, _levels, new RegionOptions
         {
             Awake = ReachShape.Round(SeenWithin + 2),
-            Regions = new(ReachShape.Round(200), ReachShape.Round(300), KeptSeconds: 2, RecheckDistance: 0.5f),
+            Regions = new(ReachShape.Round(_reachOfRegions), ReachShape.Round(_reachOfRegions * 1.5f), KeptSeconds: 2, RecheckDistance: 0.5f),
             Away = (_, _) => _sleepsFor is { } seconds ? new DepartureDelay(seconds) : DepartureDelay.Never,
         });
         _journeys = new Journeys(_world, _regions, _arrivals, new JourneyOptions());
@@ -206,6 +209,9 @@ public sealed class RoutineTests : IDisposable
         foreach (string region in _regions.WantedRegions.Where(region => !_regions.IsLoaded(region)).ToList())
         {
             _regions.MarkLoaded(region);
+        }
+        while (_regions.TryLetGo(static _ => false, out _))
+        {
         }
         _regions.Update();
         _journeys.Update();
@@ -443,6 +449,119 @@ public sealed class RoutineTests : IDisposable
         else
         {
             AssertStandsAt(Bed);
+        }
+    }
+
+    /// <summary>What still runs for whoever sleeps where they belong or can do nothing about it.</summary>
+    private void AssertSmithSleepsForGood()
+    {
+        Assert.IsTrue(_world.View.IsAway(Smith));
+        Assert.IsFalse(IsLookedAt());
+        List<EntityId> keepers = [];
+        _world.View.FindRules<KeepsAwake>(keepers);
+        Assert.IsEmpty(keepers);
+    }
+
+    // Only a save shows the timer of the rule. That of their sight has the same name, and repeats.
+    private bool IsLookedAt()
+    {
+        StateSnapshot snapshot = _world.CreateSnapshot();
+        _world.CopyTo(snapshot);
+        return Regex.IsMatch(Encoding.UTF8.GetString(snapshot.ToJson()), """ "Name":"Look"[^}]*"IsRepeating":false """.Trim());
+    }
+
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("sleeps on the way")]
+    [DataRow("is left alone")]
+    public void ASleeperWhosePlaceIsInSightWalksThere(string how)
+    {
+        Begin(6.96f, how == "sleeps on the way" ? new(-1, 0, 0) : Anvil);
+        Run(1);
+        AssertStandsAt(Bed);
+        Assert.AreEqual(how != "sleeps on the way", _world.View.IsAway(Smith));
+        Run(3);
+        AssertIsUnderWay(Bed, Anvil);
+        Assert.IsTrue(IsLookedAt());
+
+        // From 14 m on they would be asleep.
+        Move(how == "is left alone" ? Far : Anvil + new Vector3(8, 0, 0));
+        Run(how == "is left alone" ? 2 : 0.5f);
+        if (how != "is left alone")
+        {
+            AssertIsUnderWay(Bed, Anvil);
+            Run(7);
+        }
+        AssertStandsAt(Anvil);
+        Move(Far);
+        Run(2);
+        AssertSmithSleepsForGood();
+    }
+
+    [TestMethod]
+    public void WhoeverFellAsleepInAFightIsPutAtTheHour()
+    {
+        Begin(21.9f, Anvil);
+        Run(1);
+        _enemies.Add(_world.Create(_entities.Make(new DefinitionId("person"), new NavigationPlace(Anvil + new Vector3(0, 0, 5)))));
+        Run(2);
+        Assert.IsFalse(IsInPlace(Smith));
+        Move(Far);
+        Run(6);
+
+        AssertStandsAt(Bed);
+        AssertSmithSleepsForGood();
+    }
+
+    [TestMethod]
+    public void WhosePlaceHasNoGroundYetIsPutOnceItsRegionIsLoaded()
+    {
+        _reachOfRegions = 30;
+        Begin(21.9f, Anvil);
+        Run(1);
+        Move(new(110, 0, 0));
+        Run(10);
+        Assert.IsFalse(_regions.IsLoaded("all"));
+        Assert.IsLessThan(1, Vector3.Distance(Anvil, PositionOf(Smith)));
+        AssertSmithSleepsForGood();
+
+        Move(new(0, 0, 75));
+        Run(0.5f);
+        Assert.IsTrue(_regions.IsLoaded("all"));
+        AssertStandsAt(Bed);
+        Run(1);
+        AssertSmithSleepsForGood();
+    }
+
+    [TestMethod]
+    public void AJumpWhileTheyAreAwayForASceneCountsOnceTheyAreBack()
+    {
+        Begin(12, new(0, 0, 8));
+        Run(1);
+        AssertStandsAt(Anvil);
+        EntityId smith = Smith;
+        _world.Leave(smith);
+        Run(1);
+        _world.Request(_clock.Set, new SetHour(_world.Entity, 23));
+        Run(2);
+        _world.Return(smith);
+        Run(1);
+        AssertStandsAt(Bed);
+    }
+
+    [TestMethod]
+    [DataRow(20, false)]
+    [DataRow(8, true)]
+    public void TwoWhoBelongToOnePlaceAtOneHourAreAProblem(int from, bool isFine)
+    {
+        string neighbour = $$"""
+            , { "id": "neighbour", "what": "worker", "at": [0, 0, 5], "rules": { "day": { "rule": "ai:routine", "entries": [
+                { "at": {{from}}, "place": [-10, 0, 0] }, { "at": 22.5, "place": [5, 0, 5] }] } } }
+            """;
+        Assert.AreEqual(isFine, TryBuild(12, out IReadOnlyList<ContentProblem> problems, neighbour: isFine ? neighbour.Replace("22.5", "22", StringComparison.Ordinal) : neighbour));
+        if (!isFine)
+        {
+            Assert.Contains("the same place", Assert.ContainsSingle(problems).Message);
         }
     }
 

@@ -39,7 +39,7 @@ public static class RoutineRules
             {
                 options.Clock.AddHour(entry.At);
             }
-            return options.Regions is { } map ? FindPlacesElsewhere(setup.Content, options.Levels, map) : [];
+            return [.. FindSharedPlaces(setup.Content, options.Levels), .. options.Regions is { } map ? FindPlacesElsewhere(setup.Content, options.Levels, map) : []];
         });
         return routines;
     }
@@ -65,6 +65,46 @@ public static class RoutineRules
         IEnumerable<int> RegionsOf(Vector3 at, DefinitionReference<Piece>? named) =>
             (named is not null ? [named.Definition] : pieces.Where(piece => IsIn(piece, at))).Select(piece => map.RegionOf(map.FindPiece(piece.Id))).Distinct();
     }
+
+    // Two who are asleep are put into each other, since only bodies that are awake take up room.
+    private static IEnumerable<ContentProblem> FindSharedPlaces(ContentCatalog content, Levels levels)
+    {
+        Dictionary<(string Level, Vector3 At), List<(DefinitionId Who, float From, float Until)>> stays = [];
+        foreach (FoundValue<PlacedThing> found in content.FindAll<PlacedThing>())
+        {
+            PlacedThing thing = found.Value;
+            foreach (IReadOnlyList<RoutineEntry> entries in levels.FindRules<Routine>(thing).Select(static routine => routine.Entries))
+            {
+                for (int index = 0; index < entries.Count; index++)
+                {
+                    RoutineEntry entry = entries[index];
+                    float until = entries[(index + 1) % entries.Count].At;
+                    // Another entry of the same hour may take its place, and what a condition says is not known.
+                    if (entry.When is not null || (until == entry.At && index < entries.Count - 1))
+                    {
+                        continue;
+                    }
+                    (string, Vector3) place = (levels.LevelOf(thing), entry.Where.Position);
+                    if (!stays.TryGetValue(place, out var there))
+                    {
+                        stays.Add(place, there = []);
+                    }
+                    foreach ((DefinitionId who, float from, float otherUntil) in there)
+                    {
+                        if (who != thing.Id && (IsDuring(entry.At, from, otherUntil) || IsDuring(from, entry.At, until)))
+                        {
+                            yield return found.Problem($"Its routine leads to the same place as that of '{who}', and both are there at {(IsDuring(entry.At, from, otherUntil) ? entry.At : from)}. Each needs a place of their own.");
+                            break;
+                        }
+                    }
+                    there.Add((thing.Id, entry.At, until));
+                }
+            }
+        }
+    }
+
+    // Over midnight, and the whole day for the only entry.
+    private static bool IsDuring(float hour, float from, float until) => from < until ? hour >= from && hour < until : hour >= from || hour < until;
 
     private static bool IsIn(Piece piece, Vector3 at) => Vector3.Clamp(at, piece.Min, piece.Max) == at;
 }
