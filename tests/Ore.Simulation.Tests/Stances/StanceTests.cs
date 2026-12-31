@@ -364,6 +364,7 @@ public sealed class StanceTests
         Assert.Contains("needs either 'to' or 'add'", _commands.Check("set_group_fact", ["user", "alarm"])!);
         Assert.Contains("is no number", _commands.Check("set_group_fact", ["user", "alarm", null, "1"])!);
         Assert.Contains("'sets' changes one of the world", _commands.Check("set_fact", ["user", "bells", "1"])!);
+        Assert.Contains("'rank' is set only by the guild", _commands.Check("set_fact", ["user", "rank", "1"])!);
     }
 
     [TestMethod]
@@ -426,6 +427,7 @@ public sealed class StanceTests
                 """,
         });
         _facts = setup.Facts;
+        _facts.Add(new(new("rank"), FactType.Number, of: FactOwner.Actor) { KeptBy = "the guild" });
         _commands = setup.Commands;
         RuleSchemaBuilder rules = setup.Rules;
         rules.AddRule("note", 1, new NoteRule());

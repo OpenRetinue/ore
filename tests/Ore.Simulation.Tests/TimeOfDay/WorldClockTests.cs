@@ -77,6 +77,15 @@ public sealed class WorldClockTests
     }
 
     [TestMethod]
+    public void AnHourThatNoFloatHoldsBeginsWithTheStepThatReadsIt()
+    {
+        Start(new() { StartsAt = 5.9f, Runs = false }, ticksPerSecond: 60);
+        Assert.AreEqual(5.9f, _clock.Read(_world.View).Hour);
+        Do(_clock.Pass, new PassTime(_world.Entity) { Until = 5.9f });
+        Assert.AreEqual(new ClockTime(2, 5.9f, null), _clock.Read(_world.View));
+    }
+
+    [TestMethod]
     public void ARuleOfTheWorldRefusesToLetTimePass()
     {
         Start(new(), ticksPerSecond: 10);

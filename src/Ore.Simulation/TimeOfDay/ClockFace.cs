@@ -33,8 +33,17 @@ internal sealed class ClockFace
     /// <summary>The hours that strike, in their order.</summary>
     public Strike[] Strikes { get; }
 
-    /// <summary>The step of a day with which an hour begins.</summary>
-    public long Find(float hour) => Math.Min(TicksPerDay - 1, (long)Math.Ceiling((double)hour * TicksPerDay / Hours));
+    /// <summary>The step of a day with which an hour begins: the first at which <see cref="Read"/> tells it or a later one.</summary>
+    public long Find(float hour)
+    {
+        long step = Math.Min(TicksPerDay - 1, (long)Math.Ceiling((double)hour * TicksPerDay / Hours));
+        // An hour such as 5.9 lies a little beside its float, which can be that of the step before.
+        while (step > 0 && HourAt(step - 1) >= hour)
+        {
+            step--;
+        }
+        return step;
+    }
 
     /// <summary>How many steps so many hours take.</summary>
     public double CountTicks(float hours) => Math.Max(1, Math.Round((double)hours * TicksPerDay / Hours));
@@ -64,10 +73,11 @@ internal sealed class ClockFace
     public ClockTime Read(long time)
     {
         long day = Math.DivRem(time, TicksPerDay, out long now);
-        // The last step of a very long day would be rounded to 24.
-        float hour = Math.Min((float)((double)(now * Hours) / TicksPerDay), MathF.BitDecrement(Hours));
-        return new((int)day + 1, hour, _parts.Count == 0 ? null : _parts[FindPart(now)].Name);
+        return new((int)day + 1, HourAt(now), _parts.Count == 0 ? null : _parts[FindPart(now)].Name);
     }
+
+    // The last step of a very long day would be rounded to 24.
+    private float HourAt(long step) => Math.Min((float)((double)(step * Hours) / TicksPerDay), MathF.BitDecrement(Hours));
 
     /// <summary>The place of the part of the day among all.</summary>
     public int GetPart(long time) => FindPart(time % TicksPerDay);

@@ -29,6 +29,7 @@ internal static class FactCommands
         start,
         findFault: given =>
             given.GetValueOrDefault("fact") is not FactDefinition fact ? null
+            : fact.KeptBy is { } keeper ? $"'{fact.Id}' is set only by {keeper}."
             : given.ContainsKey("to") == given.ContainsKey("add") ? $"'{name}' needs either 'to' or 'add'."
             : given.ContainsKey("add") && fact.Type != FactType.Number ? $"'{fact.Id}' is no number, so nothing can be added to it."
             : given.TryGetValue("to", out object? to) && !fact.TryRead((string)to, out _) ? $"'{to}' is not a value of '{fact.Id}'."
