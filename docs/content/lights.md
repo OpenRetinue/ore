@@ -63,7 +63,7 @@ The game chooses the usual light, such as that of a cave, in [its code](../progr
 
 ## Light by the hour
 
-A light with `hours` goes through other lights in a day. The game chooses it as the usual light and says which hour it is.
+A light with `hours` goes through other lights in a day. The game chooses it as the usual light and says which hour it is, such as that of the [clock](clock.md).
 
 `lights/outside.json`
 
