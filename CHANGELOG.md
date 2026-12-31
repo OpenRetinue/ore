@@ -4,6 +4,12 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+## 0.5.3 - 2026-12-31
+
+### Upgrade notes
+
+- Check triggers on `cleared` or on a death without a killer: actions that need the `activator` now act there too.
+
 ### Added
 
 - A light can have `hours`: it goes through other lights in the course of a day, for the hour that `WorldLight.Hour` gives.
