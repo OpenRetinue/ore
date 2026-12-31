@@ -75,7 +75,8 @@ public sealed partial class EntityDefinitions
         {
             return true;
         }
-        if (FindWaiting(world, holder).Any())
+        // Nearly nobody has the rule, and to list what waits makes garbage.
+        if (world.FindParameters<HoldAgain>(holder) is not null && FindWaiting(world, holder).Any())
         {
             return false;
         }

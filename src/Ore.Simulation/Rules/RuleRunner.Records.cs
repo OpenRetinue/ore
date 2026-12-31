@@ -116,27 +116,39 @@ internal sealed partial class RuleRunner
     // One that content gives and that is at its default is named too, or it would come back as it is given.
     private RecordedValue? FindChangedFacts(EntityId entity, IReadOnlyList<NewFact> given)
     {
-        List<FactEntry> facts = [];
-        foreach (ListEntry<FactEntry> entry in Store.Entries(entity, _schema.Facts))
+        if (AreAsGiven(entity, given))
         {
-            facts.Add(entry.Value);
+            return null;
         }
-        bool isAsNew = true;
-        int asGiven = 0;
+        List<FactEntry> facts = [];
+        Store.AddTo(entity, _schema.Facts, facts);
         foreach (NewFact fact in given.Where(static fact => fact.Value != fact.Fact.DefaultValue))
         {
-            if (facts.Contains(FactEntry.Of(fact.Fact, fact.Value)))
-            {
-                asGiven++;
-                continue;
-            }
-            isAsNew = false;
             if (!facts.Exists(entry => entry.Name == fact.Fact.Id.Value))
             {
                 facts.Add(FactEntry.Of(fact.Fact, fact.Fact.DefaultValue));
             }
         }
-        return isAsNew && asGiven == facts.Count ? null : new(_schema.Facts.WriteLater(facts), _schema.Facts.Version);
+        return new(_schema.Facts.WriteLater(facts), _schema.Facts.Version);
+    }
+
+    private bool AreAsGiven(EntityId entity, IReadOnlyList<NewFact> given)
+    {
+        int asGiven = 0;
+        for (int index = 0; index < given.Count; index++)
+        {
+            NewFact fact = given[index];
+            if (fact.Value == fact.Fact.DefaultValue)
+            {
+                continue;
+            }
+            if (!Store.TryFind(entity, _schema.Facts, FactEntry.Of(fact.Fact, fact.Value), static (in FactEntry has, in FactEntry wanted) => has == wanted, out _))
+            {
+                return false;
+            }
+            asGiven++;
+        }
+        return asGiven == Store.Entries(entity, _schema.Facts).Count;
     }
 
     private RecordedValue? FindChange(StateKind kind, EntityId entity, StateValue? asNew)
@@ -161,12 +173,9 @@ internal sealed partial class RuleRunner
 
     private List<RecordedRule>? TakeRules(EntityId entity, NewEntity asNew)
     {
+        // Nearly always it has the rules that it was given, in their order. Only from the first that differs on is there a list of those that are left.
+        int next = 0;
         using RentedList<RuleParameters> left = new();
-        left.List.AddRange(asNew.Rules);
-        foreach ((_, RuleParameters given) in asNew.Given)
-        {
-            left.List.Add(given);
-        }
         List<RecordedRule>? rules = null;
         // In the order of the rules that are recorded. Whoever attached a part is older than it.
         using RentedList<EntityId> recorded = new();
@@ -178,20 +187,16 @@ internal sealed partial class RuleRunner
             }
             (RuleDeclaration declaration, RuleParameters parameters) = Store.Get(use, _schema.Rule);
             EntityId starter = Store.TryGetTarget(use, _schema.EndsWith, out EntityId endsWith) && Exists(endsWith) ? endsWith : default;
-            int same = starter == default ? FindAlike(left.List, declaration, parameters) : -1;
-            if (same >= 0)
-            {
-                left.List.RemoveAt(same);
-            }
+            bool isGiven = starter == default && TryTakeGiven(asNew, ref next, left.List, declaration, parameters);
             int place = recorded.List.IndexOf(starter);
             if (starter != default && (place < 0 || Store.Has(use, _schema.WhileAwake)))
             {
                 continue;
             }
             bool lasts = Store.Has(use, _schema.Lasting) || IsLasting(declaration, parameters, use) || (starter != default && CanBeRecorded(use, declaration));
-            if (lasts && !(same >= 0 && IsAsNew(use, declaration, parameters)))
+            if (lasts && !(isGiven && IsAsNew(use, declaration, parameters)))
             {
-                (rules ??= []).Add(new RecordedRule(declaration.Name, new(declaration.WriteParametersLater(parameters), declaration.Version), same >= 0 || Store.Has(use, _schema.GivenBy))
+                (rules ??= []).Add(new RecordedRule(declaration.Name, new(declaration.WriteParametersLater(parameters), declaration.Version), isGiven || Store.Has(use, _schema.GivenBy))
                 {
                     EndsWith = starter == default ? null : place,
                     States = TakeStates(use, declaration),
@@ -199,6 +204,7 @@ internal sealed partial class RuleRunner
                 recorded.List.Add(use);
             }
         }
+        AddLeft(asNew, ref next, left.List);
         foreach (RuleParameters parameters in left.List)
         {
             RuleDeclaration declaration = _schema.RuleOf(parameters);
@@ -213,6 +219,36 @@ internal sealed partial class RuleRunner
     // Whoever it is bound to, or keeps by number, is somebody else in another world.
     private bool CanBeRecorded(EntityId use, RuleDeclaration declaration) =>
         !declaration.IsOnlyInPlay && !Store.Has(use, _schema.WhileInside) && Store.Sources(use, _schema.BondOf).Count == 0;
+
+    private static bool TryTakeGiven(NewEntity asNew, ref int next, List<RuleParameters> left, RuleDeclaration declaration, RuleParameters parameters)
+    {
+        if (next < CountGiven(asNew) && ReferenceEquals(GetGiven(asNew, next), parameters))
+        {
+            next++;
+            return true;
+        }
+        AddLeft(asNew, ref next, left);
+        int same = FindAlike(left, declaration, parameters);
+        if (same < 0)
+        {
+            return false;
+        }
+        left.RemoveAt(same);
+        return true;
+    }
+
+    private static int CountGiven(NewEntity asNew) => asNew.Rules.Count + asNew.Given.Count;
+
+    private static RuleParameters GetGiven(NewEntity asNew, int index) =>
+        index < asNew.Rules.Count ? asNew.Rules[index] : asNew.Given[index - asNew.Rules.Count].Rule;
+
+    private static void AddLeft(NewEntity asNew, ref int next, List<RuleParameters> left)
+    {
+        for (int count = CountGiven(asNew); next < count; next++)
+        {
+            left.Add(GetGiven(asNew, next));
+        }
+    }
 
     // Content gives the same object each time, and comparing what is written is slow.
     private static int FindAlike(List<RuleParameters> given, RuleDeclaration declaration, RuleParameters parameters)

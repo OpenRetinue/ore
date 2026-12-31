@@ -30,6 +30,7 @@ public sealed class Levels
     private readonly EntityDefinitions? _entities;
     private readonly Func<DefinitionId, EntityDefinition?>? _findChanged;
     private readonly ConditionalWeakTable<PlacedThing, EntityDefinition> _changed = [];
+    private readonly ConditionalWeakTable<PlacedThing, NewEntity> _asNew = [];
     private readonly string _folder;
     private readonly List<Func<IEnumerable<DefinitionId>>> _otherNames = [];
 
@@ -340,11 +341,14 @@ public sealed class Levels
         if (_entities is not null && _entities.TryGet(world, who, out EntityDefinition? _))
         {
             // Without rules of its own or an amount it is as its definition says, and what that gives is kept already.
-            asNew ??= thing.Rules is null && thing.Amount == 1 ? null : Make(thing);
+            asNew ??= thing.Rules is null && thing.Amount == 1 ? null : GetAsNew(thing);
             return _entities.TryTakeRecord(world, who, out ThingRecord? record, withAmounts, asNew) ? record with { Name = null } : null;
         }
-        return world.TakeRecord(who, asNew ?? Make(thing), withAmounts) is { } changed ? RecordOf(thing) with { Record = changed } : null;
+        return world.TakeRecord(who, asNew ?? GetAsNew(thing), withAmounts) is { } changed ? RecordOf(thing) with { Record = changed } : null;
     }
+
+    // Each save asks for it again.
+    private NewEntity GetAsNew(PlacedThing thing) => _asNew.TryGetValue(thing, out NewEntity? made) ? made : _asNew.GetValue(thing, Make);
 
     /// <summary>Takes down something that no level places, to make it again where it is. Without a definition there is nothing to make it from.</summary>
     internal (ThingRecord Record, Vector3 At, float Facing)? TakeWhereItIs(WorldView world, EntityId who, bool withAmounts) =>
