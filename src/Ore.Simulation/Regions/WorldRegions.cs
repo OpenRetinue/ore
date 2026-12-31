@@ -727,7 +727,7 @@ public sealed class WorldRegions : IDisposable
         List<EntityId> things = [];
         view.FindPlaced(things, alsoAway: true);
         things.RemoveAll(thing => apart.Contains(thing) || IsCarried(view, thing));
-        return _placed.TakeAll(view, things, apart, Now(_world), IsDead, DoAmountsLast, resets) with { Asked = [.. _added.Asked] };
+        return _placed.TakeAll(view, things, apart, Now(_world), IsDead, DoAmountsLast, resets) with { Asked = _added.Asked };
     }
 
     /// <summary>Those of the regions of a world, or null if it has none.</summary>

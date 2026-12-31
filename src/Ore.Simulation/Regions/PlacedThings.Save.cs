@@ -2,8 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-
-using System.Runtime.InteropServices;
+using System.Collections.Immutable;
 using Ore.Content;
 using Ore.Simulation.Definitions;
 using Ore.Simulation.Facts;
@@ -29,7 +28,7 @@ internal sealed partial class PlacedThings
         public (SavedLeft Saved, ThingRecord Record)? Left { get; init; }
     }
 
-    /// <summary>Takes down everything, what is in the world and what is not, and changes nothing. What is to be as the level has it after the load is left out.</summary>
+    /// <summary>Takes down everything, what is in the world and what is not, and changes nothing of it. What is to be as the level has it after the load is left out.</summary>
     /// <param name="view">Reads the state.</param>
     /// <param name="things">What is in the world and is to be taken down.</param>
     /// <param name="apart">Who is kept elsewhere, such as the party. A level that places one of them does not make them again.</param>
@@ -41,22 +40,25 @@ internal sealed partial class PlacedThings
         WorldView view, List<EntityId> things, IReadOnlyCollection<EntityId> apart, double now, Func<WorldView, EntityId, bool> isDead, Func<WorldView, EntityId, bool> amountsLast,
         FactResets? resets)
     {
-        // What is no longer as it was kept, and what is so now. Whatever was kept before is only copied, since there can be much of it.
-        List<DefinitionId> notGone = [.. _resetting.Where(ResetsOnLoad)];
-        List<DefinitionId> notChanged = [.. notGone];
-        List<DefinitionId> gone = [];
-        List<SavedChange> changed = [];
-        // What was made again in the last step may still have its record here.
-        List<SavedLeft> left = [.. _left.Where(one => !view.Exists(one.Is) && !(one.Name != default && (ResetsOnLoad(one.Name) || view.TryFind(one.Name, out _)))).Select(static one => one.Left)];
+        // What was kept before is shared with the save, since there can be much of it. Only what is in the world is laid over it.
+        ImmutableSortedDictionary<string, DefinitionId>.Builder gone = _gone.Share(ResetsOnLoad).ToBuilder();
+        ImmutableSortedDictionary<string, DefinitionId>.Builder lost = _lost.Share(ResetsOnLoad).ToBuilder();
+        ImmutableSortedDictionary<string, SavedChange>.Builder changed = _changed.Share(ResetsOnLoad).ToBuilder();
+        ImmutableSortedDictionary<int, SavedLeft>.Builder left = ShareLeft().ToBuilder();
+        TakeOutWhatIsThere(view, left);
         foreach (EntityId who in apart)
         {
-            if (view.TryGetName(who, out DefinitionId name) && _byName.ContainsKey(name) && !gone.Contains(name))
+            if (view.TryGetName(who, out DefinitionId name) && _byName.ContainsKey(name))
             {
-                notGone.Add(name);
-                notChanged.Add(name);
-                gone.Add(name);
+                AddGone(name);
+                // What was not drawn stays so, also if it resets.
+                if (_lost.TryGet(name, out DefinitionId one))
+                {
+                    lost[one.Value] = one;
+                }
             }
         }
+        int next = _byName.Count + _leftCount;
         foreach (EntityId who in things)
         {
             if (view.TryGetName(who, out DefinitionId known) && ResetsOnLoad(known))
@@ -66,43 +68,82 @@ internal sealed partial class PlacedThings
             TakenDown taken = TakeDown(view, who, now, isDead(view, who), amountsLast(view, who));
             if (taken.Left is { } one)
             {
-                left.Add(one.Saved);
+                left.Add(next++, one.Saved);
             }
             if (taken.Placed is null)
             {
                 continue;
             }
-            notChanged.Add(taken.Name);
-            notGone.Add(taken.Name);
             if (taken.IsGone)
             {
-                gone.Add(taken.Name);
+                AddGone(taken.Name);
                 continue;
             }
+            _gone.TakeOut(gone, taken.Name);
+            _lost.TakeOut(lost, taken.Name);
+            _changed.TakeOut(changed, taken.Name);
             if (taken.Change is { } change)
             {
-                changed.Add(change);
+                changed[change.Name.Value] = change;
             }
         }
-        List<SavedChange> allChanged = _changed.CopyWith(notChanged, changed);
+        IEnumerable<SavedChange> allChanged = changed.ToImmutable().Values;
+        IEnumerable<SavedLeft> allLeft = left.ToImmutable().Values;
         if (resets is not null)
         {
-            // Both are copies, so they are changed in place.
-            foreach (ref SavedChange one in CollectionsMarshal.AsSpan(allChanged))
+            // Done only when the save is written.
+            allChanged = allChanged.Select(one => one with { Thing = one.Thing.Without(resets) });
+            allLeft = allLeft.Select(one => one with { Thing = one.Thing.Without(resets) });
+        }
+        return new(gone.ToImmutable().Values, allChanged, allLeft, _freedInOrder, lost.ToImmutable().Values);
+
+        void AddGone(DefinitionId name)
+        {
+            _gone.TakeOut(gone, name);
+            gone[name.Value] = name;
+            _changed.TakeOut(changed, name);
+        }
+    }
+
+    // What was made again in the last step may still have its record here, and somebody else may have its name.
+    private void TakeOutWhatIsThere(WorldView view, ImmutableSortedDictionary<int, SavedLeft>.Builder left)
+    {
+        foreach (Placed placed in _askedLeft)
+        {
+            if (view.Exists(placed.Is))
             {
-                one = one with { Thing = one.Thing.Without(resets) };
-            }
-            foreach (ref SavedLeft one in CollectionsMarshal.AsSpan(left))
-            {
-                one = one with { Thing = one.Thing.Without(resets) };
+                left.Remove(placed.Index);
             }
         }
-        return new(
-            _gone.CopyWith(notGone, gone),
-            allChanged,
-            left,
-            [.. _freed.OrderBy(static name => name.Value, StringComparer.Ordinal)],
-            _lost.CopyWith([.. notGone.Except(gone)], []));
+        // The one part that grows with what was kept, by a look into a table for each that has a name.
+        foreach ((DefinitionId name, Placed placed) in _leftByName)
+        {
+            if (view.TryFind(name, out _))
+            {
+                left.Remove(placed.Index);
+            }
+        }
+    }
+
+    // Takes over what has changed since the last save.
+    private void ShareAll()
+    {
+        _gone.Share(ResetsOnLoad);
+        _lost.Share(ResetsOnLoad);
+        _changed.Share(ResetsOnLoad);
+        ShareLeft();
+    }
+
+    // Whether something resets has changed.
+    private void ShareAgain(DefinitionId name)
+    {
+        _gone.ShareAgain(name);
+        _lost.ShareAgain(name);
+        _changed.ShareAgain(name);
+        if (_leftByName.TryGetValue(name, out Placed? placed))
+        {
+            _notSharedLeft[placed.Index] = placed;
+        }
     }
 
     private bool ResetsOnLoad(DefinitionId name) => !_freed.Contains(name) && _byName.TryGetValue(name, out Placed? placed) && placed.Thing!.ResetsOnLoad;

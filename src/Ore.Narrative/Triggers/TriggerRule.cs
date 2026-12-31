@@ -24,7 +24,7 @@ namespace Ore.Narrative.Triggers;
 
 [NoAllocation]
 internal sealed class TriggerRule(LevelTriggers triggers)
-    : Rule<RunTrigger, TriggerMemory>, IReactTo<Attached>, IReactTo<TriggerBegins>, IReactTo<TriggerLooksAgain>, IReactTo<TriggerFinds>, IReactTo<NextHasLeft>, IReactTo<TriggerTurned>, IReactTo<TriggerFired>,
+    : Rule<RunTrigger, TriggerMemory>, IReactTo<Attached>, IReactTo<Ended>, IReactTo<TriggerBegins>, IReactTo<TriggerLooksAgain>, IReactTo<TriggerFinds>, IReactTo<NextHasLeft>, IReactTo<TriggerTurned>, IReactTo<TriggerFired>,
         IReactTo<QuestChanged>, IReactTo<TalkEnded>, IReactTo<HourStruck>, IReactInRole<EnteredVolume, AsPlace>, IReactInRole<LeftVolume, AsPlace>, IReactInRole<VolumeChanged, AsPlace>, IReactInRole<VolumeCreated, AsPlace>, IReactInRole<VolumeRemoved, AsPlace>,
         IReactInRole<Died, AsPlace>, IReactInRole<Harmed, AsPlace>, IReactInRole<Struck, AsPlace>, IReactInRole<Signal, AsPlace>, IReactInRole<UseRefused, AsPlace>, IReactInRole<SpawnedOne, AsPlace>, IReactInRole<SpawnedDied, AsPlace>, IReactInRole<SpawnerCleared, AsPlace>, IReactInRole<ItemMoved, AsPlace>,
         IReactInRole<FactChanged, AsPlace>, IReactToTimer<TriggerTimer>
@@ -47,14 +47,20 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         TriggerPlan plan = _triggers.GetPlan(Parameters(rule).Trigger)!;
         WorldTriggers present = WorldTriggers.Of(rule.World, _triggers.Index);
         present.Saved.Remove(plan.Trigger.Id, out SavedTrigger? saved);
-        SetState(rule, new TriggerMemory
+        TriggerMemory memory = new()
         {
             State = saved?.State ?? plan.Fresh,
             Activator = new(Who: null, saved?.Activator),
             Speaker = new(Who: null, saved?.Speaker),
             Listener = new(Who: null, saved?.Listener),
             CoolsDownUntilItActs = saved is { State.IsCoolingDown: true, CoolsDownForSeconds: null },
-        });
+        };
+        // What a save has of one that goes on is there already.
+        Rule<RunTrigger, TriggerMemory>.SetState(rule, memory);
+        if (saved is not null && LevelTriggers.IsChanging(plan, saved))
+        {
+            present.SaveLater(plan);
+        }
         if (saved?.ActsAfterSeconds is { } acts)
         {
             rule.StartTimer(TriggerTimer.Act, acts);
@@ -66,6 +72,8 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         present.Add(plan, rule.Id);
         present.LookLater(plan);
     }
+
+    public void React(RuleContext rule, in Ended happened) => SaveLater(rule);
 
     public void React(RuleContext rule, in TriggerBegins happened) => SetState(rule, State(rule) with { HasBegun = true, HasToFind = true });
 
@@ -225,6 +233,25 @@ internal sealed class TriggerRule(LevelTriggers triggers)
                 // Last, since nothing would ever reset it after a call that has thrown.
                 SetState(rule, memory with { IsActing = true });
                 break;
+        }
+    }
+
+    // Hides that of the base, so that no change goes past the next save.
+    private new void SetState(RuleContext rule, in TriggerMemory memory)
+    {
+        TriggerMemory before = State(rule);
+        if (memory.State != before.State || memory.Activator != before.Activator || memory.Speaker != before.Speaker || memory.Listener != before.Listener)
+        {
+            SaveLater(rule);
+        }
+        Rule<RunTrigger, TriggerMemory>.SetState(rule, memory);
+    }
+
+    private void SaveLater(RuleContext rule)
+    {
+        if (_triggers.GetPlan(Parameters(rule).Trigger) is { } plan)
+        {
+            WorldTriggers.Of(rule.World, _triggers.Index).SaveLater(plan);
         }
     }
 

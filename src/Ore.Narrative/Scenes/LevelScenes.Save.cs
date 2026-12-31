@@ -59,12 +59,16 @@ public sealed partial class LevelScenes
     internal SavedScenes? TakeSaved(SaveScope scope)
     {
         WorldView world = scope.World;
-        List<EntityId> plays = [];
-        world.FindRules<PlayScene>(plays);
+        // Only the world has them. To look for all of a kind goes over the rules of everybody, also of each trigger.
+        List<EntityId> rules = [];
+        world.FindRules(world.Entity, rules);
         List<SavedScene> on = [];
-        foreach (EntityId id in plays)
+        foreach (EntityId id in rules)
         {
-            PlayScene play = (PlayScene)world.GetParameters(id);
+            if (world.GetParameters(id) is not PlayScene play)
+            {
+                continue;
+            }
             DefinitionId? activator = world.Exists(play.Activator) && world.TryGetName(play.Activator, out DefinitionId name) ? name : null;
             if (activator is not null || !NeedsActivator(play.Scene))
             {

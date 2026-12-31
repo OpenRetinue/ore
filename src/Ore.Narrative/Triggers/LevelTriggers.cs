@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using Ore.Content;
 using Ore.Simulation;
 using Ore.Simulation.Commands;
@@ -193,41 +194,72 @@ public sealed class LevelTriggers
     }
 
     /// <summary>Takes down the triggers of a world that are not as new, without those that are to be so after the load. Between two steps nothing else of one is open: what it does lands in the step in which it acts.</summary>
+    /// <remarks>It asks only those that may have changed since the last save. The others are shared with it.</remarks>
     internal SavedTriggers? TakeSaved(SaveScope scope)
     {
-        WorldView world = scope.World;
-        WorldTriggers present = WorldTriggers.Of(world, Index);
-        List<SavedTrigger> changed = [];
-        foreach (TriggerPlan plan in Index.All)
+        WorldTriggers present = WorldTriggers.Of(scope.World, Index);
+        ImmutableSortedDictionary<int, SavedTrigger>.Builder all = present.LastSaved.ToBuilder();
+        List<TriggerPlan> changing = [];
+        foreach (int place in present.ToSave)
         {
-            if (plan.Trigger.ResetsOnLoad)
+            TriggerPlan plan = Index.All[place];
+            if (TakeSaved(scope, present, plan, out bool isChanging) is { } saved)
             {
-                continue;
+                all[place] = saved;
             }
-            EntityId use = present.UseOf(plan);
-            if (!world.Exists(use) || !world.TryGetState(use, out TriggerMemory memory))
+            else
             {
-                // It has not begun since the last load.
-                if (present.Saved.TryGetValue(plan.Trigger.Id, out SavedTrigger? waiting))
-                {
-                    changed.Add(waiting);
-                }
-                continue;
+                all.Remove(place);
             }
-            SavedTrigger saved = new(
-                plan.Trigger.Id,
-                WithoutParty(plan, memory.State, scope, present.Found),
-                memory.Activator.Name,
-                memory.Speaker.Name,
-                memory.Listener.Name,
-                SecondsLeft(world, use, TriggerTimer.Act, plan.Trigger.Delay),
-                SecondsLeft(world, use, TriggerTimer.Cooldown, plan.Trigger.Cooldown));
-            if (saved.State != plan.Fresh || saved.ActsAfterSeconds is not null)
+            if (isChanging)
             {
-                changed.Add(saved);
+                changing.Add(plan);
             }
         }
-        return changed.Count == 0 ? null : new(changed);
+        present.ForgetToSave();
+        changing.ForEach(present.SaveLater);
+        present.LastSaved = all.ToImmutable();
+        return present.LastSaved.IsEmpty ? null : new(present.LastSaved.Values);
+    }
+
+    // Or null if it is as new.
+    private SavedTrigger? TakeSaved(SaveScope scope, WorldTriggers present, TriggerPlan plan, out bool isChanging)
+    {
+        WorldView world = scope.World;
+        EntityId use = present.UseOf(plan);
+        if (!world.Exists(use) || !world.TryGetState(use, out TriggerMemory memory))
+        {
+            // It has not begun since the last load.
+            isChanging = false;
+            return present.Saved.GetValueOrDefault(plan.Trigger.Id);
+        }
+        SavedTrigger saved = new(
+            plan.Trigger.Id,
+            WithoutParty(plan, memory.State, scope, present.Found),
+            memory.Activator.Name,
+            memory.Speaker.Name,
+            memory.Listener.Name,
+            SecondsLeft(world, use, TriggerTimer.Act, plan.Trigger.Delay),
+            SecondsLeft(world, use, TriggerTimer.Cooldown, plan.Trigger.Cooldown));
+        isChanging = IsChanging(plan, saved with { State = memory.State });
+        return saved.State != plan.Fresh || saved.ActsAfterSeconds is not null ? saved : null;
+    }
+
+    /// <summary>Whether a save can have something else of a trigger although nobody has changed its memory: while a timer runs, or while somebody is inside who may join the party.</summary>
+    internal static bool IsChanging(TriggerPlan plan, SavedTrigger saved)
+    {
+        if (saved.ActsAfterSeconds is not null || saved.CoolsDownForSeconds is not null)
+        {
+            return true;
+        }
+        for (int index = 0; index < plan.Trigger.On.Count; index++)
+        {
+            if (plan.Trigger.On[index].Inside is not null && saved.State.IsHolding(index))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>Gives them to a new world, whose triggers go on from there when they begin.</summary>
@@ -238,6 +270,12 @@ public sealed class LevelTriggers
         {
             present.Saved[one.Trigger] = one;
         }
+        // While the game loads, so that its first save asks only those that have changed since.
+        present.LastSaved = present.LastSaved.AddRange(
+            from one in present.Saved.Values
+            let plan = Index.Get(one.Trigger)
+            where plan is { Trigger.ResetsOnLoad: false }
+            select KeyValuePair.Create(plan.Place, one));
     }
 
     // The party comes in somewhere else. Of a place that is not in the world then, nobody would notice that they have left it.

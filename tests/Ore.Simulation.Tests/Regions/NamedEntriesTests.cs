@@ -22,6 +22,9 @@ public sealed class NamedEntriesTests
         Random random = new(seed);
         NamedEntries<Entry> entries = new(static entry => entry.Name);
         Dictionary<DefinitionId, Entry> expected = [];
+        DefinitionId leftOut = default;
+        IEnumerable<Entry> last = [];
+        Entry[] lastExpected = [];
         for (int turn = 0; turn < 2000; turn++)
         {
             Entry entry = Draw(turn);
@@ -32,16 +35,19 @@ public sealed class NamedEntriesTests
             Assert.AreEqual(expected.TryGetValue(entry.Name, out Entry one), entries.TryGet(entry.Name, out Entry other));
             Assert.AreEqual(one, other);
 
-            // What is added has no entry, or its entry is left out.
-            List<DefinitionId> without = [.. Enumerable.Range(0, random.Next(6)).Select(_ => Draw(turn).Name)];
-            List<Entry> with = [.. Enumerable.Range(0, random.Next(6)).Select(_ => Draw(-turn)).DistinctBy(static one => one.Name)];
-            without.AddRange(with.Select(static one => one.Name));
-            Dictionary<DefinitionId, Entry> changed = new(expected);
-            without.ForEach(name => changed.Remove(name));
-            with.ForEach(one => changed.Add(one.Name, one));
-            AssertSame(Sort(changed), entries.CopyWith(without, with));
-            AssertSame(Sort(expected), entries.Ordered.ToArray());
+            if (random.Next(5) == 0)
+            {
+                AssertSame(lastExpected, last);
+                entries.ShareAgain(leftOut);
+                leftOut = Draw(turn).Name;
+                entries.ShareAgain(leftOut);
+                last = entries.Share(IsLeftOut).Values;
+                lastExpected = [.. Sort(expected).Where(one => !IsLeftOut(one.Name))];
+                AssertSame(lastExpected, last);
+            }
         }
+
+        bool IsLeftOut(DefinitionId name) => name == leftOut;
 
         // Few enough to meet again, in two cases that are the same id and are in different places of the order.
         Entry Draw(int value) => new(new(random.Next(2) == 0 ? $"thing_{random.Next(40)}" : $"Thing_{random.Next(40)}"), value);

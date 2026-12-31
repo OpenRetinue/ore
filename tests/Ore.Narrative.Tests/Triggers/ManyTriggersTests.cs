@@ -16,6 +16,7 @@ using Ore.Simulation.Definitions;
 using Ore.Simulation.Facts;
 using Ore.Simulation.Movement;
 using Ore.Simulation.Rules;
+using Ore.Simulation.Saves;
 using Ore.Simulation.Setup;
 using Ore.Simulation.State;
 using Ore.Simulation.Things;
@@ -140,6 +141,72 @@ public sealed class ManyTriggersTests
         Run(12);
         Assert.AreSequenceEqual(["out", "in", "out"], _told);
         Assert.AreEqual(2, _triggers.CountLooks(_world.View).Repeated);
+    }
+
+    [TestMethod]
+    public void ASaveCostsTheSameWithTenTimesTheTriggers()
+    {
+        (long few, long many) = (CountBytes(200), CountBytes(2000));
+
+        Assert.IsLessThan(few + 1_000, many);
+
+        long CountBytes(int count)
+        {
+            Start(count, static index => $$"""{ "id": "t{{index}}", "on": [{ "signal": "place_{{index}}" }], "times": 1, "do": [{ "command": "say", "text": "{{index}}" }] }""");
+            Run(2);
+            WorldRecord.Take(_world, []);
+            Pull(7);
+
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            WorldRecord.Take(_world, []);
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+    }
+
+    [TestMethod]
+    public void ASaveHasTheSameWhateverWasSavedBeforeAndStaysAsItWasTaken()
+    {
+        const int Steps = 60;
+        WorldRecord[] saves = new WorldRecord[Steps];
+        Play(Steps, step => saves[step] = WorldRecord.Take(_world, [_actor]));
+
+        for (int last = 0; last < Steps; last += 7)
+        {
+            Play(last + 1, static _ => { });
+            Assert.AreSequenceEqual(WorldRecord.Take(_world, [_actor]).ToJson(), saves[last].ToJson());
+        }
+
+        void Play(int steps, Action<int> save)
+        {
+            Start(5, static index => index switch
+            {
+                0 => """{ "id": "acts", "on": [{ "signal": "place_0" }], "delay": 0.5, "do": [{ "command": "say", "text": "acts" }] }""",
+                1 => """{ "id": "cools", "on": [{ "signal": "place_1" }], "cooldown": 0.8, "do": [{ "command": "say", "text": "cools" }] }""",
+                2 => """{ "id": "holds", "on": [{ "inside": "place_2" }, { "signal": "place_0" }], "do": [{ "command": "say", "text": "holds" }] }""",
+                3 => """{ "id": "turns", "on": [{ "signal": "place_3" }], "times": 1, "do": [{ "command": "say", "text": "turns" }] }""",
+                _ => """{ "id": "once", "on": [{ "signal": "place_4" }], "times": 1, "do": [{ "command": "say", "text": "once" }] }""",
+            });
+            for (int step = 0; step < steps; step++)
+            {
+                if (step % 10 == 5)
+                {
+                    Pull(step / 10 % 5);
+                }
+                if (step is 20 or 40)
+                {
+                    _world.PutBodies([new BodyPlacement(_actor, new NavigationPlace(At(step == 20 ? 2 : 90)))]);
+                    _world.Request(_triggers.Turn, new TriggerTurned(_world.Entity, new("turns"), IsOff: step == 20));
+                }
+                Run(1);
+                save(step);
+            }
+        }
+    }
+
+    private void Pull(int index)
+    {
+        _world.Request(_triggers.Signals, new Signal(Find($"place_{index}"), _actor));
+        Run(1);
     }
 
     private void Start(int count, Func<int, string> getTrigger)

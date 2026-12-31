@@ -100,8 +100,10 @@ internal sealed partial class PlacedThings
 
     // They belong to no level any more, so whatever their level says of coming again does not hold for them.
     private readonly HashSet<DefinitionId> _freed = [];
+
+    // The same in their order, always a new one, since saves have it.
+    private DefinitionId[] _freedInOrder = [];
     private readonly List<PlacedThing> _respawning = [];
-    private readonly List<DefinitionId> _resetting = [];
 
     private readonly Dictionary<DefinitionId, Placed> _byName = [];
     private readonly Dictionary<int, List<Placed>> _byRegion = [];
@@ -146,7 +148,7 @@ internal sealed partial class PlacedThings
         _byName.Add(thing.Id, placed);
         if (thing.ResetsOnLoad)
         {
-            _resetting.Add(thing.Id);
+            ShareAgain(thing.Id);
         }
         if (thing.Respawns)
         {
@@ -249,8 +251,15 @@ internal sealed partial class PlacedThings
 
     public void SetFreed(IEnumerable<DefinitionId> freed)
     {
+        DefinitionId[] before = _freedInOrder;
         _freed.Clear();
         _freed.UnionWith(freed);
+        _freedInOrder = [.. _freed.OrderBy(static name => name.Value, StringComparer.Ordinal)];
+        // Whether they reset may have changed.
+        foreach (DefinitionId name in before.Concat(_freedInOrder))
+        {
+            ShareAgain(name);
+        }
     }
 
     /// <summary>Whether a level places somebody with this name.</summary>

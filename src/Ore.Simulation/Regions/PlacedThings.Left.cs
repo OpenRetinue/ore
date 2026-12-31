@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using Ore.Content;
 using Ore.Simulation.Definitions;
@@ -21,6 +22,12 @@ internal sealed partial class PlacedThings
     private readonly List<SavedLeft> _keptLeft = [];
     private int _leftCount;
     private bool _hasLeftChanged = true;
+
+    // By their index, which is the order in which they were left. As in NamedEntries, what was given to a save never changes.
+    private ImmutableSortedDictionary<int, SavedLeft> _sharedLeft = ImmutableSortedDictionary<int, SavedLeft>.Empty;
+
+    // Of what has come or gone since the last save, with null for what is gone.
+    private readonly Dictionary<int, Placed?> _notSharedLeft = [];
 
     /// <summary>Whether something was asked for of which the record is to be dropped.</summary>
     public bool HasAskedLeft => _askedLeft.Count > 0;
@@ -45,6 +52,7 @@ internal sealed partial class PlacedThings
             WasDead = IsDead(record.Record),
         };
         _left.Add(placed);
+        _notSharedLeft[placed.Index] = placed;
         if (placed.Name != default)
         {
             _leftByName[placed.Name] = placed;
@@ -67,12 +75,35 @@ internal sealed partial class PlacedThings
     {
         Unlist(placed);
         _left.Remove(placed);
+        _notSharedLeft[placed.Index] = null;
         if (placed.Name != default)
         {
             _leftByName.Remove(placed.Name);
             _read.Remove(placed.Name);
         }
         _hasLeftChanged = true;
+    }
+
+    private ImmutableSortedDictionary<int, SavedLeft> ShareLeft()
+    {
+        if (_notSharedLeft.Count == 0)
+        {
+            return _sharedLeft;
+        }
+        ImmutableSortedDictionary<int, SavedLeft>.Builder shared = _sharedLeft.ToBuilder();
+        foreach ((int index, Placed? placed) in _notSharedLeft)
+        {
+            if (placed is not null && !ResetsOnLoad(placed.Name))
+            {
+                shared[index] = placed.Left;
+            }
+            else
+            {
+                shared.Remove(index);
+            }
+        }
+        _notSharedLeft.Clear();
+        return _sharedLeft = shared.ToImmutable();
     }
 
     private NewEntity MakeLeft(Placed placed, double secondsSince) =>

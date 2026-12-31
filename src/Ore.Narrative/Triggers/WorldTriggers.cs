@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Collections.Immutable;
 using Ore.Content;
 using Ore.Simulation;
 using Ore.Simulation.State;
@@ -13,6 +14,8 @@ namespace Ore.Narrative.Triggers;
 internal sealed class WorldTriggers
 {
     private readonly List<int> _toLook = [];
+    private readonly List<int> _toSave = [];
+    private bool[] _isToSave = [];
     private EntityId[] _uses = [];
     private long[] _lookedAt = [];
     private long _tick = -1;
@@ -23,6 +26,12 @@ internal sealed class WorldTriggers
 
     /// <summary>What a save has of triggers that have not begun yet in this world.</summary>
     public Dictionary<DefinitionId, SavedTrigger> Saved { get; } = [];
+
+    /// <summary>What the last save had, by the places of the triggers. Those of <see cref="ToSave"/> may have changed since.</summary>
+    public ImmutableSortedDictionary<int, SavedTrigger> LastSaved { get; set; } = ImmutableSortedDictionary<int, SavedTrigger>.Empty;
+
+    /// <summary>The places of the triggers that the next save asks, each once.</summary>
+    public IReadOnlyList<int> ToSave => _toSave;
 
     /// <summary>For whoever is found inside a volume.</summary>
     public List<EntityId> Found { get; } = [];
@@ -54,6 +63,26 @@ internal sealed class WorldTriggers
 
     public void LookLater(TriggerPlan plan) => _toLook.Add(plan.Place);
 
+    /// <summary>What a save has of a trigger may have changed.</summary>
+    public void SaveLater(TriggerPlan plan)
+    {
+        if (!_isToSave[plan.Place] && !plan.Trigger.ResetsOnLoad)
+        {
+            _isToSave[plan.Place] = true;
+            _toSave.Add(plan.Place);
+        }
+    }
+
+    /// <summary>Begins to note anew what the next save asks.</summary>
+    public void ForgetToSave()
+    {
+        foreach (int place in _toSave)
+        {
+            _isToSave[place] = false;
+        }
+        _toSave.Clear();
+    }
+
     public void NoteLook(TriggerPlan plan, long tick)
     {
         _looks = _tick == tick ? _looks : 0;
@@ -73,6 +102,7 @@ internal sealed class WorldTriggers
     {
         _uses = new EntityId[index.All.Length];
         _lookedAt = new long[index.All.Length];
+        _isToSave = new bool[index.All.Length];
         Array.Fill(_lookedAt, -1);
         List<EntityId> rules = [];
         world.FindRules<RunTrigger>(rules);
@@ -85,6 +115,7 @@ internal sealed class WorldTriggers
                 {
                     LookLater(plan);
                 }
+                SaveLater(plan);
             }
         }
     }

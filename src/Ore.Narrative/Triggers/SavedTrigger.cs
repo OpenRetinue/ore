@@ -24,5 +24,5 @@ internal sealed record SavedTrigger(
     float? ActsAfterSeconds,
     float? CoolsDownForSeconds);
 
-/// <param name="Changed">In the order of their ids.</param>
-internal sealed record SavedTriggers(IReadOnlyList<SavedTrigger> Changed);
+/// <param name="Changed">In the order of their ids. The world goes on while another thread may write them, so it has to be of what never changes.</param>
+internal sealed record SavedTriggers(IEnumerable<SavedTrigger> Changed);

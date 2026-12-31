@@ -17,6 +17,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - The event `RegionLoaded` tells that the ground of a region is there.
 - `FactDefinition.KeptBy` declares a fact that content and `SetFact` cannot change.
 
+### Changed
+
+- `WorldRecord.Take` costs what is in the world and what has changed since the last save, however large the content is.
+
 ### Fixed
 
 - The `activator` of a trigger is kept if nobody makes its last cause happen, as with `cleared` or a death without a killer.

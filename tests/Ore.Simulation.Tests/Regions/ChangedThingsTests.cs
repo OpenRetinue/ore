@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using Ore.Content;
 using Ore.Content.Tests;
@@ -1136,42 +1135,50 @@ public sealed class ChangedThingsTests : IDisposable
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public void ASaveOnlyCopiesWhatWasKeptBefore(bool hasFactThatResets)
+    public void ASaveCostsTheSameHoweverMuchWasKeptBefore(bool hasFactThatResets)
     {
-        const string Coin = """{"definition":"coin"}""";
         if (hasFactThatResets)
         {
             _files["facts/all.json"] = """[{ "id": "alarmed", "type": "flag", "of": "actor", "resetsOnLoad": true }]""";
         }
-        Start();
-        const int Count = 5000;
-        DefinitionId[] names = [.. Enumerable.Range(0, Count).Select(static index => new DefinitionId($"thing_{index * 7919 % Count}"))];
-        World world = new(_schema, ticksPerSecond: 10, seed: 1);
-        WorldRegions.GiveRecords(world, _map.States, new([.. names.Select(static name => new DefinitionId($"gone_{name}"))], [.. names.Select(name => new SavedChange(name, 0, RecordText.Of(new ThingRecord(new("coin"))), null))], [], []));
-        UseWorld(world);
-        Run(2);
-        WriteAll(_regions.TakeRecords([], _schema.FactResets));
+        Build();
+        (long few, long many) = (CountBytes(500), CountBytes(5000));
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        RegionRecords records = _regions.TakeRecords([], _schema.FactResets);
-        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.IsLessThan(few + 2_000, many);
 
-        Assert.AreEqual((Count, Count), (records.Gone.Count, records.Changed.Count));
-        Assert.AreSequenceEqual(records.Changed.Select(static change => change.Name.Value).Order(StringComparer.Ordinal), records.Changed.Select(static change => change.Name.Value));
-        long copied = Count * (Unsafe.SizeOf<DefinitionId>() + Unsafe.SizeOf<SavedChange>());
-        Assert.IsLessThan(copied + 20_000, bytes);
-
-        before = GC.GetAllocatedBytesForCurrentThread();
-        WriteAll(records);
-        Assert.IsLessThan(20_000, GC.GetAllocatedBytesForCurrentThread() - before);
-
-        static void WriteAll(RegionRecords records)
+        long CountBytes(int count)
         {
-            foreach (SavedChange change in records.Changed)
-            {
-                Assert.AreEqual(Coin.Length, change.Thing.Utf8.Value.Length);
-            }
+            DefinitionId[] names = [.. Enumerable.Range(0, count).Select(index => new DefinitionId($"thing_{index * 7919 % count}"))];
+            SavedLeft coin = new(new(100, 0, 100), 0, 0, RecordText.Of(new ThingRecord(new("coin"))));
+            World world = new(_schema, ticksPerSecond: 10, seed: 1);
+            WorldRegions.GiveRecords(world, _map.States, new(names.Select(static name => new DefinitionId($"gone_{name}")), names.Select(name => new SavedChange(name, 0, coin.Thing, null)), Enumerable.Repeat(coin, count), []));
+            UseWorld(world);
+            ComeBack();
+            _world.Remove(Find("coin_on_the_table"));
+            Run(2);
+
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            RegionRecords records = _regions.TakeRecords([], _schema.FactResets);
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            Assert.AreEqual((count + 1, count, count), (records.Gone.Count(), records.Changed.Count(), records.Left.Count()));
+            Assert.AreSequenceEqual(records.Changed.Select(static change => change.Name.Value).Order(StringComparer.Ordinal), records.Changed.Select(static change => change.Name.Value));
+            return bytes;
         }
+    }
+
+    [TestMethod]
+    public void WhatResetsIsInTheNextSaveOnceItBelongsToNoLevel()
+    {
+        _files["levels/west.json"] = """[{ "id": "guard", "what": "wolf", "at": [2, 0, 2], "resetsOnLoad": true }]""";
+        Start();
+        _world.Remove(Find("guard"));
+        Run(2);
+        Assert.IsEmpty(_regions.TakeRecords([]).Gone);
+
+        Free("guard");
+
+        Assert.AreSequenceEqual([new DefinitionId("guard")], _regions.TakeRecords([]).Gone);
     }
 
     [TestMethod]

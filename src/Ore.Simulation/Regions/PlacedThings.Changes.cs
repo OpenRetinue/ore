@@ -225,10 +225,9 @@ internal sealed partial class PlacedThings
         {
             _lost.Add(name.Value);
         }
-        foreach (ListEntry<DefinitionId> name in world.Store.Entries(world.Entity, states.Freed))
-        {
-            _freed.Add(name.Value);
-        }
+        List<DefinitionId> freed = [];
+        world.View.GetList(world.Entity, states.Freed, freed);
+        SetFreed(freed);
         foreach (ListEntry<SavedChange> entry in world.Store.Entries(world.Entity, states.Changed))
         {
             SavedChange change = entry.Value;
@@ -243,5 +242,7 @@ internal sealed partial class PlacedThings
                 }
             }
         }
+        // While the game loads, so that its first save has only what has changed since to take over.
+        ShareAll();
     }
 }

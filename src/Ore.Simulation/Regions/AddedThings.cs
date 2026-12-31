@@ -22,14 +22,16 @@ internal sealed class AddedThings(World world, RegionMap map, PlacedThings place
     private readonly RegionMap _map = map;
     private readonly PlacedThings _placed = placed;
     private readonly Func<WorldView, string, IReadOnlyList<PlacedThing>>? _ask = ask;
-    private readonly List<string> _asked = [];
+
+    // Always a new one, since saves have it.
+    private string[] _asked = [];
     private readonly HashSet<string> _answered = [];
 
     // What the game has answered and is not all added yet, and how many of it are. The region may be gone by now.
     private (int Region, PlacedThing[] Things, bool IsAgain)? _adding;
     private int _added;
 
-    /// <summary>The regions for which the game was asked, in this order.</summary>
+    /// <summary>The regions for which the game was asked, in this order. What was given out never changes.</summary>
     public IReadOnlyList<string> Asked => _asked;
 
     /// <summary>The ground of a region is there, so the game is asked for it in one of the next steps, unless it has answered.</summary>
@@ -59,10 +61,9 @@ internal sealed class AddedThings(World world, RegionMap map, PlacedThings place
     /// <summary>Takes up what the save says, and adds at once what the game says again.</summary>
     public void Restore()
     {
-        foreach (ListEntry<SavedAsked> asked in _world.Store.Entries(_world.Entity, _map.States.Asked))
-        {
-            _asked.Add(asked.Value.Region);
-        }
+        List<SavedAsked> kept = [];
+        _world.View.GetList(_world.Entity, _map.States.Asked, kept);
+        _asked = [.. kept.Select(static asked => asked.Region)];
         // All of them, also those that are not loaded, since something of theirs may lie in another one.
         foreach (int number in _asked.Select(_map.FindRegion).Where(number => number >= 0 && _ask is not null))
         {
@@ -92,7 +93,7 @@ internal sealed class AddedThings(World world, RegionMap map, PlacedThings place
         if (!isAgain)
         {
             // Before any of them is added, since a save can come before the last one is.
-            _asked.Add(region);
+            _asked = [.. _asked, region];
             WorldRegions.SetList(_world.Store, _world.Entity, _map.States.Asked, [.. _asked.Select(static name => new SavedAsked(name))]);
         }
         _adding = (number, things, isAgain);
