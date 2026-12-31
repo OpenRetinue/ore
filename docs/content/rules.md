@@ -71,6 +71,7 @@ These are for content to write. The game can add more, and lacks those of parts 
 | `ai:keeps-set` | [ai-brain](ai-brain.md#aikeeps-set) |
 | `ai:knows-starter` | [ai-awareness](ai-awareness.md#aiknows-starter) |
 | `ai:mood` | [moods](moods.md#aimood) |
+| `ai:routine` | [ai-brain](ai-brain.md#airoutine) |
 | `ai:shared-awareness` | [ai-awareness](ai-awareness.md#aishared-awareness) |
 | `ai:sight` | [ai-awareness](ai-awareness.md#aisight) |
 | `ai:signal-on-sight` | [ai-awareness](ai-awareness.md#aisignal-on-sight) |

@@ -23,6 +23,7 @@ The wolf runs when it is badly hurt and an enemy is near. It goes back when it i
 |---|---|
 | [`ai:brain`](ai-brain.md#aibrain) | Decides what to do. |
 | [`ai:home`](ai-brain.md#aihome) | Where the actor belongs. |
+| [`ai:routine`](ai-brain.md#airoutine) | Where the actor belongs at which hour. |
 | [`ai:guard-thing`](ai-brain.md#aiguard-thing), [`ai:guard-summoner`](ai-brain.md#aiguard-summoner) | Whom the actor guards. |
 | [`ai:sight`](ai-awareness.md#aisight) | Notices others. |
 | [`ai:shared-awareness`](ai-awareness.md#aishared-awareness) | The members of a group tell each other of enemies. |

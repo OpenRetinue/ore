@@ -28,6 +28,11 @@ public sealed record KeepNear(float Distance, float Speed) : ChoiceSettings
     /// lets everybody wait for the next decision.</summary>
     public float? SecondsPerRank { get; init; }
 
+    /// <summary>How near a place they stay where they are once they stand. The walk ends a little before its goal.</summary>
+    internal float ContentWithin => Math.Max(LeastWithin, Distance);
+
+    internal float LeastWithin => Within + 0.1f;
+
     /// <inheritdoc/>
     protected internal override string? FindFault() =>
         !(Distance >= 0 && float.IsFinite(Distance)) ? "'distance' is 0 or more, and finite"

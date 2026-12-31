@@ -6,6 +6,7 @@ using System.Numerics;
 using System.Text.RegularExpressions;
 using Ore.AI.Decisions;
 using Ore.AI.Moods;
+using Ore.AI.Routines;
 using Ore.Content;
 using Ore.Content.Formulas;
 using Ore.Content.Tests;
@@ -528,6 +529,7 @@ public sealed partial class HowToPageTests
         rules.AddKnowsStarter(spawners, awareness);
         Brains brains = setup.AddBrain(new BrainOptions { Life = life, Awareness = awareness, Orders = orders, IsHostile = static (_, _, _) => true, Abilities = abilities, Warnings = BrainWarnings.Shots | BrainWarnings.Blows });
         setup.AddMoods(brains, statuses);
+        setup.AddRoutines(brains, new RoutineOptions { Clock = clock, Levels = levels, MayBeSeen = static (_, _) => true });
         setup.AddTriggers(new TriggerOptions
         {
             Levels = levels,

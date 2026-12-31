@@ -61,6 +61,7 @@ A claim, as in the tables below, is what a rule holds on an entity under a name,
 | `AddBrain` | | `ai:brain` with its choices, and all of `ai:` that no other call has |
 | `AddThreat` | | `ai:threat`, `ai:threat-bonus`, `change_threat` |
 | `AddMoods` | `moods` | `ai:mood`, `change_mood` |
+| `AddRoutines` | | `ai:routine`, `in_place` |
 | `AddFindingPacks` | | `ai:finds-pack` |
 | `AddFacingEnemies` | | `ai:faces-enemy` |
 

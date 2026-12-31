@@ -242,6 +242,40 @@ How do I make guards, companions, enemies and merchants? The examples use the he
 - A blade costs 60 gold and brings 20. The whetstones never run out, and what visitors sell lies in `other`.
 - The `amounts` of the buyer replace those of the hero, so `life` stands there again. For the money of a whole party, give `amounts` to its group in place of the hero. See [trade](trade.md).
 
+## A smith who works by day and sleeps at night
+
+`statuses/villager.json`
+
+```json
+[{ "id": "hammering" }, { "id": "asleep" }]
+```
+
+`entities/villager.json`
+
+```json
+[{ "id": "villager", "inherits": "actor", "rules": {
+     "brain": { "rule": "ai:brain", "choices": [{ "choice": "ai:keep-near", "distance": 0.5, "within": 0.3, "speed": 1.4 }] },
+     "sleeps": { "rule": "statuses:active", "status": "asleep", "while": "owner.in_place and day_part == night" } } }]
+```
+
+`levels/villager.json`
+
+```json
+[{ "id": "anvil_spot", "volume": { "shape": { "kind": "box", "size": [1, 2, 1], "facing": 0 } }, "at": [30, 0, 10], "facing": 1.57 },
+ { "id": "bed_spot", "volume": { "shape": { "kind": "box", "size": [1, 2, 1], "facing": 0 } }, "at": [42, 0, 16], "facing": 0 },
+ { "id": "village_smith", "what": "villager", "at": [30, 0, 10], "rules": {
+     "day": { "rule": "ai:routine", "entries": [
+       { "at": 7, "thing": "anvil_spot" },
+       { "at": 7, "thing": "bed_spot", "when": "day - 7 * floor(day / 7) == 0" },
+       { "at": 21, "thing": "bed_spot" }] },
+     "works": { "rule": "statuses:active", "status": "hammering", "while": "owner.in_place and day_part == day" } } }]
+```
+
+- The smith sets out at 7 and at 21 and is seen on the way. If the player sleeps until morning, the smith stands at the anvil. See [`ai:routine`](ai-brain.md#airoutine).
+- `day` and `night` are parts of the day that the game defines. See [the hour and the day](clock.md).
+- Two [cues](cues.md) show it: `{ "id": "hammers", "while": "status:hammering", "clip": "hammer" }` and `{ "id": "sleeps", "while": "status:asleep", "clip": "sleep" }`.
+- On each seventh day the smith stays in bed: of two entries with the same hour the lower one goes first, if its `when` holds.
+
 ## A monster with skills from the skill tree
 
 `attributes/skeleton.json`

@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
+using Ore.AI.Routines;
 using Ore.AI.Targets;
 using Ore.Navigation;
 using Ore.Simulation;
@@ -40,6 +41,7 @@ public readonly ref struct DecisionContext
         _rules = rules;
         EntityId guarded = default;
         NavigationPlace? home = null;
+        Routine? routine = null;
         bool isBeforeLeader = false;
         foreach (EntityId rule in rules)
         {
@@ -55,6 +57,9 @@ public readonly ref struct DecisionContext
                 case Home at:
                     home = HomeRule.PlaceOf(world, actor, rule, at);
                     isBeforeLeader = at.BeforeLeader;
+                    break;
+                case Routine day:
+                    routine = day;
                     break;
                 case ForcedTarget:
                     _forced = rule;
@@ -87,7 +92,10 @@ public readonly ref struct DecisionContext
         }
         else
         {
-            _anchorPlace = home;
+            // Whom they guard or follow can be away for a moment, such as on a journey.
+            bool isAlone = guarded == default && (leader == default || leader == actor);
+            Entry = routine is null || !isAlone || (isBeforeLeader && home is not null) ? null : brains.Routines?.FindPresent(world, actor, routine);
+            _anchorPlace = Entry?.Where ?? home;
         }
     }
 
@@ -190,9 +198,12 @@ public readonly ref struct DecisionContext
     /// <summary>The answer to do nothing. No further choice is asked.</summary>
     public static Chosen Rest(string why) => new() { Why = why, IsRest = true };
 
-    /// <summary>Finds where the actor belongs: near whom they <see cref="Guard"/>, else near the leader of their group, else at their
+    /// <summary>The entry of their <see cref="Routine"/> that says where the actor belongs, or null if something else does.</summary>
+    internal RoutineEntry? Entry { get; }
+
+    /// <summary>Finds where the actor belongs: near whom they <see cref="Guard"/>, else near the leader of their group, else where their <see cref="Routine"/> has them at this hour, else at their
     /// <see cref="Home"/>, which can count <see cref="Home.BeforeLeader"/>.</summary>
-    /// <param name="who">Whom they belong to, or the default for a home.</param>
+    /// <param name="who">Whom they belong to, or the default for a place.</param>
     /// <param name="place">Where that is now.</param>
     public bool TryGetAnchor(out EntityId who, out NavigationPlace place)
     {

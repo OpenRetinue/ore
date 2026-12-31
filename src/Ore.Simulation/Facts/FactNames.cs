@@ -28,6 +28,7 @@ public sealed class FactNames
         ("hour", false, "AddWorldClock"),
         ("day", false, "AddWorldClock"),
         ("day_part", false, "AddWorldClock"),
+        ("in_place", true, "AddRoutines"),
     ];
 
     private readonly List<FactDefinition> _facts = [];

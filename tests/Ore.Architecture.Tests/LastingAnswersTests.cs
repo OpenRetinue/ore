@@ -27,6 +27,7 @@ public sealed partial class LastingAnswersTests
         "ai:known-rows",
         "ai:threat-halves-in",
         "ai:waits-to-alarm",
+        "ai:waits-to-be-put",
         "ai:waits-to-decide",
         "ai:waits-to-find-pack",
         "ai:waits-to-look",

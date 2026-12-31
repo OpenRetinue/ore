@@ -109,7 +109,15 @@ public sealed class Levels
         where TParameters : RuleParameters
     {
         ArgumentNullException.ThrowIfNull(thing);
-        return RulesOf(thing).Any(static rule => rule is TParameters);
+        return FindRules<TParameters>(thing).Any();
+    }
+
+    /// <summary>The rules of a kind that a thing has from the start, of what it is made from or its own.</summary>
+    public IEnumerable<TParameters> FindRules<TParameters>(PlacedThing thing)
+        where TParameters : RuleParameters
+    {
+        ArgumentNullException.ThrowIfNull(thing);
+        return RulesOf(thing).OfType<TParameters>();
     }
 
     /// <summary>The rules that content gives to a thing, of what it is made from or its own.</summary>

@@ -24,7 +24,7 @@ Now `met_smith and rats_killed >= 3` is a condition, and `speaker.mood == angry`
 | `resetsOnLoad` | flag | false | Whether it is [new after a load](#a-fact-that-is-new-after-a-load). |
 
 - A fact cannot have the name of an attribute or of anything else that formulas read.
-- `day` and `day_part` of a [clock](clock.md) are read as facts, and no action changes them.
+- `day` and `day_part` of a [clock](clock.md) and [`in_place`](ai-brain.md#in_place) of an actor are read as facts, and no action changes them.
 - A fact of an actor is read with a [role](formulas.md#roles) in front, such as `speaker.mood`, or `owner.mood` for the one whom the formula belongs to.
 - Other start values for one actor are in the [`facts`](entities.md#facts) of their definition.
 

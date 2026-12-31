@@ -35,8 +35,7 @@ internal sealed class KeepNearChoice : Choice<KeepNear>
             : settings.SecondsPerRank is not null && who != default && TryGetEndOfWalk(context.World, who, out NavigationPlace end) ? end
             : place;
         float distance = Vector3.Distance(context.World.GetPlace(context.Actor).Position, place.Position);
-        // The walk ends a little before its goal.
-        float least = isInFormation ? 0.5f : settings.Within + 0.1f;
+        float least = isInFormation ? 0.5f : settings.LeastWithin;
         // Whoever is on the way back goes all the way.
         return distance <= (context.LetsGo || context.Present is not null ? least : Math.Max(least, settings.Distance))
             ? DecisionContext.No(context.IsExplaining ? FarFrom(distance) : "they are near where they belong")

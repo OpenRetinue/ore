@@ -9,6 +9,9 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A light can have `hours`: it goes through other lights in the course of a day, for the hour that `WorldLight.Hour` gives.
 - `AddWorldClock` gives worlds an hour and a day: the names `hour`, `day` and `day_part`, and the commands `pass_time`, `pass_time_until`, `set_hour`, `start_clock` and `stop_clock`.
 - The cause `hour` lets a trigger fire at an hour of each day, with `TriggerOptions.Clock`.
+- `AddRoutines` gives people a day of their own: the rule `ai:routine` says where they belong at which hour, and the flag `in_place` whether they are there.
+- `WorldView.CameInThisStep` tells whether something has just come into the world.
+- `Levels.FindRules` finds the rules of a kind that content gives to a thing.
 - `FactDefinition.KeptBy` declares a fact that content and `SetFact` cannot change.
 
 ## 0.5.2 - 2026-12-30

@@ -17,6 +17,9 @@ public sealed partial class WorldView
     /// <summary>Whether something has left the active world and not returned.</summary>
     public bool IsAway(EntityId entity) => _runner.IsAway(entity);
 
+    /// <summary>Whether something came into the world in this step, so that no picture has shown it yet.</summary>
+    public bool CameInThisStep(EntityId entity) => _runner.CameInThisStep(entity);
+
     /// <summary>Whether somebody can act: neither down, dead nor away. Without life in the game nobody is down.</summary>
     public bool IsUp(EntityId who) => Exists(who) && !IsAway(who) && _runner.ConditionOf(who) == LifeCondition.Up;
 

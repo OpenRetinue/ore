@@ -1,0 +1,398 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
+using Microsoft.Extensions.Logging;
+using Ore.AI.Decisions;
+using Ore.AI.Routines;
+using Ore.Content;
+using Ore.Content.Tests;
+using Ore.Navigation;
+using Ore.Navigation.DotRecast;
+using Ore.Simulation;
+using Ore.Simulation.Actors;
+using Ore.Simulation.Definitions;
+using Ore.Simulation.Facts;
+using Ore.Simulation.Groups;
+using Ore.Simulation.Movement;
+using Ore.Simulation.Orders;
+using Ore.Simulation.Parties;
+using Ore.Simulation.Regions;
+using Ore.Simulation.Rules;
+using Ore.Simulation.Saves;
+using Ore.Simulation.Setup;
+using Ore.Simulation.State;
+using Ore.Simulation.Things;
+using Ore.Simulation.TimeOfDay;
+using Ore.Simulation.Volumes;
+
+namespace Ore.AI.Tests.Routines;
+
+/// <summary>A smith whose place in the level is neither the anvil nor the bed. An hour takes 60 seconds.</summary>
+[TestClass]
+public sealed class RoutineTests : IDisposable
+{
+    private const int TicksPerSecond = 10;
+    private const float SeenWithin = 12;
+
+    private static readonly Vector3 Anvil = new(10, 0, 0);
+    private static readonly Vector3 Bed = new(-10, 0, 0);
+    private static readonly Vector3 Well = new(0, 0, -10);
+    private static readonly Vector3 Far = new(0, 0, 60);
+
+    private static readonly NavigationMesh Floor = NavigationMesh.Build(
+        new NavigationGeometry { Vertices = [new(-20, 0, -20), new(-20, 0, 80), new(20, 0, 80), new(20, 0, -20)], Triangles = [0, 1, 2, 0, 2, 3], TriangleLayers = [1, 1] },
+        new NavigationMeshSettings());
+
+    private readonly HashSet<EntityId> _enemies = [];
+    private Life _life = null!;
+    private EntityDefinitions _entities = null!;
+    private RuleSchema _schema = null!;
+    private RegionMap _map = null!;
+    private Levels _levels = null!;
+    private Arrivals _arrivals = null!;
+    private WorldClock _clock = null!;
+    private FactNames _facts = null!;
+    private GameRoutines _routines = null!;
+    private World _world = null!;
+    private WorldRegions _regions = null!;
+    private Journeys _journeys = null!;
+    private Vector3 _player;
+    private float? _sleepsFor;
+    private readonly List<string> _warnings = [];
+
+    private sealed class Full : Value<FullLife>
+    {
+        protected override void Describe(in FullLife question, QuestionScope scope) => scope.AddTarget(question.Of);
+
+        protected override double GetBase(in FullLife question, WorldView world) => 100;
+    }
+
+    private sealed class Warnings(List<string> found) : ILogger<World>
+    {
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Warning;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel))
+            {
+                found.Add(formatter(state, exception));
+            }
+        }
+    }
+
+    private bool TryBuild(float startsAt, out IReadOnlyList<ContentProblem> problems, string bed = "-10, 0, 0")
+    {
+        GameSetup setup = new(new MemoryContentFiles
+        {
+            ["pieces/all.json"] = """
+                [{ "id": "village", "min": [-20, -1, -20], "max": [20, 6, 80] }]
+                """,
+            ["pieces/forest.json"] = """[{ "id": "clearing", "min": [100, -1, -20], "max": [120, 6, 20] }]""",
+            ["arrivals/all.json"] = """[{ "id": "gate", "at": [0, 0, 60] }]""",
+            ["facts/all.json"] = """[{ "id": "is_dry", "type": "flag" }]""",
+            ["entities/all.json"] = """
+                [{ "id": "party", "isGroup": true },
+                 { "id": "person", "body": { "radius": 0.4, "height": 1.8 } },
+                 { "id": "worker", "inherits": "person", "rules": {
+                     "sight": { "rule": "ai:sight", "range": 8 },
+                     "home": { "rule": "ai:home" },
+                     "brain": { "rule": "ai:brain", "choices": [{ "choice": "ai:attack-threat" }, { "choice": "ai:keep-near", "distance": 0.5, "within": 0.3, "speed": 4 }] } } }]
+                """,
+            ["levels/village.json"] = $$"""
+                [{ "id": "anvil_spot", "volume": { "shape": { "kind": "box", "size": [1, 1, 1], "facing": 0 } }, "at": [10, 0, 0], "facing": 2 },
+                 { "id": "smith", "what": "worker", "at": [0, 0, 15], "rules": { "day": { "rule": "ai:routine", "entries": [
+                     { "at": 7, "thing": "anvil_spot" },
+                     { "at": 7, "place": [0, 0, -10], "when": "is_dry" },
+                     { "at": 22, "place": [{{bed}}], "facing": -1 }] } } }]
+                """,
+        });
+        RuleSchemaBuilder rules = setup.Rules;
+        rules.AddVolumes(new VolumeOptions());
+        _life = rules.AddLife(new Full());
+        rules.AddGroups(new GroupOptions());
+        rules.AddMovement(new MovementOptions
+        {
+            Walks = new WalkSettings
+            {
+                LeastProgressMeters = 0.05f,
+                WaitSeconds = 1,
+                ForceSeconds = 1,
+                StallSeconds = 3,
+                BlockedSeconds = 6,
+                ArrivalMeters = 0.05f,
+                NearGoalMeters = 0.2f,
+                NearGoalSeconds = 1.5f,
+            },
+            AgentTypes = [new NavigationAgentType { Radius = 0.4f, Height = 1.8f, StandingLayers = 1, PathLayers = 1 }],
+        });
+        ActorOrders orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
+        Awareness awareness = rules.AddAwareness(new AwarenessOptions { Life = _life, CanNotice = (_, one, other) => _enemies.Contains(one) != _enemies.Contains(other) });
+        Brains brains = setup.AddBrain(new BrainOptions
+        {
+            Life = _life,
+            Awareness = awareness,
+            Orders = orders,
+            IsHostile = (_, one, other) => _enemies.Contains(one) != _enemies.Contains(other),
+            MakeAttack = static (view, _, target) => new MoveTo(new Walk(view.GetPlace(target), 4, 1)),
+        });
+        setup.AddTransient();
+        _map = setup.AddPieces();
+        _arrivals = setup.AddArrivals(_map);
+        _entities = setup.AddEntities(new EntityOptions { GetStates = made => made.Body is null ? [] : [_life.WithFull()] });
+        _levels = setup.AddLevels(_entities, pieces: _map);
+        _clock = setup.AddWorldClock(new ClockOptions { MinutesPerDay = 24, StartsAt = startsAt });
+        _routines = setup.AddRoutines(brains, new RoutineOptions
+        {
+            Clock = _clock,
+            Levels = _levels,
+            Regions = _map,
+            MayBeSeen = (_, point) => Vector3.Distance(point, _player) < SeenWithin,
+        });
+        _facts = setup.Facts;
+        bool isBuilt = setup.TryBuild(out RuleSchema? schema, out problems);
+        _schema = schema!;
+        return isBuilt;
+    }
+
+    [MemberNotNull(nameof(_world))]
+    private void Begin(float startsAt, Vector3 player)
+    {
+        Assert.IsTrue(TryBuild(startsAt, out IReadOnlyList<ContentProblem> problems), string.Join('\n', problems));
+        UseWorld(NewWorld(), player);
+    }
+
+    private World NewWorld() => new(_schema, TicksPerSecond, seed: 1, navigator: new DotRecastNavigator(Floor), logger: new Warnings(_warnings));
+
+    [MemberNotNull(nameof(_world))]
+    private void UseWorld(World world, Vector3 player)
+    {
+        Dispose();
+        _world = world;
+        _world.ThrowsOnRuleError = true;
+        _clock.Begin(_world);
+        _regions = new WorldRegions(_world, _map, _levels, new RegionOptions
+        {
+            Awake = ReachShape.Round(SeenWithin + 2),
+            Regions = new(ReachShape.Round(200), ReachShape.Round(300), KeptSeconds: 2, RecheckDistance: 0.5f),
+            Away = (_, _) => _sleepsFor is { } seconds ? new DepartureDelay(seconds) : DepartureDelay.Never,
+        });
+        _journeys = new Journeys(_world, _regions, _arrivals, new JourneyOptions());
+        Move(player);
+    }
+
+    private void Move(Vector3 player)
+    {
+        _player = player;
+        _regions.SetSource("player", player);
+    }
+
+    private void Step()
+    {
+        foreach (string region in _regions.WantedRegions.Where(region => !_regions.IsLoaded(region)).ToList())
+        {
+            _regions.MarkLoaded(region);
+        }
+        _regions.Update();
+        _journeys.Update();
+        _world.Step();
+        _world.Events.Deliver();
+    }
+
+    private void Run(float seconds)
+    {
+        for (int step = 0; step < seconds * TicksPerSecond; step++)
+        {
+            Step();
+        }
+    }
+
+    private EntityId Smith => _world.View.TryFind(new("smith"), out EntityId found) ? found : throw new AssertFailedException("There is no smith.");
+
+    private bool IsInPlace(EntityId who) => _world.View.GetFact(_routines.InPlace, who) == 1;
+
+    private void AssertStandsAt(Vector3 place)
+    {
+        Assert.IsLessThan(0.6f, Vector3.Distance(place, _world.View.GetPlace(Smith).Position));
+        Assert.IsTrue(IsInPlace(Smith));
+    }
+
+    private void AssertIsUnderWay(Vector3 from, Vector3 to)
+    {
+        Vector3 at = _world.View.GetPlace(Smith).Position;
+        Assert.IsTrue(Vector3.Distance(from, at) > 1 && Vector3.Distance(to, at) > 1, $"{at}");
+        Assert.IsFalse(IsInPlace(Smith));
+    }
+
+    [TestMethod]
+    public void WhoeverIsSeenWalksAtTheHourAndTurnsThere()
+    {
+        Begin(21.98f, new(0, 0, 1));
+        Run(1);
+        AssertStandsAt(Anvil);
+        Assert.AreEqual(2, _world.View.GetFacing(Smith), 0.01f);
+        Run(2.5f);
+        AssertIsUnderWay(Anvil, Bed);
+
+        Run(6);
+        AssertStandsAt(Bed);
+        Assert.AreEqual(-1, _world.View.GetFacing(Smith), 0.01f);
+        Assert.AreEqual(0, Allocations.WhenWarm(_world.Step));
+    }
+
+    [TestMethod]
+    public void AFightOnTheWayComesFirstAndTheyGoOnAfterIt()
+    {
+        Begin(21.98f, new(0, 0, 1));
+        EntityId enemy = _world.Create(_entities.Make(new DefinitionId("person"), new NavigationPlace(new(0, 0, 6))));
+        _enemies.Add(enemy);
+        Run(6);
+        Assert.IsLessThan(2, Vector3.Distance(new(0, 0, 6), _world.View.GetPlace(Smith).Position));
+        Assert.IsFalse(IsInPlace(Smith));
+
+        _world.Request(_life.Kill, new Kill(enemy));
+        Run(6);
+        AssertStandsAt(Bed);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AfterAJumpOnlyWhoeverIsSeenWalks(bool isSeen)
+    {
+        Begin(12, new(0, 0, 1));
+        Run(1);
+        // Near enough that they stay awake.
+        Move(isSeen ? new(0, 0, 1) : new(0, 0, 8));
+        Run(1);
+        Assert.IsFalse(_world.View.IsAway(Smith));
+
+        _world.Request(_clock.Set, new SetHour(_world.Entity, 23));
+        Run(1);
+
+        if (isSeen)
+        {
+            AssertIsUnderWay(Anvil, Bed);
+        }
+        else
+        {
+            AssertStandsAt(Bed);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void WhoeverSleepsOrIsMadeIsWhereTheyBelongBeforeAnybodySeesThem(bool isMadeWhileThePlayerIsThere)
+    {
+        // Both the bed and the place in the level are in sight.
+        Vector3 between = new(-5, 0, 8);
+        Begin(isMadeWhileThePlayerIsThere ? 23 : 21.98f, isMadeWhileThePlayerIsThere ? between : Far);
+        if (!isMadeWhileThePlayerIsThere)
+        {
+            Run(4);
+            Assert.IsTrue(_world.View.IsAway(Smith));
+            Move(between);
+        }
+        List<Vector3> seen = [];
+        for (int step = 0; step < 20; step++)
+        {
+            Step();
+            // What a picture goes by, from the first place to the second.
+            foreach (BodyChange change in _world.BodyChanges)
+            {
+                if (_world.View.TryGetName(change.Body, out DefinitionId name) && name == new DefinitionId("smith"))
+                {
+                    seen.AddRange([change.PlaceBefore.Position, change.Place.Position]);
+                }
+            }
+        }
+
+        AssertStandsAt(Bed);
+        Assert.IsNotEmpty(seen);
+        Assert.IsTrue(seen.TrueForAll(static at => Vector3.Distance(at, Bed) < 0.6f), $"{seen[0]}");
+    }
+
+    [TestMethod]
+    public void AnEntryCountsOnlyWhileItsConditionHolds()
+    {
+        Begin(12, new(0, 0, -1));
+        Run(1);
+        AssertStandsAt(Anvil);
+
+        _world.SetFact(new SetFact(_facts["is_dry"], 1));
+        Run(8);
+        AssertStandsAt(Well);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AfterALoadTheyAreWhereTheyBelongUnlessTheyFollowALeader(bool isHired)
+    {
+        Begin(12, Anvil);
+        Run(1);
+        EntityId group = _world.Create(_entities.Make(new DefinitionId("party")));
+        EntityId hero = _world.Create(_entities.Make(new DefinitionId("person"), new NavigationPlace(Far)) with { Name = new("hero") });
+        _world.Attach(hero, new Member(group));
+        _world.Step();
+        _regions.AddSource(hero);
+        _world.SetLeader(new SetLeader(group, hero));
+        if (isHired)
+        {
+            _world.Attach(Smith, new Member(group));
+            Run(1);
+            Assert.IsFalse(IsInPlace(Smith));
+            _world.PutBodies([new(Smith, new NavigationPlace(Far + new Vector3(1, 0, 0)))]);
+        }
+        _world.Request(_clock.Set, new SetHour(_world.Entity, 23));
+        Run(1);
+        WaypointSave save = WaypointSave.FromJson(WaypointSave.Take(_world, _entities, Party.Of(_world.View, hero), new("gate")).ToJson());
+
+        UseWorld(save.World.CreateWorld(_schema, navigator: new DotRecastNavigator(Floor)), Far);
+        Party party = save.Party.CreateIn(_world, _entities);
+        _journeys.Bring(party.Members, save.Arrival);
+        _regions.AddSource(party.Members[0]);
+        Run(4);
+
+        if (isHired)
+        {
+            Assert.IsLessThan(5, Vector3.Distance(Far, _world.View.GetPlace(Smith).Position));
+            Assert.IsFalse(IsInPlace(Smith));
+        }
+        else
+        {
+            AssertStandsAt(Bed);
+        }
+    }
+
+    [TestMethod]
+    public void ARegionThatRemovesThemIsWarnedOf()
+    {
+        _sleepsFor = 1;
+        Begin(12, Anvil);
+        Run(1);
+        Assert.IsEmpty(_warnings);
+        Move(Far);
+        Run(3);
+        Assert.Contains("RegionOptions.Away", Assert.ContainsSingle(_warnings));
+    }
+
+    [TestMethod]
+    public void APlaceInAnotherRegionIsAProblem()
+    {
+        Assert.IsFalse(TryBuild(12, out IReadOnlyList<ContentProblem> problems, bed: "110, 0, 0"));
+        Assert.Contains("another region", Assert.ContainsSingle(problems).Message);
+    }
+
+    public void Dispose()
+    {
+        _journeys?.Dispose();
+        _regions?.Dispose();
+    }
+}

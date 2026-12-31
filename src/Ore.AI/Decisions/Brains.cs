@@ -6,6 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using Ore.AI.Decisions.Incoming;
+using Ore.AI.Routines;
 using Ore.Content;
 using Ore.Content.Formulas;
 using Ore.Navigation;
@@ -65,6 +66,9 @@ public sealed class Brains
     internal BrainOptions Options => _options;
 
     internal FactNames Names { get; }
+
+    /// <summary>The routines of the game, or null if it has none.</summary>
+    internal GameRoutines? Routines { get; set; }
 
     /// <summary>Adds a kind of choice, before the game is built.</summary>
     /// <param name="name">What content calls it.</param>

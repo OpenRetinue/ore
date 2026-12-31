@@ -19,6 +19,8 @@ internal sealed partial class RuleRunner
 {
     private readonly HashSet<EntityId> _cameInStep = [];
 
+    public bool CameInThisStep(EntityId entity) => _cameInStep.Contains(entity);
+
     public LinkKind HolderKind => _schema.Holder;
 
     public StateKind<ulong> SlotsKind => _schema.Slots;

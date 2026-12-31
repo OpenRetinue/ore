@@ -15,7 +15,7 @@ This actor leaves danger on the ground, gives up a fight 15 m from home, fights 
 
 ## `ai:keep-near`
 
-Goes back to [where the actor belongs](ai-brain.md#where-an-actor-belongs): to its place in the [formation](groups.md#oreformation) of its leader, or else to its leader, its ward or its home.
+Goes back to [where the actor belongs](ai-brain.md#where-an-actor-belongs): to its place in the [formation](groups.md#oreformation) of its leader, or else to its leader, its ward, the place of its [routine](ai-brain.md#airoutine) or its home.
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|

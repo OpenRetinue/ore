@@ -9,6 +9,8 @@ A world can have a clock. Conditions read what time it is, triggers wait for an 
 
 The gate closes as the night begins, and the cock crows each day at half past five. The game has a part of the day with the name `night`.
 
+People with a day of their own have the rule [`ai:routine`](ai-brain.md#airoutine), which says where they belong at which hour.
+
 ## Names
 
 | Name | Type | Reads |

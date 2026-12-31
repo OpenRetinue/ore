@@ -30,6 +30,7 @@ Each answer has the smallest content that works, and links to the page that expl
 - [A summoned creature that goes with its owner](how-to-people.md#a-summoned-creature-that-goes-with-its-owner)
 - [Mind control](how-to-people.md#mind-control)
 - [A smith who buys and sells](how-to-people.md#a-smith-who-buys-and-sells)
+- [A smith who works by day and sleeps at night](how-to-people.md#a-smith-who-works-by-day-and-sleeps-at-night)
 - [A monster with skills from the skill tree](how-to-people.md#a-monster-with-skills-from-the-skill-tree)
 
 **[Attacks and spells](how-to-abilities.md)**

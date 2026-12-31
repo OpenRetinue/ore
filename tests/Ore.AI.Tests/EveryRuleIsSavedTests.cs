@@ -11,6 +11,7 @@ using System.Text.RegularExpressions;
 using Ore.AI.Decisions;
 using Ore.AI.Moods;
 using Ore.AI.Packs;
+using Ore.AI.Routines;
 using Ore.AI.Threats;
 using Ore.Content;
 using Ore.Content.Tests;
@@ -84,6 +85,7 @@ public sealed partial class EveryRuleIsSavedTests
         ["ai:guard-thing"] = """ "thing": "guarded" """,
         ["ai:keeps-set"] = """ "seconds": 5 """,
         ["ai:mood"] = """ "mood": "rage" """,
+        ["ai:routine"] = """ "entries": [{ "at": 6, "place": [0, 0, 0] }] """,
         ["ai:shared-awareness"] = """ "share": 1 """,
         ["ai:sight"] = """ "range": 5 """,
         ["ai:target-bonus"] = """ "add": 1 """,
@@ -410,7 +412,7 @@ public sealed partial class EveryRuleIsSavedTests
             _setup.AddClocks();
             _setup.AddAmounts();
             _setup.AddSlowTime();
-            _setup.AddWorldClock(new ClockOptions());
+            WorldClock clock = _setup.AddWorldClock(new ClockOptions());
             _setup.AddModifiers();
             _setup.AddDefeats(_life);
             RegionMap map = _setup.AddPieces();
@@ -448,6 +450,7 @@ public sealed partial class EveryRuleIsSavedTests
             _setup.AddFacingEnemies(awareness, face, static (_, _, _) => true);
             Brains brains = _setup.AddBrain(new BrainOptions { Life = _life, Awareness = awareness, Orders = orders, IsHostile = static (_, _, _) => true, Abilities = Abilities, MakeAttack = static (_, _, _) => null });
             _setup.AddMoods(brains, statuses);
+            _setup.AddRoutines(brains, new RoutineOptions { Clock = clock, Levels = levels, Regions = map, MayBeSeen = static (_, _) => true });
             _setup.AddTriggers(new TriggerOptions { Levels = levels });
             _setup.AddQuests();
             _setup.AddScenes(new SceneOptions { Levels = levels });

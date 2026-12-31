@@ -181,6 +181,27 @@ world.TryRequest(clock.Pass, new PassTime(world.Entity) { Until = 7 }, out _, ou
 - To refuse a jump, such as in a fight, attach a rule with `IRefuse<PassTime>` to `world.Entity`. The commands ask it too.
 - The time follows from the count of steps, so it is exact after any number of days. The length of a day is rounded to a whole step.
 
+## People with a day of their own
+
+`AddRoutines` adds the rule [`ai:routine`](../content/ai-brain.md#airoutine), by which people belong elsewhere at another hour. Call it after `AddBrain`, `AddLevels` and `AddWorldClock`.
+
+```csharp
+GameRoutines routines = setup.AddRoutines(brains, new RoutineOptions
+{
+    Clock = clock,
+    Levels = levels,
+    Regions = map,
+    MayBeSeen = (view, point) => view.TryFind(new DefinitionId("ana"), out EntityId hero)
+        && view.TryGetPlace(hero, out NavigationPlace own) && Vector3.Distance(own.Position, point) < 40,
+});
+```
+
+- `MayBeSeen` says whether the player may see somebody at a point. Whoever is out of sight, and belongs out of sight, is put there without a walk. Count what the camera of a scene shows too. The distance has to be at least that at which bodies are shown.
+- `RegionOptions.Away` answers `DepartureDelay.Never` for people with a routine. Whoever is removed is made again only when somebody comes near their place in the level, wherever they belong at that hour. The log warns of it.
+- `RoutineOptions.Regions` is what `AddPieces` gave. With it, a place in another region than that of the person is a problem as the content loads.
+- `GameRoutines.InPlace` is the fact `in_place`. `FactChanged` tells its actor when they arrive and when they leave.
+- The hours of routines in the content strike by themselves. For a `Routine` that only code gives, call `AddHour` for each of its hours, or whoever sleeps goes there only when they wake.
+
 ## Saving
 
 A `WaypointSave` keeps what lasts and is no picture of the moment. A fight, a walk or an effect that was on is not in it.

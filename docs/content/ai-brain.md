@@ -83,9 +83,10 @@ Somebody 15 m from the friend decides 0.18 seconds later than somebody beside th
 1. An `ai:home` with `beforeLeader`.
 2. Whom it guards, if they are in the world and not away.
 3. The leader of its group, unless it leads.
-4. Its `ai:home`.
+4. The place where its [`ai:routine`](#airoutine) has it at this hour.
+5. Its `ai:home`.
 
-An actor with none of them belongs nowhere. A home and a guard count only while their [`while`](rules.md#a-rule-under-a-condition) holds.
+An actor with none of them belongs nowhere. A home, a guard and a routine count only while their [`while`](rules.md#a-rule-under-a-condition) holds.
 
 ## `ai:home`
 
@@ -101,6 +102,48 @@ Where an actor belongs who guards nobody and follows no leader. A second one rep
 - With `order` it moves to where an order ends that the brain has not given, such as one of the player, and to where the owner is put. While such an order goes on, the owner is at home wherever they are.
 - The home stays when its owner leaves the world with a region and comes back.
 - A home on the deck of a [platform](thing-platforms.md) goes along with it, also if the owner stays behind.
+
+## `ai:routine`
+
+Where an actor belongs at which hour, for people with a day of their own. It needs a game with a [clock](clock.md) and [`AddRoutines`](../programming/world.md#people-with-a-day-of-their-own). A second one replaces the first.
+
+```json
+[{ "id": "anvil_spot", "volume": { "shape": { "kind": "box", "size": [1, 2, 1], "facing": 0 } }, "at": [10, 0, 4], "facing": 1.57 },
+ { "id": "smith", "what": "villager", "at": [10, 0, 4], "rules": {
+     "day": { "rule": "ai:routine", "entries": [
+       { "at": 7, "thing": "anvil_spot" },
+       { "at": 12, "place": [4, 0, 9], "when": "day_part != night and not town_burns" },
+       { "at": 21.5, "place": [-3, 0, 2], "facing": 0 }] } } }]
+```
+
+The `entries` stand in the order of their hours. The present one is the last whose hour has come and whose `when` holds, so of two with the same hour the lower one goes first. Before the first hour of a day it is that of the evening before. If no `when` holds, the actor belongs to its `ai:home`.
+
+| Entry | Type | Default | Meaning |
+|---|---|---|---|
+| `at` | hour, from 0 to below 24 | required | When the actor sets out. 21.5 is half past nine in the evening. |
+| `thing` | thing of a level | none | Where the actor belongs: the place that the level gives to this thing. Exactly one of `thing` and `place`. |
+| `place` | place | none | The same as `[x, y, z]`. |
+| `facing` | radians | that of the `thing` | How the actor faces there. Without it, nobody turns at a `place`. |
+| `when` | [condition](formulas.md) | none | When the entry counts. It reads the world and the `owner`. |
+
+- **The walk** is that of [`ai:keep-near`](ai-choices.md#aikeep-near), so whatever stands above it in the `choices`, a talk and an order come first, and the actor goes on afterwards. Give it a small `within` and `distance`, such as 0.3 and 0.5, for somebody who is to stand right there.
+- **On a long way** an `ai:keep-near` above the attacks and the leash of the game count from the place to which the actor goes. So they fight nobody on the way while they are farther from it than that.
+- **Whoever nobody can see** is put there without a walk: people who are far from the player at an hour, all whom the clock leaves behind in a jump, such as a night at the inn, and those who come into the world with their level, a region or a load. The game says what the player may see. Whoever may be seen, or would come to stand in sight, walks.
+- **Nobody is put** while they are down, held, in a talk, a scene or a fight, in the air, on a platform or under an order. They walk later. If there is no room at the place, sleepers try again and all others walk.
+- **Whoever follows a leader or guards somebody** has no routine meanwhile, such as a companion who was hired.
+- `when` is read at each decision. With `day` it makes a day of the week: `day - 7 * floor(day / 7) == 0` holds on each seventh.
+- A place in another [region](pieces.md) than that of the person is a problem as the game loads.
+- The place is one of the world. It does not go along with a platform.
+
+### `in_place`
+
+`owner.in_place` is a flag of each actor. It is true while they stand where their routine has them, fight nobody and carry out no order. It is false on the way. Whoever is spoken to or stunned keeps it, and whoever begins a talk loses it until the end of the talk. Only the routine sets it, and conditions read it as a [fact](facts.md). What somebody does at the place is for other rules:
+
+```json
+{ "rule": "statuses:active", "status": "hammering", "while": "owner.in_place and day_part == day" }
+```
+
+An example is [a smith who works by day and sleeps at night](how-to-people.md#a-smith-who-works-by-day-and-sleeps-at-night).
 
 ## `ai:guard-thing`
 

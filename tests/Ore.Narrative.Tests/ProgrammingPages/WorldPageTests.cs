@@ -3,6 +3,9 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
+using Ore.AI;
+using Ore.AI.Decisions;
+using Ore.AI.Routines;
 using Ore.Content;
 using Ore.Content.Tests;
 using Ore.Navigation;
@@ -14,6 +17,8 @@ using Ore.Simulation.Definitions;
 using Ore.Simulation.Exploration;
 using Ore.Simulation.Facts;
 using Ore.Simulation.Groups;
+using Ore.Simulation.Movement;
+using Ore.Simulation.Orders;
 using Ore.Simulation.Regions;
 using Ore.Simulation.Rules;
 using Ore.Simulation.Saves;
@@ -99,6 +104,69 @@ public sealed class WorldPageTests
 
         world.Events.Deliver();
         Assert.AreEqual("From 8 on day 1 to 7 on day 2", lines.Single());
+    }
+
+    [TestMethod]
+    public void ASmithIsMadeWhereTheyBelongAtNight()
+    {
+        GameSetup setup = new(new MemoryContentFiles
+        {
+            ["attributes/all.json"] = """[{ "id": "max_life", "is": 40 }]""",
+            ["entities/all.json"] = """
+                [{ "id": "person", "body": { "radius": 0.4, "height": 1.8 }, "rules": { "brain": { "rule": "ai:brain", "choices": [{ "choice": "ai:keep-near", "distance": 0.5, "speed": 2 }] } } }]
+                """,
+            ["pieces/yard.json"] = """[{ "id": "yard", "min": [0, 0, 0], "max": [16, 6, 8] }]""",
+            ["levels/yard.json"] = """
+                [{ "id": "smith", "what": "person", "at": [12, 0, 4], "rules": { "day": { "rule": "ai:routine", "entries": [{ "at": 7, "place": [12, 0, 4] }, { "at": 21, "place": [2, 0, 4] }] } } }]
+                """,
+        });
+        setup.Rules.AddVolumes(new VolumeOptions());
+        Life life = setup.Rules.AddLife(setup.AddAttributes().AsValue<FullLife>("max_life", question => question.Of));
+        setup.Rules.AddMovement(new MovementOptions
+        {
+            Walks = new WalkSettings
+            {
+                LeastProgressMeters = 0.05f,
+                WaitSeconds = 1,
+                ForceSeconds = 1,
+                StallSeconds = 3,
+                BlockedSeconds = 6,
+                ArrivalMeters = 0.05f,
+                NearGoalMeters = 0.2f,
+                NearGoalSeconds = 1.5f,
+            },
+            AgentTypes = [],
+        });
+        Brains brains = setup.AddBrain(new BrainOptions
+        {
+            Life = life,
+            Awareness = setup.Rules.AddAwareness(new AwarenessOptions { Life = life, CanNotice = static (_, _, _) => false }),
+            Orders = setup.Rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } }),
+            IsHostile = static (_, _, _) => false,
+            MakeAttack = static (view, _, target) => new MoveTo(new Walk(view.GetPlace(target), 2, 1)),
+        });
+        RegionMap map = setup.AddPieces();
+        Levels levels = setup.AddLevels(setup.AddEntities(new EntityOptions { GetStates = made => [life.WithFull()] }), pieces: map);
+        WorldClock clock = setup.AddWorldClock(new ClockOptions { StartsAt = 23 });
+
+        GameRoutines routines = setup.AddRoutines(brains, new RoutineOptions
+        {
+            Clock = clock,
+            Levels = levels,
+            Regions = map,
+            MayBeSeen = (view, point) => view.TryFind(new DefinitionId("ana"), out EntityId hero)
+                && view.TryGetPlace(hero, out NavigationPlace own) && Vector3.Distance(own.Position, point) < 40,
+        });
+
+        Assert.IsTrue(setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems), string.Join('\n', problems));
+        World world = new(schema, ticksPerSecond: 10, seed: 1) { ThrowsOnRuleError = true };
+        clock.Begin(world);
+        WorldRegions regions = new(world, map, levels, new RegionOptions { Awake = ReachShape.Round(20), Regions = new(ReachShape.Round(4), ReachShape.Round(6), KeptSeconds: 2, RecheckDistance: 0.5f) });
+        regions.SetSource("start", new Vector3(4, 0, 4));
+        Run(world, regions, null, steps: 5);
+        Assert.IsTrue(world.View.TryFind(new DefinitionId("smith"), out EntityId smith));
+        Assert.AreEqual(new Vector3(2, 0, 4), world.View.GetPlace(smith).Position);
+        Assert.AreEqual(1, world.View.GetFact(routines.InPlace, smith));
     }
 
     [TestMethod]
