@@ -66,6 +66,7 @@ Add `who` to `inside`, `empty`, `entered`, `left` or `foundInside` to count only
 - What needs a source and a target cannot be read: `bearing`, `behind`, `height` and `distance` without brackets.
 - With `talkEnded` there are the roles `speaker` and `listener` too.
 - If nobody can set the trigger off, since it has no `on` or only `empty`, `cleared` and `hour`, there is no `activator`.
+- If nobody has made the last cause happen, such as an `hour`, the `activator` is somebody `inside`, or else whoever made another cause happen since it last fired.
 
 To act only when a door begins to open, use its `signal` with `"when": "goes_to(north_gate, open)"`.
 

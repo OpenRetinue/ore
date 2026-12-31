@@ -69,13 +69,17 @@ A light with `hours` goes through other lights in a day. The game chooses it as 
 
 ```json
 [
-  { "id": "sunrise", "sun": { "from": [6, 1, 2], "color": "#ff9a5c", "strength": 0 }, "ambient": { "color": "#5a6a9c", "strength": 0.2 } },
+  { "id": "dawn", "sun": { "from": [6, 1, 2], "strength": 0 }, "ambient": { "color": "#5a6a9c", "strength": 0.2 } },
+  { "id": "morning", "sun": { "from": [6, 2, 2], "color": "#ff9a5c", "strength": 0.6 }, "ambient": { "color": "#8a8ab0", "strength": 0.3 } },
   { "id": "noon", "sun": { "from": [0, 6, 3], "color": "white", "strength": 1.2 }, "ambient": { "color": "#c8d8ff", "strength": 0.5 } },
-  { "id": "sunset", "sun": { "from": [-6, 1, 2], "color": "#ff9a5c", "strength": 0 }, "ambient": { "color": "#5a6a9c", "strength": 0.2 } },
+  { "id": "evening", "sun": { "from": [-6, 2, 2], "color": "#ff9a5c", "strength": 0.6 }, "ambient": { "color": "#8a8ab0", "strength": 0.3 } },
+  { "id": "dusk", "sun": { "from": [-6, 1, 2], "strength": 0 }, "ambient": { "color": "#5a6a9c", "strength": 0.2 } },
   { "id": "outside", "hours": [
-    { "at": 6, "light": "sunrise" },
+    { "at": 6, "light": "dawn" },
+    { "at": 7, "light": "morning" },
     { "at": 12, "light": "noon" },
-    { "at": 20, "light": "sunset" }
+    { "at": 19, "light": "evening" },
+    { "at": 20, "light": "dusk" }
   ] }
 ]
 ```
@@ -89,8 +93,9 @@ The sun rises at 6, is strongest at 12 and is gone at 20. From then until 6 only
 
 - Between two entries the light changes evenly, also from the last one across midnight to the first. To keep it the same for a while, name one light at both ends. A single entry holds all day.
 - **The sun** goes along an arc, the shorter way, and overhead between two opposite sides. So it stays above the ground between two directions that are above it. For a longer way, put an entry in between.
+- **A strength of 0** has no colour of its own. On the way to or from it the colour is that of the other light.
 - **Below the horizon** the sun keeps its strength and shines from below. Let its `strength` be 0 by the time it sets.
-- **At night** the same light can be the moon. Let it change sides while its strength is 0, by two entries close together: with a light `moon`, the example has `moon` at 1, `sunset` at 5.9, `sunrise` at 6, `noon` at 12, `sunset` at 20 and `sunrise` at 20.1. The moon then comes up where the sun does.
+- **At night** the same light can be the moon. Let it change sides while its strength is 0, by two entries close together: with a light `moon`, the example has also `moon` at 1, `dusk` at 5.9 and `dawn` at 20.1. The moon then comes up where the sun does.
 - **When the hour jumps**, such as after sleeping, the light goes from what is seen to that of the new hour in 2 seconds, or as long as the game says, and shows nothing of the hours between. A jump is more than 0.1 hours from one picture to the next.
 - While the hour stands still, so does the light. Without an hour the light is what the game has made.
 - A scene cannot go to a light with `hours`. It lays its own light over it, and `usual` goes back to what the hour then gives.

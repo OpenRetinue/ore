@@ -20,7 +20,7 @@ People with a day of their own have the rule [`ai:routine`](ai-brain.md#airoutin
 | `day_part` | choice | The part of the day, such as `morning` or `night`. Only in a game that has such parts. |
 
 - `day` and `day_part` are [facts](facts.md) that only the clock sets. A change of one of them in content is a problem as the game loads.
-- What waits for `day` or `day_part`, such as a trigger, a quest or a [`while`](rules.md#a-rule-under-a-condition), notices a change at once. Nobody is told that `hour` has changed, so a condition with it is noticed within half a second. For a moment of the day use the [cause `hour`](#the-cause-hour).
+- What waits for `day` or `day_part`, such as a trigger, a quest or a [`while`](rules.md#a-rule-under-a-condition), notices a change at once. Nobody is told that `hour` has changed, so a trigger or a quest with it in a condition notices it within half a second, and a `while` cannot read it. For a moment of the day use the [cause `hour`](#the-cause-hour).
 - `hour >= 21 or hour < 6` holds at night, over midnight. `day_part == night` says the same in one word.
 
 ## Commands

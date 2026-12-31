@@ -339,6 +339,19 @@ public sealed class TriggersTests
     }
 
     [TestMethod]
+    [DataRow("inside")]
+    [DataRow("entered")]
+    public void ActivatorStaysWhenNobodyMadeTheLastThingHappen(string cause)
+    {
+        Start($$"""{ "id": "a", "on": [{ "{{cause}}": "plate" }, { "died": "captain" }], "when": "activator.mood == 0", "do": [{ "command": "greet", "who": "activator" }] }""");
+        Put(_hero, 0);
+        AssertTold();
+        _world.Request(_life.Kill, new Kill(_captain));
+        Run(2);
+        AssertTold("hello hero");
+    }
+
+    [TestMethod]
     public void AStatusThatSomebodyGetsWhileTheyAreInsideSetsItOff()
     {
         Start("""

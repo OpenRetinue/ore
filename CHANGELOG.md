@@ -19,6 +19,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Fixed
 
+- The `activator` of a trigger is kept if nobody makes its last cause happen, as with `cleared` or a death without a killer.
 - Whoever is asleep and is put into a volume that is asleep too is inside it at once, and not only when both are awake.
 
 ## 0.5.2 - 2026-12-30

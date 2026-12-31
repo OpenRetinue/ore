@@ -121,6 +121,7 @@ public sealed partial class EntityDefinitionsTests
         });
         _names = setup.Facts;
         _names.AddRole("target");
+        _names.Add(new(new("rank"), FactType.Number, of: FactOwner.Actor) { KeptBy = "the guild" });
         _askCatalog = setup.Content.AddDefinitions<Ask>("asks");
         _names.AddFunction(GameFunction.Of<Thing>("price_of", FormulaType.Number, static (_, thing) => thing.Price));
         RuleSchemaBuilder rules = setup.Rules;
@@ -399,6 +400,7 @@ public sealed partial class EntityDefinitionsTests
             new(""" "body": { "radius": 1, "height": 1 }, "death": { "settleSeconds": 1e18 } """, "86400"),
             new(""" "facts": { "mood": "sad" } """, "sad", ".facts.mood"),
             new(""" "facts": { "rich": true } """, "'rich'", ".facts.rich"),
+            new(""" "facts": { "rank": 1 } """, "set only by the guild", ".facts.rank"),
             new(""" "holds": [{ "item": "archer" }] """, "no item", ".holds[0].item"),
             new(""" "equipment": "human", "holds": [{ "item": "bow", "slots": ["main_hand"] }, { "item": "bow", "slots": ["main_hand"] }] """, "Another item", ".holds[1].slots"),
             new(""" "holds": [{ "item": "bow", "worn": true }] """, "names no equipment", ".holds[0].worn"),

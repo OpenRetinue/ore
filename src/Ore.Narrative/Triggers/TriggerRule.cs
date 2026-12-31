@@ -319,12 +319,14 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         TriggerMemory memory = State(rule);
         IReadOnlyList<TriggerCause> causes = plan.Trigger.On;
         bool happens = false;
-        TriggerPeople people = TriggerPeople.Find(world, memory) with { Activator = by };
+        bool mayHappen = memory is { HasBegun: true, State: { IsOff: false, IsCoolingDown: false } } && HasAnyHappened(world, causes, what, name, by, left);
+        TriggerPeople people = TriggerPeople.Find(world, memory);
+        people = people with { Activator = by == default && mayHappen ? FindPresentActivator(world, causes, memory) : by };
         if (talk is { } ended)
         {
             people = people with { Speaker = ended.Speaker, Listener = ended.Listener };
         }
-        if (memory is { HasBegun: true, State: { IsOff: false, IsCoolingDown: false } } && HasAnyHappened(world, causes, what, name, by, left) && WhenHolds(rule, plan, people))
+        if (mayHappen && WhenHolds(rule, plan, people))
         {
             for (int index = 0; index < causes.Count; index++)
             {
@@ -336,7 +338,7 @@ internal sealed class TriggerRule(LevelTriggers triggers)
             }
             memory = memory with
             {
-                Activator = Remembered.Of(world, by),
+                Activator = Remembered.Of(world, people.Activator),
                 Speaker = talk is null ? memory.Speaker : Remembered.Of(world, people.Speaker),
                 Listener = talk is null ? memory.Listener : Remembered.Of(world, people.Listener),
             };
@@ -355,6 +357,19 @@ internal sealed class TriggerRule(LevelTriggers triggers)
         }
         Look(rule, plan, memory, happens ? people : null, allHaveCrossed);
         return true;
+    }
+
+    // Whoever is inside, or else whoever made another cause happen that still counts.
+    private EntityId FindPresentActivator(WorldView world, IReadOnlyList<TriggerCause> causes, in TriggerMemory memory)
+    {
+        for (int index = 0; index < causes.Count; index++)
+        {
+            if (causes[index].Inside is { } places && FindInside(world, causes[index], places, out _, out _) is var inside && inside != default)
+            {
+                return inside;
+            }
+        }
+        return memory.State.Happened == 0 ? default : memory.Activator.Find(world);
     }
 
     private bool HasAnyHappened(WorldView world, IReadOnlyList<TriggerCause> causes, Happening what, DefinitionId name, EntityId by, LeftVolumeReason? left)

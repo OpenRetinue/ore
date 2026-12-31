@@ -69,6 +69,10 @@ internal sealed class DormantRule(BrainOptions options)
         {
             return $"'fact' is a choice of the owner, such as 'owner.sleep', and not '{parameters.Fact}'.";
         }
+        if (fact.KeptBy is { } keeper)
+        {
+            return $"'{parameters.Fact}' is set only by {keeper}.";
+        }
         if (!IsTime(parameters.WaitSeconds) || !IsTime(parameters.WaitSpreadSeconds))
         {
             return "'waitSeconds' and 'waitSpreadSeconds' are 0 or more.";

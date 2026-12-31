@@ -313,6 +313,10 @@ public sealed partial class EntityDefinitions
     {
         FactDefinition fact = Names.FactOf(name) is { Of: FactOwner.Actor } found ? found
             : throw new ArgumentException($"There is no fact '{name}' of an actor.", nameof(name));
+        if (fact.KeptBy is { } keeper)
+        {
+            throw new ArgumentException($"'{name}' is set only by {keeper}.", nameof(name));
+        }
         return new NewFact(fact, fact.Read(value));
     }
 
