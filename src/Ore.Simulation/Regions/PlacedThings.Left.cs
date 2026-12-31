@@ -75,7 +75,15 @@ internal sealed partial class PlacedThings
     {
         Unlist(placed);
         _left.Remove(placed);
-        _notSharedLeft[placed.Index] = null;
+        if (_sharedLeft.ContainsKey(placed.Index))
+        {
+            _notSharedLeft[placed.Index] = null;
+        }
+        else
+        {
+            // No save has it, so nothing is noted, or this would grow for as long as nobody saves.
+            _notSharedLeft.Remove(placed.Index);
+        }
         if (placed.Name != default)
         {
             _leftByName.Remove(placed.Name);
