@@ -562,6 +562,7 @@ internal sealed class VolumeRunner : IBodyMechanism
         if (_runner.IsAway(body))
         {
             _crossings.NoteNewSleeper(body);
+            NoteSleepingVolumesNear(body);
         }
         if (_runner.BodiesHaveMoved)
         {
@@ -572,6 +573,19 @@ internal sealed class VolumeRunner : IBodyMechanism
         if (!HoldsLeaving)
         {
             LeaveWhereNotPut();
+        }
+    }
+
+    // One that sleeps is compared with those who sleep only when it is turned on, so it is compared again.
+    private void NoteSleepingVolumesNear(EntityId body)
+    {
+        foreach (BroadPhaseHit near in _runner.OnGround.Bodies.SweepBox(_crossings.BoundsOf(body), Vector3.Zero, 1u << GroundRunner.SleepingThingLayer, BroadPhaseOrder.None).Timed(_runner.OnGround.Queries.FindCrossings))
+        {
+            EntityId thing = new(near.Key);
+            if (_runner.Store.Has(thing, _schema.Volume))
+            {
+                _turnedOnAsleep.Add(thing);
+            }
         }
     }
 

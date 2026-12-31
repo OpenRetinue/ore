@@ -161,6 +161,13 @@ internal sealed class VolumeCrossings(RuleRunner runner, RuleSchema schema, Volu
         }
     }
 
+    /// <summary>What a body reaches where it stands, as far as volumes count it.</summary>
+    public BoundingBox BoundsOf(EntityId who)
+    {
+        Vector3 at = _runner.Store.Get(who, _schema.Place).Position;
+        return BoundsOf(who, at, at);
+    }
+
     private BoundingBox BoundsOf(EntityId who, Vector3 start, Vector3 end)
     {
         (Vector3 least, Vector3 most) = (Vector3.Min(start, end) - new Vector3(BesideWay), Vector3.Max(start, end) + new Vector3(BesideWay));
@@ -173,7 +180,7 @@ internal sealed class VolumeCrossings(RuleRunner runner, RuleSchema schema, Volu
         return new(least, most);
     }
 
-    // Nothing moves a sleeper, so they are compared only once with each volume that comes to be where they sleep. One that somebody carries passes them by.
+    // A sleeper stays where they are until they are put elsewhere, so they are compared only once with each volume that comes to be there. One that somebody carries passes them by.
     private void FindCrossingsOfSleepers()
     {
         BroadPhase index = _runner.OnGround.Bodies;

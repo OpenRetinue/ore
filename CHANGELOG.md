@@ -14,6 +14,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `Levels.FindRules` finds the rules of a kind that content gives to a thing.
 - `FactDefinition.KeptBy` declares a fact that content and `SetFact` cannot change.
 
+### Fixed
+
+- Whoever is asleep and is put into a volume that is asleep too is inside it at once, and not only when both are awake.
+
 ## 0.5.2 - 2026-12-30
 
 ### Upgrade notes

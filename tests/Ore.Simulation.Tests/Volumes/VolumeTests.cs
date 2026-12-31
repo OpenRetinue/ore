@@ -653,6 +653,32 @@ public sealed class VolumeTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ASleeperWhoIsPutElsewhereIsInsideThereAtOnce(bool volumeSleeps)
+    {
+        AddVolume(0, "a");
+        AddVolume(9, "b");
+        EntityId one = CreateAt(0);
+        _world.Step();
+        _world.Leave(one, staysInVolumes: true);
+        if (volumeSleeps)
+        {
+            _world.Leave(_volumes[1], staysInVolumes: true);
+        }
+        _world.Step();
+
+        _world.PutBodies([new(one, At(9, 0))]);
+        _world.Step();
+
+        List<EntityId> inside = [];
+        _world.View.FindInside(_volumes[1], inside);
+        Assert.AreSequenceEqual([one], inside);
+        _world.View.FindInside(_volumes[0], inside);
+        Assert.IsEmpty(inside);
+    }
+
+    [TestMethod]
     [DataRow("goes")]
     [DataRow("off")]
     public void NobodyHearsOfWhoeverHasLeftBeforeTheyWoke(string how)
