@@ -19,6 +19,7 @@ namespace Ore.AI.Routines;
 public sealed class GameRoutines
 {
     private static readonly DefinitionId Away = new("ore:away");
+    private static readonly float UsualReach = new KeepNear(0, 1).ContentWithin;
 
     private readonly Brains _brains;
     private readonly FactNames _names;
@@ -103,13 +104,17 @@ public sealed class GameRoutines
             return default;
         }
         float reach = ReachOf(brain);
+        bool isOrdered = Brains.IsSteered(world, rules.List) || _brains.HasOrderOfOthers(world, who);
+        // The brain of a sleeper lets go of nobody before they wake.
+        bool isInFight = !world.IsAway(who) && _brains.IsAgainstEnemies(world, who);
         return new(entry, reach)
         {
             Index = context.EntryIndex,
             IsNear = Vector3.Distance(own.Position, entry.Where.Position) <= reach,
-            IsBusy = !IsUp(world, who) || Brains.IsSteered(world, rules.List) || _brains.HasOrderOfOthers(world, who)
-                // The brain of a sleeper lets go of nobody before they wake.
-                || (!world.IsAway(who) && _brains.IsInFight(world, who)),
+            IsOrdered = isOrdered,
+            IsInFight = isInFight,
+            GoesOn = isInFight && _brains.GoesWhereTheyBelong(world, who),
+            IsBusy = !IsUp(world, who) || isOrdered || isInFight,
             IsWalking = world.TryGetWalk(who, out _),
         };
     }
@@ -128,8 +133,11 @@ public sealed class GameRoutines
                 reach = Math.Min(reach ?? float.PositiveInfinity, near.ContentWithin);
             }
         }
-        return reach ?? new KeepNear(0, 1).ContentWithin;
+        return reach ?? UsualReach;
     }
+
+    /// <summary>For how many seconds somebody leaves whom they let go alone.</summary>
+    internal float GetIgnoreSeconds(WorldView world, EntityId who) => _brains.Options.GetIgnoreSeconds?.Invoke(world, who) ?? _brains.Options.IgnoreSeconds;
 
     /// <summary>Whether somebody was made with a level in this step, so that nobody has seen them yet.</summary>
     internal bool IsNewOfLevel(WorldView world, EntityId who) =>
@@ -150,7 +158,7 @@ internal enum RoutineSight
     /// <summary>The game says it.</summary>
     Usual,
 
-    /// <summary>They sleep, or have woken in this step.</summary>
+    /// <summary>They sleep, or have come back in this step from sleep or from a scene in which the clock has jumped.</summary>
     Hidden,
 
     /// <summary>They were made with their level or region in this step, so nobody has seen them anywhere.</summary>
@@ -165,6 +173,14 @@ internal readonly record struct RoutineStanding(RoutineEntry? Entry, float Reach
     public int? Index { get; init; }
 
     public bool IsNear { get; init; }
+
+    /// <summary>Whether they carry out an order of others.</summary>
+    public bool IsOrdered { get; init; }
+
+    public bool IsInFight { get; init; }
+
+    /// <summary>Whether they go on to their place, though they have not let go of whom they fought.</summary>
+    public bool GoesOn { get; init; }
 
     /// <summary>Whether they are down or dead, fight or carry out an order of others.</summary>
     public bool IsBusy { get; init; }

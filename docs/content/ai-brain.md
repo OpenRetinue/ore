@@ -127,19 +127,20 @@ The `entries` stand in the order of their hours. The present one is the last who
 | `when` | [condition](formulas.md) | none | When the entry counts. It reads the world and the `owner`. |
 
 - **The walk** is that of [`ai:keep-near`](ai-choices.md#aikeep-near), so whatever stands above it in the `choices`, a talk and an order come first, and the actor goes on afterwards. Give it a small `within` and `distance`, such as 0.3 and 0.5, for somebody who is to stand right there.
-- **A fight on the way** is one as anywhere else. Until the actor has come to the place, the leash of the game, the `within` of a choice against enemies and each `ai:keep-near` but the last count from where the fight found them, and afterwards from the place. After the fight they go on.
+- **A fight on the way** is one as anywhere else. Until the actor has come to the place, the leash of the game, the `within` of a choice against enemies and each `ai:keep-near` but the last count from where the fight found them, and afterwards from the place. After the fight they go on. If the enemy is still there when they go on, nothing leads them back, and some seconds later it counts from where they fight next. Whoever was put or ordered away from the place is on the way again.
 - **The last `ai:keep-near`** of the brain leads to the place. If a brain has only one and it stands above the attacks, the actor fights nobody on the way while they are farther from the place than its `distance`.
-- **Whoever nobody can see** is put there without a walk: people who are far from the player at an hour, all whom the clock leaves behind in a jump, such as a night at the inn, and those who come into the world with their level, a region or a load. The game says what the player may see. Whoever may be seen, or would come to stand in sight, walks, also from so far away that they were asleep.
+- **Whoever is awake at an hour walks,** also out of sight.
+- **Whoever sleeps at an hour,** since nobody is near, is put there without a walk. So are all whom the clock leaves behind in a jump, such as a night at the inn, and those who come into the world with their level, a region or a load. The game says what the player may see. After a jump, whoever may be seen walks. Whoever would come to stand in sight walks too, also from so far away that they were asleep.
 - **Nobody is put** while they are down, held, in a talk, a scene or a fight, in the air, on a platform or under an order. They walk later. If there is no room at the place, sleepers try again and all others walk. If the region of the place is not loaded, sleepers are put there once it is.
 - **Whoever follows a leader or guards somebody** has no routine meanwhile, such as a companion who was hired.
-- **Each needs a place of their own.** Two people of a level who have the same place at the same hour are a problem as the game loads. Entries with a `when`, and those that a lower one of the same hour can replace, are not compared.
+- **Each needs a place of their own.** Two people of a level who have the same place at the same hour are a problem as the game loads. Entries with a `when`, and those that a lower one of the same hour can replace, are not compared. An entry with a `when` does not end the stay of the one before it.
 - `when` is read at each decision of somebody who is awake. For whoever sleeps it is read at the next hour of a routine, after a jump of the clock and when they wake. With `day` it makes a day of the week: `day - 7 * floor(day / 7) == 0` holds on each seventh.
 - A place in another [region](pieces.md) than that of the person is a problem as the game loads.
 - The place is one of the world. It does not go along with a platform.
 
 ### `in_place`
 
-`owner.in_place` is a flag of each actor. It is true while they stand where their routine has them, fight nobody and carry out no order. It is false on the way. Whoever is spoken to or stunned keeps it, and whoever begins a talk loses it until the end of the talk. Only the routine sets it, and conditions read it as a [fact](facts.md). What somebody does at the place is for other rules:
+`owner.in_place` is a flag of each actor. It is true while they stand where their routine has them, fight nobody and carry out no order. It is false on the way. Whoever is spoken to, stunned or does something for a friend keeps it, and whoever begins a talk loses it until the end of the talk. Only the routine sets it, and conditions read it as a [fact](facts.md). What somebody does at the place is for other rules:
 
 ```json
 { "rule": "statuses:active", "status": "hammering", "while": "owner.in_place and day_part == day" }

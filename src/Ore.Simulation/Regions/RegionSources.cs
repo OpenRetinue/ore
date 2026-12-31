@@ -36,6 +36,7 @@ internal sealed class RegionSources(World world, RegionMap map, ISpatialIndex pi
     private readonly Dictionary<int, Vector3> _places = [];
     private readonly Dictionary<int, int> _placeRegions = [];
     private readonly HashSet<EntityId> _keptByThemselves = [];
+    private readonly List<Vector3> _onLoadedGround = [];
 
     // The numbers of the uses of KeepsAwake without a place of their own, with those who have them.
     private readonly Dictionary<int, EntityId> _ownersByKeeper = [];
@@ -265,6 +266,7 @@ internal sealed class RegionSources(World world, RegionMap map, ISpatialIndex pi
         }
         _ended.Clear();
         PlaceKeepers(view);
+        Feet.AddRange(_onLoadedGround);
         foreach ((int source, Vector3 at) in _places)
         {
             int region = _map.FindRegionAt(at, _placeRegions.GetValueOrDefault(source, -1), _pieces, out _);
@@ -348,6 +350,7 @@ internal sealed class RegionSources(World world, RegionMap map, ISpatialIndex pi
     {
         _keptByThemselves.Clear();
         _ownersByKeeper.Clear();
+        _onLoadedGround.Clear();
         foreach ((EntityId keeper, int source) in _keepers)
         {
             if (!view.Exists(keeper))
@@ -357,11 +360,17 @@ internal sealed class RegionSources(World world, RegionMap map, ISpatialIndex pi
                 continue;
             }
             EntityId owner = view.GetOwner(keeper);
-            Vector3? place = ((KeepsAwake)view.GetParameters(keeper)).At;
+            KeepsAwake parameters = (KeepsAwake)view.GetParameters(keeper);
+            Vector3? place = parameters.At;
             Vector3 at = place ?? default;
             if (view.IsIdle(keeper) || (place is null && !WorldRegions.TryGetFeet(view, owner, out at)))
             {
                 ForgetPlace(source);
+                continue;
+            }
+            if (parameters.IsOnLoadedGroundOnly)
+            {
+                _onLoadedGround.Add(at);
                 continue;
             }
             _places[source] = at;

@@ -475,6 +475,16 @@ public sealed class Brains
     internal bool IsInFight(WorldView world, EntityId actor) =>
         FindTarget(world, actor) != default || (TryFind(world, actor, out _, out _, out BrainState state) && state.Told != default);
 
+    /// <summary>Whether somebody is in a fight as <see cref="IsInFight"/> says it, but not whoever does something for a friend.</summary>
+    internal bool IsAgainstEnemies(WorldView world, EntityId actor) =>
+        (TryFind(world, actor, out _, out _, out BrainState state) && state.Told != default)
+        || (FindTarget(world, actor) is var target && target != default && _options.IsHostile(world, actor, target));
+
+    /// <summary>Whether somebody goes where they belong by the last <see cref="KeepNear"/> of their brain, and is not led back from a fight by another one.</summary>
+    internal bool GoesWhereTheyBelong(WorldView world, EntityId actor) =>
+        TryFind(world, actor, out _, out Brain? brain, out BrainState state) && brain.LastKeepNear is { } last && ReferenceEquals(brain.Choices[state.Choice], last)
+        && world.TryResolve(state.Order, out EntityId order) && order == FindPresent(world, actor);
+
     /// <summary>Whether somebody attacks another, or their brain has a choice that goes for enemies who have done nothing yet. Whoever has no brain is moved by the game, which
     /// says nothing about it, so for them it holds.</summary>
     internal bool WouldAttack(WorldView world, EntityId actor, EntityId other)

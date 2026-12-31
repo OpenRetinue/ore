@@ -33,7 +33,7 @@ internal sealed class KeepNearChoice : Choice<KeepNear>
             && context.World.TryGetFormationPlace(context.Actor, out own);
         place = isInFormation ? own
             : settings.SecondsPerRank is not null && who != default && TryGetEndOfWalk(context.World, who, out NavigationPlace end) ? end
-            : context.LeashOnTheWay is { } from && context.OnlyBreaksOff(settings) ? (context.Present is MoveTo back ? back.Walk.Goals[0] : from)
+            : context.LeashOnTheWay is { } from && context.OnlyBreaksOff(settings) ? FindWhereToBreakOff(context, from)
             : place;
         float distance = Vector3.Distance(context.World.GetPlace(context.Actor).Position, place.Position);
         float least = isInFormation ? 0.5f : settings.LeastWithin;
@@ -47,6 +47,12 @@ internal sealed class KeepNearChoice : Choice<KeepNear>
             : context.Present is MoveTo present && LeadsThere(context, present, place, settings) ? DecisionContext.Order(present)
             : DecisionContext.Order(MoveTo(place, settings), isRenewed: true);
     }
+
+    // Whoever goes on to the place is no longer led back to where the fight found them.
+    private static NavigationPlace FindWhereToBreakOff(in DecisionContext context, NavigationPlace foughtFrom) =>
+        context.Present is MoveTo back ? back.Walk.Goals[0]
+        : context.Brains.GoesWhereTheyBelong(context.World, context.Actor) ? context.World.GetPlace(context.Actor)
+        : foughtFrom;
 
     private static bool TryGetEndOfWalk(WorldView world, EntityId who, out NavigationPlace end)
     {

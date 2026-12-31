@@ -23,6 +23,7 @@ public sealed record RoutineOptions
     public RegionMap? Regions { get; init; }
 
     /// <summary>Whether the player may see somebody who stands at a point, such as one within 40 m of the party or in the picture of a scene. Nobody is put away from or to such a point, but
-    /// walks. It is asked rarely, and only about people who are to be put.</summary>
+    /// walks. It is asked only about people who sleep, have just come or were left
+    /// behind by a jump of the clock. Whoever is awake at an hour walks, also out of sight.</summary>
     public required Func<WorldView, Vector3, bool> MayBeSeen { get; init; }
 }

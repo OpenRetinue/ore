@@ -100,7 +100,7 @@ public readonly ref struct DecisionContext
             if (EntryIndex is { } index)
             {
                 Entry = routine!.Entries[index];
-                LeashOnTheWay = RoutineRule.FindLeashOnTheWay(brains, world, actor, routineRule, index);
+                LeashOnTheWay = RoutineRule.FindLeashOnTheWay(world, actor, routineRule, index);
             }
             _anchorPlace = Entry?.Where ?? home;
         }

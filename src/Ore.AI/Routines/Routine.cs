@@ -11,7 +11,7 @@ using Ore.Simulation.Things;
 namespace Ore.AI.Routines;
 
 /// <summary>Where an actor belongs at which hour, for people with a day of their own. It counts like a <see cref="Decisions.Home"/>, and before it: a brain walks there with
-/// <see cref="Decisions.KeepNear"/>. Whoever nobody can see is put there. Content calls it <c>ai:routine</c>, and <see cref="RoutineRules.AddRoutines"/> adds it.</summary>
+/// <see cref="Decisions.KeepNear"/>. Whoever sleeps since nobody is near is put there. Content calls it <c>ai:routine</c>, and <see cref="RoutineRules.AddRoutines"/> adds it.</summary>
 /// <param name="Entries">Where they belong, in the order of the hours. The present one is the last whose hour has come and whose condition holds, going back over midnight. If there is
 /// none, the <see cref="Decisions.Home"/> counts.</param>
 public sealed record Routine(IReadOnlyList<RoutineEntry> Entries) : RuleParameters;

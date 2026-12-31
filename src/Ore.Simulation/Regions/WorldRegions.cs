@@ -226,6 +226,14 @@ public sealed class WorldRegions : IDisposable
         return world.PerWorld<Present>().Regions is { } regions && regions._map.FindPieceAt(at) is >= 0 and int piece && !regions._loadedRegions.Contains(regions._map.RegionOf(piece));
     }
 
+    /// <summary>Whether everything in a world is made at once, as <see cref="MostMadeInAStep"/> says it behind a loading screen. False in a world without regions.</summary>
+    [NoAllocation]
+    public static bool MakesAllAtOnce(WorldView world)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        return world.PerWorld<Present>().Regions?.MostMadeInAStep == int.MaxValue;
+    }
+
     internal static void NoteKeepsAwake(WorldView world, EntityId keeper) => world.PerWorld<Present>().Regions?._sources.AddKeeper(keeper);
 
     /// <summary>Has the region of somebody known who is no source, such as a companion elsewhere. Sources are followed by themselves.</summary>

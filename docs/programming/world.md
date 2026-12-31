@@ -196,8 +196,9 @@ GameRoutines routines = setup.AddRoutines(brains, new RoutineOptions
 });
 ```
 
-- `MayBeSeen` says whether the player may see somebody at a point. Whoever is out of sight, and belongs out of sight, is put there without a walk. Count what the camera of a scene shows too. The distance has to be at least that at which bodies are shown.
+- `MayBeSeen` says whether the player may see somebody at a point. Of those who sleep, or were left behind by a jump of the clock, whoever is out of sight and belongs out of sight is put there without a walk. Whoever is awake at an hour walks. Count what the camera of a scene shows too. The distance has to be at least that at which bodies are shown.
 - `RegionOptions.Away` answers `DepartureDelay.Never` for people with a routine. Whoever is removed is made again only when somebody comes near their place in the level, wherever they belong at that hour. The log warns of it.
+- A few are put in each step. While `WorldRegions.MostMadeInAStep` is `int.MaxValue`, as behind a loading screen, all are put at once.
 - `RoutineOptions.Regions` is what `AddPieces` gave. With it, a place in another region than that of the person is a problem as the content loads.
 - `GameRoutines.InPlace` is the fact `in_place`. `FactChanged` tells its actor when they arrive and when they leave.
 - The hours of routines in the content strike by themselves. For a `Routine` that only code gives, call `AddHour` for each of its hours, or whoever sleeps goes there only when they wake.

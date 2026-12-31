@@ -78,12 +78,18 @@ public static class RoutineRules
                 for (int index = 0; index < entries.Count; index++)
                 {
                     RoutineEntry entry = entries[index];
-                    float until = entries[(index + 1) % entries.Count].At;
                     // Another entry of the same hour may take its place, and what a condition says is not known.
-                    if (entry.When is not null || (until == entry.At && index < entries.Count - 1))
+                    if (entry.When is not null || (index < entries.Count - 1 && entries[index + 1].At == entry.At))
                     {
                         continue;
                     }
+                    int next = index;
+                    do
+                    {
+                        next = (next + 1) % entries.Count;
+                    }
+                    while (entries[next].When is not null);
+                    float until = entries[next].At;
                     (string, Vector3) place = (levels.LevelOf(thing), entry.Where.Position);
                     if (!stays.TryGetValue(place, out var there))
                     {

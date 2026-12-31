@@ -12,6 +12,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `AddRoutines` gives people a day of their own: the rule `ai:routine` says where they belong at which hour, and the flag `in_place` whether they are there.
 - `WorldView.CameInThisStep` tells whether something has just come into the world.
 - `Levels.FindRules` finds the rules of a kind that content gives to a thing, and `Levels.LevelOf` the level that places it.
+- `KeepsAwake.OnLoadedGround` keeps somebody awake without asking for a region or holding one.
+- `WorldRegions.MakesAllAtOnce` tells whether everything is made at once, as behind a loading screen.
 - The event `RegionLoaded` tells that the ground of a region is there.
 - `FactDefinition.KeptBy` declares a fact that content and `SetFact` cannot change.
 

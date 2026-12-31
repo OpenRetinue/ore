@@ -46,8 +46,15 @@ public sealed class RoutineTests : IDisposable
     private static readonly Vector3 Barracks = new(15, 0, 20);
     private static readonly Vector3 Gate = new(15, 0, 60);
 
+    private static readonly StackId Line = new("orders") { IsLine = true };
+
     private static readonly NavigationMesh Floor = NavigationMesh.Build(
-        new NavigationGeometry { Vertices = [new(-20, 0, -20), new(-20, 0, 80), new(20, 0, 80), new(20, 0, -20)], Triangles = [0, 1, 2, 0, 2, 3], TriangleLayers = [1, 1] },
+        new NavigationGeometry
+        {
+            Vertices = [new(-20, 0, -20), new(-20, 0, 80), new(20, 0, 80), new(20, 0, -20), new(100, 0, -20), new(100, 0, 20), new(120, 0, 20), new(120, 0, -20)],
+            Triangles = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7],
+            TriangleLayers = [1, 1, 1, 1],
+        },
         new NavigationMeshSettings());
 
     private readonly HashSet<EntityId> _enemies = [];
@@ -69,6 +76,24 @@ public sealed class RoutineTests : IDisposable
     private float _reachOfRegions = 200;
     private float _leash = float.PositiveInfinity;
     private readonly List<string> _warnings = [];
+    private EntityId _patient;
+
+    private sealed record Tend : ChoiceSettings;
+
+    private sealed record Tending : RuleParameters;
+
+    private sealed class TendingRule : Rule<Tending>
+    {
+        protected override StackId? GetStack(Tending parameters) => Line;
+    }
+
+    private sealed class TendChoice(RoutineTests test) : Choice<Tend>
+    {
+        private readonly RoutineTests _test = test;
+
+        protected override Chosen Choose(in DecisionContext context, Tend settings) =>
+            _test._patient == default ? DecisionContext.No("all are well") : DecisionContext.Order(context.Present ?? new Tending(), _test._patient);
+    }
 
     private sealed class Full : Value<FullLife>
     {
@@ -98,10 +123,11 @@ public sealed class RoutineTests : IDisposable
         GameSetup setup = new(new MemoryContentFiles
         {
             ["pieces/all.json"] = """
-                [{ "id": "village", "min": [-20, -1, -20], "max": [20, 6, 80] }]
+                [{ "id": "village", "min": [-20, -1, -20], "max": [20, 6, 80], "apart": ["forest"] }]
                 """,
             ["pieces/forest.json"] = """[{ "id": "clearing", "min": [100, -1, -20], "max": [120, 6, 20] }]""",
             ["arrivals/all.json"] = """[{ "id": "gate", "at": [0, 0, 60] }]""",
+            ["arrivals/forest.json"] = """[{ "id": "clearing", "at": [110, 0, 0] }]""",
             ["facts/all.json"] = """[{ "id": "is_dry", "type": "flag" }]""",
             ["entities/all.json"] = """
                 [{ "id": "party", "isGroup": true },
@@ -110,9 +136,12 @@ public sealed class RoutineTests : IDisposable
                      "sight": { "rule": "ai:sight", "range": 8 },
                      "home": { "rule": "ai:home" },
                      "brain": { "rule": "ai:brain", "choices": [{ "choice": "ai:attack-threat" }, { "choice": "ai:keep-near", "distance": 0.5, "within": 0.3, "speed": 4 }] } } },
-                 { "id": "sentry", "inherits": "worker", "rules": { "day": { "rule": "ai:routine", "entries": [{ "at": 7, "place": [15, 0, 20] }, { "at": 22, "place": [15, 0, 60] }] } } },
+                 { "id": "sentry", "inherits": "worker", "rules": { "day": { "rule": "ai:routine", "while": "not is_dry", "entries": [{ "at": 7, "place": [15, 0, 20] }, { "at": 22, "place": [15, 0, 60] }] } } },
                  { "id": "watchman", "inherits": "sentry", "rules": {
                      "brain": { "rule": "ai:brain", "choices": [{ "choice": "ai:keep-near", "distance": 15, "within": 0.3, "speed": 4 }, { "choice": "ai:attack-threat" },
+                         { "choice": "ai:keep-near", "distance": 0.5, "within": 0.3, "speed": 4 }] } } },
+                 { "id": "medic", "inherits": "sentry", "rules": {
+                     "brain": { "rule": "ai:brain", "choices": [{ "choice": "ai:keep-near", "distance": 15, "within": 0.3, "speed": 4 }, { "choice": "tend" }, { "choice": "ai:attack-threat", "within": 3 },
                          { "choice": "ai:keep-near", "distance": 0.5, "within": 0.3, "speed": 4 }] } } }]
                 """,
             ["levels/village.json"] = $$"""
@@ -142,7 +171,7 @@ public sealed class RoutineTests : IDisposable
             },
             AgentTypes = [new NavigationAgentType { Radius = 0.4f, Height = 1.8f, StandingLayers = 1, PathLayers = 1 }],
         });
-        ActorOrders orders = rules.AddOrders(new OrderOptions { Line = new StackId("orders") { IsLine = true } });
+        ActorOrders orders = rules.AddOrders(new OrderOptions { Line = Line });
         Awareness awareness = rules.AddAwareness(new AwarenessOptions { Life = _life, CanNotice = (_, one, other) => _enemies.Contains(one) != _enemies.Contains(other) });
         _brains = setup.AddBrain(new BrainOptions
         {
@@ -153,6 +182,8 @@ public sealed class RoutineTests : IDisposable
             GetLeash = (_, _) => _leash,
             MakeAttack = static (view, _, target) => new MoveTo(new Walk(view.GetPlace(target), 4, 1)),
         });
+        _brains.AddChoice("tend", new TendChoice(this));
+        rules.AddRule("tending", 1, new TendingRule());
         setup.AddTransient();
         _map = setup.AddPieces();
         _arrivals = setup.AddArrivals(_map);
@@ -236,6 +267,8 @@ public sealed class RoutineTests : IDisposable
         Assert.IsLessThan(0.6f, Vector3.Distance(place, _world.View.GetPlace(Smith).Position));
         Assert.IsTrue(IsInPlace(Smith));
     }
+
+    private void AssertAreAt(Vector3 place) => Assert.IsLessThan(0.6f, Vector3.Distance(place, PositionOf(Smith)));
 
     private void AssertIsUnderWay(Vector3 from, Vector3 to)
     {
@@ -534,9 +567,11 @@ public sealed class RoutineTests : IDisposable
     }
 
     [TestMethod]
-    public void AJumpWhileTheyAreAwayForASceneCountsOnceTheyAreBack()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AJumpWhileTheyAreAwayForASceneCountsOnceTheyAreBack(bool isPlaceLeftInSight)
     {
-        Begin(12, new(0, 0, 8));
+        Begin(12, isPlaceLeftInSight ? Anvil : new(0, 0, 8));
         Run(1);
         AssertStandsAt(Anvil);
         EntityId smith = Smith;
@@ -550,13 +585,214 @@ public sealed class RoutineTests : IDisposable
     }
 
     [TestMethod]
-    [DataRow(20, false)]
-    [DataRow(8, true)]
-    public void TwoWhoBelongToOnePlaceAtOneHourAreAProblem(int from, bool isFine)
+    public void WhoeverIsKeptAwakeForTheWalkHoldsNoRegionAgainstAJourney()
+    {
+        Begin(6.96f, Anvil);
+        EntityId hero = _world.Create(_entities.Make(new DefinitionId("person"), new NavigationPlace(Anvil + new Vector3(0, 0, 3))));
+        _regions.AddSource(hero);
+        _regions.RemoveSource("player");
+        Run(4);
+        AssertIsUnderWay(Bed, Anvil);
+
+        Assert.IsTrue(_journeys.TryBegin(hero, new("clearing"), out Refusal? why), why?.Reason);
+        Run(3);
+        Assert.AreEqual((false, false, true), (_journeys.IsTravelling, _regions.IsLoaded("all"), _regions.IsLoaded("forest")));
+    }
+
+    [TestMethod]
+    public void WhatKeepsThemAwakeForTheWalkIsNotInASave()
+    {
+        Begin(6.96f, Anvil);
+        EntityId hero = _world.Create(_entities.Make(new DefinitionId("person"), new NavigationPlace(Anvil + new Vector3(0, 0, 3))) with { Name = new("hero") });
+        Run(4);
+        AssertIsUnderWay(Bed, Anvil);
+        WaypointSave save = WaypointSave.FromJson(WaypointSave.Take(_world, _entities, Party.Of(_world.View, hero), new("gate")).ToJson());
+
+        UseWorld(save.World.CreateWorld(_schema, navigator: new DotRecastNavigator(Floor)), Far);
+        Run(4);
+        AssertStandsAt(Anvil);
+        AssertSmithSleepsForGood();
+    }
+
+    [TestMethod]
+    public void WhoeverFellAsleepUnderAnOrderIsPut()
+    {
+        Begin(21.98f, Anvil);
+        Run(0.5f);
+        _world.Attach(Smith, new MoveTo(new Walk(new NavigationPlace(Well), 0.01f, 0.1f)));
+        Run(3);
+        AssertAreAt(Anvil);
+        Move(Far);
+        Run(2);
+        AssertStandsAt(Bed);
+        AssertSmithSleepsForGood();
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ANewRoutineCountsForWhoeverSleeps(bool isTheSamePlace)
+    {
+        Begin(12, Far);
+        Run(3);
+        AssertStandsAt(Anvil);
+        Vector3 place = isTheSamePlace ? Anvil : Well;
+        _world.Attach(Smith, new Routine([new RoutineEntry(7, new NavigationPlace(place))]));
+        Run(2);
+        AssertStandsAt(place);
+        AssertSmithSleepsForGood();
+    }
+
+    [TestMethod]
+    public void NobodyLooksAgainAndAgainAtASleeperWhoIsNotPut()
+    {
+        Begin(21.98f, Far);
+        Run(0.5f);
+        _world.Attach(Smith, new Transient());
+        Run(4);
+        AssertAreAt(Anvil);
+        AssertSmithSleepsForGood();
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void BehindALoadingScreenAllArePutAtOnce(bool isBehindOne)
+    {
+        _reachOfRegions = 30;
+        Begin(21.9f, Far);
+        EntityId[] people = [.. Enumerable.Range(0, 15).Select(one =>
+        {
+            NewEntity made = _entities.Make(new DefinitionId("worker"), new NavigationPlace(new(one - 7, 0, 15)));
+            Routine day = new([new(7, new NavigationPlace(new(one - 7, 0, 15))), new(22, new NavigationPlace(new(one - 7, 0, 30)))]);
+            return _world.Create(made with { Rules = [.. made.Rules, day] });
+        })];
+        Run(1);
+        Move(new(110, 0, 0));
+        Run(10);
+        Assert.IsFalse(_regions.IsLoaded("all"));
+        if (isBehindOne)
+        {
+            _regions.MostMadeInAStep = int.MaxValue;
+        }
+
+        Move(new(0, 0, 75));
+        while (!_regions.IsLoaded("all"))
+        {
+            Step();
+        }
+        Assert.AreEqual(isBehindOne, Array.TrueForAll(people, IsInPlace));
+        Run(1);
+        Assert.IsTrue(Array.TrueForAll(people, IsInPlace));
+    }
+
+    /// <summary>One who walks from the barracks to the gate, goes only for enemies within 3 m, and is led back by the first choice of their brain from 15 m on.</summary>
+    private EntityId MakeMedic()
+    {
+        Begin(21.98f, Barracks);
+        EntityId medic = _world.Create(_entities.Make(new DefinitionId("medic"), new NavigationPlace(Barracks)));
+        _regions.AddSource(medic);
+        return medic;
+    }
+
+    private void AssertGoesOnToTheGate(EntityId who, float seconds)
+    {
+        float farthest = 0;
+        for (int step = 0; step < seconds * TicksPerSecond; step++)
+        {
+            Step();
+            float gone = PositionOf(who).Z;
+            Assert.IsGreaterThan(farthest - 1, gone);
+            farthest = Math.Max(farthest, gone);
+        }
+        Assert.IsLessThan(0.6f, Vector3.Distance(Gate, PositionOf(who)));
+    }
+
+    [TestMethod]
+    public void WhoeverGoesOnPastAnEnemyIsNotLedBackToTheFight()
+    {
+        EntityId medic = MakeMedic();
+        EntityId enemy = MakeEnemy(new(15, 0, 25));
+        Run(4);
+        Assert.AreEqual(enemy, _brains.FindTarget(_world.View, medic));
+
+        // Beside them for the rest of the way, in sight and too far to be attacked.
+        _world.PutBodies([new(enemy, new NavigationPlace(new(9, 0, 25)))]);
+        _world.Attach(enemy, new MoveTo(new Walk(new NavigationPlace(new(9, 0, 70)), 4, 0.5f)));
+        Run(6.5f);
+        _world.PutBodies([new(enemy, new NavigationPlace(PositionOf(medic) + new Vector3(0, 0, 2)))]);
+        float before = PositionOf(medic).Z;
+        Run(1);
+        Assert.AreEqual(enemy, _brains.FindTarget(_world.View, medic));
+        Assert.IsGreaterThan(before - 1, PositionOf(medic).Z);
+        _world.Remove(enemy);
+        AssertGoesOnToTheGate(medic, seconds: 8);
+    }
+
+    [TestMethod]
+    public void WhoeverTendsAFriendIsInNoFight()
+    {
+        EntityId medic = MakeMedic();
+        EntityId enemy = MakeEnemy(new(15, 0, 30));
+        Run(5);
+        Assert.AreEqual(enemy, _brains.FindTarget(_world.View, medic));
+        _world.Remove(enemy);
+        Run(5.5f);
+        Assert.IsGreaterThan(45, PositionOf(medic).Z);
+
+        _patient = _world.Create(_entities.Make(new DefinitionId("person"), new NavigationPlace(new(18, 0, 60))));
+        float before = PositionOf(medic).Z;
+        Run(2);
+        Assert.AreEqual(_patient, _brains.FindTarget(_world.View, medic));
+        Assert.IsGreaterThan(before - 1, PositionOf(medic).Z);
+        _world.Remove(_patient);
+        _patient = default;
+        AssertGoesOnToTheGate(medic, seconds: 8);
+
+        _patient = _world.Create(_entities.Make(new DefinitionId("person"), new NavigationPlace(new(18, 0, 55))));
+        Run(2);
+        Assert.AreEqual(_patient, _brains.FindTarget(_world.View, medic));
+        Assert.IsTrue(IsInPlace(medic));
+    }
+
+    [TestMethod]
+    [DataRow("put")]
+    [DataRow("ordered")]
+    [DataRow("without a routine")]
+    public void WhoeverWasAwayFromThePlaceFightsOnTheWayBack(string how)
+    {
+        EntityId guard = MakeGuard(hasLeashOfGame: true, startsAt: 23);
+        Assert.IsTrue(IsInPlace(guard));
+        NavigationPlace away = new(Barracks);
+        if (how == "without a routine")
+        {
+            _world.SetFact(new SetFact(_facts["is_dry"], 1));
+            Run(1);
+        }
+        if (how == "ordered")
+        {
+            _world.Attach(guard, new MoveTo(new Walk(away, 8, 0.3f)));
+            Run(5);
+        }
+        else
+        {
+            _world.PutBodies([new(guard, away)]);
+        }
+        EntityId enemy = MakeEnemy(new(15, 0, 35));
+        _world.SetFact(new SetFact(_facts["is_dry"], 0));
+        Run(6);
+        Assert.AreEqual(enemy, _brains.FindTarget(_world.View, guard));
+    }
+
+    [TestMethod]
+    [DataRow(20, "", false)]
+    [DataRow(20, """{ "at": 21, "place": [5, 0, 5], "when": "is_dry" }, """, false)]
+    [DataRow(8, "", true)]
+    public void TwoWhoBelongToOnePlaceAtOneHourAreAProblem(int from, string inBetween, bool isFine)
     {
         string neighbour = $$"""
             , { "id": "neighbour", "what": "worker", "at": [0, 0, 5], "rules": { "day": { "rule": "ai:routine", "entries": [
-                { "at": {{from}}, "place": [-10, 0, 0] }, { "at": 22.5, "place": [5, 0, 5] }] } } }
+                { "at": {{from}}, "place": [-10, 0, 0] }, {{inBetween}}{ "at": 22.5, "place": [5, 0, 5] }] } } }
             """;
         Assert.AreEqual(isFine, TryBuild(12, out IReadOnlyList<ContentProblem> problems, neighbour: isFine ? neighbour.Replace("22.5", "22", StringComparison.Ordinal) : neighbour));
         if (!isFine)
