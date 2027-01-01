@@ -48,7 +48,9 @@ internal sealed partial class PreviewCamera : Camera3D
         parent.AddChild(this);
         _ofGame = shown;
         (Projection, KeepAspect, Fov, Size, Near, Far) = (shown.Projection, shown.KeepAspect, shown.Fov, shown.Size, shown.Near, shown.Far);
-        (CullMask, Environment, Attributes) = (shown.CullMask, shown.Environment, WithoutBlur(shown.Attributes));
+        CameraAttributes? attributes = WithoutBlur(shown.Attributes);
+        (CullMask, Environment, Attributes) = (shown.CullMask, shown.Environment, attributes);
+        GC.KeepAlive(attributes);
         Vector3 forward = -shown.GlobalBasis.Z;
         GlobalTransform = new(Basis.FromEuler(new(MathF.Asin(Math.Clamp(forward.Y, -1, 1)), MathF.Atan2(-forward.X, -forward.Z), 0)), shown.GlobalPosition);
         MakeCurrent();

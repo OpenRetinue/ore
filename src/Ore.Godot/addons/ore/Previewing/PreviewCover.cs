@@ -22,7 +22,8 @@ internal sealed partial class PreviewCover : CanvasLayer
         Layer = OverAll;
         _black.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _text.SetAnchorsPreset(Control.LayoutPreset.TopWide);
-        _text.AddThemeStyleboxOverride("normal", new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0.75f) });
+        using StyleBoxFlat box = new() { BgColor = new Color(0, 0, 0, 0.75f) };
+        _text.AddThemeStyleboxOverride("normal", box);
         AddChild(_black);
         AddChild(_text);
         _black.Visible = false;

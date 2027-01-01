@@ -45,8 +45,9 @@ internal sealed partial class PictureSheet : SubViewport
     {
         using Image small = (Image)picture.Duplicate();
         small.Resize(WidthOfPicture, Math.Max(1, WidthOfPicture * picture.GetHeight() / picture.GetWidth()), Image.Interpolation.Lanczos);
+        using ImageTexture texture = ImageTexture.CreateFromImage(small);
         VBoxContainer cell = new();
-        cell.AddChild(new TextureRect { Texture = ImageTexture.CreateFromImage(small) });
+        cell.AddChild(new TextureRect { Texture = texture });
         cell.AddChild(MakeLabel(title, fontSize: 18));
         cell.AddChild(MakeLabel(string.Join('\n', lines), fontSize: 13));
         _grid.AddChild(cell);

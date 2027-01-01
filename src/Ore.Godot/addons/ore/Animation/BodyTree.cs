@@ -58,7 +58,8 @@ internal sealed class BodyTree : IDisposable
         _tree = mayHalveItsRate ? new HalfRateTree() : new AnimationTree();
         _tree.Name = "Tree";
         model.AddChild(_player);
-        _player.RootNode = model.GetPath();
+        using NodePath path = model.GetPath();
+        _player.RootNode = path;
         model.AddChild(_tree);
     }
 
@@ -105,7 +106,8 @@ internal sealed class BodyTree : IDisposable
         }
         _player.AddAnimationLibrary("", library);
         // The tree hears of new clips at the end of the frame, and until then loses what it is asked for. It takes them at once when it is given the player.
-        _tree.AnimPlayer = _player.GetPath();
+        using NodePath path = _player.GetPath();
+        _tree.AnimPlayer = path;
         using AnimationNodeBlendTree root = MakeRoot(stance, sprintClip, ways, (float)library.GetAnimation(stance.Idle).Length);
         _tree.TreeRoot = root;
         // What the tree showed before outlives its nodes.

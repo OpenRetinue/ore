@@ -151,13 +151,18 @@ internal sealed class MapFloor
 
     public static ArrayMesh MakeMesh(Vector2[] points, Vector2[] offsets, int[] indices)
     {
-        global::Godot.Collections.Array arrays = [];
+        // The bindings of Godot hold no argument during a call, so the collector can free one of which that is the last use while the engine reads it (godotengine/godot issue 125198).
+        // Those that are left out are made in the binding, where nobody can hold them.
+        using global::Godot.Collections.Array arrays = [];
+        global::Godot.Collections.Array<global::Godot.Collections.Array> blendShapes = [];
+        using global::Godot.Collections.Dictionary levelsOfDetail = [];
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = points;
         arrays[(int)Mesh.ArrayType.TexUV] = offsets;
         arrays[(int)Mesh.ArrayType.Index] = indices;
         ArrayMesh mesh = new();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: Mesh.ArrayFormat.FlagUse2DVertices);
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, blendShapes, levelsOfDetail, Mesh.ArrayFormat.FlagUse2DVertices);
+        GC.KeepAlive(blendShapes);
         return mesh;
     }
 

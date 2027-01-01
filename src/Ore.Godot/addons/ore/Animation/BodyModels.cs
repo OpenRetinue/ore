@@ -452,7 +452,9 @@ public sealed class BodyModels : IDisposable
         Animation copy = (Animation)original.Duplicate(true);
         for (int track = 0; track < copy.GetTrackCount(); track++)
         {
-            copy.TrackSetPath(track, new NodePath($"{skeletonPath}:{copy.TrackGetPath(track).GetConcatenatedSubNames()}"));
+            using NodePath before = copy.TrackGetPath(track);
+            using NodePath path = new($"{skeletonPath}:{before.GetConcatenatedSubNames()}");
+            copy.TrackSetPath(track, path);
         }
         return _retargeted[(key, skeletonPath)] = copy;
     }

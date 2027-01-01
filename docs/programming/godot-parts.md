@@ -48,6 +48,7 @@ Add them in debug builds. `StepMonitors` has to be there before the game runs, o
 ## What to hold and what to free
 
 - **Keep the parts** as long as the scene, and dispose of them when it leaves the tree: the `CuePlayer` before the host is freed.
+- **Hold what you make for a call of Godot until it is over,** such as an array for `AddSurfaceFromArrays`, a `NodePath` or an image, with `using` or a `GC.KeepAlive` after it, and pass its optional collections too. In a Release build the garbage collector can otherwise free it while the engine reads it ([issue 125198](https://github.com/godotengine/godot/issues/125198)).
 - **Hold resources that are loaded again and again,** in a field or a `ResourcePreloader`. Godot can lose one whose only holder the garbage collector took.
 - **Make a `StyleBox` or material once,** not in each frame.
 - **To quit,** stop the sounds, free the running scene, call `Finalizers.RunBeforeQuitting` and then `SceneTree.Quit`. Without it Godot can crash at the end.

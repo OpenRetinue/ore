@@ -8,6 +8,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 - `WorldRecord.Take` takes less time and makes much less garbage for things that are in the world and as new.
 
+### Fixed
+
+- The garbage collector no longer frees what the addon hands to Godot, such as the ground of a map, while Godot reads it, which could crash an exported game.
+
 ## 0.5.3 - 2026-12-31
 
 ### Upgrade notes

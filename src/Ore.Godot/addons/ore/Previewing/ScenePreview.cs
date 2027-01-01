@@ -106,7 +106,8 @@ public sealed partial class ScenePreview : Node
     internal static ScenePreview Start(
         SceneTree tree, IReadOnlyList<string> arguments, string moviePath, IReadOnlyList<string>? furtherFolders = null, TextReader? orders = null, Func<Error>? loadAgain = null)
     {
-        if (tree.Root.GetNodeOrNull<ScenePreview>(new NodePath(NodeName)) is { } present && !present.IsQueuedForDeletion())
+        using NodePath path = new(NodeName);
+        if (tree.Root.GetNodeOrNull<ScenePreview>(path) is { } present && !present.IsQueuedForDeletion())
         {
             return present;
         }

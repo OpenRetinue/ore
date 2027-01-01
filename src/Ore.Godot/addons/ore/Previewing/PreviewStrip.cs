@@ -47,7 +47,7 @@ internal sealed partial class PreviewStrip : CanvasLayer
         _keys.AddChild(list);
         foreach (PanelContainer panel in (PanelContainer[])[_keys, strip])
         {
-            StyleBoxFlat box = new() { BgColor = new Color(0, 0, 0, 0.75f) };
+            using StyleBoxFlat box = new() { BgColor = new Color(0, 0, 0, 0.75f) };
             box.SetContentMarginAll(Margin / 2);
             panel.AddThemeStyleboxOverride("panel", box);
             panel.MouseFilter = Control.MouseFilterEnum.Ignore;

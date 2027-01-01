@@ -91,7 +91,8 @@ public static class PoseWriter
             drawn.ResetBonePoses();
             for (int track = 0; track < animation.GetTrackCount(); track++)
             {
-                int bone = drawn.FindBone(animation.TrackGetPath(track).GetConcatenatedSubNames());
+                using NodePath path = animation.TrackGetPath(track);
+                int bone = drawn.FindBone(path.GetConcatenatedSubNames());
                 if (bone < 0 || !animation.TrackIsEnabled(track))
                 {
                     continue;
