@@ -6,6 +6,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Added
 
+- `Mechanism.GetSeconds` says how long a mechanism takes from one of its positions to another.
 - `things:mechanism` and `things:platform` can have `moves`, which give single moves their own `seconds` and `easing`.
 - A step of a scene that waits without a limit can have `noReport`, and is then not reported after 120 seconds.
 

@@ -64,6 +64,21 @@ public sealed record Mechanism : RuleParameters
     /// <summary>The moves that take another time. The first that fits counts.</summary>
     public IReadOnlyList<MechanismMove> Moves { get; }
 
+    /// <summary>How many seconds it takes from one of its <see cref="Positions"/> to another: those of the first of <see cref="Moves"/> that fits, else <see cref="Seconds"/>.</summary>
+    /// <exception cref="ArgumentException">It has no position of one of the names.</exception>
+    public float GetSeconds(string from, string to)
+    {
+        if (IndexOf(from) < 0)
+        {
+            throw new ArgumentException($"It has no position '{from}'.", nameof(from));
+        }
+        if (IndexOf(to) < 0)
+        {
+            throw new ArgumentException($"It has no position '{to}'.", nameof(to));
+        }
+        return SecondsOf(from, to);
+    }
+
     internal int Start => StartsAt is null ? 0 : IndexOf(StartsAt);
 
     internal float SecondsOf(string from, string to)

@@ -111,7 +111,10 @@ public sealed class MechanismTests
     [TestMethod]
     public void TheFirstOfItsMovesThatFitsSaysHowLongItTakesAndItReturnsFromThen()
     {
-        Create(new Mechanism(["top", "hall", "cellar"], seconds: 1, returnsAfter: 1, moves: [new(0.7f, "cellar", "hall"), new(0.4f, To: "hall")]));
+        var lift = new Mechanism(["top", "hall", "cellar"], seconds: 1, returnsAfter: 1, moves: [new(0.7f, "cellar", "hall"), new(0.4f, To: "hall")]);
+        Create(lift);
+        Assert.AreEqual((0.7f, 0.4f, 1f), (lift.GetSeconds("cellar", "hall"), lift.GetSeconds("top", "hall"), lift.GetSeconds("hall", "top")));
+        Assert.ThrowsExactly<ArgumentException>(() => lift.GetSeconds("top", "attic"));
         _world.Request(_mechanisms.Move, new(_thing, "hall"));
         StepTo(3);
         Assert.AreEqual(0.5f, Status.Fraction);
