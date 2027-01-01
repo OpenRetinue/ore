@@ -26,8 +26,17 @@ internal sealed class PlatformRule(Platforms platforms, Mechanisms mechanisms)
     protected internal override StackAnswer Meet(PresentRule present, in ArrivingRule<Platform> arriving) =>
         StackAnswer.KeepPresent(Refusal.Mistake("it is a platform already"));
 
-    protected internal override string? FindFault(Platform parameters) =>
-        parameters.Stops is null ? "it has no 'stops'" : Enum.IsDefined(parameters.Easing) ? null : "there is no such 'easing'";
+    protected internal override string? FindFault(Platform parameters)
+    {
+        IReadOnlyList<PlatformMove> moves = parameters.Moves ?? [];
+        string? fault = parameters.Stops is null ? "it has no 'stops'" : PositionMove.FindFault(moves);
+        bool isKnown = Enum.IsDefined(parameters.Easing);
+        for (int index = 0; fault is null && index < moves.Count; index++)
+        {
+            isKnown &= Enum.IsDefined(moves[index].Easing);
+        }
+        return fault ?? (isKnown ? null : "there is no such 'easing'");
+    }
 
     protected internal override Refusal? Check(Platform parameters, EntityId owner, WorldView world) =>
         _platforms.FindPlaced(world, owner) is not { } thing ? Refusal.Mistake("only a thing of a level is a platform")
@@ -87,7 +96,7 @@ internal sealed class PlatformRule(Platforms platforms, Mechanisms mechanisms)
         Vector3 to = _platforms.GetPlace(rule.World, rule.Owner, platform, status.To);
         if (status.IsMoving)
         {
-            Ride ride = RideBetween(_platforms.GetPlace(rule.World, rule.Owner, platform, status.From), to, platform.Easing);
+            Ride ride = RideBetween(_platforms.GetPlace(rule.World, rule.Owner, platform, status.From), to, platform.EasingOf(status.From, status.To));
             RideRule.Move(rule, ride, status.Fraction);
             rule.Attach(rule.Owner, ride, Lasts.WithRule);
         }

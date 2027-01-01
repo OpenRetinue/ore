@@ -26,6 +26,7 @@ It carries whoever and whatever is on it, in a straight line from one position t
 | `stops.*.piece` | [piece](pieces.md) id | all that hold `at` | The piece of this stop, where the boxes of two regions hold it. Only with `at`. |
 | `stops.*.terrain` | [terrain](terrains.md) id | plain ground | The terrain of the deck there. |
 | `easing` | `linear`, `in`, `out` or `inOut` | `linear` | Where it is slow: nowhere, at the start, at the end, or at both. |
+| `moves` | list | none | The moves with another easing, such as `[{ "to": "down", "easing": "in" }]`. Each has `easing` and a `from`, a `to` or both. The first that fits counts. |
 | `carries` | boolean | true | Whether it has a deck. See [below](#a-platform-that-carries-nobody). |
 
 - On the way people can walk about on the deck, be steered and push each other aside, but nobody walks off it, and a throw ends before the edge or a hole. The deck needs ground at one of its stops for that, and is plain ground then. Without it everybody stays in their place, also if they are thrown. What rides along and has [`things:blocks`](things.md#thingsblocks), such as a crate, closes the ground below it.
@@ -113,7 +114,7 @@ It is a piece of the ground that is there only in some positions, such as a brid
 
 Two floors can take turns at one place, such as a whole one and a broken one:
 
-- Give each a mechanism with `seconds` of 0, and move both in the same moment.
+- Give each a mechanism that takes 0 seconds for these moves, and move both in the same moment.
 - While one of them takes time, neither is there, and whoever stands on them is set down.
 - Their heights are at most 0.4 metres apart, or more than 1.8 metres. Where they are close, people walk at the height of the upper one.
 - Let them end at the same edge where they join the same ground.

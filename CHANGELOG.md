@@ -4,6 +4,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+### Added
+
+- `things:mechanism` and `things:platform` can have `moves`, which give single moves their own `seconds` and `easing`.
+
 ## 0.5.4 - 2027-01-01
 
 ### Changed

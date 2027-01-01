@@ -14,14 +14,28 @@ namespace Ore.Simulation.Things;
 /// it <c>things:platform</c>. The owner is a thing of a level with a volume, which is the space on the deck, and there is ground on it while it stands at a stop, see
 /// <see cref="Levels.FindStops"/>.</summary>
 /// <param name="Stops">Where it is in each position of the mechanism. One that is left out is like one without any field.</param>
-/// <param name="Easing">How it gains and loses speed on the way.</param>
+/// <param name="Easing">How it gains and loses speed on the way, for a move that none of <paramref name="Moves"/> fits.</param>
 /// <param name="Carries">Whether it has a deck that carries whoever stands on it. If not, such as for a rock that sinks or a wall that rises, only its piece of the solid ground
 /// moves. It needs no volume then, and one that it has stays where the level places it.</param>
-public sealed record Platform(IReadOnlyDictionary<string, PlatformStop> Stops, Easing Easing = Easing.Linear, bool Carries = true) : RuleParameters, IPlatform
+/// <param name="Moves">The moves with another easing, or null for none. The first that fits counts.</param>
+public sealed record Platform(IReadOnlyDictionary<string, PlatformStop> Stops, Easing Easing = Easing.Linear, bool Carries = true, IReadOnlyList<PlatformMove>? Moves = null)
+    : RuleParameters, IPlatform
 {
     private static readonly PlatformStop AtTheThing = new();
 
     internal PlatformStop StopAt(string position) => Stops.TryGetValue(position, out PlatformStop? stop) ? stop : AtTheThing;
+
+    internal Easing EasingOf(string from, string to)
+    {
+        for (int index = 0; index < (Moves?.Count ?? 0); index++)
+        {
+            if (Moves![index].Fits(from, to))
+            {
+                return Moves[index].Easing;
+            }
+        }
+        return Easing;
+    }
 }
 
 /// <summary>Where a <see cref="Platform"/> is in one position of its mechanism.</summary>
@@ -31,3 +45,9 @@ public sealed record Platform(IReadOnlyDictionary<string, PlatformStop> Stops, E
 /// <see cref="PlacedThing.Piece"/> says it.</param>
 /// <param name="Terrain">The terrain of its deck there, or null for plain ground.</param>
 public sealed record PlatformStop(Vector3? At = null, bool Joins = true, DefinitionReference<Piece>? Piece = null, DefinitionReference<TerrainDefinition>? Terrain = null);
+
+/// <summary>How a <see cref="Platform"/> gains and loses speed in some moves of its mechanism.</summary>
+/// <param name="Easing">How it does in each of them.</param>
+/// <param name="From">The position that it leaves, or null for any.</param>
+/// <param name="To">The position to which it goes, or null for any.</param>
+public sealed record PlatformMove(Easing Easing, string? From = null, string? To = null) : PositionMove(From, To);

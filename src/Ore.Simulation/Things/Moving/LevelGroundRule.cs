@@ -37,9 +37,10 @@ internal sealed class LevelGroundRule(Platforms platforms, Mechanisms mechanisms
     private bool IsThere(RuleAnswer rule) =>
         !rule.World.IsDead(rule.Owner) && (Parameters(rule).In is not { } positions || IsIn(rule.World, rule.Owner, positions));
 
-    // A mechanism that takes no time still arrives a step later. Of two floors that take turns, neither would be there in that step.
+    // A move that takes no time still arrives a step later. Of two floors that take turns, neither would be there in that step.
     private bool IsIn(WorldView world, EntityId thing, IReadOnlyList<string> positions) =>
-        _mechanisms.TryGet(world, thing, out Mechanism? mechanism, out MechanismState state) && mechanism.Seconds == 0
+        _mechanisms.TryGet(world, thing, out Mechanism? mechanism, out MechanismState state)
+        && mechanism.SecondsOf(mechanism.Positions[state.From], mechanism.Positions[state.To]) == 0
             ? positions.Contains(mechanism.Positions[state.To])
             : _mechanisms.IsIn(world, thing, positions);
 }

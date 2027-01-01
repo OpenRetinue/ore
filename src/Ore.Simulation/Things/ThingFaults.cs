@@ -178,6 +178,10 @@ internal static class ThingFaults
         {
             yield return $"It has a stop '{position}', which is no position of its mechanism.";
         }
+        foreach (string position in (platform.Moves ?? []).SelectMany(static move => move.Positions).Distinct().Where(position => !mechanism.Positions.Contains(position)))
+        {
+            yield return $"Its 'moves' name '{position}', which is no position of its mechanism.";
+        }
         string[] atTheThing = [.. mechanism.Positions.Where(position => platform.StopAt(position).At is null)];
         if (atTheThing.Length != 1)
         {

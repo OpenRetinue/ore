@@ -33,7 +33,7 @@ internal sealed class MechanismRule(Mechanisms mechanisms, ArriveOperation arriv
         if (!happened.HasArrived)
         {
             rule.StopTimer(Clock.Returns);
-            rule.StartTimer(Clock.Arrives, mechanism.Seconds, countsWhileAsleep: true);
+            rule.StartTimer(Clock.Arrives, mechanism.SecondsOf(happened.From, happened.To), countsWhileAsleep: true);
             return;
         }
         _mechanisms.TryGet(rule.World, rule.Owner, out MechanismStatus status);
@@ -48,7 +48,7 @@ internal sealed class MechanismRule(Mechanisms mechanisms, ArriveOperation arriv
         }
         else
         {
-            WaitToReturn(rule, Math.Max(0, status.Seconds - mechanism.Seconds));
+            WaitToReturn(rule, Math.Max(0, status.Seconds - mechanism.SecondsOf(status.From, status.To)));
         }
     }
 
@@ -102,7 +102,7 @@ internal sealed class MechanismRule(Mechanisms mechanisms, ArriveOperation arriv
             // It may have left while this rule slept, and then no timer runs.
             if (status.IsMoving)
             {
-                rule.StartTimer(Clock.Arrives, mechanism.Seconds - status.Seconds, countsWhileAsleep: true);
+                rule.StartTimer(Clock.Arrives, mechanism.SecondsOf(status.From, status.To) - status.Seconds, countsWhileAsleep: true);
             }
             else
             {

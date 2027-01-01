@@ -63,6 +63,13 @@ public sealed class PlatformStopTests : IDisposable
          { "id": "barrel2", "what": "barrel", "at": [-10, 6, 9] }]
         """;
 
+    private const string Yard = """
+        [{ "id": "cart", "what": "deck", "at": [-20, 0, 5], "rules": {
+             "platform": { "rule": "things:platform", "stops": { "up": { "at": [-20, 6, 5] } }, "easing": "inOut", "moves": [{ "to": "up", "easing": "in" }] } } },
+         { "id": "wall", "what": "deck", "at": [-30, 0, 5], "rules": {
+             "platform": { "rule": "things:platform", "carries": false, "stops": { "up": { "at": [-30, 6, 5] } }, "easing": "inOut", "moves": [{ "to": "up", "easing": "in" }] } } }]
+        """;
+
     private static readonly NavigationPlace Below = new(new(-3, 0, 0));
     private static readonly NavigationPlace Above = new(new(7, 6, 4));
     private static readonly NavigationPlace DeckBelow = new(new(1.85f, 0, 0));
@@ -89,6 +96,7 @@ public sealed class PlatformStopTests : IDisposable
                 """,
             ["levels/shaft.json"] = Content,
             ["levels/cellar.json"] = Cellar,
+            ["levels/yard.json"] = Yard,
             ["terrains/all.json"] = """[{ "id": "iron" }]""",
         });
         setup.AddTerrains();
@@ -602,6 +610,28 @@ public sealed class PlatformStopTests : IDisposable
 
         AssertAt(new(-2, 6, -3), crate);
         Assert.IsEmpty(_world.Errors);
+    }
+
+    [TestMethod]
+    public void AMoveHasItsOwnEasingWithAndWithoutADeck()
+    {
+        _levels.Create(_world, "yard");
+        Step(1);
+        AssertAfterAFifthOfTheWay("up", 6 * 0.2f * 0.2f);
+        Step(RideSteps);
+        AssertAfterAFifthOfTheWay("down", 3 * (1 + MathF.Cos(MathF.PI / 5)));
+
+        void AssertAfterAFifthOfTheWay(string position, float height)
+        {
+            Send("cart", position);
+            Send("wall", position);
+            Step(1 + (RideSteps / 5));
+            foreach (string thing in (string[])["cart", "wall"])
+            {
+                Assert.IsTrue(_world.View.TryGetSolidGround(Find(thing), out SolidPiece piece));
+                Assert.AreEqual(height, piece.Position.Y, 1e-3f, $"{thing} {position}");
+            }
+        }
     }
 
     [TestMethod]

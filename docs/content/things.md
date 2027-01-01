@@ -36,9 +36,18 @@ It has positions and goes from one to another.
 |---|---|---|---|
 | `positions` | list of texts | required | The names of its positions, at least 2. |
 | `seconds` | number | 0 | How long it takes from one to another. |
+| `moves` | list | none | The moves that take another time. Each has `seconds` and a `from`, a `to` or both. |
 | `startsAt` | text | the first | Where it is at the beginning. |
 | `returnsAfter` | number | none | How many seconds after it arrived it goes back to its beginning. |
 
+```json
+{ "rule": "things:mechanism", "positions": ["top", "hall", "cellar"], "seconds": 10,
+  "moves": [{ "from": "cellar", "to": "hall", "seconds": 7 }, { "to": "hall", "seconds": 4 }] }
+```
+
+This lift takes 7 seconds from the cellar to the hall, 4 from the top to the hall, and 10 for every other move.
+
+- The first of `moves` that fits counts, so write a pair before its `to` alone. A move that none fits takes the `seconds` of the mechanism.
 - The command `move thing position` sends it, also while nobody is near.
 - If it is on the way, it arrives first and then goes where it was sent last. With `seconds` of 0 it still takes one step of the world.
 - A new order cancels `returnsAfter`.

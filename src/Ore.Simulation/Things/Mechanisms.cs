@@ -125,13 +125,14 @@ public sealed class Mechanisms
 
     internal static MechanismStatus GetStatus(WorldView world, Mechanism mechanism, in MechanismState state)
     {
+        (string from, string to) = (mechanism.Positions[state.From], mechanism.Positions[state.To]);
         bool hasMoved = state.From != state.To;
         long passed = world.Tick - state.BeganAt;
         // Rounded as the timer that tells of its arrival.
-        double needed = Math.Max(1, Math.Round((double)mechanism.Seconds * world.TicksPerSecond, MidpointRounding.AwayFromZero));
+        double needed = Math.Max(1, Math.Round((double)mechanism.SecondsOf(from, to) * world.TicksPerSecond, MidpointRounding.AwayFromZero));
         return new(
-            mechanism.Positions[state.From],
-            mechanism.Positions[state.To],
+            from,
+            to,
             mechanism.Positions[state.Wanted],
             hasMoved ? (float)Math.Min(1, passed / needed) : 1,
             hasMoved ? passed / (float)world.TicksPerSecond : float.PositiveInfinity);

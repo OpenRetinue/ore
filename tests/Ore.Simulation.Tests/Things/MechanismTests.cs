@@ -109,6 +109,28 @@ public sealed class MechanismTests
     }
 
     [TestMethod]
+    public void TheFirstOfItsMovesThatFitsSaysHowLongItTakesAndItReturnsFromThen()
+    {
+        Create(new Mechanism(["top", "hall", "cellar"], seconds: 1, returnsAfter: 1, moves: [new(0.7f, "cellar", "hall"), new(0.4f, To: "hall")]));
+        _world.Request(_mechanisms.Move, new(_thing, "hall"));
+        StepTo(3);
+        Assert.AreEqual(0.5f, Status.Fraction);
+        StepTo(25, saves: true);
+        _world.Request(_mechanisms.Move, new(_thing, "cellar"));
+        StepTo(36);
+        Assert.AreEqual("1 top goes hall, 5 top is hall, 15 hall goes top, 25 hall is top, 26 top goes cellar, 36 top is cellar", string.Join(", ", _told));
+
+        _told.Clear();
+        _world.Request(_mechanisms.Move, new(_thing, "hall"));
+        StepTo(37);
+        _world.Leave(_thing);
+        StepTo(50);
+        _world.Return(_thing);
+        StepTo(64);
+        Assert.AreEqual("37 cellar goes hall, 51 cellar is hall, 54 hall goes top, 64 hall is top", string.Join(", ", _told));
+    }
+
+    [TestMethod]
     [DataRow(20, "31 low is high")]
     [DataRow(29, "34 low is high")]
     public void WhereItIsSentWhileItIsAwayIsToldOnceWhenItIsBack(int sentAt, string told)

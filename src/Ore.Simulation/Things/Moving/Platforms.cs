@@ -44,7 +44,7 @@ internal sealed class Platforms(Func<Levels?> getLevels)
     {
         Vector3 from = parameters.StopAt(status.From).At ?? thing.At;
         Vector3 to = parameters.StopAt(status.To).At ?? thing.At;
-        return new(KeyOfDeck(thing.Id), status.IsMoving ? Vector3.Lerp(from, to, parameters.Easing.Ease(status.Fraction)) : to, TurnOf(thing));
+        return new(KeyOfDeck(thing.Id), status.IsMoving ? Vector3.Lerp(from, to, parameters.EasingOf(status.From, status.To).Ease(status.Fraction)) : to, TurnOf(thing));
     }
 
     private static Quaternion TurnOf(PlacedThing thing) => Quaternion.CreateFromAxisAngle(Vector3.UnitY, thing.Facing);
