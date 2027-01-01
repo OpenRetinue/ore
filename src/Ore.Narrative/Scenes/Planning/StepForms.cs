@@ -10,6 +10,9 @@ namespace Ore.Narrative.Scenes.Planning;
 /// <summary>Checks the form of steps: which members go together, and what their numbers may be.</summary>
 internal static class StepForms
 {
+    /// <summary>What is wrong with a step that has <see cref="SceneStep.NoReport"/> and a limit, or that never waits.</summary>
+    public const string NeedsNoLimit = "'noReport' is for a step that waits without a limit, with 'noLimit' or since its command has none.";
+
     /// <summary>Finds what is wrong with the form of steps, and of those in them.</summary>
     /// <param name="steps">The steps.</param>
     /// <param name="place">Where they are written.</param>
@@ -136,6 +139,10 @@ internal static class StepForms
         if ((step.Within is not null || step.NoLimit) && ((step.Within is not null && step.NoLimit) || (step.Command is null && step.Until is null && step.Signal is null && step.UntilMoment is null && step.Hold is null)))
         {
             faults.Add(new(path, "A command, 'until', 'signal', 'untilMoment' and 'hold' can have either 'within' or 'noLimit'."));
+        }
+        if (step.NoReport && !step.NoLimit && (step.Within is not null || (step.Command is null && !isLimited)))
+        {
+            faults.Add(new(path, NeedsNoLimit));
         }
         if (step.RetryAfter is { } retryAfter && (!IsTime(retryAfter) || step.Retries <= 0 || (step.Command is null && !isLimited)))
         {

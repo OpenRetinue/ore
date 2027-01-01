@@ -204,12 +204,13 @@ public sealed partial class ScenesTests
     }
 
     [TestMethod]
-    public void CommandUntilAMomentHasNoLimitAndIsReportedOnceItHasWaitedLong()
+    public void CommandUntilAMomentHasNoLimitAndIsReportedOnceItHasWaitedLongUnlessThatIsMeant()
     {
         Start("""
             { "id": "a", "steps": [{ "first": [{ "wait": 0.1 }, { "untilMoment": "x" }] },
               { "all": [{ "command": "ring", "bell": "lever", "untilMoment": "x" },
-                { "steps": [{ "untilMoment": "y", "noLimit": true }, { "wait": 250 }, { "moment": "x" }] }, { "steps": [{ "wait": 0.5 }, { "moment": "y" }] }] }] }
+                { "steps": [{ "untilMoment": "y", "noLimit": true }, { "wait": 250 }, { "moment": "x" }] }, { "steps": [{ "wait": 0.5 }, { "moment": "y" }] },
+                { "first": [{ "repeat": [{ "signal": "lever", "noLimit": true, "noReport": true }] }, { "command": "ring", "bell": "lever", "untilMoment": "x", "noReport": true }] }] }] }
             """);
         Play("a");
         for (int step = 0; step < 2510; step++)

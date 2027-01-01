@@ -138,6 +138,10 @@ internal sealed class SceneChecks(FactNames names, GameCommands commands, SceneO
             {
                 faults.Add(new(path, $"No step says the moment '{step.Step.UntilMoment}'."));
             }
+            if (step is { Kind: StepKind.Action, Step.NoReport: true, Limit: not null })
+            {
+                faults.Add(new(path, StepForms.NeedsNoLimit));
+            }
             if (step.Kind == StepKind.Moment && !awaited.Contains(step.Step.Moment!))
             {
                 faults.Add(new(path, $"No step waits for the moment '{step.Step.Moment}'."));

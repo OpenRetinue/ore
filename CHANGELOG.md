@@ -7,6 +7,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 ### Added
 
 - `things:mechanism` and `things:platform` can have `moves`, which give single moves their own `seconds` and `easing`.
+- A step of a scene that waits without a limit can have `noReport`, and is then not reported after 120 seconds.
 
 ## 0.5.4 - 2027-01-01
 

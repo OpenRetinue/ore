@@ -130,6 +130,9 @@ public record SceneStep : GameAction
     /// <summary>Whether it may take as long as it likes.</summary>
     public bool NoLimit { get; init; }
 
+    /// <summary>Whether it is meant to wait long, and is not reported after <see cref="SceneOptions.ReportsWaitAfter"/>. Only for a step without a limit.</summary>
+    public bool NoReport { get; init; }
+
     /// <summary>What follows when the step fails, which is reported in any case.</summary>
     public SceneFailure IfFails { get; init; }
 

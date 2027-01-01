@@ -215,6 +215,8 @@ public sealed partial class ScenesTests : IDisposable
             new(""" "roles": { "activator": {} }, "takesCamera": "activator", "steps": [{ "look": { "of": "captain", "forward": 1, "bone": "head" }, "seconds": 1 }] """, "'of' with metres in 'forward'"),
             new(""" "cameraReturns": { "seconds": 1 }, "steps": [{ "wait": 1 }] """, "needs 'takesCamera'"),
             new(""" "steps": [{ "wait": 1, "within": 2 }] """, "can have either 'within'"),
+            new(""" "steps": [{ "signal": "lever", "noReport": true }] """, "'noReport' is for a step that waits without a limit"),
+            new(""" "roles": { "guard": {} }, "steps": [{ "command": "walk", "who": "guard", "to": "left", "speed": 1, "noReport": true }] """, "'noReport' is for a step that waits without a limit"),
             new(""" "steps": [{ "until": "distance(captain, cook) < 1" }] """, "'cook' is not a role or a thing"),
             new(""" "steps": [{ "until": "distance(captain) < 1" }] """, "needs two ids"),
             new(""" "steps": [{ "until": "distance(captain, point) < 1" }] """, "'point' is not one of the roles"),

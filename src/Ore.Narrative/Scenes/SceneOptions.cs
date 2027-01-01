@@ -35,7 +35,7 @@ public sealed record SceneOptions
     /// <summary>Why a scene cannot take somebody now, such as since they talk or are stunned.</summary>
     public Func<WorldView, EntityId, Refusal?>? Refuse { get; init; }
 
-    /// <summary>After how many seconds a step that waits without a limit is reported, once, or infinity for never. It goes on waiting.</summary>
+    /// <summary>After how many seconds a step that waits without a limit is reported, once, or infinity for never. It goes on waiting. One with <see cref="SceneStep.NoReport"/> is not reported.</summary>
     public float ReportsWaitAfter { get; init; } = 120;
 
     /// <summary>The roles of whoever sets a scene off with the command <c>play</c>. The first that somebody has counts.</summary>

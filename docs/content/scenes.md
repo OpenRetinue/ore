@@ -101,6 +101,7 @@ These go with a step:
 | `untilMoment` | name | none | With `command` or `attach`: ends what it does when the moment comes, as if it had finished. If the moment is there already, the step is left out. An `attach` then waits for the moment, and its `to` is not `controlled`. |
 | `within` | seconds, above 0 | see below | After how long it fails. |
 | `noLimit` | boolean | false | Whether it may take as long as it likes. Not with `within`. |
+| `noReport` | boolean | false | Whether a long wait is meant, and is not reported. Only for a step without a limit. |
 | `ifFails` | `goOn`, `end` or `put` | `goOn` | What follows a failure. `end` breaks the scene off. `put` is only for `walk`: whoever finds no way (`ore:no-way`) is put there, if the scene holds them. After any other failure it is as `goOn`. |
 | `retryAfter` | seconds, above 0 | none | With `command`, or `attach` with `untilMoment`: tries again after a refusal, or when a walk is stuck (`ore:stuck`). |
 | `retries` | whole number, 1 or more | 3 | How often it tries again. |
@@ -110,6 +111,8 @@ These go with a step:
 - 30 seconds for `walk`, `face`, `jump`, `use`, `until`, `signal` and a step `untilMoment`.
 - No limit for `talk`, `animate` and other commands, and for a command or `attach` with `untilMoment`.
 - The `waits` of the scene for `hold`. Without `waits` it fails at once.
+
+A step that waits without a limit is reported in the log once after 120 seconds, and goes on waiting.
 
 `within` counts anew for each try. `wait`, `look`, `fade`, `light`, `lamp`, `audio`, `audioLevel`, `script`, `gaze`, `reachFor`, `cameraReturns`, `moment`, `all`, `timeline`, and an `attach` without `untilMoment` never fail, so `ifFails` does nothing on them.
 

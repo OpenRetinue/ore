@@ -404,11 +404,12 @@ internal sealed partial class SceneLineRule
 
     private void StartLimit(RuleContext rule)
     {
-        if (StepOf(rule)?.Limit is { } seconds)
+        PlannedStep? step = StepOf(rule);
+        if (step?.Limit is { } seconds)
         {
             rule.StartTimer(LineTimer.Limit, seconds);
         }
-        else if (float.IsFinite(_scenes.ReportsWaitAfter))
+        else if (step?.Step.NoReport != true && float.IsFinite(_scenes.ReportsWaitAfter))
         {
             rule.StartTimer(LineTimer.Report, _scenes.ReportsWaitAfter);
         }
