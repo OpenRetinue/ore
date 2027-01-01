@@ -194,6 +194,7 @@ Build again after each change of the code, unless you start the game from the ed
 ## The host
 
 - `GodotContentFiles` reads the content from the project and from an exported pack.
+- Content that lies as loose files in the folder of the player, such as what a game downloads, is read by `new FolderContentFiles(ProjectSettings.GlobalizePath("user://content"))`. For both at once, write an `IContentFiles` that asks one after the other.
 - `WorldHost` steps the world, places the nodes and delivers the events. Nothing else steps a world that it shows.
 - What gives orders in `_PhysicsProcess` runs before the host, with a `ProcessPhysicsPriority` below `WorldHost.DefaultPriority`. What reads the world runs after it, or from `Stepped`.
 - For a new or a loaded world call `Show` again.
