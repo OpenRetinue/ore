@@ -63,6 +63,15 @@ internal sealed class AbilityPlan
     /// <summary>The first shots that leave the user, or null.</summary>
     public PlannedShooting? FromUser { get; }
 
+    /// <summary>The first shots that leave a place of a level, if none leave the user, or null.</summary>
+    public PlannedShooting? FromPlace { get; }
+
+    /// <summary>The shots that a scene shows, or null.</summary>
+    public PlannedShooting? Shown => FromUser ?? FromPlace;
+
+    /// <summary>All shots that leave a place of a level, also in an area or later.</summary>
+    public IReadOnlyList<PlannedShooting> AllFromPlaces { get; }
+
     /// <summary>What shoots one after the other, or null.</summary>
     public PlannedEffect? InTurn { get; }
 
@@ -91,6 +100,8 @@ internal sealed class AbilityPlan
         StrikesTargetInHand = Do.Any(static effect => effect.StrikesInHand && effect.Area is null);
         Shoots = Do.Any(static effect => effect.Effect.Shoot is not null || effect.Effect.Releases is not null || (effect.Effect.Delayed is not null && effect.Inner.Any(static inner => inner.Effect.Shoot is not null)));
         FromUser = Do.FirstOrDefault(static effect => effect.Shooting is { BeginsAtUser: true })?.Shooting;
+        FromPlace = FromUser is null ? Do.FirstOrDefault(static effect => effect.Shooting is { BeginsAtPlace: true })?.Shooting : null;
+        AllFromPlaces = [.. _all.Select(static effect => effect.Shooting).OfType<PlannedShooting>().Where(static shooting => shooting.BeginsAtPlace)];
         BeginsAtTarget = Do.Any(static effect => effect.Effect.Shoot?.From == ShotOrigin.Target);
         InTurn = Do.FirstOrDefault(static effect => ShootsInTurn(effect.Effect));
         Area = Do.Concat(OnHit).Select(static effect => effect.Area).FirstOrDefault(static area => area is not null);
@@ -456,6 +467,10 @@ internal sealed class AbilityPlan
         {
             yield return new("$.do", "Only one 'shoot' has 'every', and none in an 'area' or a 'delayed'.");
         }
+        if (IsForDirection && AllFromPlaces.Count > 0)
+        {
+            yield return new("$.do", $"'{Direction}' says only which way the user aims, which is no target for a shot from a place. Use '{Point}'.");
+        }
         if (IsForDirection && _all.Exists(static effect => effect.Effect.Shoot?.From == ShotOrigin.Above))
         {
             yield return new("$.do", $"A shot from above comes down on a place, and '{Direction}' says only which way. Use '{Point}'.");
@@ -480,7 +495,7 @@ internal sealed class AbilityPlan
         {
             yield return new("$.onHit", "What a shot shoots where it ends has a target only with 'to' of 'nearest', so 'leads' goes with that.");
         }
-        if (_kept.Exists(static effect => effect.Effect.Shoot is { From: not ShotOrigin.User } or { AttachmentPoint: not null }))
+        if (_kept.Exists(static effect => effect.Effect.Shoot is { } shoot && (shoot.From != ShotOrigin.User || shoot.AttachmentPoint is not null)))
         {
             yield return new("$.onHit", "What a shot shoots where it ends begins there, so it goes without 'from' and 'attachmentPoint'.");
         }

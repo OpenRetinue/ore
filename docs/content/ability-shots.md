@@ -18,8 +18,8 @@ Three missiles leave one after the other. `onHit` happens where each ends, and i
 | `every` | formula, seconds | 0 | The time between two. With 0 they leave together. |
 | `spread` | degrees | 0 | The angle from the first to the last, up to 360. An even number leaves a gap in the middle, where the target is. |
 | `elevation` | degrees | aimed | The angle above the level, -90 to 90. In `onHit` 0. |
-| `from` | `user`, `target`, `above` | `user` | Where they begin. `target` needs `to` of `nearest`, see [below](#a-shot-that-begins-at-the-target). |
-| `attachmentPoint` | text | that of the ability | [Where it leaves](#where-a-shot-leaves) the body of `from`. |
+| `from` | `user`, `target`, `above`, id of a thing of a level, `[x, y, z]` | `user` | Where they begin. `target` needs `to` of `nearest`, see [below](#a-shot-that-begins-at-the-target). For a thing or a point see [a shot from a place](#a-shot-from-a-place). |
+| `attachmentPoint` | text | that of the ability | [Where it leaves](#where-a-shot-leaves) the user or the `target`. Not with a thing or a point as `from`. |
 | `height` | number | required with `above` | How many metres [above](#a-shot-from-above) the target they begin. |
 | `slant` | degrees | 0 | With `above`: how far off the upright, up to 80. |
 | `roof` | `below`, `stops` | `below` | With `above`: begin right below a roof, or strike it. |
@@ -90,6 +90,25 @@ One of the angles is needed. With `spread` each strays from its place in the fan
 - `range` and `needsSight` are asked from the user. For `behind` and `distance` the blow comes from the user too, and not from the sky.
 - It goes without `attachmentPoint`, `spread`, `elevation`, `strays`, `to` of `nearest` and `targets` of `direction`.
 - `what` has to come down within its `seconds`. That is not checked with a `gravity` or an `acceleration`.
+
+## A shot from a place
+
+A mage lets a statue shoot, whose muzzle is an empty [volume](entity-bodies.md#volume) before its mouth:
+
+```json
+{ "id": "wake_statue", "targets": "enemy", "range": { "most": 15 }, "windUp": 0.5,
+  "do": [{ "shoot": { "what": "fire_bolt", "from": "statue_muzzle" } }],
+  "onHit": [{ "strike": { "harm": [{ "kind": "fire", "least": 20 }] } }, { "command": "signal", "thing": "statue", "by": "target" }] }
+```
+
+- It begins at the middle of the volume or of the body, or at the point of `"from": [4, 2.5, 9]`. A thing with neither is nowhere, so nothing begins there. It passes over the thing at which it begins.
+- All else is as for a shot that leaves the user: whom it strikes, whose harm it is, and the `user` in `onHit`. For `behind` and `distance` the blow comes from the place.
+- `range` is measured from the user.
+- `needsSight` of the ability asks for a clear line from the place to the target. Nobody walks for it, so without one the use is refused. With `"seenFrom": "eyes"` the user has to see the target, and walks until they do.
+- If the thing is not in the world, the use is refused with `abilities:no_place`, whichever `shoot` names it. If it goes later, the shots that are still to come are left out.
+- At the user themselves the shot flies the way that the user looks.
+- It goes without `attachmentPoint`, `orbits` and `targets` of `direction`.
+- With `targets` of `self`, `"to": "among", "most": 1, "within": 12` strikes the enemy who is nearest to the user, up to 12 m from them.
 
 ## A shot that begins at the target
 

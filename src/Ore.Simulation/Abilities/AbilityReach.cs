@@ -42,6 +42,11 @@ internal static class AbilityReach
             : seesHitbox ? world.IsClear(user, target.Who)
             : world.IsBodyClearFrom(user, world.GetPlace(user).Position, target.Who, SolidFor.Everything);
 
+    /// <summary>Whether a shot of somebody has a clear line from a point, which for a target on the ground goes to the middle of a body like theirs that stands there.</summary>
+    public static bool IsSeenFrom(WorldView world, EntityId user, Vector3 from, AbilityTarget target) =>
+        target.Point is not { } point ? world.IsClear(from, target.Who)
+            : world.IsClear(from, point.Position + new Vector3(0, world.TryGetBody(user, out CylinderShape body) ? body.Height / 2 : 0, 0));
+
     private static TargetShape? ShapeOf(WorldView world, AbilityTarget target) =>
         target.Point is { } point ? new TargetShape(default(CylinderShape), point.Position)
             : world.Exists(target.Who) && world.TryGetTarget(target.Who, out TargetShape shape) ? shape : null;

@@ -39,6 +39,9 @@ public static class AbilityReasons
     /// <summary>Something is between the user and the target.</summary>
     public static readonly DefinitionId NoSight = new("abilities:no_sight");
 
+    /// <summary>A thing of a level at which its shots begin is not in the world.</summary>
+    public static readonly DefinitionId NoPlace = new("abilities:no_place");
+
     /// <summary>What it creates has a body, and there is no free ground for it near the target, see <see cref="AbilityLeaves.Within"/>.</summary>
     public static readonly DefinitionId NoRoom = new("abilities:no_room");
 

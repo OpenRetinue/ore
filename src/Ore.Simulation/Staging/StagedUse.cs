@@ -119,9 +119,9 @@ internal sealed class StagedUseRule(Abilities.Abilities abilities, StagedBlows b
     {
         WorldView world = rule.World;
         AbilityDefinition ability = use.Ability.Definition;
-        PlannedShooting shooting = _abilities.PlanOf(ability).FromUser!;
+        PlannedShooting shooting = _abilities.PlanOf(ability).Shown!;
         Vector3 aim = Abilities.Abilities.AimAt(world, rule.Owner, ability, new AbilityTarget(use.Blow.Target), isReaction: false).Point;
-        Vector3 from = _abilities.FindShotStart(world, ability, shooting, rule.Owner, default, use.Blow.Target, aim);
+        Vector3 from = shooting.FindOwnStart(world, rule.Owner, default, use.Blow.Target, aim);
         if (use.Prop is { } prop)
         {
             if (world.Exists(prop))

@@ -128,6 +128,44 @@ public sealed partial class ScenesTests
         Assert.IsEmpty(_warnings);
     }
 
+    // The captain is the enemy of the guard, and the hero is that of nobody.
+    [TestMethod]
+    public void AShotFromAPlaceSetsATriggerOffWithWhomItHasStruck()
+    {
+        _moreAbilities = """
+            { "id": "statue", "targets": "enemy", "range": { "most": 30 }, "do": [{ "shoot": { "what": "dart", "from": "right" } }],
+              "onHit": [{ "command": "signal", "thing": "lever", "by": "target" }] },
+            """;
+        _otherTriggers = """{ "id": "struck", "on": [{ "signal": "lever" }], "do": [{ "attach": { "rule": "safe" }, "to": "activator" }] }""";
+        Start("""{ "id": "a", "steps": [{ "wait": 1 }] }""");
+        Assert.IsNull(_abilities.Use(_world, Find("captain"), _abilities.Find(new("statue"))!, new(Find("guard")), isOnce: true));
+        Run(30);
+
+        Assert.IsTrue(_world.View.TryFindRule(Find("guard"), out _, out Safe? _));
+    }
+
+    // The shot comes from a volume at x 5 toward the hero at x 0, and not from the captain at x -10.
+    [TestMethod]
+    public void AStagedShotLeavesThePlaceOfItsAbility()
+    {
+        _moreAbilities = """
+            { "id": "statue", "targets": "enemy", "range": { "most": 30 }, "do": [{ "shoot": { "what": "dart", "from": "right" } }], "onHit": [{ "strike": { "harm": [{ "least": 5 }] } }] },
+            """;
+        Start("""
+            { "id": "a", "roles": { "captain": {}, "activator": {} }, "steps": [
+              { "command": "use", "who": "captain", "ability": "statue", "target": "activator", "outcome": "hit" }, { "wait": 2 }] }
+            """);
+        Play("a");
+        List<StagedShotInFlight> flying = [];
+        RunUntil(() =>
+        {
+            StagedShots.Find(_world.View, flying);
+            return flying.Count > 0;
+        });
+
+        Assert.IsGreaterThan(2, flying[0].Position.X);
+    }
+
     // From x 9 to a ward 1 m before the hero, who stands at x 0, and back or on to the friend.
     [TestMethod]
     [DataRow("", 8.6f)]

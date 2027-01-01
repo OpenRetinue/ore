@@ -167,19 +167,6 @@ public sealed record AbilityOrbits(float Radius)
     public bool IsReversed { get; init; }
 }
 
-/// <summary>Where shots begin.</summary>
-public enum ShotOrigin
-{
-    /// <summary>At the user.</summary>
-    User,
-
-    /// <summary>At the middle of the target, whom they pass over. If the target has died or is gone by then, where they were.</summary>
-    Target,
-
-    /// <summary>Above what they are aimed at, by <see cref="AbilityShooting.Height"/>.</summary>
-    Above,
-}
-
 /// <summary>What something over the target does that stops shots, to one that comes from above.</summary>
 public enum ShotRoof
 {

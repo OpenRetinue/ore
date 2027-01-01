@@ -446,6 +446,11 @@ public sealed partial class GameEffectTests
     }
 
     [TestMethod]
+    public void NoShotBeginsAtAThingThatIsNowhere() => Assert.Contains("neither a body nor a volume", Assert.ContainsSingle(Build(
+        """ "targets": "enemy", "range": { "most": 15 }, "do": [{ "shoot": { "what": "arrow", "from": "statue" } }], "onHit": [{ "strike": { "harm": [{ "least": 1 }] } }] """,
+        """[{ "id": "statue", "what": "picture", "at": [0, 0, 0] }]""")).Message);
+
+    [TestMethod]
     [DataRow("shake_camera", null, "1")]
     [DataRow("animate", "user", null, "1", "2")]
     [DataRow("animate", "user", "wave", null, null, null, null, "0.5", null, null, "0.7")]
@@ -475,7 +480,7 @@ public sealed partial class GameEffectTests
         {
             ["abilities/all.json"] = $$"""[{ "id": "tried", {{ability}} }]""",
             ["entities/all.json"] = """
-                [{ "id": "arrow", "projectile": { "speed": 20, "seconds": 2, "radius": 0.2 } }, { "id": "post", "body": { "radius": 0.4, "height": 1 } }]
+                [{ "id": "arrow", "projectile": { "speed": 20, "seconds": 2, "radius": 0.2 } }, { "id": "post", "body": { "radius": 0.4, "height": 1 } }, { "id": "picture" }]
                 """,
             ["levels/yard.json"] = level,
             ["combat/blows.json"] = _blows,
@@ -521,12 +526,13 @@ public sealed partial class GameEffectTests
             "wound", [who, CommandParameter.Formula("amount", 0), CommandParameter.Formula("times", 0).AsOptional()], life.Harm,
             static call => new Harm(call["who"], call.GetNumber("amount") * (call.Has("times") ? call.GetNumber("times") : 1)));
         EntityDefinitions entities = setup.AddEntities(new EntityOptions { GetStates = made => made.Body is null ? [] : [life.WithFull()] });
-        setup.AddLevels(entities);
+        Levels levels = setup.AddLevels(entities);
         _abilities = setup.AddAbilities(new AbilityOptions
         {
             Life = life,
             Orders = orders,
             Entities = entities,
+            Levels = levels,
             Actions = new StackId("actions") { IsLine = true },
             GetSpeed = static (_, _) => 3,
             TargetKinds = new Dictionary<string, Func<WorldView, EntityId, EntityId, bool>> { ["enemy"] = static (_, user, target) => user != target },

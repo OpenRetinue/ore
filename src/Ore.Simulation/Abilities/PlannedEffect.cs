@@ -349,7 +349,7 @@ internal sealed class PlannedEffect : IActionGiver
         }
         else if (Shooting is { } shooting)
         {
-            if (aim.Shot?.Shots is not null && !_abilities.CanShoot(rule.World, aim.User))
+            if ((aim.Shot?.Shots is not null && !_abilities.CanShoot(rule.World, aim.User)) || !shooting.HasPlace(rule.World))
             {
                 return default;
             }

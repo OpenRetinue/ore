@@ -46,6 +46,9 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
 
     public bool BeginsAtUser => _shoot.From == ShotOrigin.User && _shoot.Orbits is null;
 
+    /// <summary>Whether they begin at a thing of a level or at a point.</summary>
+    public bool BeginsAtPlace => _shoot.From.IsPlace;
+
     public DefinitionReference<EntityDefinition> What => _shoot.What;
 
     /// <summary>The formulas by which the best is aimed at.</summary>
@@ -93,7 +96,10 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
     }
 
     private string? FindFaultOfAim() =>
-        _shoot.From == ShotOrigin.Target && !SeeksNearest ? "Shots pass over whom they begin at, so 'from' of 'target' needs 'to' of 'nearest'."
+        _shoot.From.Thing is { } thing && _abilities.Commands.FindPerson(thing.Value) is not { Role: null } ? $"'{thing}' is not a thing of a level. 'from' is that, a point [x, y, z], 'user', 'target' or 'above'."
+            : _shoot.From.Thing is { } nowhere && _abilities.Options.Levels?.Find(nowhere) is { IsVolume: false, What.Definition.Body: null } ? $"'{nowhere}' has neither a body nor a volume, so no shot can begin at it. Use a volume or a point."
+            : BeginsAtPlace && _shoot.AttachmentPoint is not null ? "Shots from a place leave its middle, so they go without 'attachmentPoint'."
+            : _shoot.From == ShotOrigin.Target && !SeeksNearest ? "Shots pass over whom they begin at, so 'from' of 'target' needs 'to' of 'nearest'."
             : _shoot.Most is not null && !IsShared ? "'most' goes with 'to' of 'among'."
             : _shoot.NeedsSight && !IsShared ? "'needsSight' of a 'shoot' goes with 'to' of 'among'. At the 'target' it is that of the ability, and the 'nearest' is always in a clear line."
             : SeeksNearest || IsShared ? FindFaultOfSeeking()
@@ -172,6 +178,39 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
 
     private bool IsFromAbove => _shoot.From == ShotOrigin.Above;
 
+    /// <summary>Whether the place at which they begin is there, as it always is for those that begin at none.</summary>
+    public bool HasPlace(WorldView world) => !BeginsAtPlace || TryFindPlace(world, out _, out _);
+
+    /// <summary>Finds the place at which they begin.</summary>
+    /// <param name="world">The world.</param>
+    /// <param name="place">The point, or the middle of the thing.</param>
+    /// <param name="passesOver">The thing if shots could strike it, or null.</param>
+    /// <returns>False if the thing is not in the world.</returns>
+    public bool TryFindPlace(WorldView world, out Vector3 place, out EntityId? passesOver)
+    {
+        (place, passesOver) = (_shoot.From.Point.GetValueOrDefault(), null);
+        if (_shoot.From.Thing is not { } name)
+        {
+            return true;
+        }
+        if (!world.TryFind(name, out EntityId thing) || world.IsAway(thing))
+        {
+            return false;
+        }
+        if (world.TryGetAim(thing, out TargetShape shape))
+        {
+            (place, passesOver) = (shape.Middle, thing);
+            return true;
+        }
+        return world.TryGetPosition(thing, out place);
+    }
+
+    /// <summary>From where they leave: the place, which has to be there, or the user.</summary>
+    public Vector3 FindOwnStart(WorldView world, EntityId user, EntityId item, EntityId target, Vector3 point) =>
+        BeginsAtPlace && TryFindPlace(world, out Vector3 place, out _) ? place : _abilities.FindShotStart(world, _ability, this, user, item, target, point);
+
+    private BlowStart StartOf(WorldView world, EntityId user, Vector3 from) => BeginsAtPlace ? new(from) : BlowStart.Of(world, user, from);
+
     // Gives whose turn it is among the group after them.
     private int Loose(RuleContext rule, in EffectAim aim, FactScope scope, in ShotsInTurn shots, int first, int end)
     {
@@ -186,9 +225,14 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
             return 0;
         }
         WorldView world = rule.World;
+        EntityId? passesOver = null;
+        if (BeginsAtPlace && !TryFindPlace(world, out _, out passesOver))
+        {
+            return shots.Next;
+        }
         EntityProjectile flight = _shoot.What.Definition.Projectile!;
         // Whoever is struck from above is struck from where the user is, for whatever asks where the blow came from.
-        Vector3 own = _abilities.FindShotStart(world, _ability, this, aim.User, aim.ShootsWith, aim.Target, aim.Point);
+        Vector3 own = FindOwnStart(world, aim.User, aim.ShootsWith, aim.Target, aim.Point);
         int next = shots.Next;
         (EntityId target, Vector3 point) = (aim.Target, aim.Point);
         if (IsShared && !TryFindNext(world, aim, own, shots.Group!.Value, ref next, out target, out point))
@@ -199,7 +243,7 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
         Vector3 from = FindStart(world, aim.User, own, target, point);
         Vector3 velocity = AimAt(world, aim.User, from, target, point, flight);
         using RentedList<RuleParameters> carried = new();
-        FindCarried(rule, aim, scope, BlowStart.Of(world, aim.User, own), carried.List);
+        FindCarried(rule, aim, scope, StartOf(world, aim.User, own), carried.List);
         ProjectileStraying straying = _shoot.Strays is { } strays ? FindStraying(world, aim, strays) : default;
         for (int index = first; index < end; index++)
         {
@@ -211,7 +255,7 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
                 velocity = AimAt(world, aim.User, from, target, point, flight);
             }
             Vector3 way = straying.Turn(ProjectileSpread.Fan(velocity, index, shots.Count, _shoot.Spread * MathF.PI / 180), rule.Random);
-            Make(rule, aim.User, from, way, target == aim.User ? default : target, passesOver: null, carried.List);
+            Make(rule, aim.User, from, way, target == aim.User ? default : target, passesOver, carried.List);
         }
         return next;
     }
@@ -329,14 +373,14 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
     public float? ForeseeFlight(WorldView world, in EffectAim aim, float after)
     {
         EntityProjectile flight = _shoot.What.Definition.Projectile!;
-        if (_shoot.Orbits is not null || SeeksNearest || IsShared || flight.Acceleration is not null || !world.TryGetPlace(aim.User, out _) || aim.Target == aim.User)
+        if (_shoot.Orbits is not null || SeeksNearest || IsShared || flight.Acceleration is not null || !world.TryGetPlace(aim.User, out _) || aim.Target == aim.User || !HasPlace(world))
         {
             return null;
         }
         using RentedList<NavigationPlace> course = new();
         float speed = aim.Target == default ? 0 : world.GetCourse(aim.Target, after + flight.Seconds, course.List);
         Vector3 drift = GetDrift(world, aim.Target);
-        Vector3 own = _abilities.FindShotStart(world, _ability, this, aim.User, aim.ShootsWith, default, FindAhead(aim.Point, course.List, speed, drift, after));
+        Vector3 own = FindOwnStart(world, aim.User, aim.ShootsWith, default, FindAhead(aim.Point, course.List, speed, drift, after));
         float seconds = 0;
         // Each look aims at where the target is when the shot of the one before arrives.
         const int Looks = 4;
@@ -425,7 +469,7 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
             passed.List.Add(new WeakId(aim.Target));
         }
         using RentedList<(EntityId Who, Vector3 Way)> others = new();
-        FindNearest(world, aim, around, _abilities.FindShotStart(world, _ability, this, aim.User, aim.ShootsWith, aim.Target, aim.Point), FindWithin(world, aim), most - passed.List.Count, passed.List, others.List);
+        FindNearest(world, aim, around, FindOwnStart(world, aim.User, aim.ShootsWith, aim.Target, aim.Point), FindWithin(world, aim), most - passed.List.Count, passed.List, others.List);
         foreach ((EntityId who, _) in others.List)
         {
             passed.List.Add(new WeakId(who));
@@ -457,9 +501,20 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
         using RentedList<WeakId> passed = new();
         Vector3 from;
         EntityId? passesOver = null;
-        if (_shoot.From == ShotOrigin.User)
+        if (BeginsAtPlace)
         {
-            from = _abilities.FindShotStart(world, _ability, this, aim.User, aim.ShootsWith, aim.Target, aim.Point);
+            if (!TryFindPlace(world, out from, out passesOver))
+            {
+                return;
+            }
+            if (passesOver is { } thing)
+            {
+                passed.List.Add(new WeakId(thing));
+            }
+        }
+        else if (_shoot.From == ShotOrigin.User)
+        {
+            from = FindOwnStart(world, aim.User, aim.ShootsWith, aim.Target, aim.Point);
         }
         else if (aim.Target != default || aim.Struck is not null)
         {
@@ -479,7 +534,7 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
             return;
         }
         using RentedList<RuleParameters> carried = new();
-        FindCarried(rule, aim, scope, passesOver is null ? BlowStart.Of(world, aim.User, from) : new(from), carried.List);
+        FindCarried(rule, aim, scope, _shoot.From == ShotOrigin.User ? BlowStart.Of(world, aim.User, from) : new(from), carried.List);
         ProjectileStraying straying = _shoot.Strays is { } strays ? FindStraying(world, aim, strays) : default;
         foreach ((EntityId who, Vector3 way) in nearest.List)
         {

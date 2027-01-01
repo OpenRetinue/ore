@@ -36,6 +36,7 @@ public sealed partial class Abilities
     private static readonly Refusal NotForThem = new("it is not for them") { Kind = AbilityReasons.WrongTarget };
     internal static readonly Refusal TooFar = new("the target is too far away") { Kind = AbilityReasons.TooFar };
     private static readonly Refusal NoRoom = new("there is no room for it") { Kind = AbilityReasons.NoRoom };
+    private static readonly Refusal PlaceIsGone = new("the thing from which it shoots is not there") { Kind = AbilityReasons.NoPlace };
     private static readonly Refusal HoldsNobody = new("they hold nobody in the air") { Kind = new("ore:not-aloft") };
     internal static readonly Refusal NoSight = new("something is in between") { Kind = AbilityReasons.NoSight };
 
@@ -1540,8 +1541,19 @@ public sealed partial class Abilities
     internal ShotStart? FindSightStart(WorldView world, EntityId user, AbilityDefinition ability, EntityId item) =>
         ability.SeenFrom == SightOrigin.Shot && PlanOf(ability).FromUser is { } shooting && FindAttachmentPoint(world, user, ability, shooting, item) is { } found ? new(found.Offset, shooting.Radius) : null;
 
+    // The place from which an ability has to see its target in place of its user, or null.
+    private PlannedShooting? SeesFrom(AbilityDefinition ability) => ability.SeenFrom == SightOrigin.Shot ? PlanOf(ability).FromPlace : null;
+
+    /// <summary>Whether this user walks on until they see the target. Nobody does for shots from a place of a level.</summary>
+    internal bool WalksForSight(WorldView world, EntityId user, AbilityDefinition ability) => SeesFrom(ability) is null && NeedsSight(world, user, ability);
+
+    /// <summary>Why whoever may walk to the target cannot use it all the same: it has to be seen from a place of a level, and is not.</summary>
+    internal Refusal? CheckSightFromPlace(WorldView world, EntityId user, AbilityDefinition ability, AbilityTarget target) =>
+        SeesFrom(ability) is null || IsForOneself(user, target) || !NeedsSight(world, user, ability) || IsSeen(world, user, ability, target, default) ? null : NoSight;
+
     private bool IsSeen(WorldView world, EntityId user, AbilityDefinition ability, AbilityTarget target, EntityId item) =>
-        FindSightStart(world, user, ability, item) is { } start ? start.IsClear(world, user, world.GetPlace(user).Position, target.Who, target.Point?.Position ?? default)
+        SeesFrom(ability) is { } shooting ? shooting.TryFindPlace(world, out Vector3 from, out _) && AbilityReach.IsSeenFrom(world, user, from, target)
+            : FindSightStart(world, user, ability, item) is { } start ? start.IsClear(world, user, world.GetPlace(user).Position, target.Who, target.Point?.Position ?? default)
             : AbilityReach.IsSeen(world, user, target, SeesHitbox(ability));
 
     /// <summary>Whether the sight that an ability needs goes to the hitbox of the target, as its shots do, and not to their body, as a blow by hand does.</summary>

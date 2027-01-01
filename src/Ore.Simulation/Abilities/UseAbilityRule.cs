@@ -331,7 +331,8 @@ internal sealed partial class UseAbilityRule : Rule<UseAbility, AbilityOrderStat
         }
         // Whoever may take steps goes there, and only they need a place among the attackers.
         leftOut |= ability.IsImmediate || inPlace ? AbilityChecks.Weight : AbilityChecks.Reach;
-        return _abilities.CheckInOrder(new(world, user, ability, target) { Item = item, HasSpareRange = !ability.IsImmediate }, leftOut);
+        return _abilities.CheckInOrder(new(world, user, ability, target) { Item = item, HasSpareRange = !ability.IsImmediate }, leftOut)
+            ?? ((leftOut & AbilityChecks.Reach) == 0 || hasPaid ? null : _abilities.CheckSightFromPlace(world, user, ability, target));
     }
 
     /// <summary>Whether it can begin now. If not, it is refused, or waits for its cooldown or its price if it repeats.</summary>
@@ -518,7 +519,7 @@ internal sealed partial class UseAbilityRule : Rule<UseAbility, AbilityOrderStat
             Arrive(rule);
             return;
         }
-        bool needsSight = _abilities.NeedsSight(rule.World, rule.Owner, ability);
+        bool needsSight = _abilities.WalksForSight(rule.World, rule.Owner, ability);
         ShotStart? seenFrom = needsSight ? _abilities.FindSightStart(rule.World, rule.Owner, ability, ItemOf(rule)) : null;
         Approach(rule, most, _abilities.GetLeastRange(rule.World, rule.Owner, ability), _abilities.Options.GetSpeed(rule.World, rule.Owner), takesPlace, needsSight, seenFrom, followsStyle: true);
     }
@@ -608,7 +609,7 @@ internal sealed partial class UseAbilityRule : Rule<UseAbility, AbilityOrderStat
             return false;
         }
         AbilityDefinition ability = Parameters(rule).Ability.Definition;
-        bool needsSight = _abilities.NeedsSight(rule.World, rule.Owner, ability);
+        bool needsSight = _abilities.WalksForSight(rule.World, rule.Owner, ability);
         return present.NeedsSight != needsSight || (needsSight && present.SeenFrom != _abilities.FindSightStart(rule.World, rule.Owner, ability, ItemOf(rule)));
     }
 

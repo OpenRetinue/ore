@@ -15,6 +15,7 @@ using Ore.Simulation.Movement;
 using Ore.Simulation.Orders;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
+using Ore.Simulation.Volumes;
 
 namespace Ore.Simulation.Tests.Abilities;
 
@@ -83,6 +84,10 @@ public sealed partial class AbilityTests
             new(""" "do": [{ "shoot": { "what": "ball", "from": "above", "height": 10, "to": "nearest", "within": 3 } }], "onHit": [{ "attach": { "rule": "note" }, "to": "user" }] """, "'to' of 'target' or 'among'"),
             new(""" "do": [{ "shoot": { "what": "ball", "from": "above", "height": 41 } }], "onHit": [{ "attach": { "rule": "note" }, "to": "user" }] """, "flies 40 m in its time"),
             new(""" "do": [{ "shoot": { "what": "ball" } }], "onHit": [{ "shoot": { "what": "ball", "from": "above", "height": 10 } }] """, "without 'from'"),
+            new(""" "do": [{ "shoot": { "what": "ball", "from": "muzle" } }], "onHit": [{ "attach": { "rule": "note" }, "to": "user" }] """, "'muzle' is not a thing of a level"),
+            new(""" "do": [{ "shoot": { "what": "ball", "from": [1, 2] } }], "onHit": [{ "attach": { "rule": "note" }, "to": "user" }] """, "A list of 3 numbers"),
+            new(""" "do": [{ "shoot": { "what": "ball", "from": "muzzle", "attachmentPoint": "tip" } }], "onHit": [{ "attach": { "rule": "note" }, "to": "user" }] """, "attachment"),
+            new(""" "do": [{ "shoot": { "what": "ball", "from": "muzzle", "orbits": { "radius": 2 } } }], "onHit": [{ "attach": { "rule": "note" }, "to": "user" }] """, "aimed at nobody"),
             new(""" "do": [{ "shoot": { "what": "ball", "to": "nearest", "within": 3, "needsSight": true } }], "onHit": [{ "attach": { "rule": "note" }, "to": "user" }] """, "'needsSight' of a 'shoot' goes with"),
             new(""" "do": [{ "shoot": { "what": "ball", "to": "among", "within": 3, "prefers": { "late": "turn" } } }], "onHit": [{ "attach": { "rule": "note" }, "to": "user" }] """, "turn"),
             new(""" "do": [{ "shoot": { "what": "ball" } }], "onHit": [{ "shoot": { "what": "ball", "to": "among", "within": 3 } }] """, "not 'among' several"),
@@ -93,6 +98,103 @@ public sealed partial class AbilityTests
             new(""" "do": [{ "shoot": { "what": "ball" } }], "onHit": [{ "area": { "sphere": 1, "counts": "self", "do": [{ "shoot": { "what": "ball" } }] } }] """, "stands in 'onHit' itself"),
         ],
         static members => $$"""{{members}}, "targets": "self" """);
+
+    private EntityId CreateMuzzle(Vector3 at) =>
+        _world.Create(new NewEntity { Name = new("muzzle"), Volume = new Volume(VolumeShape.Box(new Vector3(0.5f)), at) });
+
+    private static string Statue(string shoot, string members = "") => $$"""
+        "id": "statue", "targets": ["self", "enemy"], "range": { "most": 15 }, {{members}} "do": [{{shoot}}], "onHit": [{ "strike": { "harm": [{ "least": 10 }] } }]
+        """;
+
+    // The wall is between the user and the enemy, and somebody else is nearer to the muzzle.
+    [TestMethod]
+    [DataRow("{ \"shoot\": { \"what\": \"ball\", \"from\": \"muzzle\" } }", true, 90, 100)]
+    [DataRow("{ \"shoot\": { \"what\": \"ball\", \"from\": [8, 1, 6] } }", true, 90, 100)]
+    [DataRow("{ \"shoot\": { \"what\": \"ball\", \"from\": \"muzzle\", \"to\": \"nearest\", \"within\": 9 } }", false, 100, 90)]
+    [DataRow("{ \"shoot\": { \"what\": \"ball\", \"from\": \"muzzle\", \"to\": \"among\", \"most\": 1, \"within\": 15 } }", false, 90, 100)]
+    [DataRow("{ \"area\": { \"around\": \"user\", \"sphere\": 15, \"counts\": \"enemy\", \"do\": [{ \"shoot\": { \"what\": \"ball\", \"from\": \"muzzle\" } }] } }", false, 90, 90)]
+    public void AShotFromAPlaceIsThatOfItsUserWhoNeitherWalksNorSees(string effect, bool isAtEnemy, double enemy, double other)
+    {
+        using BepuSolidGround ground = new();
+        SolidObstacles solids = new(ground);
+        _physics = new(solids);
+        solids.Set(7, new BoxShape(new(0.2f, 20, 2), Quaternion.Identity), new(4, 0, 0));
+        Start(enemyAt: 8, Statue(effect, "\"needsSight\": true,"));
+        EntityId near = Create(11, z: 6);
+        CreateMuzzle(new(8, 1, 6));
+        Run(1);
+        Assert.IsNull(_abilities.Use(_world, _user, Find("statue"), new(isAtEnemy ? _enemy : _user), isOnce: true));
+        RunUntil("used statue");
+        List<EntityId> flying = [];
+        View.FindProjectiles(default, 100, flying);
+        foreach (EntityId shot in flying)
+        {
+            Assert.AreEqual(_user, View.GetProjectile(shot).Shooter);
+        }
+        Run(15);
+
+        Assert.AreEqual((enemy, other), (EnemyLife, View.Get(near, _life)));
+        Assert.AreEqual(Vector3.Zero, View.GetPlace(_user).Position);
+    }
+
+    [TestMethod]
+    public void NobodyWalksForTheSightOfAPlace()
+    {
+        using BepuSolidGround ground = new();
+        SolidObstacles solids = new(ground);
+        _physics = new(solids);
+        solids.Set(7, new BoxShape(new(3, 20, 0.2f), Quaternion.Identity), new(8, 0, 3));
+        Start(enemyAt: 8, Statue("""{ "shoot": { "what": "ball", "from": "muzzle" } }""", "\"needsSight\": true,"));
+        CreateMuzzle(new(8, 1, 6));
+        Run(1);
+
+        Assert.AreEqual(AbilityReasons.NoSight, Check("statue", new(_enemy))?.Kind);
+        Assert.AreEqual(AbilityReasons.NoSight, Use("statue")?.Kind);
+    }
+
+    [TestMethod]
+    public void WithoutItsPlaceAShotIsRefusedOrLeftOut()
+    {
+        Start(enemyAt: 8, Statue("""{ "shoot": { "what": "ball", "from": "muzzle", "count": 3, "every": 0.5 } }"""));
+        Assert.AreEqual(AbilityReasons.NoPlace, Use("statue")?.Kind);
+        CreateMuzzle(new(8, 1, 6));
+        Run(1);
+        Assert.IsNull(Use("statue", isOnce: true));
+        RunUntil("used statue");
+        Run(1);
+        Assert.IsTrue(View.TryFind(new("muzzle"), out EntityId muzzle));
+        _world.Remove(muzzle);
+        Run(30);
+
+        Assert.AreEqual(90, EnemyLife);
+    }
+
+    // At the middle of the target, at the thing that is the target, and within a wall.
+    [TestMethod]
+    [DataRow("[8, 0.9, 0], \"leads\": true, \"strays\": { \"sideways\": 5 }", false)]
+    [DataRow("[8, 0.9, 0], \"count\": 3, \"spread\": 90, \"elevation\": 20", false)]
+    [DataRow("[8, 0.9, 0], \"to\": \"nearest\", \"within\": 5", false)]
+    [DataRow("\"statue\"", false)]
+    [DataRow("[4, 1, 0]", true)]
+    public void AShotCanBeginAtItsTargetOrInAWall(string from, bool isInWall)
+    {
+        using BepuSolidGround ground = new();
+        SolidObstacles solids = new(ground);
+        _physics = new(solids);
+        solids.Set(7, new BoxShape(new(1, 20, 2), Quaternion.Identity), new(4, 0, 0));
+        Start(enemyAt: 8, Statue($$"""{ "shoot": { "what": "ball", "from": {{from}} } }"""));
+        EntityId statue = _world.Create(new NewEntity { Name = new("statue"), States = [_life.WithFull()], Body = new CylinderShape(0.4f, 1.8f), Place = new(new Vector3(0, 0, 5)) });
+        Run(1);
+        Assert.IsNull(_abilities.Use(_world, _user, Find("statue"), new(from == "\"statue\"" ? statue : _enemy), isOnce: true));
+        RunUntil("used statue");
+        Run(30);
+
+        Assert.AreEqual(100, View.Get(statue, _life));
+        if (isInWall)
+        {
+            Assert.AreEqual(100, EnemyLife);
+        }
+    }
 
     private const string Salvo = """
         "id": "salvo", "targets": "enemy", "range": { "most": 15 }, "costs": { "mana": 20 }, "recovery": 0.3,

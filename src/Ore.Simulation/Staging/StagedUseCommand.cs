@@ -46,11 +46,11 @@ internal sealed class StagedUseCommand(Abilities.Abilities abilities)
     {
         AbilityDefinition ability = (AbilityDefinition)read["ability"];
         StagedOutcome outcome = (StagedOutcome)read[Outcome];
-        return _abilities.PlanOf(ability) is { HasStrike: false, FromUser: null } ? $"'{ability.Id}' strikes nobody and shoots nothing, so it has no '{Outcome}'."
+        return _abilities.PlanOf(ability) is { HasStrike: false, Shown: null } ? $"'{ability.Id}' strikes nobody and shoots nothing, so it has no '{Outcome}'."
             : outcome is not (StagedOutcome.Hit or StagedOutcome.Returned) && read.ContainsKey(Harm) ? $"Only the '{Outcome}' 'hit' or 'returned' has '{Harm}'."
             : outcome is not (StagedOutcome.Missed or StagedOutcome.Returned) && read.ContainsKey(By) ? $"Only the '{Outcome}' 'missed' or 'returned' has '{By}'."
             : outcome != StagedOutcome.Returned && (read.ContainsKey(To) || read.ContainsKey(BackSeconds)) ? $"Only the '{Outcome}' 'returned' has '{To}' and '{BackSeconds}'."
-            : outcome is StagedOutcome.Stays or StagedOutcome.Returned && _abilities.PlanOf(ability).FromUser is null ? $"'{ability.Id}' shoots nothing that stays or comes back."
+            : outcome is StagedOutcome.Stays or StagedOutcome.Returned && _abilities.PlanOf(ability).Shown is null ? $"'{ability.Id}' shoots nothing that stays or comes back."
             : outcome == StagedOutcome.Stays != read.ContainsKey(As) ? $"The '{Outcome}' 'stays' needs the prop that stays there as '{As}', and no other has it."
             : outcome != StagedOutcome.Stays && read.ContainsKey(At) ? $"Only the '{Outcome}' 'stays' has '{At}'."
             : null;
@@ -88,7 +88,7 @@ internal sealed class StagedUseCommand(Abilities.Abilities abilities)
             {
                 EntityId to = call.Has(To) ? call[To] : user;
                 float back = call.FindNumber(BackSeconds)
-                    ?? Math.Max(0, AbilityReach.Between(world, target, new AbilityTarget(to)) ?? 0) / _abilities.PlanOf(ability).FromUser!.What.Definition.Projectile!.Speed;
+                    ?? Math.Max(0, AbilityReach.Between(world, target, new AbilityTarget(to)) ?? 0) / _abilities.PlanOf(ability).Shown!.What.Definition.Projectile!.Speed;
                 use = use with { Back = new(blow.Ability, to, StagedOutcome.Hit) { Harm = harm }, BackSeconds = back };
             }
             // Bound to the scene alone: a shot that has left arrives also if whoever loosed it goes down.
@@ -119,7 +119,7 @@ internal sealed class StagedUseCommand(Abilities.Abilities abilities)
     // The seconds that its shot flies, or null if it is no shot.
     private float? FindFlight(WorldView world, EntityId user, AbilityDefinition ability, EntityId target, float after)
     {
-        if (_abilities.PlanOf(ability).FromUser is not { } shooting)
+        if (_abilities.PlanOf(ability).Shown is not { } shooting)
         {
             return null;
         }
@@ -129,9 +129,9 @@ internal sealed class StagedUseCommand(Abilities.Abilities abilities)
     }
 
     // It flies through it.
-    private static Refusal? FindWall(WorldView world, EntityId user, AbilityDefinition ability, EntityId target)
+    private Refusal? FindWall(WorldView world, EntityId user, AbilityDefinition ability, EntityId target)
     {
-        Vector3 from = StagedAim.FindMiddleOfUser(world, user);
+        Vector3 from = _abilities.PlanOf(ability).FromPlace is { } shooting && shooting.TryFindPlace(world, out Vector3 place, out _) ? place : StagedAim.FindMiddleOfUser(world, user);
         Vector3 to = Abilities.Abilities.AimAt(world, user, ability, new AbilityTarget(target), isReaction: false).Point;
         return world.IsClear(from, to, SolidFor.Shots) ? null : new($"something solid is between them, and the shot of '{ability.Id}' flies through it") { Kind = AbilityReasons.NoSight };
     }

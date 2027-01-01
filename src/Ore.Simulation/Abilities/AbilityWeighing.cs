@@ -171,7 +171,8 @@ public sealed class AbilityWeighing : IDisposable
         {
             leftOut |= AbilityChecks.Reach;
         }
-        return _abilities.CheckInOrder(new(_world, _user, _ability, target) { Item = Item, By = _by, HasSpareRange = !_ability.IsImmediate, Weighing = this }, leftOut);
+        return _abilities.CheckInOrder(new(_world, _user, _ability, target) { Item = Item, By = _by, HasSpareRange = !_ability.IsImmediate, Weighing = this }, leftOut)
+            ?? ((leftOut & AbilityChecks.Reach) == 0 || target is not { } aim ? null : _abilities.CheckSightFromPlace(_world, _user, _ability, aim));
     }
 
     /// <summary>The <see cref="AbilityAi.Chance"/> of the ability for this user, or 1 without one.</summary>

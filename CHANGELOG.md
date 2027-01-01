@@ -7,9 +7,13 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 ### Upgrade notes
 
 - Build all navigation meshes again.
+### Changed
+
+- `ShotOrigin` is a struct and no enum, so it cannot be a constant, such as in a `switch`.
 
 ### Added
 
+- `from` of a `shoot` can be a thing of a level or a point `[x, y, z]`.
 - `Mechanism.GetSeconds` says how long a mechanism takes from one of its positions to another.
 - `things:mechanism` and `things:platform` can have `moves`, which give single moves their own `seconds` and `easing`.
 - A step of a scene that waits without a limit can have `noReport`, and is then not reported after 120 seconds.

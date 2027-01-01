@@ -135,6 +135,7 @@ Many of the kinds below also tell a number, an item or a name, such as the secon
 | `abilities:too_near` | The target is too near. |
 | `abilities:too_far` | The target is too far away. |
 | `abilities:no_sight` | Something is in between. |
+| `abilities:no_place` | A thing of a level from which it [shoots](ability-shots.md#a-shot-from-a-place) is not there. |
 | `abilities:no_room` | What it creates has no room there. |
 | `abilities:no_way` | The user cannot get there. |
 | `abilities:limit` | There is enough of what it creates. |

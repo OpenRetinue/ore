@@ -862,6 +862,7 @@ public sealed partial class AbilityTests
         rules.AddRule("commands", 1, new CommandsRule());
         rules.AddRule("curse", 1, new CurseRule(_life));
         rules.AddRule("gives-way", 1, new GivesWayRule());
+        setup.Commands.IsThing = static id => id.Value is "muzzle" or "statue";
         setup.Commands.Add("fails", [CommandParameter.Somebody("who")], static _ => Fail());
         _entities = setup.AddEntities(new EntityOptions { GetStates = made => made.Body is null ? [] : [_life.WithFull()] });
         if (_spawns)
