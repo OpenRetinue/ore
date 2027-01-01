@@ -4,6 +4,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+## 0.5.4 - 2027-01-01
+
 ### Changed
 
 - `WorldRecord.Take` takes less time and makes much less garbage for things that are in the world and as new.
