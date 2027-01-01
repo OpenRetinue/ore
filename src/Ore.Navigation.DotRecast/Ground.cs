@@ -894,7 +894,7 @@ internal sealed class Ground
             Closings += hasChanged ? 1 : 0;
         }
 
-        // A floor that is away closes the ground around it, unless one that takes turns with it is there and as wide. What belongs only to floors is open while one of them is there.
+        // A floor that is away closes the ground around it, unless one that takes turns with it is there and about as wide. What belongs only to floors is open while one of them is there.
         private bool IsClosedBy(ReadOnlySpan<int> marks, Dictionary<ulong, int> closers)
         {
             NavigationMesh piece = _placedFrom!;
@@ -909,6 +909,10 @@ internal sealed class Ground
                 if (mark == TileAreas.OtherGround)
                 {
                     isOnlyOfFloors = false;
+                    continue;
+                }
+                if (TileAreas.IsNear(mark))
+                {
                     continue;
                 }
                 ulong key = prepared[TileAreas.PlaceOf(mark)];

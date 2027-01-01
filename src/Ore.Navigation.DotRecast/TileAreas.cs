@@ -10,7 +10,7 @@ namespace Ore.Navigation.DotRecast;
 /// </summary>
 /// <param name="kinds">For each the place of its kind in <see cref="TileBuilder.Kinds"/>.</param>
 /// <param name="ends">For each where its marks end in the list of all.</param>
-/// <param name="marks">What lies on them, the marks of one after those of the other: <see cref="ClosedByBox"/>, <see cref="BoxOf"/>, <see cref="FloorOf"/> and <see cref="OtherGround"/>, in ascending order.</param>
+/// <param name="marks">What lies on them, the marks of one after those of the other: <see cref="ClosedByBox"/>, <see cref="BoxOf"/>, <see cref="FloorOf"/>, <see cref="NearOf"/> and <see cref="OtherGround"/>, in ascending order.</param>
 internal sealed class TileAreas(int[] kinds, int[] ends, int[] marks)
 {
     public const int Most = ushort.MaxValue;
@@ -20,6 +20,8 @@ internal sealed class TileAreas(int[] kinds, int[] ends, int[] marks)
 
     /// <summary>Ground that is there without the floor of <see cref="FloorOf"/> on it, such as a landing below the rim of a deck.</summary>
     public const int OtherGround = int.MaxValue;
+
+    private const int FirstNear = 1 << 30;
 
     /// <summary>For a tile that is not placed.</summary>
     public static readonly TileAreas None = new([], [], []);
@@ -36,10 +38,15 @@ internal sealed class TileAreas(int[] kinds, int[] ends, int[] marks)
     /// <summary>The mark of ground that is that of a floor which takes turns.</summary>
     public static int FloorOf(int place) => (2 * place) + 2;
 
-    /// <summary>The place of the obstacle of a mark other than <see cref="ClosedByBox"/> and <see cref="OtherGround"/>.</summary>
-    public static int PlaceOf(int mark) => (mark - 1) / 2;
+    /// <summary>The mark of ground a little beside that of <see cref="BoxOf"/>, which a stop keeps open for one that takes turns with it, and never closes.</summary>
+    public static int NearOf(int place) => FirstNear + place;
 
-    public static bool IsFloor(int mark) => mark > 0 && mark % 2 == 0;
+    /// <summary>The place of the obstacle of a mark other than <see cref="ClosedByBox"/> and <see cref="OtherGround"/>.</summary>
+    public static int PlaceOf(int mark) => mark >= FirstNear ? mark - FirstNear : (mark - 1) / 2;
+
+    public static bool IsFloor(int mark) => mark is > 0 and < FirstNear && mark % 2 == 0;
+
+    public static bool IsNear(int mark) => mark is >= FirstNear and < OtherGround;
 
     public int KindOf(int area) => _kinds[area - 1];
 
@@ -63,7 +70,7 @@ internal sealed class TileAreas(int[] kinds, int[] ends, int[] marks)
             isWhole = read._ends[index] >= before && read._kinds[index] >= 0 && read._kinds[index] < kinds;
             before = read._ends[index];
         }
-        return isWhole && Array.TrueForAll(read._marks, mark => mark == OtherGround || (mark >= 0 && mark <= 2 * prepared)) ? read
+        return isWhole && Array.TrueForAll(read._marks, mark => mark == OtherGround || (mark >= 0 && mark <= 2 * prepared) || (IsNear(mark) && PlaceOf(mark) < prepared)) ? read
             : throw new InvalidDataException("The navigation mesh is damaged: a tile has ground that does not exist.");
     }
 }

@@ -62,6 +62,9 @@ internal sealed class TileBuilder
     private readonly ulong[][] _prepared;
     private readonly Dictionary<ulong, int[]> _tilesOfPrepared;
     private readonly IReadOnlyDictionary<ulong, TurnFloor> _turns;
+
+    // For each triangle whether it is that of a floor which takes turns.
+    private readonly bool[] _isOfTurn;
     private readonly IReadOnlyDictionary<ulong, NavigationObstacle> _obstacles;
 
     /// <param name="geometry">The ground to build tiles of.</param>
@@ -79,6 +82,11 @@ internal sealed class TileBuilder
         _regions = regions;
         _obstacles = geometry.PreparedObstacles;
         _turns = geometry.Turns;
+        _isOfTurn = new bool[_turns.Count == 0 ? 0 : geometry.TriangleLayers.Count];
+        foreach (int triangle in _turns.Values.SelectMany(static floor => floor.Triangles))
+        {
+            _isOfTurn[triangle] = true;
+        }
         _vertices = new float[geometry.Vertices.Count * 3];
         Min = new(float.PositiveInfinity);
         Max = new(float.NegativeInfinity);
@@ -332,7 +340,7 @@ internal sealed class TileBuilder
         RcFilters.FilterWalkableLowHeightSpans(context, _config.WalkableHeight, ground);
         RcCompactHeightfield cells = RcCompacts.BuildCompactHeightfield(context, _config.WalkableHeight, _config.WalkableClimb, ground);
         RcAreas.ErodeWalkableArea(context, _config.WalkableRadius, cells);
-        TileAreas grounds = Mark(tile, regions, boxes, triangles.Where(triangle => areas[triangle] != 0), new TileMarking(context, cells));
+        TileAreas grounds = Mark(tile, regions, boxes, triangles, areas, new TileMarking(context, cells));
         RcRegions.BuildDistanceField(context, cells);
         RcRegions.BuildRegions(context, cells, _config.MinRegionArea, _config.MergeRegionArea);
         RcContourSet contours = RcContours.BuildContours(
@@ -342,44 +350,116 @@ internal sealed class TileBuilder
         return MeshTile.From(x, z, mesh, detail, grounds);
     }
 
-    private TileAreas Mark(int tile, int[]? regions, IEnumerable<NavigationObstacle> boxes, IEnumerable<int> walkable, TileMarking marking)
+    private TileAreas Mark(int tile, int[]? regions, IEnumerable<NavigationObstacle> boxes, List<int> triangles, int[] areas, TileMarking marking)
     {
         marking.Mark(TileAreas.ClosedByBox, boxes.Select(box => VolumeOf(box)));
-        (int Place, ulong Key)[] prepared = [.. _prepared[tile].Index().Where(one => IsPreparedIn(one.Item, regions))];
-        Dictionary<ulong, int[]> floors = prepared.Where(one => _turns.ContainsKey(one.Key)).ToDictionary(static one => one.Key, one => _triangles[tile].Intersect(_turns[one.Key].Triangles).ToArray());
-        int[] others = floors.Count == 0 ? [] : [.. walkable.Except(floors.Values.SelectMany(static floor => floor))];
-        bool[] isOther = floors.Count == 0 ? [] : marking.Find(others.Select(triangle => VolumeOn(triangle)));
-        bool[] isOfFloor = new bool[isOther.Length];
-        foreach ((int place, ulong key) in prepared)
+        ulong[] prepared = _prepared[tile];
+        int[] places = [.. Enumerable.Range(0, prepared.Length).Where(place => IsPreparedIn(prepared[place], regions))];
+        int[] turning = [.. places.Where(place => _turns.ContainsKey(prepared[place]))];
+        if (turning.Length == 0)
         {
-            if (!floors.TryGetValue(key, out int[]? floor))
+            foreach (int place in places)
             {
-                marking.Mark(TileAreas.BoxOf(place), [VolumeOf(_obstacles[key])]);
+                marking.Mark(TileAreas.BoxOf(place), [VolumeOf(_obstacles[prepared[place]])]);
+            }
+            return marking.Finish();
+        }
+
+        Dictionary<int, Vector3[]> floors = turning.ToDictionary(
+            static place => place,
+            place => _turns[prepared[place]].Triangles.Where(triangle => _triangles[tile].BinarySearch(triangle) >= 0)
+                .SelectMany(triangle => new[] { CornerOf(triangle, 0), CornerOf(triangle, 1), CornerOf(triangle, 2) }).ToArray());
+        Vector3[] others = FindCornersBeside(floors.Values, triangles, areas);
+        bool[] isOther = FindOn(others);
+        bool[]? isOtherTouched = null;
+        // Cells that a stop keeps open without a floor of its own there. Only on these does it matter whether a floor has other ground below it.
+        bool[] isOfFloor = new bool[isOther.Length];
+        bool[] isKeptOpen = new bool[isOther.Length];
+        Dictionary<int, bool[]> closed = [];
+        foreach (int place in places)
+        {
+            MarkedVolume box = VolumeOf(_obstacles[prepared[place]]);
+            if (!floors.TryGetValue(place, out Vector3[]? floor))
+            {
+                marking.Mark(TileAreas.BoxOf(place), [box]);
                 continue;
             }
-            // Where a floor ends a little before another one that takes turns with it, the strip between their edges is beside both.
-            bool[] isClosed = marking.Find([VolumeOf(_obstacles[key])]);
-            bool[] isNear = marking.Find([VolumeOf(_obstacles[key], StopGround.GapMeters + _settings.CellSize)]);
-            bool[] isOfOthers = marking.Find(_turns[key].With.Where(floors.ContainsKey).Select(other => VolumeOf(_obstacles[other])));
-            marking.Mark(TileAreas.BoxOf(place), [.. isClosed.Select((closed, cell) => closed || (isNear[cell] && isOfOthers[cell]))]);
+            closed.Add(place, marking.Find([box]));
+            marking.Mark(TileAreas.BoxOf(place), closed[place]);
 
-            // The floor and the ground beside it have all cells that they touch, also where the middle of one lies in a gap between them.
-            bool[] isFloor = marking.Find(floor.Select(triangle => VolumeOn(triangle)));
-            bool[] isGap = marking.FindBetween(isFloor, isOther);
-            if (isGap.Contains(true))
+            bool[] isFloor = FindOn(floor);
+            for (int cell = 0; cell < isFloor.Length; cell++)
             {
-                bool[] isTouched = marking.Find(floor.Concat(others).Select(triangle => VolumeOn(triangle, (_settings.CellSize / 2) - Rounding)));
-                isGap = [.. isGap.Select((between, cell) => between && isTouched[cell])];
+                isOfFloor[cell] |= isFloor[cell];
+                isKeptOpen[cell] |= closed[place][cell] && !isFloor[cell];
             }
-            marking.Mark(TileAreas.FloorOf(place), [.. isFloor.Select((own, cell) => own || isGap[cell])]);
-            isOfFloor = [.. isOfFloor.Select((marked, cell) => marked || isFloor[cell])];
+            // The floor and the ground beside it have all cells that they touch, also where the middle of one lies in a gap between them.
+            if (marking.FindBetween(isFloor, isOther) is { } isGap)
+            {
+                isOtherTouched ??= FindOn(others, (_settings.CellSize / 2) - Rounding);
+                bool[] isTouched = FindOn(floor, (_settings.CellSize / 2) - Rounding);
+                for (int cell = 0; cell < isFloor.Length; cell++)
+                {
+                    isFloor[cell] |= isGap[cell] && (isTouched[cell] || isOtherTouched[cell]);
+                }
+            }
+            marking.Mark(TileAreas.FloorOf(place), isFloor);
         }
-        if (floors.Count > 0)
+        foreach (int place in turning)
         {
-            marking.Mark(TileAreas.OtherGround, [.. isOfFloor.Select((marked, cell) => marked && isOther[cell])]);
+            bool[][] partners = [.. turning.Where(other => _turns[prepared[place]].With.Contains(prepared[other])).Select(other => closed[other])];
+            bool[] isNear = marking.Find([VolumeOf(_obstacles[prepared[place]], StopGround.GapMeters + _settings.CellSize)]);
+            for (int cell = 0; cell < isNear.Length; cell++)
+            {
+                isNear[cell] = isNear[cell] && !closed[place][cell] && Array.Exists(partners, partner => partner[cell]);
+                isKeptOpen[cell] |= isNear[cell];
+            }
+            if (isNear.Contains(true))
+            {
+                marking.Mark(TileAreas.NearOf(place), isNear);
+            }
         }
+        for (int cell = 0; cell < isOther.Length; cell++)
+        {
+            isOther[cell] &= isOfFloor[cell] && isKeptOpen[cell];
+        }
+        marking.Mark(TileAreas.OtherGround, isOther);
         return marking.Finish();
+
+        // Of two floors a small step apart, only the ground of the upper one is in the mesh, so it counts for the lower one too.
+        bool[] FindOn(Vector3[] corners, float sideMeters = Rounding) =>
+            marking.FindOn(corners, sideMeters, -2 * _settings.CellHeight, _settings.MaxClimb + (2 * _settings.CellHeight));
     }
+
+    // The corners of the other ground that lies so close to one of some floors that it matters for the cells on it and beside it. A tile can have many thousand triangles.
+    private Vector3[] FindCornersBeside(IEnumerable<Vector3[]> floors, List<int> triangles, int[] areas)
+    {
+        Vector3 margin = new(2 * _settings.CellSize, _settings.MaxClimb + (4 * _settings.CellHeight), 2 * _settings.CellSize);
+        (Vector3 Low, Vector3 High)[] bounds = [.. floors.Where(static corners => corners.Length > 0)
+            .Select(corners => (corners.Aggregate(Vector3.Min) - margin, corners.Aggregate(Vector3.Max) + margin))];
+        List<Vector3> found = [];
+        foreach (int triangle in triangles)
+        {
+            if (areas[triangle] == 0 || _isOfTurn[triangle])
+            {
+                continue;
+            }
+            (Vector3 a, Vector3 b, Vector3 c) = (CornerOf(triangle, 0), CornerOf(triangle, 1), CornerOf(triangle, 2));
+            Vector3 low = Vector3.Min(a, Vector3.Min(b, c));
+            Vector3 high = Vector3.Max(a, Vector3.Max(b, c));
+            foreach ((Vector3 lowest, Vector3 highest) in bounds)
+            {
+                if (Vector3.LessThanOrEqualAll(low, highest) && Vector3.GreaterThanOrEqualAll(high, lowest))
+                {
+                    found.AddRange([a, b, c]);
+                    break;
+                }
+            }
+        }
+        return [.. found];
+    }
+
+    private Vector3 CornerOf(int triangle, int corner) => new(_vertices.AsSpan(_corners[(triangle * 3) + corner] * 3, 3));
 
     // A triangle that ends on a border lies on one side.
     private int[][] FindRegionsIn(NavigationGeometry geometry)
@@ -482,17 +562,5 @@ internal sealed class TileBuilder
     {
         (float lowest, float highest) = HeightsClosedBy(obstacle);
         return new([.. Footprint(obstacle, beyond).SelectMany(static corner => new[] { corner.X, corner.Y, corner.Z })], lowest, highest);
-    }
-
-    // Of two floors a small step apart, only the ground of the upper one is in the mesh, so it counts for the lower one too.
-    private MarkedVolume VolumeOn(int triangle, float rimMeters = 0)
-    {
-        Vector3[] corners = [.. Enumerable.Range(triangle * 3, 3).Select(corner => new Vector3(_vertices.AsSpan(_corners[corner] * 3, 3)))];
-        IEnumerable<Vector3> outline = rimMeters == 0 ? corners : StopGround.OutlineOf(corners, rimMeters).Select(static corner => new Vector3(corner.X, 0, corner.Y));
-        float margin = 2 * _settings.CellHeight;
-        return new(
-            [.. outline.SelectMany(static corner => new[] { corner.X, corner.Y, corner.Z })],
-            corners.Min(static corner => corner.Y) - margin,
-            corners.Max(static corner => corner.Y) + _settings.MaxClimb + margin);
     }
 }

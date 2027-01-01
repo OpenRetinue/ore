@@ -17,7 +17,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 ### Fixed
 
 - Where a platform is away and a `things:ground` piece is present at the same place, a way leads from the ground beside it onto that piece.
-- Of stops and `things:ground` pieces that take turns at one place, one that ends up to 10 cm before another joins the ground beside it too.
+- Where a platform and `things:ground` pieces take turns at one place, the deck of the platform also joins the ground beside it if it ends up to 10 cm before them.
 
 ## 0.5.4 - 2027-01-01
 

@@ -106,7 +106,7 @@ public sealed class NavigationStopTests
             stops.Add((ulong)(2 * place) + 1, deck with { Name = $"floor {place}", HasRim = false, Position = deck.Position + new Vector3(0.01f, 0.1f, 0), YawRadians = MathF.PI / 2 });
         }
         float end = 4 + (places * (Width - Overlap)) + Overlap;
-        NavigationMesh mesh = BuildBetween(Landing(-6 - cellsBegin, 10 + cellsBegin), Landing(end), stops);
+        NavigationMesh mesh = Build(stops, Landing(-6 - cellsBegin, 10 + cellsBegin), Landing(end));
         Assert.IsEmpty(mesh.UnjoinedStops);
         DotRecastNavigator navigator = new(mesh);
         int walker = navigator.AddAgentType(Walker);
@@ -127,7 +127,7 @@ public sealed class NavigationStopTests
     public void OfThreeStopsThatEndUpTo10CentimetresApartEachLeadsAcrossAlone()
     {
         NavigationStop floor = Stop("floor", new(7, 0, 0), width: 6) with { HasRim = false };
-        NavigationMesh mesh = BuildBetween(Landing(), Landing(10), new() { [1] = floor, [2] = Stop("deck", floor.Position, width: 5.9f), [3] = Stop("shorter deck", floor.Position, width: 5.8f) });
+        NavigationMesh mesh = Build(new() { [1] = floor, [2] = Stop("deck", floor.Position, width: 5.9f), [3] = Stop("shorter deck", floor.Position, width: 5.8f) }, Landing(), Landing(10));
         Assert.IsEmpty(mesh.UnjoinedStops);
         DotRecastNavigator navigator = new(mesh);
         int walker = navigator.AddAgentType(Walker);
@@ -138,6 +138,59 @@ public sealed class NavigationStopTests
             navigator.SetClosed(stop, true);
             Assert.IsFalse(navigator.CanStand(walker, new(new(3.55f, 0, 0)), 0), $"the edge of the landing once stop {stop} is away");
         }
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void OfFloorsSideBySideEachLeadsAcrossAloneWhereAWholeFloorCanBeToo(bool hasRim)
+    {
+        const float Width = 1.2f;
+        Dictionary<ulong, NavigationStop> stops = new() { [3] = Stop("whole", new(7, 0, 0), width: 6) with { HasRim = hasRim } };
+        for (int plank = 0; plank < 3; plank++)
+        {
+            stops.Add((ulong)plank, stops[3] with
+            {
+                Name = $"plank {plank}",
+                Position = new(7, 0, (plank - 1) * Width),
+                Vertices = [new(-3, 0, -Width / 2), new(-3, 0, Width / 2), new(3, 0, Width / 2), new(3, 0, -Width / 2)],
+            });
+        }
+        DotRecastNavigator navigator = new(Build(stops, Landing(), Landing(10)));
+        int walker = navigator.AddAgentType(Walker);
+        foreach ((ulong key, NavigationStop stop) in stops)
+        {
+            navigator.SetClosed(key, false);
+            Assert.IsTrue(navigator.CanReach(walker, new(Vector3.Zero), new(new(12, 0, 0)), 0.1f), stop.Name);
+            navigator.SetClosed(key, true);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(0f, -8f, 0f, DisplayName = "Along the floor")]
+    [DataRow(0f, 0f, -2.2f, DisplayName = "As a valley from one landing to the other")]
+    public void AHoleInAFloorStaysClosedWhereASlopeBeginsAtTheHeightOfTheFloor(float near, float far, float middle)
+    {
+        NavigationStop whole = Stop("whole", new(7, 0, 0), width: 6) with { HasRim = false };
+        NavigationStop broken = whole with
+        {
+            Name = "broken",
+            Vertices = [new(-3, 0, -3), new(-3, 0, 3), new(-1.5f, 0, 3), new(-1.5f, 0, -3), new(1.5f, 0, -3), new(1.5f, 0, 3), new(3, 0, 3), new(3, 0, -3)],
+            Triangles = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7],
+        };
+        NavigationGeometry slope = new()
+        {
+            Vertices = [new(4, near, -10), new(4, far, 3), new(7, far + middle, 3), new(7, near + middle, -10), new(10, far, 3), new(10, near, -10)],
+            Triangles = [0, 1, 2, 0, 2, 3, 3, 2, 4, 3, 4, 5],
+            TriangleLayers = [1, 1, 1, 1],
+        };
+        DotRecastNavigator navigator = new(Build(new() { [1] = whole, [2] = broken }, Landing(), Landing(10), slope));
+        int walker = navigator.AddAgentType(Walker);
+        navigator.SetClosed(2, false);
+
+        Assert.IsTrue(navigator.CanStand(walker, new(new(5, 0, 0)), 0), "the floor beside the hole");
+        Assert.IsFalse(navigator.CanStand(walker, new(new(7, 0, 0)), 0), "the hole");
+        Assert.IsFalse(navigator.IsClear(walker, [new(new(5, 0, 0)), new(new(9, 0, 0))]));
     }
 
     [TestMethod]
@@ -410,15 +463,19 @@ public sealed class NavigationStopTests
     private static NavigationMesh Build(Dictionary<ulong, NavigationStop> stops) =>
         NavigationMesh.Build(Landing() with { Stops = stops }, new NavigationMeshSettings());
 
-    private static NavigationMesh BuildBetween(NavigationGeometry near, NavigationGeometry far, Dictionary<ulong, NavigationStop> stops) => NavigationMesh.Build(
-        new()
+    private static NavigationMesh Build(Dictionary<ulong, NavigationStop> stops, params NavigationGeometry[] grounds)
+    {
+        List<Vector3> vertices = [];
+        List<int> triangles = [];
+        foreach (NavigationGeometry ground in grounds)
         {
-            Vertices = [.. near.Vertices, .. far.Vertices],
-            Triangles = [.. near.Triangles, .. far.Triangles.Select(corner => corner + near.Vertices.Count)],
-            TriangleLayers = [.. near.TriangleLayers, .. far.TriangleLayers],
-            Stops = stops,
-        },
-        new NavigationMeshSettings());
+            triangles.AddRange(ground.Triangles.Select(corner => corner + vertices.Count).ToArray());
+            vertices.AddRange(ground.Vertices);
+        }
+        return NavigationMesh.Build(
+            new() { Vertices = vertices, Triangles = triangles, TriangleLayers = [.. grounds.SelectMany(static ground => ground.TriangleLayers)], Stops = stops },
+            new NavigationMeshSettings());
+    }
 
     private static NavigationGeometry Landing(float from = -6, float length = 10) => new()
     {
