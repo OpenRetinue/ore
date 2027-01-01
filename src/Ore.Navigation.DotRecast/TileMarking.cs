@@ -37,11 +37,31 @@ internal sealed class TileMarking
     /// <summary>Gives a mark to all cells that one of some volumes covers. Marks come in ascending order.</summary>
     public void Mark(int mark, IEnumerable<MarkedVolume> volumes)
     {
-        foreach (MarkedVolume volume in volumes)
+        Touch(volumes);
+        MarkTouched(mark);
+    }
+
+    /// <summary>Gives a mark to the cells that are true.</summary>
+    public void Mark(int mark, bool[] cells)
+    {
+        for (int cell = 0; cell < _cells.spanCount; cell++)
         {
-            RcAreas.MarkConvexPolyArea(_context, volume.Corners, volume.Lowest, volume.Highest, new RcAreaModification(Touched, Touched), _cells);
+            _cells.areas[cell] |= cells[cell] && _cells.areas[cell] != 0 ? Touched : 0;
         }
-        Renumber(static area => (area & Touched) != 0, (areas, area) => areas[area & ~Touched] is var before ? (before.Kind, [.. before.Marks, mark]) : default);
+        MarkTouched(mark);
+    }
+
+    /// <summary>For each cell whether one of some volumes covers it.</summary>
+    public bool[] Find(IEnumerable<MarkedVolume> volumes)
+    {
+        Touch(volumes);
+        bool[] found = new bool[_cells.spanCount];
+        for (int cell = 0; cell < found.Length; cell++)
+        {
+            found[cell] = (_cells.areas[cell] & Touched) != 0;
+            _cells.areas[cell] &= ~Touched;
+        }
+        return found;
     }
 
     /// <summary>Numbers the grounds that are left by their kind and their marks, so that each build of the tile gives the same numbers.</summary>
@@ -66,6 +86,17 @@ internal sealed class TileMarking
         int marks = 0;
         return new([.. used.Select(area => _areas[area].Kind)], [.. used.Select(area => marks += _areas[area].Marks.Length)], [.. used.SelectMany(area => _areas[area].Marks)]);
     }
+
+    private void Touch(IEnumerable<MarkedVolume> volumes)
+    {
+        foreach (MarkedVolume volume in volumes)
+        {
+            RcAreas.MarkConvexPolyArea(_context, volume.Corners, volume.Lowest, volume.Highest, new RcAreaModification(Touched, Touched), _cells);
+        }
+    }
+
+    private void MarkTouched(int mark) =>
+        Renumber(static area => (area & Touched) != 0, (areas, area) => areas[area & ~Touched] is var before ? (before.Kind, [.. before.Marks, mark]) : default);
 
     private static int Compare((int Kind, int[] Marks) one, (int Kind, int[] Marks) other) =>
         one.Kind != other.Kind ? one.Kind.CompareTo(other.Kind) : one.Marks.AsSpan().SequenceCompareTo(other.Marks);

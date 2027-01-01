@@ -91,6 +91,38 @@ public sealed class NavigationStopTests
     }
 
     [TestMethod]
+    [DataRow(1)]
+    [DataRow(2, DisplayName = "Two such places that overlap")]
+    public void AWayLeadsAcrossWhereAFloorIsAndTheDeckOfAPlatformIsAway(int places)
+    {
+        const float Width = 6;
+        const float Overlap = 1;
+        Dictionary<ulong, NavigationStop> stops = [];
+        for (int place = 0; place < places; place++)
+        {
+            NavigationStop deck = Stop($"deck {place}", new(4 + (Width / 2) + (place * (Width - Overlap)), -0.1f, 0), Width) with { GivesWayToFloor = true };
+            stops.Add((ulong)(2 * place), deck);
+            stops.Add((ulong)(2 * place) + 1, deck with { Name = $"floor {place}", HasRim = false, Position = deck.Position + new Vector3(0.01f, 0.1f, 0), YawRadians = MathF.PI / 2 });
+        }
+        float end = 4 + (places * (Width - Overlap)) + Overlap;
+        NavigationMesh mesh = BuildBetween(Landing(), Landing(end), stops);
+        Assert.IsEmpty(mesh.UnjoinedStops);
+        DotRecastNavigator navigator = new(mesh);
+        int walker = navigator.AddAgentType(Walker);
+        for (int state = 0; state < 1 << stops.Count; state++)
+        {
+            foreach (ulong stop in stops.Keys)
+            {
+                navigator.SetClosed(stop, (state & (1 << (int)stop)) == 0);
+            }
+            bool[] isOneThere = [.. Enumerable.Range(0, places).Select(place => ((state >> (2 * place)) & 3) != 0)];
+            Assert.AreEqual(isOneThere.All(static there => there), navigator.CanReach(walker, new(Vector3.Zero), new(new(end + 2, 0, 0)), 0.1f), $"state {state}");
+            Assert.AreEqual(isOneThere[0], navigator.CanStand(walker, new(new(3.8f, 0, 0)), 0), $"the edge of the landing in state {state}");
+            Assert.IsFalse(navigator.CanStand(walker, new(new(7, 0, (Width / 2) + 0.15f)), 0), $"beside the floor in state {state}");
+        }
+    }
+
+    [TestMethod]
     public void AFloorThatIsThereLeavesTheEdgeOfAnotherHoleClosed()
     {
         NavigationStop near = Stop("near", new(5.5f, 0, 0)) with { HasRim = false };
@@ -359,6 +391,16 @@ public sealed class NavigationStopTests
 
     private static NavigationMesh Build(Dictionary<ulong, NavigationStop> stops) =>
         NavigationMesh.Build(Landing() with { Stops = stops }, new NavigationMeshSettings());
+
+    private static NavigationMesh BuildBetween(NavigationGeometry near, NavigationGeometry far, Dictionary<ulong, NavigationStop> stops) => NavigationMesh.Build(
+        new()
+        {
+            Vertices = [.. near.Vertices, .. far.Vertices],
+            Triangles = [.. near.Triangles, .. far.Triangles.Select(corner => corner + near.Vertices.Count)],
+            TriangleLayers = [.. near.TriangleLayers, .. far.TriangleLayers],
+            Stops = stops,
+        },
+        new NavigationMeshSettings());
 
     private static NavigationGeometry Landing(float from = -6) => new()
     {

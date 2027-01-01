@@ -894,23 +894,28 @@ internal sealed class Ground
             Closings += hasChanged ? 1 : 0;
         }
 
-        // A floor that is away closes the ground around it, unless one that takes turns with it is there and as wide. What belongs to floors is open while one of them is there.
+        // A floor that is away closes the ground around it, unless one that takes turns with it is there and as wide. What belongs only to floors is open while one of them is there.
         private bool IsClosedBy(ReadOnlySpan<int> marks, Dictionary<ulong, int> closers)
         {
             NavigationMesh piece = _placedFrom!;
             ReadOnlySpan<ulong> prepared = piece.Builder.PreparedIn(_placedLocal);
-            (bool isLeftOpen, bool isOfFloor, bool isFloorThere) = (true, false, false);
+            (bool isLeftOpen, bool isOnlyOfFloors, bool isFloorThere) = (true, false, false);
             foreach (int mark in marks)
             {
                 if (mark == TileAreas.ClosedByBox)
                 {
                     return true;
                 }
+                if (mark == TileAreas.OtherGround)
+                {
+                    isOnlyOfFloors = false;
+                    continue;
+                }
                 ulong key = prepared[TileAreas.PlaceOf(mark)];
                 bool isAway = closers.ContainsKey(key);
                 if (TileAreas.IsFloor(mark))
                 {
-                    isOfFloor = true;
+                    isOnlyOfFloors = true;
                     isFloorThere |= !isAway;
                 }
                 else if (isAway)
@@ -922,14 +927,14 @@ internal sealed class Ground
                     isLeftOpen &= IsOneThere(floor.With, marks, prepared, closers);
                 }
             }
-            return !(isOfFloor ? isFloorThere : isLeftOpen);
+            return !(isFloorThere || (isLeftOpen && !isOnlyOfFloors));
         }
 
         private static bool IsOneThere(ulong[] floors, ReadOnlySpan<int> marks, ReadOnlySpan<ulong> prepared, Dictionary<ulong, int> closers)
         {
             foreach (int mark in marks)
             {
-                if (mark != TileAreas.ClosedByBox && !TileAreas.IsFloor(mark) && prepared[TileAreas.PlaceOf(mark)] is ulong key && !closers.ContainsKey(key)
+                if (mark is not (TileAreas.ClosedByBox or TileAreas.OtherGround) && !TileAreas.IsFloor(mark) && prepared[TileAreas.PlaceOf(mark)] is ulong key && !closers.ContainsKey(key)
                     && Array.IndexOf(floors, key) >= 0)
                 {
                     return true;

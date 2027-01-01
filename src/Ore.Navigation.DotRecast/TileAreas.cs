@@ -10,13 +10,16 @@ namespace Ore.Navigation.DotRecast;
 /// </summary>
 /// <param name="kinds">For each the place of its kind in <see cref="TileBuilder.Kinds"/>.</param>
 /// <param name="ends">For each where its marks end in the list of all.</param>
-/// <param name="marks">What lies on them, the marks of one after those of the other: <see cref="ClosedByBox"/>, <see cref="BoxOf"/> and <see cref="FloorOf"/>, in ascending order.</param>
+/// <param name="marks">What lies on them, the marks of one after those of the other: <see cref="ClosedByBox"/>, <see cref="BoxOf"/>, <see cref="FloorOf"/> and <see cref="OtherGround"/>, in ascending order.</param>
 internal sealed class TileAreas(int[] kinds, int[] ends, int[] marks)
 {
     public const int Most = ushort.MaxValue;
 
     /// <summary>A box for which the ground was not prepared.</summary>
     public const int ClosedByBox = 0;
+
+    /// <summary>Ground that is there without the floor of <see cref="FloorOf"/> on it, such as a landing below the rim of a deck.</summary>
+    public const int OtherGround = int.MaxValue;
 
     /// <summary>For a tile that is not placed.</summary>
     public static readonly TileAreas None = new([], [], []);
@@ -33,7 +36,7 @@ internal sealed class TileAreas(int[] kinds, int[] ends, int[] marks)
     /// <summary>The mark of ground that is that of a floor which takes turns.</summary>
     public static int FloorOf(int place) => (2 * place) + 2;
 
-    /// <summary>The place of the obstacle of a mark other than <see cref="ClosedByBox"/>.</summary>
+    /// <summary>The place of the obstacle of a mark other than <see cref="ClosedByBox"/> and <see cref="OtherGround"/>.</summary>
     public static int PlaceOf(int mark) => (mark - 1) / 2;
 
     public static bool IsFloor(int mark) => mark > 0 && mark % 2 == 0;
@@ -60,7 +63,7 @@ internal sealed class TileAreas(int[] kinds, int[] ends, int[] marks)
             isWhole = read._ends[index] >= before && read._kinds[index] >= 0 && read._kinds[index] < kinds;
             before = read._ends[index];
         }
-        return isWhole && Array.TrueForAll(read._marks, mark => mark >= 0 && mark <= 2 * prepared) ? read
+        return isWhole && Array.TrueForAll(read._marks, mark => mark == OtherGround || (mark >= 0 && mark <= 2 * prepared)) ? read
             : throw new InvalidDataException("The navigation mesh is damaged: a tile has ground that does not exist.");
     }
 }

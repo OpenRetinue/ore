@@ -330,7 +330,7 @@ internal sealed class TileBuilder
         RcFilters.FilterWalkableLowHeightSpans(context, _config.WalkableHeight, ground);
         RcCompactHeightfield cells = RcCompacts.BuildCompactHeightfield(context, _config.WalkableHeight, _config.WalkableClimb, ground);
         RcAreas.ErodeWalkableArea(context, _config.WalkableRadius, cells);
-        TileAreas grounds = Mark(tile, regions, boxes, new TileMarking(context, cells));
+        TileAreas grounds = Mark(tile, regions, boxes, triangles.Where(triangle => areas[triangle] != 0), new TileMarking(context, cells));
         RcRegions.BuildDistanceField(context, cells);
         RcRegions.BuildRegions(context, cells, _config.MinRegionArea, _config.MergeRegionArea);
         RcContourSet contours = RcContours.BuildContours(
@@ -340,9 +340,10 @@ internal sealed class TileBuilder
         return MeshTile.From(x, z, mesh, detail, grounds);
     }
 
-    private TileAreas Mark(int tile, int[]? regions, IEnumerable<NavigationObstacle> boxes, TileMarking marking)
+    private TileAreas Mark(int tile, int[]? regions, IEnumerable<NavigationObstacle> boxes, IEnumerable<int> walkable, TileMarking marking)
     {
         marking.Mark(TileAreas.ClosedByBox, boxes.Select(VolumeOf));
+        HashSet<int> floors = [];
         for (int place = 0; place < _prepared[tile].Length; place++)
         {
             ulong key = _prepared[tile][place];
@@ -353,8 +354,16 @@ internal sealed class TileBuilder
             marking.Mark(TileAreas.BoxOf(place), [VolumeOf(_obstacles[key])]);
             if (_turns.TryGetValue(key, out TurnFloor? floor))
             {
-                marking.Mark(TileAreas.FloorOf(place), _triangles[tile].Intersect(floor.Triangles).Select(VolumeOn));
+                int[] own = [.. _triangles[tile].Intersect(floor.Triangles)];
+                marking.Mark(TileAreas.FloorOf(place), own.Select(VolumeOn));
+                floors.UnionWith(own);
             }
+        }
+        if (floors.Count > 0)
+        {
+            bool[] isOfFloor = marking.Find(floors.Select(VolumeOn));
+            bool[] isOther = marking.Find(walkable.Where(triangle => !floors.Contains(triangle)).Select(VolumeOn));
+            marking.Mark(TileAreas.OtherGround, [.. isOfFloor.Zip(isOther, static (floor, other) => floor && other)]);
         }
         return marking.Finish();
     }
