@@ -64,6 +64,30 @@ internal sealed class TileMarking
         return found;
     }
 
+    /// <summary>For each cell whether it lies in neither of two grounds and between both, as in a gap of less than a cell.</summary>
+    public bool[] FindBetween(bool[] one, bool[] other)
+    {
+        bool[] found = new bool[_cells.spanCount];
+        for (int column = 0; column < _cells.width * _cells.height; column++)
+        {
+            RcCompactCell here = _cells.cells[column];
+            for (int cell = here.index; cell < here.index + here.count; cell++)
+            {
+                for (int side = 0; side < 4 && !found[cell] && !one[cell] && !other[cell]; side++)
+                {
+                    // The side across comes two further.
+                    found[cell] = FindBeside(column, cell, side) is >= 0 and int before && FindBeside(column, cell, (side + 2) % 4) is >= 0 and int after
+                        && one[before] && other[after];
+                }
+            }
+        }
+        return found;
+    }
+
+    private int FindBeside(int column, int cell, int side) =>
+        RcRecast.GetCon(in _cells.spans[cell], side) is var step && step == RcRecast.RC_NOT_CONNECTED ? -1
+            : _cells.cells[column + RcRecast.GetDirOffsetX(side) + (RcRecast.GetDirOffsetY(side) * _cells.width)].index + step;
+
     /// <summary>Numbers the grounds that are left by their kind and their marks, so that each build of the tile gives the same numbers.</summary>
     /// <exception cref="ArgumentException">There are more than a tile can have.</exception>
     public TileAreas Finish()

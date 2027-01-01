@@ -44,6 +44,8 @@ internal sealed class TileBuilder
 
     private const float MaxEdgeMeters = 12;
 
+    private const float Rounding = 1e-3f;
+
     private readonly NavigationMeshSettings _settings;
     private readonly RcConfig _config;
     private readonly float[] _vertices;
@@ -342,28 +344,39 @@ internal sealed class TileBuilder
 
     private TileAreas Mark(int tile, int[]? regions, IEnumerable<NavigationObstacle> boxes, IEnumerable<int> walkable, TileMarking marking)
     {
-        marking.Mark(TileAreas.ClosedByBox, boxes.Select(VolumeOf));
-        HashSet<int> floors = [];
-        for (int place = 0; place < _prepared[tile].Length; place++)
+        marking.Mark(TileAreas.ClosedByBox, boxes.Select(box => VolumeOf(box)));
+        (int Place, ulong Key)[] prepared = [.. _prepared[tile].Index().Where(one => IsPreparedIn(one.Item, regions))];
+        Dictionary<ulong, int[]> floors = prepared.Where(one => _turns.ContainsKey(one.Key)).ToDictionary(static one => one.Key, one => _triangles[tile].Intersect(_turns[one.Key].Triangles).ToArray());
+        int[] others = floors.Count == 0 ? [] : [.. walkable.Except(floors.Values.SelectMany(static floor => floor))];
+        bool[] isOther = floors.Count == 0 ? [] : marking.Find(others.Select(triangle => VolumeOn(triangle)));
+        bool[] isOfFloor = new bool[isOther.Length];
+        foreach ((int place, ulong key) in prepared)
         {
-            ulong key = _prepared[tile][place];
-            if (!IsPreparedIn(key, regions))
+            if (!floors.TryGetValue(key, out int[]? floor))
             {
+                marking.Mark(TileAreas.BoxOf(place), [VolumeOf(_obstacles[key])]);
                 continue;
             }
-            marking.Mark(TileAreas.BoxOf(place), [VolumeOf(_obstacles[key])]);
-            if (_turns.TryGetValue(key, out TurnFloor? floor))
+            // Where a floor ends a little before another one that takes turns with it, the strip between their edges is beside both.
+            bool[] isClosed = marking.Find([VolumeOf(_obstacles[key])]);
+            bool[] isNear = marking.Find([VolumeOf(_obstacles[key], StopGround.GapMeters + _settings.CellSize)]);
+            bool[] isOfOthers = marking.Find(_turns[key].With.Where(floors.ContainsKey).Select(other => VolumeOf(_obstacles[other])));
+            marking.Mark(TileAreas.BoxOf(place), [.. isClosed.Select((closed, cell) => closed || (isNear[cell] && isOfOthers[cell]))]);
+
+            // The floor and the ground beside it have all cells that they touch, also where the middle of one lies in a gap between them.
+            bool[] isFloor = marking.Find(floor.Select(triangle => VolumeOn(triangle)));
+            bool[] isGap = marking.FindBetween(isFloor, isOther);
+            if (isGap.Contains(true))
             {
-                int[] own = [.. _triangles[tile].Intersect(floor.Triangles)];
-                marking.Mark(TileAreas.FloorOf(place), own.Select(VolumeOn));
-                floors.UnionWith(own);
+                bool[] isTouched = marking.Find(floor.Concat(others).Select(triangle => VolumeOn(triangle, (_settings.CellSize / 2) - Rounding)));
+                isGap = [.. isGap.Select((between, cell) => between && isTouched[cell])];
             }
+            marking.Mark(TileAreas.FloorOf(place), [.. isFloor.Select((own, cell) => own || isGap[cell])]);
+            isOfFloor = [.. isOfFloor.Select((marked, cell) => marked || isFloor[cell])];
         }
         if (floors.Count > 0)
         {
-            bool[] isOfFloor = marking.Find(floors.Select(VolumeOn));
-            bool[] isOther = marking.Find(walkable.Where(triangle => !floors.Contains(triangle)).Select(VolumeOn));
-            marking.Mark(TileAreas.OtherGround, [.. isOfFloor.Zip(isOther, static (floor, other) => floor && other)]);
+            marking.Mark(TileAreas.OtherGround, [.. isOfFloor.Select((marked, cell) => marked && isOther[cell])]);
         }
         return marking.Finish();
     }
@@ -450,11 +463,11 @@ internal sealed class TileBuilder
     }
 
     // A walker's centre stays a radius away from the box, as from walls.
-    private Vector3[] Footprint(NavigationObstacle obstacle)
+    private Vector3[] Footprint(NavigationObstacle obstacle, float beyond = 0)
     {
         var turned = Quaternion.CreateFromAxisAngle(Vector3.UnitY, obstacle.YawRadians);
-        float x = (obstacle.Size.X / 2) + _settings.AgentRadius;
-        float z = (obstacle.Size.Z / 2) + _settings.AgentRadius;
+        float x = (obstacle.Size.X / 2) + _settings.AgentRadius + beyond;
+        float z = (obstacle.Size.Z / 2) + _settings.AgentRadius + beyond;
         return
         [
             obstacle.Center + Vector3.Transform(new(-x, 0, -z), turned),
@@ -465,20 +478,21 @@ internal sealed class TileBuilder
     }
 
     // Ground is closed where a walker on it would touch the box, and stays open on top of the box.
-    private MarkedVolume VolumeOf(NavigationObstacle obstacle)
+    private MarkedVolume VolumeOf(NavigationObstacle obstacle, float beyond = 0)
     {
         (float lowest, float highest) = HeightsClosedBy(obstacle);
-        return new([.. Footprint(obstacle).SelectMany(static corner => new[] { corner.X, corner.Y, corner.Z })], lowest, highest);
+        return new([.. Footprint(obstacle, beyond).SelectMany(static corner => new[] { corner.X, corner.Y, corner.Z })], lowest, highest);
     }
 
     // Of two floors a small step apart, only the ground of the upper one is in the mesh, so it counts for the lower one too.
-    private MarkedVolume VolumeOn(int triangle)
+    private MarkedVolume VolumeOn(int triangle, float rimMeters = 0)
     {
-        float[] corners = [.. Enumerable.Range(triangle * 3, 3).SelectMany(corner => _vertices.AsSpan(_corners[corner] * 3, 3).ToArray())];
+        Vector3[] corners = [.. Enumerable.Range(triangle * 3, 3).Select(corner => new Vector3(_vertices.AsSpan(_corners[corner] * 3, 3)))];
+        IEnumerable<Vector3> outline = rimMeters == 0 ? corners : StopGround.OutlineOf(corners, rimMeters).Select(static corner => new Vector3(corner.X, 0, corner.Y));
         float margin = 2 * _settings.CellHeight;
         return new(
-            corners,
-            Math.Min(corners[1], Math.Min(corners[4], corners[7])) - margin,
-            Math.Max(corners[1], Math.Max(corners[4], corners[7])) + _settings.MaxClimb + margin);
+            [.. outline.SelectMany(static corner => new[] { corner.X, corner.Y, corner.Z })],
+            corners.Min(static corner => corner.Y) - margin,
+            corners.Max(static corner => corner.Y) + _settings.MaxClimb + margin);
     }
 }

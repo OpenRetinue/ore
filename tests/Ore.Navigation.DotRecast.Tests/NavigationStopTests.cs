@@ -91,9 +91,10 @@ public sealed class NavigationStopTests
     }
 
     [TestMethod]
-    [DataRow(1)]
-    [DataRow(2, DisplayName = "Two such places that overlap")]
-    public void AWayLeadsAcrossWhereAFloorIsAndTheDeckOfAPlatformIsAway(int places)
+    [DataRow(1, 0f)]
+    [DataRow(1, 0.05f, DisplayName = "With the middle of a cell in the gap before the floor")]
+    [DataRow(2, 0f, DisplayName = "Two such places that overlap")]
+    public void AWayLeadsAcrossWhereAFloorIsAndTheDeckOfAPlatformIsAway(int places, float cellsBegin)
     {
         const float Width = 6;
         const float Overlap = 1;
@@ -105,7 +106,7 @@ public sealed class NavigationStopTests
             stops.Add((ulong)(2 * place) + 1, deck with { Name = $"floor {place}", HasRim = false, Position = deck.Position + new Vector3(0.01f, 0.1f, 0), YawRadians = MathF.PI / 2 });
         }
         float end = 4 + (places * (Width - Overlap)) + Overlap;
-        NavigationMesh mesh = BuildBetween(Landing(), Landing(end), stops);
+        NavigationMesh mesh = BuildBetween(Landing(-6 - cellsBegin, 10 + cellsBegin), Landing(end), stops);
         Assert.IsEmpty(mesh.UnjoinedStops);
         DotRecastNavigator navigator = new(mesh);
         int walker = navigator.AddAgentType(Walker);
@@ -119,6 +120,23 @@ public sealed class NavigationStopTests
             Assert.AreEqual(isOneThere.All(static there => there), navigator.CanReach(walker, new(Vector3.Zero), new(new(end + 2, 0, 0)), 0.1f), $"state {state}");
             Assert.AreEqual(isOneThere[0], navigator.CanStand(walker, new(new(3.8f, 0, 0)), 0), $"the edge of the landing in state {state}");
             Assert.IsFalse(navigator.CanStand(walker, new(new(7, 0, (Width / 2) + 0.15f)), 0), $"beside the floor in state {state}");
+        }
+    }
+
+    [TestMethod]
+    public void OfThreeStopsThatEndUpTo10CentimetresApartEachLeadsAcrossAlone()
+    {
+        NavigationStop floor = Stop("floor", new(7, 0, 0), width: 6) with { HasRim = false };
+        NavigationMesh mesh = BuildBetween(Landing(), Landing(10), new() { [1] = floor, [2] = Stop("deck", floor.Position, width: 5.9f), [3] = Stop("shorter deck", floor.Position, width: 5.8f) });
+        Assert.IsEmpty(mesh.UnjoinedStops);
+        DotRecastNavigator navigator = new(mesh);
+        int walker = navigator.AddAgentType(Walker);
+        for (ulong stop = 1; stop <= 3; stop++)
+        {
+            navigator.SetClosed(stop, false);
+            Assert.IsTrue(navigator.CanReach(walker, new(Vector3.Zero), new(new(12, 0, 0)), 0.1f), $"stop {stop}");
+            navigator.SetClosed(stop, true);
+            Assert.IsFalse(navigator.CanStand(walker, new(new(3.55f, 0, 0)), 0), $"the edge of the landing once stop {stop} is away");
         }
     }
 
@@ -177,16 +195,16 @@ public sealed class NavigationStopTests
     }
 
     [TestMethod]
-    [DataRow(-3.1f, 3, "whole", DisplayName = "The broken one reaches onto the landing")]
+    [DataRow(-3.1f, 3, null, DisplayName = "The broken one reaches onto the landing")]
     [DataRow(-2.9f, 1, "broken", DisplayName = "The broken one ends before the landing")]
-    public void OfTwoFloorsThatEndAtDifferentEdgesTheOneThatNobodyStepsOntoIsNamed(float edge, float side, string unjoined)
+    public void OfTwoFloorsThatEndAtDifferentEdgesTheOneThatNobodyStepsOntoIsNamed(float edge, float side, string? unjoined)
     {
         NavigationStop whole = Stop("whole", new(7, 0, 0), width: 6) with { HasRim = false };
         NavigationStop broken = whole with { Name = "broken", Vertices = [new(edge, 0, -3), new(edge, 0, side), new(3, 0, side), new(3, 0, -3)] };
 
         NavigationMesh mesh = Build(new() { [1] = whole, [2] = broken });
 
-        Assert.AreSequenceEqual([unjoined], mesh.UnjoinedStops);
+        Assert.AreSequenceEqual(unjoined is null ? [] : [unjoined], mesh.UnjoinedStops);
         DotRecastNavigator navigator = new(mesh);
         int walker = navigator.AddAgentType(Walker);
         foreach ((ulong key, string name) in ((ulong, string)[])[(1, "whole"), (2, "broken")])
@@ -402,9 +420,9 @@ public sealed class NavigationStopTests
         },
         new NavigationMeshSettings());
 
-    private static NavigationGeometry Landing(float from = -6) => new()
+    private static NavigationGeometry Landing(float from = -6, float length = 10) => new()
     {
-        Vertices = [new(from, 0, -12), new(from, 0, 12), new(from + 10, 0, 12), new(from + 10, 0, -12)],
+        Vertices = [new(from, 0, -12), new(from, 0, 12), new(from + length, 0, 12), new(from + length, 0, -12)],
         Triangles = [0, 1, 2, 0, 2, 3],
         TriangleLayers = [1, 1],
     };

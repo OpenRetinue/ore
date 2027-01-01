@@ -58,6 +58,7 @@ Two platforms that carry can each have a stop at the same place, such as a plate
 - One that is removed or broken frees its place.
 - If their decks there are more than 0.4 and less than about 1.8 metres apart in height, the lower one has no ground. Nobody walks onto it, so give its stop `"joins": false`.
 - Give both stops the same `terrain`, or none.
+- Both stops belong to one region and have the same ground layers.
 - With [`resetsOnLoad`](levels.md#a-thing-that-is-new-after-a-load) on one of them, give it to the other too.
 
 See [the example](how-to-things.md#a-pillar-that-rises-where-a-plate-was).
@@ -117,9 +118,12 @@ Two floors can take turns at one place, such as a whole one and a broken one:
 - Give each a mechanism that takes 0 seconds for these moves, and move both in the same moment.
 - While one of them takes time, neither is there, and whoever stands on them is set down.
 - Their heights are at most 0.4 metres apart, or more than 1.8 metres. Where they are close, people walk at the height of the upper one.
-- Let them end at the same edge where they join the same ground.
+- Let them end at the same edge where they join the same ground. The deck of a platform may end up to 10 cm before it.
 - Give both the same `terrain`, or none. Where they lie on each other, one terrain counts for both.
+- Both belong to one region and have the same ground layers.
 - Make what is the same in both a floor of its own, with both positions in `in`.
+
+A platform and a floor can take turns in the same way, such as a lift and a cover over its shaft. The platform does not wait for the floor.
 
 ## `things:spills`
 

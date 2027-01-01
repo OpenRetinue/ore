@@ -34,7 +34,7 @@ public sealed record NavigationGeometry
     /// triangles, so these leave it out.</summary>
     /// <remarks>Of stops that take turns at one place, such as a floor that is whole and then broken, each leaves the ground open that is also that of another one that is
     /// there. If their floors are more than <see cref="NavigationMeshSettings.MaxClimb"/> and less than about <see cref="NavigationMeshSettings.AgentHeight"/> apart in height, the
-    /// lower one never has ground.</remarks>
+    /// lower one never has ground. They belong to one region and have the same layers, since a place has the ground of only one of them.</remarks>
     public IReadOnlyDictionary<ulong, NavigationStop> Stops { get; init; } = new Dictionary<ulong, NavigationStop>();
 
     /// <summary>Which of the prepared obstacles are stops, once these are part of the triangles.</summary>

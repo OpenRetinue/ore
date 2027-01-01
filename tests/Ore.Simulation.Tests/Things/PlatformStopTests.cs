@@ -70,6 +70,14 @@ public sealed class PlatformStopTests : IDisposable
              "platform": { "rule": "things:platform", "carries": false, "stops": { "up": { "at": [-30, 6, 5] } }, "easing": "inOut", "moves": [{ "to": "up", "easing": "in" }] } } }]
         """;
 
+    // The hatch slides aside, and a cover is there meanwhile.
+    private const string Hole = """
+        [{ "id": "hatch", "what": "deck", "at": [1.85, 6, -3], "rules": {
+             "platform": { "rule": "things:platform", "stops": { "up": { "at": [-2, 6, -3], "joins": false } } } } },
+         { "id": "cover", "volume": { "shape": { "kind": "box", "size": [3.5, 2.1, 3.5], "facing": 0 }, "offset": [0, 0.95, 0] }, "at": [1.95, 6, -3], "rules": {
+             "mechanism": { "rule": "things:mechanism", "positions": ["gone", "there"], "seconds": 0 }, "ground": { "rule": "things:ground", "in": ["there"] } } }]
+        """;
+
     private static readonly NavigationPlace Below = new(new(-3, 0, 0));
     private static readonly NavigationPlace Above = new(new(7, 6, 4));
     private static readonly NavigationPlace DeckBelow = new(new(1.85f, 0, 0));
@@ -97,6 +105,7 @@ public sealed class PlatformStopTests : IDisposable
             ["levels/shaft.json"] = Content,
             ["levels/cellar.json"] = Cellar,
             ["levels/yard.json"] = Yard,
+            ["levels/hole.json"] = Hole,
             ["terrains/all.json"] = """[{ "id": "iron" }]""",
         });
         setup.AddTerrains();
@@ -304,6 +313,33 @@ public sealed class PlatformStopTests : IDisposable
         Volume crate = _world.View.GetVolume(Find("crate"));
         Assert.IsTrue(_navigator.SetObstacle(1, new(crate.Position, Vector3.One, crate.Shape.Facing)));
         Assert.IsTrue(_navigator.SetObstacle(2, new(_world.View.GetPlace(Find("barrel1")).Position + new Vector3(0, 0.5f, 0), new(0.8f, 1, 0.8f), 0)));
+    }
+
+    [TestMethod]
+    public void AFloorCanBeWalkedOnWhileThePlatformAtItsPlaceIsOnItsWayAndElsewhere()
+    {
+        IReadOnlyDictionary<ulong, NavigationStop> stops = _levels.FindStops("hole", static thing => thing.Id == new DefinitionId("cover")
+            ? ([new(-1.75f, 0, -1.75f), new(-1.75f, 0, 1.75f), new(1.75f, 0, 1.75f), new(1.75f, 0, -1.75f)], [0, 1, 2, 0, 2, 3]) : null);
+        _navigator = new(MakeGround(stops));
+        _world = new World(_schema, TicksPerSecond, seed: 1, navigator: _navigator) { ThrowsOnRuleError = true };
+        _levels.Create(_world, "hole");
+        _world.Step();
+        Assert.IsTrue(IsPlaceOpen(), "the hatch is there");
+
+        Send("hatch", "up");
+        Send("cover", "there");
+        for (int step = 0; step < RideSteps + 1; step++)
+        {
+            Step(1);
+            Assert.IsTrue(IsPlaceOpen(), $"the cover is there in step {step}");
+        }
+
+        Send("cover", "gone");
+        Step(1);
+        Assert.IsFalse(IsPlaceOpen());
+        Send("hatch", "down");
+        Step(RideSteps);
+        Assert.IsTrue(IsPlaceOpen(), "the hatch is back");
     }
 
     [TestMethod]

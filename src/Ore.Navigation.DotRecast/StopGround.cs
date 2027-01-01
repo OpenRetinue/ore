@@ -67,7 +67,7 @@ internal static class StopGround
         foreach (Vector3[] triangle in FindTrianglesAtEdge(stop, maxClimb))
         {
             first = vertices.Count;
-            List<Vector2> outline = OutlineOf(triangle);
+            List<Vector2> outline = OutlineOf(triangle, RimMeters);
             vertices.AddRange(outline.Select(corner => ToWorld(stop, new(corner.X, 0, corner.Y))));
             for (int corner = 2; corner < outline.Count; corner++)
             {
@@ -100,11 +100,11 @@ internal static class StopGround
         }
     }
 
-    // The outline of a triangle with the rim, in the order of the ground's triangles, by Andrew's monotone chain.
-    private static List<Vector2> OutlineOf(Vector3[] triangle)
+    /// <summary>The outline of a triangle with a rim around it, in the order of the ground's triangles, by Andrew's monotone chain.</summary>
+    public static List<Vector2> OutlineOf(Vector3[] triangle, float rimMeters)
     {
         Vector2[] points = [.. triangle
-            .SelectMany(static vertex => new Vector2[] { new(-1, -1), new(-1, 1), new(1, 1), new(1, -1) }.Select(corner => new Vector2(vertex.X, vertex.Z) + (corner * RimMeters)))
+            .SelectMany(vertex => new Vector2[] { new(-1, -1), new(-1, 1), new(1, 1), new(1, -1) }.Select(corner => new Vector2(vertex.X, vertex.Z) + (corner * rimMeters)))
             .Distinct().OrderBy(static point => point.X).ThenBy(static point => point.Y)];
         List<Vector2> outline = [];
         foreach (Vector2[] side in new[] { points, [.. points.Reverse()] })
