@@ -96,7 +96,8 @@ public sealed class Mechanisms
     /// <summary>Whether somebody or another platform is where a platform would come to stand at a position.</summary>
     internal bool IsGoalTaken(WorldView world, EntityId thing, string position) => Platforms?.IsGoalTaken(world, thing, position, this) == true;
 
-    /// <summary>Whether somebody stands where the thing would close the way at a position, and it is open now. A body waits for nobody, since whoever is close beside it gets away.</summary>
+    /// <summary>Whether somebody stands where the thing would close the way at a position, and it is open now. Whatever closes the ground itself, such as a crate, does not count.
+    /// A body waits for nobody, since whoever is close beside it gets away.</summary>
     internal static bool IsHeldOpen(WorldView world, EntityId thing, string from, string to)
     {
         if (!world.IsVolume(thing) || !WouldClose(world, thing, from, to))
@@ -105,7 +106,14 @@ public sealed class Mechanisms
         }
         using RentedList<EntityId> found = new();
         world.FindInTheWay(thing, found.List);
-        return found.List.Count > 0;
+        foreach (EntityId body in found.List)
+        {
+            if (!world.ClosesGround(body))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>Whether the way is open at one position and closed at another.</summary>

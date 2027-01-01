@@ -249,6 +249,10 @@ public sealed partial class WorldView
         _runner.OnGround.FindInTheWay(volume, position, found);
     }
 
+    /// <summary>Whether a body closes the ground where it stands now by a rule that is an <see cref="Volumes.IBlock"/>, such as a crate. On a walk and in the air it does not.</summary>
+    /// <exception cref="InvalidOperationException">The rule has asked to put a body somewhere in this call.</exception>
+    public bool ClosesGround(EntityId body) => TryGetPlace(body, out _) && _runner.OnGround.ClosesGround(body);
+
     /// <summary>Searches the way of a walk that would begin at a place, which is then the first corner. Nothing moves.</summary>
     /// <returns>What came of it, or null if the body cannot walk.</returns>
     internal PathStatus? FindWay(EntityId body, in NavigationPlace from, Walk walk, List<NavigationPlace> corners, out long visitedNodes) =>

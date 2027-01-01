@@ -328,6 +328,31 @@ public sealed class UsableTests
     }
 
     [TestMethod]
+    [DataRow(true, false, "open; open to closed; closed, no way", DisplayName = "crate")]
+    [DataRow(true, true, "open", DisplayName = "crate with a person beside it")]
+    [DataRow(false, false, "open", DisplayName = "crate that leaves the ground open")]
+    public void ItClosesAroundACrateOnlyIfThatClosesTheGroundAndNobodyElseIsThere(bool closesGround, bool hasPerson, string expected)
+    {
+        CreateDoor();
+        Send("open");
+        Run(6);
+        World.Create(new NewEntity { Body = new CylinderShape(0.4f, 1), Place = new(new(0, 0, 0)), Rules = [new Blocks { Ground = closesGround }] });
+        if (hasPerson)
+        {
+            World.Create(new NewEntity { Body = new CylinderShape(0.4f, 1.8f), Place = new(new(2, 0, 0)) });
+        }
+        World.Step();
+        Send("closed");
+        Assert.AreEqual(expected, Run(6));
+
+        Send("open");
+        Run(6);
+        Assert.AreEqual("open", _level.Describe(_door, _mechanisms));
+        Assert.AreEqual(!closesGround, IsOpenAt(0, 0));
+        Assert.IsTrue(IsOpenAt(-3, 0));
+    }
+
+    [TestMethod]
     public void ItClosesOnWhoeverIsInNobodysWayAndTheyWalkOutOnceTheyAreInTheWayAgain()
     {
         CreateDoor();

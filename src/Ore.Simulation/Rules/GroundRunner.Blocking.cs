@@ -157,6 +157,19 @@ internal sealed partial class GroundRunner
         return false;
     }
 
+    /// <inheritdoc cref="WorldView.ClosesGround"/>
+    public bool ClosesGround(EntityId body)
+    {
+        foreach ((_, EntityId use) in Blocks.Of(body))
+        {
+            if (_runner.IsAwake(use) && (AskForBlocking(body, use) & Blocking.Ground) != Blocking.None)
+            {
+                return StandsInTheWay(body);
+            }
+        }
+        return false;
+    }
+
     private bool AskWhetherInTheWay(EntityId body, bool isOnTheGround, bool ifItFails)
     {
         try

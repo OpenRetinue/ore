@@ -11,7 +11,8 @@ namespace Ore.Simulation.Things;
 /// below it, such as a crate, so that paths lead around it, and sight past it. Content calls it <c>things:blocks</c>.</summary>
 /// <remarks>The way is free as soon as it begins to open, and closed once it has finished closing. It does not begin to close while somebody
 /// stands in it, and waits for them. If somebody is there when it arrives, it goes back. Whoever is <see cref="Movement.BodyBlocking.NotInTheWay"/>
-/// does not count, and can walk out of it once it is closed. While its owner is dead the way is free. Whoever stands in it when the owner comes back to life is closed in. A
+/// does not count, and can walk out of it once it is closed. Nor does a body count that closes the ground where it stands by a rule such as this one.
+/// While its owner is dead the way is free. Whoever stands in it when the owner comes back to life is closed in. A
 /// body closes the ground and sight while it stands and is in the way of others. It waits for nobody.</remarks>
 /// <param name="In">The positions in which the way is closed, or null for all of them, also without a mechanism.</param>
 public sealed record Blocks(IReadOnlyList<string>? In = null) : RuleParameters

@@ -12,11 +12,13 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 - `ShotOrigin` is a struct and no enum, so it cannot be a constant, such as in a `switch`.
 - A game with abilities can have no fact or name `random` of its own.
+- A door or gate closes around a crate or another body that closes the ground by `things:blocks`.
 
 ### Added
 
 - `from` of a `shoot` can be a thing of a level or a point `[x, y, z]`.
 - `prefers` of a `shoot` or a `chain` can read `random`, which is drawn for each who can be chosen.
+- `WorldView.ClosesGround` says whether a body closes the ground where it stands.
 - `Mechanism.GetSeconds` says how long a mechanism takes from one of its positions to another.
 - `things:mechanism` and `things:platform` can have `moves`, which give single moves their own `seconds` and `easing`.
 - A step of a scene that waits without a limit can have `noReport`, and is then not reported after 120 seconds.

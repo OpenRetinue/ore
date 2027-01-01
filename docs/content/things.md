@@ -76,7 +76,7 @@ It closes the way, hides what is behind it and stops shots.
 
 - The way is free as soon as it begins to open, and closed once it has finished closing. Between two positions of `in` it stays closed.
 - With `in` and no mechanism on the same thing it closes nothing.
-- It does not begin to close while somebody stands in it. If somebody is there when it arrives, it goes back. The dead do not count, nor does whoever is in nobody's way, such as by `things:hidden` with `"inTheWay": false`. It closes on them, and they can walk out.
+- It does not begin to close while somebody stands in it. If somebody is there when it arrives, it goes back. The dead do not count, nor does whoever is in nobody's way, such as by `things:hidden` with `"inTheWay": false`. It closes on them, and they can walk out. It also closes around a crate or another [body that closes the ground](#a-body-that-closes-the-ground).
 - When its owner dies, the way is free in every position. If it comes back to life, whoever stands in it is closed in.
 - What stops shots also stops hands: nobody uses, takes or talks through glass, but in smoke they do. Areas and chains with `needsSight` ask for `shots` alone, so smoke keeps nobody from an explosion. An ability with `needsSight` needs both sight and shots to be free.
 - Whoever stands in a volume that hides, such as smoke, sees nothing out of it.
@@ -88,6 +88,7 @@ It closes the way, hides what is behind it and stops shots.
 Give `things:blocks` to a crate or another body that stays where it is, and paths lead around it from the start.
 
 - The ground is open while the body walks, is dead or in the air. It closes where the body comes to rest, and waits for nobody.
+- A door or gate closes around the body while the body closes the ground. With `"ground": false`, on a walk or in the air, the body holds it open as a person does.
 - No path leads to its very place, so give a `walk` to it a `nearEnough`.
 - With `"sight": true` it hides whoever stands behind it, but not while a platform carries it. People look over a crate 1 metre high unless somebody is close behind it. Whoever stands in its box sees out and is hidden from outside. An area with `needsSight` reaches behind it.
 
