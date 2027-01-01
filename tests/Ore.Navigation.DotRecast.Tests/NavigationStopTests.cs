@@ -124,6 +124,37 @@ public sealed class NavigationStopTests
     }
 
     [TestMethod]
+    [DataRow(0.1f, 4f)]
+    [DataRow(0.1f, 4.05f)]
+    [DataRow(0.02f, 4.03f)]
+    public void AThinWalkerGetsOntoAFloorWhereTheRimOfADeckThatIsAwayReachesFurtherThanTheWalker(float radius, float edge)
+    {
+        NavigationStop floor = Stop("floor", new(edge + 2.5f, 0, 0), width: 5) with { HasRim = false };
+        Dictionary<ulong, NavigationStop> stops = new() { [1] = floor, [2] = floor with { Name = "deck", HasRim = true } };
+        DotRecastNavigator navigator = new(NavigationMesh.Build(Landing(edge - 8, 8) with { Stops = stops }, new() { AgentRadius = radius }));
+        int walker = navigator.AddAgentType(Walker with { Radius = radius });
+        NavigationPlace landing = new(new(0, 0, 0));
+        NavigationPlace middle = new(floor.Position);
+
+        Assert.IsFalse(navigator.CanStand(walker, middle, 0));
+        navigator.SetClosed(1, false);
+        Assert.IsTrue(navigator.CanReach(walker, landing, middle, 0.1f));
+    }
+
+    [TestMethod]
+    public void TheRimOfADeckClosesWithItAlsoWhereItReachesFurtherThanAThinWalker()
+    {
+        const float Radius = 0.05f;
+        DotRecastNavigator navigator = new(NavigationMesh.Build(Landing() with { Stops = new Dictionary<ulong, NavigationStop> { [1] = Stop("deck", new(5.5f, 0, 0)) } }, new() { AgentRadius = Radius }));
+        int walker = navigator.AddAgentType(Walker with { Radius = Radius });
+
+        for (float beside = 0; beside < 0.4f; beside += 0.02f)
+        {
+            Assert.IsFalse(navigator.CanStand(walker, new(new(5.5f, 0, 1.5f + beside)), 0), $"{beside} m beside the deck");
+        }
+    }
+
+    [TestMethod]
     public void OfThreeStopsThatEndUpTo10CentimetresApartEachLeadsAcrossAlone()
     {
         NavigationStop floor = Stop("floor", new(7, 0, 0), width: 6) with { HasRim = false };

@@ -16,8 +16,8 @@ namespace Ore.Navigation.DotRecast;
 /// <see cref="BuildRegions(IReadOnlyDictionary{string, NavigationGeometry}, NavigationMeshSettings, CancellationToken)"/>, so that their ground joins, and a navigator adds and removes them while playing.</remarks>
 public sealed class NavigationMesh
 {
-    private const int LevelVersion = 17;
-    private const int RegionsVersion = 18;
+    private const int LevelVersion = 19;
+    private const int RegionsVersion = 20;
 
     private readonly bool[]? _owned;
     private readonly GroundRegions? _regions;

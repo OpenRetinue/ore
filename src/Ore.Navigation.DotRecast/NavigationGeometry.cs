@@ -40,7 +40,7 @@ public sealed record NavigationGeometry
     /// <summary>Which of the prepared obstacles are stops, once these are part of the triangles.</summary>
     internal IReadOnlySet<ulong> StopKeys { get; init; } = new HashSet<ulong>();
 
-    /// <summary>The floors of stops that take turns at one place, by key. Those of all stops until <see cref="TurnFloors.WithTurns"/> has looked.</summary>
+    /// <summary>The floors of stops that take turns at one place or reach past their box, by key. Those of all stops until <see cref="TurnFloors.WithTurns"/> has looked.</summary>
     internal IReadOnlyDictionary<ulong, TurnFloor> Turns { get; init; } = new Dictionary<ulong, TurnFloor>();
 
     internal NavigationGeometry WithStopsBuiltIn(NavigationMeshSettings settings)

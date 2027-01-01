@@ -372,7 +372,7 @@ internal sealed class TileBuilder
         Vector3[] others = FindCornersBeside(floors.Values, triangles, areas);
         bool[] isOther = FindOn(others);
         bool[]? isOtherTouched = null;
-        // Cells that a stop keeps open without a floor of its own there. Only on these does it matter whether a floor has other ground below it.
+        // Cells that a stop keeps open for its partners without a floor of its own there, and those of a floor past its own box, as of a rim. Only on these does it matter whether a floor has other ground below it.
         bool[] isOfFloor = new bool[isOther.Length];
         bool[] isKeptOpen = new bool[isOther.Length];
         Dictionary<int, bool[]> closed = [];
@@ -388,10 +388,11 @@ internal sealed class TileBuilder
             marking.Mark(TileAreas.BoxOf(place), closed[place]);
 
             bool[] isFloor = FindOn(floor);
+            bool hasPartners = _turns[prepared[place]].With.Length > 0;
             for (int cell = 0; cell < isFloor.Length; cell++)
             {
                 isOfFloor[cell] |= isFloor[cell];
-                isKeptOpen[cell] |= closed[place][cell] && !isFloor[cell];
+                isKeptOpen[cell] |= isFloor[cell] ? !closed[place][cell] : hasPartners && closed[place][cell];
             }
             // The floor and the ground beside it have all cells that they touch, also where the middle of one lies in a gap between them.
             if (marking.FindBetween(isFloor, isOther) is { } isGap)
