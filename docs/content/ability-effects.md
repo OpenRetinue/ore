@@ -92,7 +92,7 @@ The target has the first turn, then somebody near them, and so on. See [how to](
 | `needsSight` | flag | false | Nothing that stops shots may be on the way. |
 | `from` | `last`, `first` | `last` | Around whom the next one is looked for. |
 | `nearestTo` | `last`, `first` | `last` | To whom the next one is the nearest. |
-| `prefers` | object: name to formula | the nearest | The highest sum goes first, as in `{ "wounded": "1 - target.life_share" }`. |
+| `prefers` | object: name to formula | the nearest | The highest sum goes first, as in `{ "wounded": "1 - target.life_share" }`. It can read `random`, a number from 0 to 1 that is drawn for each. |
 | `again` | flag | false | Whether somebody can have several turns, but not two in a row. |
 | `seconds` | formula | 0.2 | The time from one turn to the next. |
 | `speed` | number | none | In place of `seconds`: metres per second. |

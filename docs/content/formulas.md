@@ -84,13 +84,14 @@ In the columns "whose", "any" means the owner of the formula or, with a role in 
 | `harm.done`, `harm.life_lost`, `harm.kept_off`, `harm.critical` | | [The harm that an ability answers](ability-reactions.md#the-harm-that-it-answers). |
 | `item.left`, `item.count`, `item.offered` | | [The item](item-use.md#the-ability-of-an-item) with which an ability is used. |
 | `turn` | | The turn of a [chain](ability-effects.md), from 1. |
+| `random` | | A number from 0 to 1, drawn anew for each of those who can be next, only in `prefers` of a [shot](ability-shots.md#shoot) or a [chain](ability-effects.md#chain). |
 | `amount` | | What was done, only in [`ai:threat`](ai-threat.md). |
 | `enemies_known` | any | How many living enemies they know and could aim at. |
 | `seconds_to_shot`, `seconds_to_blow`, `seconds_to_impact` | any | Until the next shot, blow or [marked effect](ability-effects.md#signs-of-what-comes) of an enemy reaches them, or infinity. |
 | `threat`, `threat_share`, `nearness`, `seconds_since_threat`, `threat_to_leader`, `attack_room`, `attacked_by_leader`, `in_sight` | | An enemy, only in [choices against enemies](ai-choices.md#choices-against-enemies). The last two are flags. |
 | `members_up`, `fallen_share`, `seconds_since_fall` | | A group, only in [`stances:chosen`](stances.md#stanceschosen). |
 
-- `bearing`, `behind`, `height` and `distance` need somebody as `source` and `target`, or in an ability as `user` and `target`. For a shot they read where it left, with the ground that was under its user then. A shot that was turned away, has bounced or was let go from its circle, or that begins at a target or where another shot ended, has no such ground: `height` and `distance` then count from that point to the middle of the target. To a volume they count to its nearest point.
+- `bearing`, `behind`, `height` and `distance` need somebody as `source` and `target`, or in an ability as `user` and `target`. For a shot they read where it left, with the ground that was under its user then. A shot that was turned away, has bounced or was let go from its circle, or that begins at a target, at a place of a level or where another shot ended, has no such ground: `height` and `distance` then count from that point to the middle of the target. To a volume they count to its nearest point.
 - In the costs and the highest rank of a purchase an attribute gives its base value, and in the needs its current one.
 - `seconds_to_shot` knows nothing of walls and leaves out shots that circle. `seconds_to_blow` counts only a blow that they have noticed.
 - `life_coming` and its like also count what goes beyond the maximum.

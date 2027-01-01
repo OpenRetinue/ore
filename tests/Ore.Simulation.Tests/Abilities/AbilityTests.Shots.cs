@@ -84,6 +84,8 @@ public sealed partial class AbilityTests
             new(""" "do": [{ "shoot": { "what": "ball", "from": "above", "height": 10, "to": "nearest", "within": 3 } }], "onHit": [{ "attach": { "rule": "note" }, "to": "user" }] """, "'to' of 'target' or 'among'"),
             new(""" "do": [{ "shoot": { "what": "ball", "from": "above", "height": 41 } }], "onHit": [{ "attach": { "rule": "note" }, "to": "user" }] """, "flies 40 m in its time"),
             new(""" "do": [{ "shoot": { "what": "ball" } }], "onHit": [{ "shoot": { "what": "ball", "from": "above", "height": 10 } }] """, "without 'from'"),
+            new(""" "do": [{ "shoot": { "what": "ball", "count": "3 * random" } }], "onHit": [{ "attach": { "rule": "note" }, "to": "user" }] """, "only in the 'prefers'"),
+            new(""" "do": [{ "chain": { "most": 2, "within": 3, "counts": "enemy", "when": "random < 0.5", "do": [{ "attach": { "rule": "note" }, "to": "target" }] } }] """, "only in the 'prefers'"),
             new(""" "do": [{ "shoot": { "what": "ball", "from": "muzle" } }], "onHit": [{ "attach": { "rule": "note" }, "to": "user" }] """, "'muzle' is not a thing of a level"),
             new(""" "do": [{ "shoot": { "what": "ball", "from": [1, 2] } }], "onHit": [{ "attach": { "rule": "note" }, "to": "user" }] """, "A list of 3 numbers"),
             new(""" "do": [{ "shoot": { "what": "ball", "from": "muzzle", "attachmentPoint": "tip" } }], "onHit": [{ "attach": { "rule": "note" }, "to": "user" }] """, "attachment"),
@@ -135,6 +137,32 @@ public sealed partial class AbilityTests
 
         Assert.AreEqual((enemy, other), (EnemyLife, View.Get(near, _life)));
         Assert.AreEqual(Vector3.Zero, View.GetPlace(_user).Position);
+    }
+
+    // By the distance alone it would be the first each time. Each use begins anew from a world that has been saved and loaded.
+    [TestMethod]
+    [DataRow("{ \"shoot\": { \"what\": \"ball\", \"from\": \"muzzle\", \"to\": \"among\", \"most\": 1, \"within\": 12, \"prefers\": { \"drawn\": \"random\" } } }", true)]
+    [DataRow("{ \"chain\": { \"most\": 2, \"within\": 12, \"counts\": \"enemy\", \"prefers\": { \"drawn\": \"random\" }, \"do\": [{ \"strike\": { \"harm\": [{ \"least\": \"turn - 1\" }] } }] } }", false)]
+    public void OneOfSeveralIsDrawnAnewAtEachUse(string effect, bool isShot)
+    {
+        string ability = Statue(effect);
+        Start(enemyAt: 5, isShot ? ability : ability[..ability.IndexOf(", \"onHit\"", StringComparison.Ordinal)]);
+        EntityId[] all = [_enemy, Create(-6), Create(0, z: 7)];
+        CreateMuzzle(new(5, 4, 5));
+        Run(1);
+        int[] struck = new int[all.Length];
+        for (int use = 0; use < 60; use++)
+        {
+            double[] before = [.. all.Select(who => View.Get(who, _life))];
+            Assert.IsNull(_abilities.Use(_world, _user, Find("statue"), new(_user), isOnce: true));
+            Run(12);
+            int[] hit = [.. Enumerable.Range(0, all.Length).Where(index => View.Get(all[index], _life) < before[index])];
+            struck[Assert.ContainsSingle(hit)]++;
+            _world.Request(_life.Heal, new Heal(all[hit[0]], 100));
+            _world.Land();
+        }
+
+        Assert.IsTrue(struck.All(static times => times is >= 10 and <= 30), string.Join(", ", struck));
     }
 
     [TestMethod]

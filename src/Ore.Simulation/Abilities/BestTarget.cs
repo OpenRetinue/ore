@@ -6,6 +6,14 @@ using Ore.Simulation.State;
 
 namespace Ore.Simulation.Abilities;
 
+/// <summary>The name of the number from 0 to 1 that is drawn for each of those among whom a <c>prefers</c> chooses. Its role is none of the game, so content can read it nowhere else.</summary>
+internal static class DrawnNumber
+{
+    public const string RoleName = "draw among several";
+
+    public const string Name = "random";
+}
+
 /// <summary>The best target of those looked at so far: the one with the highest score, of equal ones the nearest, and of two as near the one with the lower id, so that a
 /// loaded world chooses the same.</summary>
 internal struct BestTarget()

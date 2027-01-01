@@ -122,6 +122,7 @@ public static class AbilityRules
         AddNumberOfItem("count", static item => item.Count);
         AddNumberOfItem("offered", static item => item.Offered);
         setup.Facts.AddName(new GameName(ChainTurn.Name, FormulaType.Number, static scope => scope.Lent is ChainTurn turn ? turn.Number : 0) { Roles = [ChainTurn.RoleName] });
+        setup.Facts.AddName(new GameName(DrawnNumber.Name, FormulaType.Number, static scope => (float)scope.Drawn) { Roles = [DrawnNumber.RoleName] });
         AddNumberOfHarm("done", static harm => harm.Done);
         AddNumberOfHarm("life_lost", static harm => harm.LifeLost);
         AddNumberOfHarm("kept_off", static harm => harm.KeptOff);

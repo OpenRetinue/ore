@@ -153,7 +153,7 @@ internal sealed class PlannedEffect : IActionGiver
 
     /// <summary>The roles that a chain reads of who can be next.</summary>
     public IEnumerable<string> RolesOfNext =>
-        [.. _effect.Chain?.When is { } when ? _abilities.RolesIn(when) : Enumerable.Empty<string>(), .. Prefers.SelectMany(_abilities.RolesIn)];
+        [.. _effect.Chain?.When is { } when ? _abilities.RolesIn(when) : Enumerable.Empty<string>(), .. Prefers.SelectMany(_abilities.RolesIn).Where(static role => role != DrawnNumber.RoleName)];
 
     /// <summary>The functions that its formulas ask, without those of <see cref="Inner"/>.</summary>
     public IEnumerable<(int Function, DefinitionId Argument)> Calls =>
@@ -706,8 +706,12 @@ internal sealed class PlannedEffect : IActionGiver
         aim.Shot is null ? CombatRules.CarryBonuses(rule.World, aim.MadeBy ?? aim.User, from) : FindCarried(rule.World, rule.Owner, aim.User);
 
     /// <summary>How good somebody is, who is the target of the scope.</summary>
-    internal static double Score(Formula[] prefers, FactScope scope)
+    /// <param name="prefers">The formulas.</param>
+    /// <param name="scope">Who is who.</param>
+    /// <param name="random">What the number of <see cref="DrawnNumber"/> is drawn from, or null if no formula reads it, so that nothing is drawn.</param>
+    internal static double Score(Formula[] prefers, FactScope scope, RandomNumbers? random)
     {
+        scope.Drawn = random?.NextDouble() ?? 0;
         double score = 0;
         foreach (Formula formula in prefers)
         {

@@ -191,7 +191,7 @@ internal sealed class ChainRule(Abilities abilities, ChainSetOffOperation setOff
         had.List.Add(state.To);
         Vector3 from = PlannedChain.PointOf(world, state.To, state.At);
         if (state.Turn >= numbers.Most || !world.Exists(user) || _abilities.Options.Life.IsDead(world, user)
-            || !planned.TryFindNext(world, chain, state.Turn + 1, from, had.List, out EntityId next, out Vector3 at))
+            || !planned.TryFindNext(rule, chain, state.Turn + 1, from, had.List, out EntityId next, out Vector3 at))
         {
             rule.Remove(rule.Owner);
             return;

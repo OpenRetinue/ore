@@ -27,6 +27,7 @@ internal sealed class PlannedChain(Abilities abilities, AbilityDefinition abilit
     private readonly int _index = index;
     private readonly PlannedEffect _effect = effect;
     private readonly Formula[] _prefers = [.. chain.Prefers?.Values ?? []];
+    private readonly bool _draws = chain.Prefers?.Values.Any(formula => abilities.RolesIn(formula).Contains(DrawnNumber.RoleName)) == true;
 
     public AbilityChain Definition => _chain;
 
@@ -99,15 +100,16 @@ internal sealed class PlannedChain(Abilities abilities, AbilityDefinition abilit
     }
 
     /// <summary>Finds who has the next turn of a chain.</summary>
-    /// <param name="world">The world.</param>
+    /// <param name="rule">The rule of the chain.</param>
     /// <param name="chain">The chain, whose user is there.</param>
     /// <param name="turn">Which turn that is.</param>
     /// <param name="last">Where the last one is.</param>
     /// <param name="had">Those who cannot have it.</param>
     /// <param name="next">Who has it.</param>
     /// <param name="at">Where it goes to.</param>
-    public bool TryFindNext(WorldView world, ChainUnderWay chain, int turn, Vector3 last, List<WeakId> had, out EntityId next, out Vector3 at)
+    public bool TryFindNext(RuleContext rule, ChainUnderWay chain, int turn, Vector3 last, List<WeakId> had, out EntityId next, out Vector3 at)
     {
+        WorldView world = rule.World;
         EntityId user = chain.Kept.User;
         Vector3 first = PointOf(world, new WeakId(chain.First), chain.At);
         Vector3 near = _chain.NearestTo == ChainLink.First ? first : last;
@@ -128,7 +130,7 @@ internal sealed class PlannedChain(Abilities abilities, AbilityDefinition abilit
                 {
                     continue;
                 }
-                score = ScoreNext(world, chain, user, who, turn);
+                score = ScoreNext(world, chain, user, who, turn, _draws ? rule.Random : null);
             }
             float distance = Vector3.DistanceSquared(near, shape.GetStruckPoint(near));
             if (best.IsBeatenBy(who, distance, score) && (_prefers.Length > 0 || _abilities.Fits(world, user, who, _chain.Counts, chain.Kept.MadeBy)) && (!_chain.NeedsSight || world.IsClear(last, who, SolidFor.Shots)) && CanBeNext(world, chain, user, who, turn))
@@ -151,10 +153,10 @@ internal sealed class PlannedChain(Abilities abilities, AbilityDefinition abilit
         return when.Holds(scope);
     }
 
-    private double ScoreNext(WorldView world, ChainUnderWay chain, EntityId user, EntityId who, int turn)
+    private double ScoreNext(WorldView world, ChainUnderWay chain, EntityId user, EntityId who, int turn, RandomNumbers? random)
     {
         using FactScope scope = RentScopeOfNext(world, chain, user, who, turn);
-        return PlannedEffect.Score(_prefers, scope);
+        return PlannedEffect.Score(_prefers, scope, random);
     }
 
     private FactScope RentScopeOfNext(WorldView world, ChainUnderWay chain, EntityId user, EntityId who, int turn)

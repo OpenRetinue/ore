@@ -732,6 +732,7 @@ internal sealed class AbilityPlan
         : role == Point ? $"'{Point}' can be read only in 'distance', by the numbers, the 'when' and the 'chance' of an effect."
         : role == ItemInUse.RoleName ? $"The '{role}' can be read only in 'do', by an ability that is ordered and pays at the effect."
         : role == ChainTurn.RoleName ? $"'{ChainTurn.Name}' can be read only within a 'chain' or a 'delayed'."
+        : role == DrawnNumber.RoleName ? $"'{DrawnNumber.Name}' can be read only in the 'prefers' of a 'shoot' or a 'chain'."
         : role == AnsweredHarm.RoleName
             ? $"'harm.done', 'harm.life_lost', 'harm.kept_off', 'harm.critical' and '{AnsweredHarm.WeaponName}' can be read only in 'do', 'onHit', 'needs' and 'chance', by an ability with 'on' of '{AbilityEventNames.Struck}', '{AbilityEventNames.Harmed}', '{AbilityEventNames.Strikes}' or '{AbilityEventNames.Kills}'."
         : $"An ability has nobody with the role '{role}'{(reader is null ? "" : $", which {reader} reads")}, only the '{User}' and the '{Target}'.";

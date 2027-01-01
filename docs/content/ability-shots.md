@@ -28,7 +28,7 @@ Three missiles leave one after the other. `onHit` happens where each ends, and i
 | `within` | formula | required with `nearest`, `among` | How far they can be, from where the shots begin or from the target. |
 | `most` | formula | the `count` | With `among`: how many share the shots. |
 | `needsSight` | flag | false | With `among`: only those in a clear line. |
-| `prefers` | object: name to formula | the nearest | With `nearest` or `among`: who goes first, as in a [chain](ability-effects.md#chain). |
+| `prefers` | object: name to formula | the nearest | With `nearest` or `among`: who goes first, as in a [chain](ability-effects.md#chain). `random` [draws](#a-shot-from-a-place) somebody. |
 | `leads` | flag | false | Whether it is aimed at [where the target will be](#shots-that-lead). |
 | `strays` | object | none | How far it [misses by chance](#shots-that-stray). |
 | `orbits` | object | none | A ring in which they [circle](#shots-that-circle). |
@@ -108,7 +108,15 @@ A mage lets a statue shoot, whose muzzle is an empty [volume](entity-bodies.md#v
 - If the thing is not in the world, the use is refused with `abilities:no_place`, whichever `shoot` names it. If it goes later, the shots that are still to come are left out.
 - At the user themselves the shot flies the way that the user looks.
 - It goes without `attachmentPoint`, `orbits` and `targets` of `direction`.
-- With `targets` of `self`, `"to": "among", "most": 1, "within": 12` strikes the enemy who is nearest to the user, up to 12 m from them.
+- A thing of a level that is named `user`, `target` or `above` cannot be named in `from`.
+
+With `random` in `prefers` the statue strikes one enemy within 12 m of the user, drawn evenly as the shot leaves:
+
+```json
+{ "id": "wild_statue", "targets": "self",
+  "do": [{ "shoot": { "what": "fire_bolt", "from": "statue_muzzle", "to": "among", "most": 1, "within": 12, "prefers": { "drawn": "random" } } }],
+  "onHit": [{ "strike": { "harm": [{ "kind": "fire", "least": 20 }] } }] }
+```
 
 ## A shot that begins at the target
 

@@ -39,6 +39,8 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
     private readonly Formula[] _prefers = [.. shoot.Prefers?.Values ?? []];
     private readonly bool _prefersByUser = shoot.Prefers?.Values.Any(formula => abilities.RolesIn(formula).Contains(AbilityPlan.User)) == true;
 
+    private readonly bool _draws = shoot.Prefers?.Values.Any(formula => abilities.RolesIn(formula).Contains(DrawnNumber.RoleName)) == true;
+
     private PartsOfDefinition? _parts;
 
     /// <summary>The place that it names on whomever it begins at, or null.</summary>
@@ -127,7 +129,7 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
         ShotsInTurn shots = KeptOf(aim) is { } kept ? new(0, kept.Count, 0) : Count(rule.World, aim.User);
         if (IsShared)
         {
-            shots = shots with { Group = FindGroup(rule.World, aim, shots.Count) };
+            shots = shots with { Group = FindGroup(rule, aim, shots.Count) };
         }
         return shots with { Next = Loose(rule, aim, scope, shots, 0, shots.Count - shots.Left) };
     }
@@ -458,8 +460,9 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
     }
 
     // The target first, whatever is before it.
-    private ImmutableArray<WeakId> FindGroup(WorldView world, in EffectAim aim, int count)
+    private ImmutableArray<WeakId> FindGroup(RuleContext rule, in EffectAim aim, int count)
     {
+        WorldView world = rule.World;
         bool hasTarget = aim.Target != default && aim.Target != aim.User;
         int most = KeptOf(aim) is { } kept ? kept.Most : _shoot.Most is { } many ? Math.Max(1, (int)MathF.Round(_abilities.Evaluate(many, world, aim.User, _ability))) : count;
         Vector3 around = aim.Target != default && world.TryGetAim(aim.Target, out TargetShape shape) ? shape.Middle : aim.Struck?.Middle ?? aim.Point;
@@ -469,7 +472,7 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
             passed.List.Add(new WeakId(aim.Target));
         }
         using RentedList<(EntityId Who, Vector3 Way)> others = new();
-        FindNearest(world, aim, around, FindOwnStart(world, aim.User, aim.ShootsWith, aim.Target, aim.Point), FindWithin(world, aim), most - passed.List.Count, passed.List, others.List);
+        FindNearest(rule, aim, around, FindOwnStart(world, aim.User, aim.ShootsWith, aim.Target, aim.Point), FindWithin(world, aim), most - passed.List.Count, passed.List, others.List);
         foreach ((EntityId who, _) in others.List)
         {
             passed.List.Add(new WeakId(who));
@@ -528,7 +531,7 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
             return;
         }
         using RentedList<(EntityId Who, Vector3 Way)> nearest = new();
-        FindNearest(world, aim, from, from, FindWithin(world, aim), count, passed.List, nearest.List);
+        FindNearest(rule, aim, from, from, FindWithin(world, aim), count, passed.List, nearest.List);
         if (nearest.List.Count == 0)
         {
             return;
@@ -549,8 +552,9 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
             : world.TryGetAim(aim.Target, out TargetShape shape) ? shape.Middle : aim.Point;
 
     // The best first and of equal ones the nearest to a point, each once. Those who share the shots are aimed at later, so they get no way.
-    private void FindNearest(WorldView world, in EffectAim aim, Vector3 around, Vector3 from, float within, int count, List<WeakId> passed, List<(EntityId Who, Vector3 Way)> found)
+    private void FindNearest(RuleContext rule, in EffectAim aim, Vector3 around, Vector3 from, float within, int count, List<WeakId> passed, List<(EntityId Who, Vector3 Way)> found)
     {
+        WorldView world = rule.World;
         found.Clear();
         IReadOnlyList<string> kinds = _shoot.Targets ?? Enemies;
         using RentedList<EntityId> near = new();
@@ -560,7 +564,7 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
         {
             if (who != aim.User && !passed.Contains(new WeakId(who)) && world.TryGetAim(who, out TargetShape shape) && _abilities.Fits(world, aim.User, who, kinds, aim.MadeBy))
             {
-                fitting.List.Add((who, Vector3.DistanceSquared(around, shape.GetStruckPoint(around)), Score(world, aim, who)));
+                fitting.List.Add((who, Vector3.DistanceSquared(around, shape.GetStruckPoint(around)), Score(world, aim, who, _draws ? rule.Random : null)));
             }
         }
         while (found.Count < count && fitting.List.Count > 0)
@@ -599,7 +603,7 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
         return true;
     }
 
-    private double Score(WorldView world, in EffectAim aim, EntityId who)
+    private double Score(WorldView world, in EffectAim aim, EntityId who, RandomNumbers? random)
     {
         if (_prefers.Length == 0)
         {
@@ -613,7 +617,7 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
         }
         using FactScope scope = _abilities.RentScopeOf(world, user, who, _ability, aim.Maker);
         aim.LendTo(scope);
-        return PlannedEffect.Score(_prefers, scope);
+        return PlannedEffect.Score(_prefers, scope, random);
     }
 
     private float FindWithin(WorldView world, in EffectAim aim) => KeptOf(aim)?.Within ?? _abilities.Evaluate(_shoot.Within!, world, aim.User, _ability);
@@ -719,7 +723,7 @@ internal sealed class PlannedShooting(Abilities abilities, AbilityDefinition abi
             {
                 world.FindStruck(rule.Owner, passed.List);
             }
-            FindNearest(world, aim, from, from, kept.Within![_index], count, passed.List, nearest.List);
+            FindNearest(rule, aim, from, from, kept.Within![_index], count, passed.List, nearest.List);
             count = nearest.List.Count;
         }
         int deflections = world.TryGetProjectile(rule.Owner, out Projectile ended) ? ended.Deflections : 0;

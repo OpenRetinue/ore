@@ -95,7 +95,7 @@ public sealed class FactScope : IFormulaScope, IDisposable
     public void Return()
     {
         ThrowIfFree();
-        (ReadsBase, Rank, Rule, About, Lent, AlsoLent, Point, Origin, MayLack, _isFree) = (false, null, default, null, null, null, null, null, null, true);
+        (ReadsBase, Rank, Rule, About, Lent, AlsoLent, Point, Origin, MayLack, Drawn, _isFree) = (false, null, default, null, null, null, null, null, null, 0, true);
         World.PerWorld<FreeScopes>().Add(this);
     }
 
@@ -133,6 +133,9 @@ public sealed class FactScope : IFormulaScope, IDisposable
 
     /// <summary>What the formula belongs to, such as an <see cref="Abilities.AbilityDefinition"/>, for a function whose answer depends on it, or null.</summary>
     public object? About { get; set; }
+
+    /// <summary>The number from 0 to 1 that was drawn for whoever a formula of <c>prefers</c> is read about.</summary>
+    public double Drawn { get; set; }
 
     /// <summary>A role beside those that the scope was made with, or null.</summary>
     public ILentRole? Lent { get; set; }
