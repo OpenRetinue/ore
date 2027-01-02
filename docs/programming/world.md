@@ -241,7 +241,19 @@ regions.AddSource(party.Members[0]);
 - Between these two, make the `WorldRegions` and `Journeys` of the new world, and call `Begin` of the triggers, quests, orders and clock that you have. Listen to its events anew too.
 - Call `CreateIn` before the regions have made anything. Its members come in the order of the save, so find the character of the player by name.
 - Then step and update as always. The party stands there when `IsTravelling` is false.
-- For a fresh world with the same party, such as the next difficulty, make a `new World` in place of `CreateWorld`.
+
+### Another world with the same party
+
+A party can go through several worlds of the same content, such as one for each difficulty. Say so when it comes into another world than the one that it left, also on its way back:
+
+```csharp
+party = save.Party.CreateIn(world, entities, isAnotherWorld: true);
+```
+
+- Make a `new World` the first time. Later use `CreateWorld` of the `WorldRecord` that you kept when the party left that world.
+- Each world places its own items. One that was taken stays taken in that world.
+- What the party holds loses its name, also in the reserve. Members and `Party.Things` keep theirs, and no level makes another with that name.
+- An item without a name that is laid down is in the next save only if `RegionOptions.Lasts` says so.
 
 ## A journey to any place
 

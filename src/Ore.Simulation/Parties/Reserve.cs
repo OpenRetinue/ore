@@ -26,6 +26,7 @@ public readonly record struct EnteredReserve(EntityId Group, EntityId Who, Defin
 internal readonly record struct SavedReserveEntry(DefinitionId Name, RecordText Record);
 
 [JsonSerializable(typeof(SavedReserveEntry))]
+[JsonSerializable(typeof(SavedReserveEntry[]))]
 [JsonSerializable(typeof(SavedNumber))]
 internal sealed partial class RosterForms : JsonSerializerContext;
 

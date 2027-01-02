@@ -7,6 +7,7 @@ using Ore.Content;
 using Ore.Simulation.Definitions;
 using Ore.Simulation.Facts;
 using Ore.Simulation.Groups;
+using Ore.Simulation.Parties;
 using Ore.Simulation.Regions;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
@@ -69,14 +70,20 @@ public sealed class PartyRecord
     /// level from then on, see <see cref="FreeFromLevels"/>.</summary>
     /// <param name="world">The world.</param>
     /// <param name="definitions">What they are made from.</param>
+    /// <param name="isAnotherWorld">Whether it is another world than the one that the party left, such as that of another difficulty. An older save of the same world is not. What they
+    /// hold then has no name any more, so the levels of this world place their own. Members and <see cref="Things"/> keep theirs.</param>
     /// <returns>Who they are there, in the same order. They exist after the next step.</returns>
     /// <exception cref="InvalidDataException">The save cannot be loaded, such as since the content does not have something that they are or hold. Nothing was asked for.</exception>
     /// <exception cref="InvalidOperationException">Somebody in the world has the name of one of them, or it is in the middle of a step. Nothing was asked for.</exception>
-    public Party CreateIn(World world, EntityDefinitions definitions)
+    public Party CreateIn(World world, EntityDefinitions definitions, bool isAnotherWorld = false)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(definitions);
         ThingRecord[] all = [.. Group is null ? [] : (ReadOnlySpan<ThingRecord>)[Group], .. Members, .. Things];
+        if (isAnotherWorld)
+        {
+            all = WithoutNamesOfHeld(all);
+        }
         foreach (ThingRecord one in all.SelectMany(WithHeld))
         {
             if (definitions.Find(one.Definition) is null)
@@ -109,6 +116,18 @@ public sealed class PartyRecord
             world.SetLeader(new SetLeader(group, members[leader]));
         }
         return new(group, members) { Things = [.. made.Skip(first + Members.Count).Select(world.Create)] };
+    }
+
+    private static ThingRecord[] WithoutNamesOfHeld(ThingRecord[] all)
+    {
+        try
+        {
+            return [.. all.Select(static one => Roster.WithoutNamesInReserve(one.WithoutNamesOfHeld()))];
+        }
+        catch (JsonException error)
+        {
+            throw SaveText.NotLoaded(error);
+        }
     }
 
     private static NewEntity Join(NewEntity member, EntityId group) => group == default ? member : member with { Rules = [.. member.Rules, new Member(group)] };

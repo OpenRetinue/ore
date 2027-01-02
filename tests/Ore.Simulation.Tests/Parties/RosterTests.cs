@@ -425,6 +425,25 @@ public sealed class RosterTests : IDisposable
     }
 
     [TestMethod]
+    public void AnotherWorldPlacesItsOwnOfWhatTheReserveHolds()
+    {
+        _world.MoveItems(new MoveItems([new ItemMove(Find("blade"), default, Find("korva"))]));
+        Run(1);
+        _world.Request(_roster.Recruit, new Recruit(_party, Find("korva"), RosterPlace.Reserve));
+        Run(1);
+
+        GoOnIn(new World(_schema, ticksPerSecond: 10, seed: 1), isAnotherWorld: true);
+        Go(InHall);
+        Assert.IsFalse(_world.View.TryFind(new("korva"), out _));
+        Rejoin("korva");
+
+        Assert.IsFalse(_world.View.TryGetHolder(Find("blade"), out _));
+        List<EntityId> held = [];
+        _world.View.FindHeld(Find("korva"), held);
+        Assert.HasCount(2, held);
+    }
+
+    [TestMethod]
     public void ANumberThatFailsKeepsNobodyOutOfTheReserve()
     {
         Recruit("korva");
@@ -608,11 +627,11 @@ public sealed class RosterTests : IDisposable
     private WorldRecord TakeWorld() => WorldRecord.Take(_world, Party.Of(_world.View, Find("hero")).Members);
 
     // The party of now goes on in another world.
-    private void GoOnIn(World world)
+    private void GoOnIn(World world, bool isAnotherWorld = false)
     {
         PartyRecord record = PartyRecord.Take(_world, _entities, Party.Of(_world.View, Find("hero")));
         UseWorld(world);
-        _party = record.CreateIn(_world, _entities).Group;
+        _party = record.CreateIn(_world, _entities, isAnotherWorld).Group;
         Run(1);
     }
 

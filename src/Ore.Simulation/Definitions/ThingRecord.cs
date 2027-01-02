@@ -28,6 +28,10 @@ public record ThingRecord(DefinitionId Definition)
     /// <summary>What it held, or null if that is what its definition says.</summary>
     public IReadOnlyList<HeldRecord>? Holds { get; init; }
 
+    /// <summary>The same, but nothing that it held has a name, at any depth.</summary>
+    internal ThingRecord WithoutNamesOfHeld() =>
+        this with { Holds = Holds is { } holds ? [.. holds.Select(static held => (HeldRecord)held.WithoutNamesOfHeld() with { Name = null })] : null };
+
     /// <summary>Writes it as JSON in UTF-8, without what is as usual.</summary>
     public byte[] ToJson() => JsonSerializer.SerializeToUtf8Bytes(this, RecordForms.Thing);
 

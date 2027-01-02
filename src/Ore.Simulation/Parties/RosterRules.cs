@@ -32,7 +32,7 @@ public static class RosterRules
         }
         // What a load resets of somebody is reset in the reserve too.
         ListKind<SavedReserveEntry> reserve = rules.States.AddList(
-            "roster:reserve", 1, RosterForms.Default.SavedReserveEntry, isLasting: true, withoutResets: static (entry, resets) => entry with { Record = entry.Record.Without(resets) });
+            Roster.ReserveState, Roster.ReserveVersion, RosterForms.Default.SavedReserveEntry, isLasting: true, withoutResets: static (entry, resets) => entry with { Record = entry.Record.Without(resets) });
         Roster roster = new(setup, options ?? new RosterOptions(), reserve, rules.States.AddList("roster:reserve-numbers", 1, RosterForms.Default.SavedNumber, isLasting: true));
         rules.AddOperation("roster:recruit", roster.Recruit);
         rules.AddOperation("roster:dismiss", roster.Dismiss);

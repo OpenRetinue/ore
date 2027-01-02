@@ -228,6 +228,12 @@ public sealed class WorldPageTests
         JourneyPlace opened = new(world.View.GetPlace(hero).Position, "yard");
         journeys.TryBegin(hero, opened, out Refusal? why);
         Assert.IsNull(why);
+
+        world = new(schema, ticksPerSecond: 10, seed: 1);
+        party = save.Party.CreateIn(world, entities, isAnotherWorld: true);
+        world.Step();
+        Assert.IsTrue(world.View.TryFind(new DefinitionId("ana"), out hero));
+        Assert.AreEqual(hero, Assert.ContainsSingle(party.Members));
     }
 
     [TestMethod]

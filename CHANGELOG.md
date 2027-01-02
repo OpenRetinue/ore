@@ -22,6 +22,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `Mechanism.GetSeconds` says how long a mechanism takes from one of its positions to another.
 - `things:mechanism` and `things:platform` can have `moves`, which give single moves their own `seconds` and `easing`.
 - A step of a scene that waits without a limit can have `noReport`, and is then not reported after 120 seconds.
+- `PartyRecord.CreateIn` can have `isAnotherWorld`, with which the levels of that world place their own of the items that the party carries.
 
 ### Fixed
 

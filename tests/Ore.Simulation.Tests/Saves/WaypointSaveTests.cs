@@ -51,7 +51,7 @@ public sealed class WaypointSaveTests : IDisposable
             ["pieces/west.json"] = """[{ "id": "hall", "min": [0, 0, 0], "max": [16, 6, 8] }]""",
             ["pieces/far.json"] = """[{ "id": "field", "min": [100, 0, 0], "max": [116, 6, 8] }]""",
             ["arrivals/west.json"] = """[{ "id": "hall_foot", "at": [4, 0, 4], "facing": 1 }]""",
-            ["levels/west.json"] = """[{ "id": "ben", "what": "hero", "at": [2, 0, 2] }, { "id": "rat", "what": "hero", "at": [12, 0, 2] }]""",
+            ["levels/west.json"] = """[{ "id": "ben", "what": "hero", "at": [2, 0, 2] }, { "id": "rat", "what": "hero", "at": [12, 0, 2] }, { "id": "relic", "what": "coin", "at": [5, 0, 5] }]""",
             ["amounts/all.json"] = """[{ "id": "gold", "most": 100, "starts": 0 }, { "id": "mana", "most": "max_life" }]""",
             ["attributes/all.json"] = """[{ "id": "strength", "is": 10 }, { "id": "max_life", "is": 40 }]""",
             ["equipment/all.json"] = """[{ "id": "human", "slots": { "finger": "finger", "waist": "waist", "head": "head" } }]""",
@@ -193,6 +193,52 @@ public sealed class WaypointSaveTests : IDisposable
     }
 
     [TestMethod]
+    public void EachWorldPlacesItsOwnItemAndItStaysTakenThere()
+    {
+        EntityId bag = _world.Create(_entities.Make(new DefinitionId("ring")) with { Name = new("bag"), Item = new NewItem(_party.Things[0]) });
+        Run(1);
+        Take(bag);
+        WaypointSave home = WaypointSave.Take(_world, _entities, _party, new("hall_foot"));
+
+        UseWorld(home.World.CreateWorld(_schema));
+        Bring(home);
+        Run(10);
+        Assert.IsTrue(_world.View.TryGetHolder(Find("relic"), out EntityId holder));
+        Assert.AreEqual(Find("bag"), holder);
+
+        UseWorld(NewWorld());
+        Bring(home, isAnotherWorld: true);
+        Run(10);
+        Assert.IsFalse(_world.View.TryGetHolder(Find("relic"), out _));
+        Assert.AreEqual("coin", InBags());
+        Take(Find("ana"));
+        WaypointSave away = WaypointSave.Take(_world, _entities, _party, new("hall_foot"));
+
+        foreach (WorldRecord left in (WorldRecord[])[home.World, away.World])
+        {
+            UseWorld(left.CreateWorld(_schema));
+            Bring(away, isAnotherWorld: true);
+            Run(10);
+            Assert.IsFalse(_world.View.TryFind(new("relic"), out _));
+            Assert.StartsWith("ana Up 40 of 40 coin;", Describe());
+            Assert.AreEqual("coin", InBags());
+        }
+
+        void Take(EntityId into)
+        {
+            _world.MoveItems(new MoveItems([new ItemMove(Find("relic"), default, into)]));
+            Run(1);
+        }
+
+        string InBags()
+        {
+            List<EntityId> held = [];
+            _world.View.FindHeld(_party.Things[0], held);
+            return string.Concat(held.Select(Held));
+        }
+    }
+
+    [TestMethod]
     public void AFallGoesOnWhereItWasAndADefeatStays()
     {
         foreach (EntityId member in _party.Members)
@@ -253,9 +299,9 @@ public sealed class WaypointSaveTests : IDisposable
         _journeys = new Journeys(_world, _regions, _arrivals, new JourneyOptions());
     }
 
-    private void Bring(WaypointSave save)
+    private void Bring(WaypointSave save, bool isAnotherWorld = false)
     {
-        _party = save.Party.CreateIn(_world, _entities);
+        _party = save.Party.CreateIn(_world, _entities, isAnotherWorld);
         _journeys.Bring(_party.Members, save.Arrival);
         _regions.AddSource(_party.Members[0]);
     }
@@ -285,12 +331,12 @@ public sealed class WaypointSaveTests : IDisposable
         return $"{string.Join("; ", members)}; {Held(_party.Things[0])}; {view.Get(_party.Group, _amounts[new("gold")])} gold, {NameOf(view.GetLeader(_party.Group))} leads, {_defeats.GetStage(view, _party.Group)}";
 
         string NameOf(EntityId who) => view.TryGetName(who, out DefinitionId name) ? name.Value : "nobody";
+    }
 
-        string Held(EntityId who)
-        {
-            List<EntityId> held = [];
-            view.FindHeld(who, held);
-            return string.Join(' ', held.Select(item => _entities.TryGet(view, item, out EntityDefinition? definition) ? definition.Id.Value : "?"));
-        }
+    private string Held(EntityId who)
+    {
+        List<EntityId> held = [];
+        _world.View.FindHeld(who, held);
+        return string.Join(' ', held.Select(item => _entities.TryGet(_world.View, item, out EntityDefinition? definition) ? definition.Id.Value : "?"));
     }
 }

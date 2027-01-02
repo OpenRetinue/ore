@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Text.Json;
 using Ore.Content;
 using Ore.Navigation;
 using Ore.Simulation.Actors;
@@ -19,6 +20,9 @@ namespace Ore.Simulation.Parties;
 /// <content>Who is in the reserve, how they get there and how they come back.</content>
 public sealed partial class Roster
 {
+    internal const string ReserveState = "roster:reserve";
+    internal const int ReserveVersion = 1;
+
     private static readonly Refusal NotInReserve = new("nobody of that name is in the reserve") { Kind = new("roster:not-in-reserve") };
 
     /// <summary>Everybody in the reserve of a group with their things and numbers, in the order in which they went there. It reads the record of each, so ask for it when a screen opens and after
@@ -250,6 +254,23 @@ public sealed partial class Roster
 
     private static IEnumerable<DefinitionId> FindNamesOfHeld(ThingRecord holder) =>
         (holder.Holds ?? []).SelectMany(static held => FindNamesOfHeld(held).Concat(held.Name is { } name ? [name] : []));
+
+    /// <summary>The record of a group, in which nothing that somebody in its reserve holds has a name. They keep their own.</summary>
+    /// <exception cref="JsonException">The reserve cannot be read.</exception>
+    internal static ThingRecord WithoutNamesInReserve(ThingRecord group)
+    {
+        if (group.Record is not { } record || !record.States.TryGetValue(ReserveState, out RecordedValue? saved) || saved.Version != ReserveVersion || saved.Value.ValueKind != JsonValueKind.Array)
+        {
+            return group;
+        }
+        SavedReserveEntry[] entries = saved.Value.Deserialize(RosterForms.Default.SavedReserveEntryArray)!;
+        entries = [.. entries.Select(static entry => entry with { Record = RecordText.Of(entry.Record.Read().WithoutNamesOfHeld()) })];
+        Dictionary<string, RecordedValue> states = new(record.States, StringComparer.Ordinal)
+        {
+            [ReserveState] = new(JsonSerializer.SerializeToElement(entries, RosterForms.Default.SavedReserveEntryArray), ReserveVersion),
+        };
+        return group with { Record = record with { States = states } };
+    }
 
     /// <summary>Puts the owner of a rule into the reserve of a group. What they are is noted before they are removed, and nothing else lands in between.</summary>
     [IgnoreAllocation]
