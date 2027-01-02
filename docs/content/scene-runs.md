@@ -33,5 +33,21 @@ With `"perActivator": true` each activator has a run of their own, such as each 
 - After a skip, whoever a [timeline](timelines.md#after-a-skip) moves is put where it leads, before `afterwards`.
 - The game can let the player fast-forward a scene. Every step is done then, and `skippable` does not matter.
 - A scene needs its people near: if their region falls asleep, it is broken off and does not begin again. It goes on without those who are optional or were let go. A scene that sends the party away lets those who stay behind go first. For guards on their round, let a trigger with `inside` play it.
-- A save at a waypoint is refused while a scene holds somebody of the party, has their camera, or needs as its `activator` one of them without a name of a level, and while somebody of the party is away for an empty stage. Any other scene begins again from its first step, but one whose needed `activator` has no such name is lost. It waits until its people are there. The log warns if nobody has the name of one of them, and after 60 s in which none of them was away or in a place that is not loaded. In a full save it goes on, but if its steps or roles have changed since, it is broken off.
+- A save at a waypoint is refused while a scene holds somebody of the party, has their camera, or needs as its `activator` one of them without a name of a level, and while somebody of the party is away for an empty stage. Any other scene [goes on after the load](#after-a-load), but one whose needed `activator` has no such name is lost. It waits until its people are there. The log warns if nobody has the name of one of them, and after 60 s in which none of them was away or in a place that is not loaded. In a full save it goes on, but if its steps or roles have changed since, it is broken off.
 - `has_played(scene)` holds once it has ended.
+
+## After a load
+
+A scene that was on in a save at a waypoint goes on where it was. Only the steps that were on begin anew, with their whole time, such as a `wait` or a walk. A timeline goes on at its second.
+
+- Whoever the scene held stands where they stood, if there is room, and its actors are made there. Everybody else is where the level has them.
+- What was attached, hidden or shown is so again, except what had ended before the save. Whoever was let go is free, and nobody waits for whoever was removed.
+- A `use` whose ability is past its wind-up counts as done. Blows and shots still to come are left out.
+- A prop or a shot of a `use` in flight does not hit any more.
+- A talk begins anew, so what it gives and the facts that it sets come again. So does a command of the game that the scene waits for.
+- `afterwards` comes at the end as usual.
+- A scene begins from its first step if its steps, roles, signals or moments are others than in the save. Other numbers in a step, such as its seconds, do not matter.
+- It waits also for optional people who had a part, but only 10 s once somebody is there whom it held. Whoever had a role that the game names keeps it if they have a name.
+- If somebody who is needed is dead or gone for good, the scene is dropped, without `afterwards`. The log says so.
+
+With `resetsOnLoad` the scene begins from its first step, and everybody is where the level has them. Use it for a fight that is written as a scene, whose facts have `resetsOnLoad` too. How often the scene has happened stays, unlike for a trigger.

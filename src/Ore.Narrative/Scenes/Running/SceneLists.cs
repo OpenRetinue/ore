@@ -28,6 +28,8 @@ internal sealed class SceneLists
 
     public List<ShownStep> Shown { get; } = [];
 
+    public List<SceneGift> Gifts { get; } = [];
+
     public List<SceneCount> Counts { get; } = [];
 
     public List<SceneMember> Cast { get; } = [];

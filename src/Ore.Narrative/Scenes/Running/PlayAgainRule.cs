@@ -14,6 +14,9 @@ internal enum PlayAgainTimer
 {
     Try,
     Overdue,
+
+    /// <summary>It does not wait any longer for somebody without whom it can go on.</summary>
+    WithoutThem,
 }
 
 /// <summary>A scene that does not wait for its people would be refused while their region is not there, so this waits for them.</summary>
@@ -22,6 +25,7 @@ internal sealed class PlayAgainRule(LevelScenes scenes) : Rule<PlayAgain>, IReac
 {
     private const float SecondsBetweenTries = 0.5f;
     private const float SecondsUntilWarning = 60;
+    private const float MostSecondsForOthers = 10;
 
     private readonly LevelScenes _scenes = scenes;
 
@@ -44,20 +48,53 @@ internal sealed class PlayAgainRule(LevelScenes scenes) : Rule<PlayAgain>, IReac
         }
         EntityId activator = default;
         ScenePlan plan = _scenes.GetPlan(again.Scene)!;
-        if ((again.Activator is not { } name || rule.World.TryFind(name, out activator)) && _scenes.CanFindCast(plan, rule.World, activator))
+        // After a change of its steps nobody knows where it was.
+        ScenePlace? place = again.Place?.Plan == plan.Fingerprint && !plan.Scene.ResetsOnLoad ? again.Place : null;
+        if (_scenes.FindGone(plan, rule.World, again.Activator, place) is { } gone)
         {
-            Play(rule, activator);
+            GiveUp(rule, gone);
+        }
+        else if ((again.Activator is not { } name || rule.World.TryFind(name, out activator) || !_scenes.NeedsActivator(again.Scene, place)) && _scenes.CanFindCast(plan, rule.World, activator, place)
+            && (timer == PlayAgainTimer.WithoutThem || !WaitsForOthers(rule, plan, place)))
+        {
+            Play(rule, activator, place);
         }
         else
         {
-            Wait(rule, plan);
+            Wait(rule, plan, place);
         }
     }
 
-    // Only the time counts in which its people could be there.
-    private void Wait(RuleContext rule, ScenePlan plan)
+    // Whoever had a part and is not needed may come a little later than the rest. The scene waits a while for them, and for as long as it takes if nobody is there yet whom it held.
+    private bool WaitsForOthers(RuleContext rule, ScenePlan plan, ScenePlace? place)
     {
-        (bool isElsewhere, DefinitionId? unknown) = _scenes.FindMissing(plan, rule.World, Parameters(rule).Activator);
+        if (place is null || !_scenes.IsSomebodyToCome(plan, rule.World, Parameters(rule).Activator, place, out bool isAnybodyThere))
+        {
+            return false;
+        }
+        if (!isAnybodyThere)
+        {
+            rule.StopTimer(PlayAgainTimer.WithoutThem);
+        }
+        else if (rule.World.GetSecondsOfTimer(rule.Id, PlayAgainTimer.WithoutThem) is null)
+        {
+            rule.StartTimer(PlayAgainTimer.WithoutThem, MostSecondsForOthers);
+        }
+        return true;
+    }
+
+    // It would wait for good, also in each later save.
+    [IgnoreAllocation]
+    private static void GiveUp(RuleContext rule, DefinitionId gone)
+    {
+        rule.Inform($"The scene '{Parameters(rule).Scene}' of a save does not go on, since '{gone}' is dead or gone.");
+        rule.End();
+    }
+
+    // Only the time counts in which its people could be there.
+    private void Wait(RuleContext rule, ScenePlan plan, ScenePlace? place)
+    {
+        (bool isElsewhere, DefinitionId? unknown) = _scenes.FindMissing(plan, rule.World, Parameters(rule).Activator, place);
         if (unknown is { } name)
         {
             rule.StopTimer(PlayAgainTimer.Overdue);
@@ -84,8 +121,8 @@ internal sealed class PlayAgainRule(LevelScenes scenes) : Rule<PlayAgain>, IReac
 
     // Once, when it begins.
     [IgnoreAllocation]
-    private static void Play(RuleContext rule, EntityId activator) =>
-        rule.Attach(new Attach(rule.Owner, new PlayScene(Parameters(rule).Scene) { Activator = activator, Origin = Parameters(rule).Origin }), out _)
+    private static void Play(RuleContext rule, EntityId activator, ScenePlace? place) =>
+        rule.Attach(new Attach(rule.Owner, new PlayScene(Parameters(rule).Scene) { Activator = activator, Origin = Parameters(rule).Origin, Place = place, IsOfSave = true }), out _)
             .Then(static (rule, _) => rule.End())
             .IfRefused(static (rule, why) =>
             {

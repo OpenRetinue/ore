@@ -49,11 +49,11 @@ internal sealed class PlaySceneRule(LevelScenes scenes)
         owner != world.Entity ? NotTheWorld()
             : _scenes.GetPlan(parameters.Scene) is not { } plan ? NoScene(parameters.Scene)
             : plan.Scene.Times is { } times && _scenes.CountOf(world, parameters.Scene) + LevelScenes.CountOfOthers(world, plan.Scene, parameters.Activator) >= times ? LevelScenes.HasHappened
-            : parameters.Activator == default && _scenes.NeedsActivator(parameters.Scene) ? NoActivator(parameters.Scene)
+            : parameters.Activator == default && _scenes.NeedsActivator(parameters.Scene, parameters.Place) ? NoActivator(parameters.Scene)
             : parameters.Origin is not null && plan.Scene.Origin is null ? NoOrigin(parameters.Scene)
             : plan.FindOrigin(parameters.Origin) is var origin && _scenes.FindWhyApart(plan, world, origin) is { } apart ? apart
             : origin is not null && _scenes.FindWhyNoGround(world, plan, parameters.Activator, origin, 0, plan.NeedsStage ? SceneStageRule.MostCheckedInAStep : plan.StandingPlaces.Count) is { } noGround ? noGround
-            : plan.Scene.Waits is null ? _scenes.FindWhyTaken(plan, world) ?? _scenes.FindCast(plan, world, parameters.Activator, [])
+            : plan.Scene.Waits is null ? _scenes.FindWhyTaken(plan, world) ?? _scenes.FindCast(plan, world, parameters.Activator, [], place: parameters.Place)
             : null;
 
     protected override string? FindFault(PlayScene parameters) =>
@@ -62,7 +62,8 @@ internal sealed class PlaySceneRule(LevelScenes scenes)
     public void React(RuleContext rule, in Attached happened)
     {
         SetState(rule, default);
-        if (_scenes.GetPlan(Parameters(rule).Scene) is { } plan && (plan.Scene.Waits ?? (plan.NeedsStage ? SecondsForStage : null)) is { } seconds)
+        // After a load the ground of its stage may take any time. What it waits counts from then on.
+        if (_scenes.GetPlan(Parameters(rule).Scene) is { } plan && !(plan.NeedsStage && Parameters(rule).IsOfSave) && (plan.Scene.Waits ?? (plan.NeedsStage ? SecondsForStage : null)) is { } seconds)
         {
             rule.StartTimer(PlayTimer.GiveUp, seconds);
         }
@@ -89,7 +90,12 @@ internal sealed class PlaySceneRule(LevelScenes scenes)
                 return;
             }
             SetState(rule, State(rule) with { IsStageReady = true });
-            if (Try(rule) is { } why && _scenes.GetPlan(Parameters(rule).Scene)?.Scene.Waits is null)
+            if (Parameters(rule).IsOfSave)
+            {
+                rule.StartTimer(PlayTimer.GiveUp, _scenes.GetPlan(Parameters(rule).Scene)?.Scene.Waits ?? SecondsForStage);
+                Try(rule);
+            }
+            else if (Try(rule) is { } why && _scenes.GetPlan(Parameters(rule).Scene)?.Scene.Waits is null)
             {
                 GaveUp(rule, why);
                 rule.Fail(why);
@@ -195,7 +201,7 @@ internal sealed class PlaySceneRule(LevelScenes scenes)
         {
             try
             {
-                _scenes.FindCast(plan, rule.World, play.Activator, cast);
+                _scenes.FindCast(plan, rule.World, play.Activator, cast, place: play.Place);
             }
             catch (Exception error)
             {
@@ -306,7 +312,7 @@ internal sealed class PlaySceneRule(LevelScenes scenes)
         why = null;
         try
         {
-            why = _scenes.FindCast(plan, rule.World, play.Activator, cast, isStageOpen);
+            why = _scenes.FindCast(plan, rule.World, play.Activator, cast, isStageOpen, play.Place);
             return true;
         }
         catch (Exception error)
@@ -366,7 +372,7 @@ internal sealed class PlaySceneRule(LevelScenes scenes)
     [IgnoreAllocation]
     private static WeakId AttachRun(RuleContext rule, PlayScene play, ScenePlan plan, List<SceneMember> cast)
     {
-        RunScene scene = new(play.Scene, play.Activator, cast, LevelScenes.FindCamera(plan, rule.World, cast), plan.FindOrigin(play.Origin));
+        RunScene scene = new(play.Scene, play.Activator, cast, play.Place?.IsWithoutCamera == true ? default : LevelScenes.FindCamera(plan, rule.World, cast), plan.FindOrigin(play.Origin)) { From = play.Place };
         rule.Attach(new Attach(rule.Owner, scene) { Lasts = Lasts.WithRule }, out EntityId run)
             .IfRefused(static (rule, refusal) =>
             {

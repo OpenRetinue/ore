@@ -264,16 +264,20 @@ public sealed partial class ScenesTests
         Assert.AreEqual(130, CountEntities());
     }
 
-    // Those whom the scene has sent off are in the save, and its actors are not.
+    // Those whom the scene has sent off are in the save, and its actors are not. One whom it has removed is not made again.
     [TestMethod]
-    public void ASceneWithActorsBeginsAgainAfterASaveAtAWaypoint()
+    public void ASceneWithActorsGoesOnAfterASaveAtAWaypoint()
     {
         Start("""
-            { "id": "a", "emptyStage": { "at": [-10, 0, 0], "within": 3 }, "roles": { "thief": { "what": "man", "at": [-10, 0, 0] } },
-              "steps": [{ "command": "walk", "who": "thief", "to": "left", "speed": 5 }] }
+            { "id": "a", "emptyStage": { "at": [-10, 0, 0], "within": 3 }, "roles": { "thief": { "what": "man", "at": [-10, 0, 0] }, "mage": { "what": "man", "at": [-10, 0, 2] } },
+              "steps": [{ "command": "remove", "who": "mage" }, { "audio": { "name": "hum", "sound": "low", "at": [4, 1, 0] } }, { "command": "walk", "who": "thief", "to": "left", "speed": 2 }] }
             """);
         Play("a", default);
-        Run(3);
+        Run(8);
+        List<SceneAudio> sounds = [];
+        _scenes.FindAudio(_world.View, sounds);
+        long hums = _world.Tick - Assert.ContainsSingle(sounds).Began;
+        float reached = X("thief");
         Assert.AreEqual((true, false, false), (_world.View.IsAway(Find("captain")), _world.View.IsAway(Find("guard")), _world.View.IsAway(_hero)));
         Assert.IsNull(WorldRecord.Check(_world, [_hero, _friend]));
 
@@ -282,6 +286,10 @@ public sealed partial class ScenesTests
         _levels.Create(_world, "cave");
         Run(1);
         Assert.AreEqual((default, false), (Find("thief"), _world.View.IsAway(Find("captain"))));
+        RunUntil(() => _world.View.Exists(Find("thief")) && !_world.View.IsAway(Find("thief")));
+        Assert.AreEqual((default, reached), (Find("mage"), X("thief")));
+        _scenes.FindAudio(_world.View, sounds);
+        Assert.AreEqual(hums, _world.Tick - Assert.ContainsSingle(sounds).Began);
         RunUntil(() => _told.Count == 1);
 
         AssertTold("a Finished");

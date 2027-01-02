@@ -53,6 +53,9 @@ public sealed record SceneDefinition : IDefinition
     /// <summary>Whether it has happened if it was broken off.</summary>
     public bool CountsIfBrokenOff { get; init; } = true;
 
+    /// <summary>Whether it begins from its first step after the load of a save at a waypoint in which it was on. Without this it goes on where it was.</summary>
+    public bool ResetsOnLoad { get; init; }
+
     /// <summary>What happens, one after the other. It is not empty.</summary>
     public required IReadOnlyList<SceneStep> Steps { get; init; }
 

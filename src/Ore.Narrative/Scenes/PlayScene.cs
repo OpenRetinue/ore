@@ -21,6 +21,14 @@ public sealed record PlayScene(DefinitionId Scene) : RuleParameters
 
     /// <summary>Where the <see cref="SceneDefinition.Origin"/> of the scene comes to lie, so that all its places are moved and turned with it, or null for where it was written.</summary>
     public PlaceOrigin? Origin { get; init; }
+
+    /// <summary>Where it goes on after the load of a save at a waypoint, or null for its first step.</summary>
+    [JsonInclude]
+    internal ScenePlace? Place { get; init; }
+
+    /// <summary>Whether it was on in a save at a waypoint, so that it is lost if it gives up.</summary>
+    [JsonInclude]
+    internal bool IsOfSave { get; init; }
 }
 
 internal readonly record struct PlayState
@@ -48,7 +56,11 @@ internal sealed record SceneMember(string Role, EntityId Who, bool IsHeld);
 /// <param name="Cast">Who takes part.</param>
 /// <param name="Camera">The group, or somebody without one, whose camera it has, or the default for none.</param>
 /// <param name="Origin">As <see cref="ScenePlan.FindOrigin"/> gives it.</param>
-internal sealed record RunScene(DefinitionId Scene, EntityId Activator, IReadOnlyList<SceneMember> Cast, EntityId Camera, PlaceOrigin? Origin) : RuleParameters;
+internal sealed record RunScene(DefinitionId Scene, EntityId Activator, IReadOnlyList<SceneMember> Cast, EntityId Camera, PlaceOrigin? Origin) : RuleParameters
+{
+    /// <summary>As <see cref="PlayScene.Place"/>.</summary>
+    public ScenePlace? From { get; init; }
+}
 
 internal readonly record struct RunState
 {
@@ -86,6 +98,9 @@ internal sealed record InScene(EntityId Run, string? Role) : RuleParameters;
 /// <param name="Signals">How often each signal was used before it began.</param>
 internal sealed record SceneLine(EntityId Run, EntityId Parent, string Line, string? Signals) : RuleParameters, IPartOfGiver
 {
+    /// <summary>Where it goes on after the load of a save at a waypoint, or null for its first step.</summary>
+    public SavedLine? From { get; init; }
+
     EntityId IPartOfGiver.Giver => Run;
 }
 
@@ -154,6 +169,7 @@ internal readonly record struct SceneCount(string Scene, int Times);
 [JsonSerializable(typeof(StageState))]
 [JsonSerializable(typeof(StageEntry))]
 [JsonSerializable(typeof(ShownStep))]
+[JsonSerializable(typeof(SceneGift))]
 [JsonSerializable(typeof(RunState))]
 [JsonSerializable(typeof(LineState))]
 [JsonSerializable(typeof(SceneCount))]

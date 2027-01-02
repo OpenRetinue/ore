@@ -40,7 +40,7 @@ public sealed partial class LevelScenes
     private readonly NamedPlaces _places;
 
     internal LevelScenes(
-        DefinitionCatalog<SceneDefinition> scenes, DefinitionCatalog<Shot> shots, DefinitionCatalog<Lighting> lights, SceneOptions options, GameSetup setup, Func<SceneDefinition, ScenePlan> plan, ConditionKind holds, ConditionKind camera, ListKind<SceneCount> counts, ListKind<StageEntry> stageEntries, ListKind<ShownStep> shownSteps)
+        DefinitionCatalog<SceneDefinition> scenes, DefinitionCatalog<Shot> shots, DefinitionCatalog<Lighting> lights, SceneOptions options, GameSetup setup, Func<SceneDefinition, ScenePlan> plan, ConditionKind holds, ConditionKind camera, ListKind<SceneCount> counts, ListKind<StageEntry> stageEntries, ListKind<ShownStep> shownSteps, ListKind<SceneGift> gifts)
     {
         (_scenes, _shots, _lights, _options, Names, _commands, _counts) = (scenes, shots, lights, options, setup.Facts, setup.Commands, counts);
         (Holds, Camera) = (holds, camera);
@@ -49,7 +49,8 @@ public sealed partial class LevelScenes
         SkipOperation = new SkipOperation(this);
         Counts = new CountSceneOperation(counts);
         (StageEntries, SetStageEntries) = (stageEntries, new SetStageEntriesOperation(stageEntries));
-        (ShownSteps, Show) = (shownSteps, new ShowStepOperation(this));
+        (ShownSteps, Show, ShowAgain) = (shownSteps, new ShowStepOperation(this), new ShowAgainOperation(shownSteps));
+        (Gifts, KeepGift) = (gifts, new KeepGiftOperation(gifts));
     }
 
     /// <summary>Lets somebody skip a scene. It ends at once, and what it does afterwards is done.</summary>
@@ -70,6 +71,13 @@ public sealed partial class LevelScenes
     internal ListKind<ShownStep> ShownSteps { get; }
 
     internal ShowStepOperation Show { get; }
+
+    internal ShowAgainOperation ShowAgain { get; }
+
+    /// <summary>What lasts with a scene at work, see <see cref="SceneGift"/>.</summary>
+    internal ListKind<SceneGift> Gifts { get; }
+
+    internal KeepGiftOperation KeepGift { get; }
 
     internal TellOperation<StepsEnded> TellStepsEnded { get; } = new(static told => told.World);
 
@@ -185,7 +193,7 @@ public sealed partial class LevelScenes
             }
             else if (GetPlan(play.Scene) is { } plan)
             {
-                why = FindWhyNotReady(world, plan, state) ?? FindCast(plan, world, play.Activator, cast) ?? (plan.NeedsStage ? NotReady : null);
+                why = FindWhyNotReady(world, plan, state) ?? FindCast(plan, world, play.Activator, cast, place: play.Place) ?? (plan.NeedsStage ? NotReady : null);
             }
             found.Add(new RunningScene(play.Scene, why, cast.ToDictionary(static one => one.Role, static one => one.Who), steps));
         }

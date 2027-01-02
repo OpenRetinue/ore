@@ -317,36 +317,42 @@ public sealed partial class LevelScenes
     /// <param name="activator">Who sets it off, or the default for nobody.</param>
     /// <param name="cast">Gets them. The actors of the scene are among them once they are on the stage.</param>
     /// <param name="isStageOpen">Whether those have left whom the stage does without. They keep a role that no step names.</param>
+    /// <param name="place">Where it goes on, or null. Whoever had no part any more gets none then.</param>
     /// <returns>Why somebody who is needed cannot take part, or null.</returns>
-    internal Refusal? FindCast(ScenePlan plan, WorldView world, EntityId activator, List<SceneMember> cast, bool isStageOpen = false)
+    internal Refusal? FindCast(ScenePlan plan, WorldView world, EntityId activator, List<SceneMember> cast, bool isStageOpen = false, ScenePlace? place = null)
     {
         Refusal? missing = null;
         foreach ((string role, SceneRole settings) in plan.Scene.Roles)
         {
+            bool isHeld = place is null ? settings.Held : !place.IsFree(plan, role) && (settings.Held || plan.HeldLater.Contains(role));
+            if (place is not null && place.Find(role) is null)
+            {
+                continue;
+            }
             if (settings.IsMade)
             {
                 if (world.TryFind(new(role), out EntityId actor) && !world.IsAway(actor))
                 {
-                    cast.Add(new SceneMember(role, actor, settings.Held));
+                    cast.Add(new SceneMember(role, actor, isHeld));
                 }
                 continue;
             }
-            EntityId who = FindWho(world, role, activator);
+            EntityId who = FindWho(world, role, activator, place);
             if (isStageOpen && IsAsleep(world, who) && plan.OnlyWatches(role))
             {
                 cast.Add(new SceneMember(role, who, IsHeld: false));
             }
-            else if (CheckFree(world, role, who, settings.Held, plan.Scene.Priority) is not { } why)
+            else if (CheckFree(world, role, who, isHeld, plan.Scene.Priority) is not { } why)
             {
-                cast.Add(new SceneMember(role, who, settings.Held));
+                cast.Add(new SceneMember(role, who, isHeld));
             }
-            else if (!settings.Optional && !plan.HeldLater.Contains(role))
+            else if (IsNeeded(plan, role, place))
             {
                 missing ??= why;
             }
         }
         return missing is not null ? missing
-            : FindCamera(plan, world, cast) is var camera && camera != default && IsTaken(world, camera, Camera, plan.Scene.Priority)
+            : place?.IsWithoutCamera != true && FindCamera(plan, world, cast) is var camera && camera != default && IsTaken(world, camera, Camera, plan.Scene.Priority)
             ? CameraTaken
             : null;
     }
@@ -361,16 +367,26 @@ public sealed partial class LevelScenes
     /// <summary>Whether everybody whom a scene needs can take part now.</summary>
     // Asked for a scene of a save alone, a few times in each second until it begins.
     [IgnoreAllocation]
-    internal bool CanFindCast(ScenePlan plan, WorldView world, EntityId activator) => FindCast(plan, world, activator, []) is null;
+    internal bool CanFindCast(ScenePlan plan, WorldView world, EntityId activator, ScenePlace? place) => FindCast(plan, world, activator, [], place: place) is null;
 
-    /// <summary>Whether a scene cannot begin without an activator.</summary>
-    internal bool NeedsActivator(DefinitionId scene) =>
-        GetPlan(scene) is { } plan && plan.Scene.Roles.TryGetValue(LevelTriggers.Activator, out SceneRole? role) && !role.Optional && !plan.HeldLater.Contains(LevelTriggers.Activator);
+    /// <summary>The roles without which a scene does not begin or, from a place in it, does not go on.</summary>
+    private static IEnumerable<string> FindNeeded(ScenePlan plan, ScenePlace? place) => plan.Scene.Roles.Keys.Where(role => IsNeeded(plan, role, place));
+
+    private static bool IsNeeded(ScenePlan plan, string role, ScenePlace? place) =>
+        !plan.IsOptional(role) && (place is null ? !plan.HeldLater.Contains(role) : !place.IsFree(plan, role) && place.Find(role) is not null);
+
+    /// <summary>Whether a scene cannot begin without an activator, or cannot go on from a place in it.</summary>
+    internal bool NeedsActivator(DefinitionId scene, ScenePlace? place = null) =>
+        GetPlan(scene) is { } plan && plan.Scene.Roles.ContainsKey(LevelTriggers.Activator) && IsNeeded(plan, LevelTriggers.Activator, place);
 
     internal EntityId FindWho(WorldView world, string role, EntityId activator) => role == LevelTriggers.Activator ? activator
         : _options.Roles.TryGetValue(role, out Func<WorldView, EntityId, EntityId>? find) ? find(world, activator)
         : DefinitionId.TryCreate(role, out DefinitionId id) && world.TryFind(id, out EntityId thing) ? thing
         : default;
+
+    /// <summary>The same for a scene that goes on: whoever had a role that the game names, if they are there, or else whom the game names now.</summary>
+    internal EntityId FindWho(WorldView world, string role, EntityId activator, ScenePlace? place) =>
+        place?.Find(role)?.Name is { } name && world.TryFind(name, out EntityId who) && !world.IsAway(who) && !world.IsDead(who) ? who : FindWho(world, role, activator);
 
     /// <summary>Finds somebody or something by a role of the scene or a name of a level, or gives the default.</summary>
     internal EntityId FindInScene(WorldView world, EntityId run, string name)

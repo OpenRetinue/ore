@@ -53,7 +53,8 @@ public static class SceneRules
             definitions, shots, lights, options, setup, checks.PlanOf, holds, camera,
             rules.States.AddList("narrative:scene-counts", 1, SceneForms.Default.SceneCount, isLasting: true),
             rules.States.AddList("narrative:stage-entries", 1, SceneForms.Default.StageEntry),
-            rules.States.AddList("narrative:shown-steps", 1, SceneForms.Default.ShownStep));
+            rules.States.AddList("narrative:shown-steps", 1, SceneForms.Default.ShownStep),
+            rules.States.AddList("narrative:scene-gifts", 1, SceneForms.Default.SceneGift));
         setup.AddTransient();
         options.Levels.AddNames(() => definitions.All.SelectMany(static scene => scene.Roles).Where(static role => role.Value.IsMade)
             .Select(static role => DefinitionId.TryCreate(role.Key, out DefinitionId id) ? id : default).Where(static id => id != default));
@@ -72,6 +73,8 @@ public static class SceneRules
         rules.AddOperation("narrative:company-sets-out", scenes.TellSetsOut);
         rules.AddOperation("narrative:failed-in-round", scenes.TellFailedInRound);
         rules.AddOperation("narrative:show-step", scenes.Show);
+        rules.AddOperation("narrative:show-again", scenes.ShowAgain);
+        rules.AddOperation("narrative:keep-gift", scenes.KeepGift);
         rules.AddOperation("narrative:step-returns-camera", scenes.TellReturnsCamera);
         rules.AddOperation("narrative:camera-returned", scenes.TellCameraReturned);
         rules.AddOperation("narrative:moment-said", scenes.TellMomentSaid);

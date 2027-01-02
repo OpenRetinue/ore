@@ -833,6 +833,36 @@ public sealed partial class Abilities
         return true;
     }
 
+    /// <summary>Whether the use of an ability is past its wind-up, so that whoever gives the order again would have its effect twice. It goes on then, or its user recovers.</summary>
+    /// <param name="world">The world.</param>
+    /// <param name="order">A rule that somebody has, such as an order to use an ability.</param>
+    [NoAllocation]
+    public static bool IsPastWindUp(WorldView world, EntityId order)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        if (!world.Exists(order))
+        {
+            return false;
+        }
+        EntityId action = order;
+        if (world.GetParameters(order) is UseAbility)
+        {
+            if (!world.TryGetState(order, out AbilityOrderState state))
+            {
+                return false;
+            }
+            if (state.Uses > 0)
+            {
+                return true;
+            }
+            if (!world.TryResolve(state.Action, out action))
+            {
+                return false;
+            }
+        }
+        return world.GetParameters(action) is AbilityInUse && world.TryGetState(action, out AbilityActionState its) && its.Stage != AbilityStage.WindUp;
+    }
+
     /// <summary>How many abilities somebody has begun, the one under way included, such as for a body that shows its blows in turns. It is forgotten when its region is left.</summary>
     public int CountBegun(WorldView world, EntityId who)
     {

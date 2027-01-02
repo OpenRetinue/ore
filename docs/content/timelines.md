@@ -59,7 +59,7 @@ An entry is a [step](scenes.md#steps) with these:
 - A `put` ends a walk of the same person, such as at a cut to another place.
 - What has to wait, such as a talk that the player clicks through, stands between two timelines.
 - A failure in an entry is in the log with file and line, and stops no other entry, unless it has `ifFails` with `end`.
-- A waypoint save begins the scene again from its first step, and so its timelines.
+- After the load of a save at a waypoint it goes on at its second. An entry that was on begins anew, and a walk with `effectTime` still arrives in time.
 
 ## When an entry counts
 

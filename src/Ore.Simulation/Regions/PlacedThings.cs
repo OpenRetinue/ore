@@ -364,6 +364,12 @@ internal sealed partial class PlacedThings
     // Whoever was left with the name of a thing of a level is gone from their place there.
     private Placed? FindNamed(DefinitionId name) => _leftByName.GetValueOrDefault(name) ?? _byName.GetValueOrDefault(name);
 
+    /// <summary>Whether something that is not alive in the world is never made alive again.</summary>
+    /// <param name="name">Its name.</param>
+    /// <param name="isDeadHere">Whether it is in the world, dead.</param>
+    public bool IsGone(DefinitionId name, bool isDeadHere) => FindNamed(name) is not { } placed ? isDeadHere
+        : (isDeadHere || (placed.Thing is not null && _gone.Contains(name)) || WasDead(placed)) && (placed.Thing?.Respawns != true || _lost.Contains(name));
+
     private bool IsGone(Placed placed) => placed.Thing is not null && (_gone.Contains(placed.Name) || _freed.Contains(placed.Name));
 
     /// <summary>Finds what was asked for and has not landed yet.</summary>

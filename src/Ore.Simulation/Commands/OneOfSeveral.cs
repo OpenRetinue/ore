@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using Ore.Simulation.Rules;
+using Ore.Simulation.State;
 
 namespace Ore.Simulation.Commands;
 
@@ -19,4 +20,6 @@ internal sealed class OneOfSeveral(ICommandGiver giver, string name, bool isLast
     public void FollowRule(RuleContext rule, in Attach attach) => throw new NotSupportedException("A command for several does not wait for a rule.");
 
     public Attach MakeLasting(RuleContext rule, in Attach attach) => _giver.MakeLasting(rule, attach);
+
+    public void HearOfLasting(RuleContext rule, EntityId lasting) => _giver.HearOfLasting(rule, lasting);
 }

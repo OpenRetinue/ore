@@ -7,6 +7,7 @@ using Ore.Narrative.Scenes.Planning;
 using Ore.Narrative.Scenes.Running;
 using Ore.Narrative.Triggers;
 using Ore.Simulation;
+using Ore.Simulation.Regions;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
 
@@ -55,7 +56,7 @@ public sealed partial class LevelScenes
     private static Refusal HasParty(DefinitionId scene, EntityId who) =>
         new("somebody of the party is in the scene '{Subject}'") { Kind = new("scenes:has-party"), Subject = scene.Value, About = who };
 
-    /// <summary>Takes down the scenes that are on, to begin again. One whose activator nobody could find again is left out.</summary>
+    /// <summary>Takes down the scenes that are on, to go on in a new world. One that needs an activator whom nobody could find again is left out.</summary>
     internal SavedScenes? TakeSaved(SaveScope scope)
     {
         WorldView world = scope.World;
@@ -70,18 +71,75 @@ public sealed partial class LevelScenes
                 continue;
             }
             DefinitionId? activator = world.Exists(play.Activator) && world.TryGetName(play.Activator, out DefinitionId name) ? name : null;
-            if (activator is not null || !NeedsActivator(play.Scene))
+            ScenePlace? place = TakePlace(world, id);
+            if (activator is not null || !NeedsActivator(play.Scene, place))
             {
-                on.Add(new(play.Scene, activator, play.Origin));
+                on.Add(new(play.Scene, activator, play.Origin, place));
             }
         }
         return on.Count == 0 ? null : new(on);
     }
 
+    /// <summary>The name of somebody without whom a scene of a save cannot begin and who never comes, see <see cref="WorldRegions.IsGone"/>. Null if there is none.</summary>
+    [IgnoreAllocation]
+    internal DefinitionId? FindGone(ScenePlan plan, WorldView world, DefinitionId? activator, ScenePlace? place)
+    {
+        foreach (DefinitionId name in FindNamesNeeded(plan, activator, place))
+        {
+            if (WorldRegions.IsGone(world, name))
+            {
+                return name;
+            }
+        }
+        return null;
+    }
+
+    private IEnumerable<DefinitionId> FindNamesNeeded(ScenePlan plan, DefinitionId? activator, ScenePlace? place)
+    {
+        foreach (string role in FindNeeded(plan, place))
+        {
+            if (role == LevelTriggers.Activator ? activator is not null : !plan.IsActor(role) && !_options.Roles.ContainsKey(role))
+            {
+                if (role == LevelTriggers.Activator)
+                {
+                    yield return activator!.Value;
+                }
+                else if (DefinitionId.TryCreate(role, out DefinitionId name))
+                {
+                    yield return name;
+                }
+            }
+        }
+    }
+
+    /// <summary>Whether somebody who had a part is not there yet and can still come, so that the scene would go on without them or with somebody else.</summary>
+    /// <param name="plan">The scene.</param>
+    /// <param name="world">The world.</param>
+    /// <param name="activator">The name of who set it off, or null.</param>
+    /// <param name="place">Where it goes on.</param>
+    /// <param name="isAnybodyThere">Whether somebody is there whom the scene held.</param>
+    [IgnoreAllocation]
+    internal bool IsSomebodyToCome(ScenePlan plan, WorldView world, DefinitionId? activator, ScenePlace place, out bool isAnybodyThere)
+    {
+        isAnybodyThere = place.Cast.Any(member => member.At is not null && FindNameOf(plan, member, activator) is { } name && IsThere(world, name));
+        return FindNamesToCome(plan, world, activator, place).Any();
+    }
+
+    private IEnumerable<DefinitionId> FindNamesToCome(ScenePlan plan, WorldView world, DefinitionId? activator, ScenePlace? place) =>
+        (place?.Cast ?? []).Where(member => member.Role is { } role && !place!.IsFree(plan, role)).Select(member => FindNameOf(plan, member, activator)).OfType<DefinitionId>()
+            .Where(name => !IsThere(world, name) && !WorldRegions.IsGone(world, name));
+
+    // Null for an actor or a prop, which the scene makes, and for somebody without a name.
+    private DefinitionId? FindNameOf(ScenePlan plan, SavedMember member, DefinitionId? activator) => member.Role is not { } role || _options.Roles.ContainsKey(role) ? member.Name
+        : role == LevelTriggers.Activator ? activator
+        : plan.Scene.Roles[role].IsMade || !DefinitionId.TryCreate(role, out DefinitionId name) ? null : name;
+
+    private static bool IsThere(WorldView world, DefinitionId name) => world.TryFind(name, out EntityId who) && !world.IsAway(who);
+
     /// <summary>What a scene of a save waits for that cannot begin yet.</summary>
     /// <returns>Whether somebody whom it needs is away or in a place that is not there yet, and a name that nobody has, if there is one.</returns>
     [IgnoreAllocation]
-    internal (bool IsElsewhere, DefinitionId? Unknown) FindMissing(ScenePlan plan, WorldView world, DefinitionId? activator)
+    internal (bool IsElsewhere, DefinitionId? Unknown) FindMissing(ScenePlan plan, WorldView world, DefinitionId? activator, ScenePlace? place)
     {
         bool isElsewhere = false;
         DefinitionId? unknown = null;
@@ -89,12 +147,9 @@ public sealed partial class LevelScenes
         {
             Look(who);
         }
-        foreach (string role in plan.RequiredRoles)
+        foreach (DefinitionId name in FindNamesNeeded(plan, null, place).Concat(FindNamesToCome(plan, world, null, place)))
         {
-            if (role != LevelTriggers.Activator && !plan.IsActor(role) && !_options.Roles.ContainsKey(role) && !plan.HeldLater.Contains(role) && DefinitionId.TryCreate(role, out DefinitionId name))
-            {
-                Look(name);
-            }
+            Look(name);
         }
         return (isElsewhere, unknown);
 
@@ -119,7 +174,7 @@ public sealed partial class LevelScenes
     {
         foreach (SavedScene one in saved.On)
         {
-            world.Attach(world.Entity, new PlayAgain(one.Scene, one.Activator, one.Origin));
+            world.Attach(world.Entity, new PlayAgain(one.Scene, one.Activator, one.Origin, one.Place));
         }
     }
 }

@@ -454,6 +454,16 @@ public sealed class WorldRegions : IDisposable
         return true;
     }
 
+    /// <summary>Whether somebody or something is dead or gone, and does not respawn. In a world without regions nobody knows it of what is not there, so it is false then, as it is for what no level has placed.</summary>
+    /// <param name="world">The world.</param>
+    /// <param name="name">Its name.</param>
+    public static bool IsGone(WorldView world, DefinitionId name)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        bool isHere = world.TryFind(name, out EntityId who);
+        return !(isHere && !world.IsDead(who)) && (world.PerWorld<Present>().Regions is { } regions ? regions._placed.IsGone(name, isHere) : isHere);
+    }
+
     /// <summary>Finds where something is made that is not in the world and is made when somebody comes near, unless it is dead.</summary>
     internal static bool TryFindPlaceKept(WorldView world, DefinitionId name, out NamedPlace place)
     {

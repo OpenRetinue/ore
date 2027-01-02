@@ -181,21 +181,29 @@ public sealed partial class ScenesTests
         Assert.AreEqual("scenes:no-ground", _world.Check(new Attach(_world.Entity, new PlayScene(new("b")) { Origin = new(new(220, 0, 0)) }))?.Kind.Value, "it lies in no region, so nobody waits for one");
     }
 
+    // Its actors and its prop are made where they were.
     [TestMethod]
-    public void ASceneThatWasMovedBeginsThereAgainAfterASaveAtAWaypoint()
+    public void ASceneThatWasMovedGoesOnThereAfterASaveAtAWaypoint()
     {
         PlaceOrigin there = new(new(20, 0, 1), QuarterTurn);
-        Vector3 begins = new PlaceOrigin(new(-40, 0, 0), 0.3f).MovedTo(there).FindPoint(new(-37, 0, -4));
+        Vector3 put = new PlaceOrigin(new(-40, 0, 0), 0.3f).MovedTo(there).FindPoint(new(-43, 0, 0));
         Start(Moving);
         _world.Attach(_world.Entity, new PlayScene(new("a")) { Activator = Find("guard"), Origin = there });
-        Run(6);
+        RunUntil(() => _world.View.Exists(Find("mage")) && Vector3.Distance(put, _world.View.GetPlace(Find("mage")).Position) < 0.1f);
+        Run(2);
+        (Vector3 mage, Vector3 thief, Vector3 ball) = FindThem();
 
         byte[] save = WorldRecord.Take(_world, []).ToJson();
         Take(WorldRecord.FromJson(save).CreateWorld(_schema, navigator: FlatGround.CreateNavigator(), logger: new Warnings(_warnings)));
         _levels.Create(_world, "cave");
-        RunUntil(() => _world.View.Exists(Find("mage")));
+        RunUntil(() => FindProp() is not null);
 
-        Assert.IsLessThan(0.01f, Vector3.Distance(begins, _world.View.GetPlace(Find("mage")).Position));
+        (Vector3 mageNow, Vector3 thiefNow, Vector3 ballNow) = FindThem();
+        Assert.IsLessThan(0.05f, Vector3.Distance(mage, mageNow) + Vector3.Distance(thief, thiefNow) + Vector3.Distance(ball, ballNow));
+        RunUntil(() => _told.Contains("a Finished"));
+        Assert.IsEmpty(_warnings);
+
+        (Vector3 Mage, Vector3 Thief, Vector3 Ball) FindThem() => (_world.View.GetPlace(Find("mage")).Position, _world.View.GetPlace(Find("thief")).Position, FindProp()!.Value.At);
     }
 
     [TestMethod]

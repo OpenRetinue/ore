@@ -45,7 +45,7 @@ internal sealed class SceneStageRule(LevelScenes scenes)
             return;
         }
         (WorldView world, PlaceOrigin? origin) = (rule.World, Parameters(rule).Origin);
-        foreach (Vector3 at in plan.StagePlaces.Select(place => _scenes.FindPoint(world, place, origin)).Distinct())
+        foreach (Vector3 at in _scenes.FindStagePoints(world, plan, PlaceOf(rule), origin).Distinct())
         {
             rule.Attach(rule.Owner, new KeepsAwake { At = at }, Lasts.WithRule);
         }
@@ -105,7 +105,7 @@ internal sealed class SceneStageRule(LevelScenes scenes)
         {
             foreach (string role in plan.Scene.Roles.Keys.Where(role => !plan.OnlyWatches(role) && !plan.IsActor(role)))
             {
-                entries.Add(new(new WeakId(_scenes.FindWho(rule.World, role, Parameters(rule).Activator)), StagePart.Stays));
+                entries.Add(new(new WeakId(_scenes.FindWho(rule.World, role, Parameters(rule).Activator, PlaceOf(rule))), StagePart.Stays));
             }
         }
         SetState(rule, new(StagePhase.Opening, rule.Tick));
@@ -135,6 +135,10 @@ internal sealed class SceneStageRule(LevelScenes scenes)
             }
         }
     }
+
+    // Where the scene goes on after a load, or null.
+    private static ScenePlace? PlaceOf(RuleContext rule) =>
+        rule.World.Exists(Parameters(rule).Play) && rule.World.GetParameters(Parameters(rule).Play) is PlayScene play ? play.Place : null;
 
     private List<StageEntry> EntriesOf(RuleContext rule)
     {
@@ -183,21 +187,23 @@ internal sealed class SceneStageRule(LevelScenes scenes)
     {
         List<StageEntry> entries = EntriesOf(rule);
         bool hasRegions = WorldRegions.AreIn(rule.World);
-        foreach (PlannedActor actor in plan.Actors.Skip(entries.Count).Take(MostMadeInAStep))
+        ScenePlace? place = PlaceOf(rule);
+        IReadOnlyList<PlannedActor> actors = LevelScenes.FindActors(plan, place);
+        foreach (PlannedActor actor in actors.Skip(entries.Count).Take(MostMadeInAStep))
         {
             // Something else got the name meanwhile, so this waits for as long as the scene does.
             if (rule.World.TryFind(actor.Name, out _))
             {
                 break;
             }
-            NewEntity made = _scenes.Make(rule.World, actor, Parameters(rule).Origin);
+            NewEntity made = _scenes.Make(rule.World, actor, place is null ? Parameters(rule).Origin : null);
             made = made with { Rules = [.. made.Rules, new Transient(), .. hasRegions && actor.At is not null ? new RuleParameters[] { new KeepsAwake() } : []] };
             EntityId who = rule.Create(made, Lasts.ByItself);
             rule.Leave(who, staysInVolumes: true, keepsBonds: true).MayBeRefused();
             entries.Add(new(new WeakId(who), StagePart.Actor));
         }
         Keep(rule, entries);
-        if (entries.Count >= plan.Actors.Count)
+        if (entries.Count >= actors.Count)
         {
             SetState(rule, new(StagePhase.Ready, rule.Tick));
             rule.Request(_scenes.TellStageReady, new StageReady(rule.Owner, Parameters(rule).Play));
@@ -228,7 +234,7 @@ internal sealed class SceneStageRule(LevelScenes scenes)
         {
             Return(rule, entry.Who);
         }
-        _scenes.BringProps(rule, plan, Parameters(rule).Activator, Parameters(rule).Origin);
+        _scenes.BringProps(rule, plan, Parameters(rule).Activator, Parameters(rule).Origin, PlaceOf(rule));
         rule.Request(_scenes.TellStageOpen, new StageOpen(rule.Owner, Parameters(rule).Play));
     }
 

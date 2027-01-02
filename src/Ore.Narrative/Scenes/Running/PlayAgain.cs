@@ -8,11 +8,12 @@ using Ore.Simulation.Rules;
 
 namespace Ore.Narrative.Scenes.Running;
 
-/// <summary>Plays a scene from its beginning that was on when a save was taken, once its people are there.</summary>
+/// <summary>Plays a scene that was on when a save was taken, once its people are there.</summary>
 /// <param name="Scene">The scene.</param>
 /// <param name="Activator">The name of who set it off, or null for nobody.</param>
 /// <param name="Origin">As <see cref="PlayScene.Origin"/>.</param>
-internal sealed record PlayAgain(DefinitionId Scene, DefinitionId? Activator, PlaceOrigin? Origin) : RuleParameters;
+/// <param name="Place">Where it goes on, or null for its first step.</param>
+internal sealed record PlayAgain(DefinitionId Scene, DefinitionId? Activator, PlaceOrigin? Origin, ScenePlace? Place) : RuleParameters;
 
 /// <param name="On">In the order in which they were asked for.</param>
 internal sealed record SavedScenes(IReadOnlyList<SavedScene> On);
@@ -20,4 +21,5 @@ internal sealed record SavedScenes(IReadOnlyList<SavedScene> On);
 /// <param name="Scene">The scene.</param>
 /// <param name="Activator">The name of who set it off, or null for nobody.</param>
 /// <param name="Origin">As <see cref="PlayScene.Origin"/>.</param>
-internal sealed record SavedScene(DefinitionId Scene, DefinitionId? Activator, PlaceOrigin? Origin);
+/// <param name="Place">As <see cref="PlayAgain.Place"/>.</param>
+internal sealed record SavedScene(DefinitionId Scene, DefinitionId? Activator, PlaceOrigin? Origin, ScenePlace? Place);

@@ -78,6 +78,11 @@ internal sealed partial class SceneLineRule
             rule.End();
             return;
         }
+        if (line.From is { } place)
+        {
+            GoOnFrom(rule, line, place);
+            return;
+        }
         Begin(rule);
     }
 
@@ -296,16 +301,14 @@ internal sealed partial class SceneLineRule
         StartLimit(rule);
     }
 
-    // It ends with the part of whoever gets it in the role that the step names, so also when the scene lets that one go. The lists are made for a command that a scene gives once.
-    [IgnoreAllocation]
-    Attach ICommandGiver.MakeLasting(RuleContext rule, in Attach attach)
+    Attach ICommandGiver.MakeLasting(RuleContext rule, in Attach attach) => LevelScenes.BindToScene(rule.World, Parameters(rule).Run, StepOf(rule), attach);
+
+    void ICommandGiver.HearOfLasting(RuleContext rule, EntityId lasting)
     {
-        EntityId run = Parameters(rule).Run;
-        IReadOnlyList<string> names = StepOf(rule)?.Action?.Command?.Names ?? [];
-        EntityId part = LevelScenes.FindParts(rule.World, run, attach.Owner).OrderByDescending(one => one.Role is { } role && names.Contains(role)).FirstOrDefault().Part;
-        EntityId holder = part == default ? run : part;
-        EntityId round = StepOf(rule) is { } step ? LevelScenes.FindRound(rule.World, run, step) : default;
-        return attach with { BoundTo = round == default ? [holder] : [holder, round] };
+        if (StepOf(rule) is { } step)
+        {
+            rule.Request(_scenes.KeepGift, new KeepGift(Parameters(rule).Run, step.Place, lasting));
+        }
     }
 
     void IActionGiver.Report(RuleContext rule, Refusal why) => Report(rule, why);

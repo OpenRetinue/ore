@@ -530,7 +530,7 @@ public sealed class SleepingPlacesTests : IDisposable
     public void ASceneOfASaveWaitsWithoutAWarningForSomebodyWhoIsElsewhere(bool isLoaded)
     {
         RegionOptions options = new() { Awake = ReachShape.Round(20), Regions = Reach(), Away = static (_, _) => new DepartureDelay(1000) };
-        Start("", options, scenes: """{ "id": "round", "roles": { "wolf_5": {} }, "steps": [{ "command": "say", "text": "goes" }, { "wait": 1000 }] }""");
+        Start("", options, scenes: """{ "id": "round", "resetsOnLoad": true, "roles": { "wolf_5": {} }, "steps": [{ "command": "say", "text": "goes" }, { "wait": 1000 }] }""");
         _regions.SetSource("party", InTheRoom);
         Run(10);
         _world.Attach(_world.Entity, new PlayScene(new("round")));

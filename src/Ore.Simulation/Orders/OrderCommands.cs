@@ -121,7 +121,9 @@ public static class OrderCommands
     {
         (WorldView world, EntityId who) = (call.World, call["who"]);
         float speed = call.FindNumber("speed") ?? orders.GetSpeed?.Invoke(world, who) ?? UnknownSpeed;
-        long? arrivesAt = call.FindNumber("seconds") is { } seconds ? world.Tick + Math.Max(1, (long)MathF.Round(seconds * world.TicksPerSecond)) : null;
+        long? arrivesAt = call.FindNumber("seconds") is { } seconds
+            // One that begins late in a timeline still arrives in time if it can, such as after a load.
+            ? world.Tick + Math.Max(1, (long)MathF.Round((call.SecondsToEffect is > 0 and var left ? Math.Min(seconds, left) : seconds) * world.TicksPerSecond)) : null;
         Face? faces = call.Has("faces") ? MakeFace(call, "faces") : null;
         if (call.TryGetPoint("to", out Vector3 point))
         {

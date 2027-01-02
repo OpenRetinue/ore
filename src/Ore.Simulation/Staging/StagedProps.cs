@@ -193,6 +193,19 @@ public sealed class StagedProps
             : AttachmentPoints.GetShoulders(world, at.Of);
     }
 
+    /// <summary>Where a prop is, or comes to if it is on its way. What fell lies at a point. Null if it is nowhere, or if its wearer has it or gets it back.</summary>
+    /// <param name="world">The world.</param>
+    /// <param name="prop">The prop.</param>
+    public static PlaceOnBody? FindGoal(WorldView world, EntityId prop)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        EntityId rule = FindWayOf(world, prop);
+        return rule == default || world.GetParameters(rule) is not StagedProp { GoesBack: false } way || !world.TryGetState(rule, out StagedPropState state) ? null
+            : state.Tumble is { Seen.Position: var at } ? new() { Point = at }
+            : state.Falls is { } falls ? new() { Point = falls.To }
+            : way.To;
+    }
+
     internal bool TryFindPosition(WorldView world, PlaceOnBody place, out Vector3 position) => place.TryFind(anchor => FindPosition(world, anchor), out position);
 
     /// <summary>The way that a prop takes, whose ends go along with whoever they are on. False if it is nowhere.</summary>
@@ -294,8 +307,12 @@ public sealed class StagedProps
         return worn.List.Find(isIt);
     }
 
-    internal static float GetScale(WorldView world, EntityId prop)
+    /// <summary>How large a prop is now, as a share of its size.</summary>
+    /// <param name="world">The world.</param>
+    /// <param name="prop">The prop.</param>
+    public static float GetScale(WorldView world, EntityId prop)
     {
+        ArgumentNullException.ThrowIfNull(world);
         using RentedList<EntityId> rules = new();
         world.FindRules(world.Entity, rules.List);
         (float before, float after, long since, float seconds) = FindScale(world, prop, rules.List);

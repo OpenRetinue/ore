@@ -7,6 +7,7 @@ using Ore.Content;
 using Ore.Narrative.Scenes.Planning;
 using Ore.Simulation;
 using Ore.Simulation.Facts;
+using Ore.Simulation.Movement;
 using Ore.Simulation.Orders;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
@@ -27,6 +28,9 @@ internal sealed class RunSceneRule(LevelScenes scenes)
 {
     // Whoever joins a group, gets up or comes back is under control after this time at most.
     private const float SecondsBetweenLooks = 0.1f;
+
+    // As far as for the command "put".
+    private const float MetersFromPlace = 3;
 
     private readonly LevelScenes _scenes = scenes;
 
@@ -49,15 +53,20 @@ internal sealed class RunSceneRule(LevelScenes scenes)
     public void React(RuleContext rule, in Attached happened)
     {
         RunScene run = Parameters(rule);
-        UInt128 free = 0;
-        if (_scenes.GetPlan(run.Scene) is { } itsPlan)
+        ScenePlan? plan = _scenes.GetPlan(run.Scene);
+        if (run.From is { } from)
         {
-            foreach (string role in itsPlan.HeldLater)
-            {
-                free |= UInt128.One << itsPlan.NumberOfRole(role);
-            }
+            SetState(rule, new RunState { Signals = from.Signals, Moments = from.Moments, Free = from.Free, Places = from.Places, IsCameraBack = from.IsCameraBack, Failures = from.Failures });
         }
-        SetState(rule, new RunState { Free = free });
+        else
+        {
+            UInt128 free = 0;
+            foreach (string role in plan?.HeldLater ?? [])
+            {
+                free |= UInt128.One << plan!.NumberOfRole(role);
+            }
+            SetState(rule, new RunState { Free = free });
+        }
         foreach (SceneMember member in run.Cast)
         {
             // Off the stage they have a role, but no part.
@@ -67,12 +76,44 @@ internal sealed class RunSceneRule(LevelScenes scenes)
             }
             rule.Attach(new Attach(member.Who, new InScene(rule.Id, member.Role)) { Lasts = Lasts.WithRule }, out _);
         }
-        if (_scenes.GetPlan(run.Scene) is { Scene.TakesControl: not null } plan)
+        if (plan?.Scene.TakesControl is { } control && run.From?.IsFree(plan, control) != true)
         {
             TakeControl(rule, plan);
             rule.StartTimer(RunTimer.Look, SecondsBetweenLooks, repeat: true);
         }
-        rule.Attach(rule.Owner, new SceneLine(rule.Id, rule.Id, ScenePlan.Main, null), Lasts.WithRule);
+        if (plan is null || run.From is not { } place)
+        {
+            BeginSteps(rule);
+            return;
+        }
+        if (place.Shown.Count > 0)
+        {
+            rule.Request(_scenes.ShowAgain, new ShowAgain(rule.Id, LevelScenes.ShownOf(rule.World, place)));
+        }
+        PutWhereTheyStood(rule, _scenes.FindWhereTheyStood(rule.World, plan, place, run.Cast));
+    }
+
+    [IgnoreAllocation]
+    private static void BeginSteps(RuleContext rule) =>
+        rule.Attach(rule.Owner, new SceneLine(rule.Id, rule.Id, ScenePlan.Main, null) { From = Parameters(rule).From?.Main }, Lasts.WithRule);
+
+    // All at once, since one may stand where another has to. If somebody has no room there, the others still come to their places. Nobody walks before that, as it would end the walk.
+    [IgnoreAllocation]
+    private static void PutWhereTheyStood(RuleContext rule, List<BodyPlacement> places)
+    {
+        if (places.Count == 0)
+        {
+            BeginSteps(rule);
+            return;
+        }
+        rule.PutBodies(places, MetersFromPlace).Then(static (rule, _) => BeginSteps(rule)).IfRefused((rule, _) =>
+        {
+            foreach (BodyPlacement one in places)
+            {
+                rule.PutBodies([one], MetersFromPlace).MayBeRefused();
+            }
+            BeginSteps(rule);
+        });
     }
 
     public void ReactToTimer(RuleContext rule, RunTimer timer, int times)
@@ -480,7 +521,7 @@ internal sealed class RunSceneRule(LevelScenes scenes)
 
     // A parameter object, until rule parameters are structs. What a round gives ends with it, and nobody gets it once that is over.
     [IgnoreAllocation]
-    private static void Give(RuleContext rule, ScenePlan plan, PlannedStep step, EntityId who, EntityId part, bool isAbsent = false)
+    private void Give(RuleContext rule, ScenePlan plan, PlannedStep step, EntityId who, EntityId part, bool isAbsent = false)
     {
         EntityId round = LevelScenes.FindRound(rule.World, rule.Id, step);
         if (step.Round is not null && round == default)
@@ -489,6 +530,7 @@ internal sealed class RunSceneRule(LevelScenes scenes)
         }
         EntityId[] boundTo = [.. new[] { part, round }.Where(static one => one != default)];
         rule.Attach(new Attach(who, step.Step.Attach!) { Lasts = Lasts.WithRule, BoundTo = boundTo.Length == 0 ? null : boundTo }, out _)
+            .Then((rule, given) => rule.Request(_scenes.KeepGift, new KeepGift(rule.Id, step.Place, given.Use)))
             .IfRefused((rule, why) =>
             {
                 if (isAbsent)

@@ -4,6 +4,21 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+### Upgrade notes
+
+- Give `resetsOnLoad` to each scene that has to begin from its first step after the load of a save at a waypoint, such as a fight that is written as a scene.
+
+### Changed
+
+- A scene that was on in a save at a waypoint goes on where it was, and no longer begins from its first step.
+- A scene of such a save is dropped if somebody it needs is dead or gone for good.
+- A walk with `effectTime` that begins late in a timeline, such as after a refusal, hurries to arrive in time.
+
+### Added
+
+- `resetsOnLoad` of a scene, which begins it from its first step after such a load.
+- `ICommandGiver.HearOfLasting`, `WorldRegions.IsGone`, `StagedProps.FindGoal`, `StagedProps.GetScale`, `BodyPlacement.FindAt` and `Abilities.IsPastWindUp`.
+
 ## 0.5.5 - 2027-01-01
 
 ### Upgrade notes

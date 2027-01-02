@@ -226,6 +226,7 @@ internal sealed class ScenePlan
     private readonly FactNames _names;
     private readonly GameCommands _commands;
     private readonly DefinitionCatalog<Shot> _shots;
+    private readonly Lazy<ulong> _fingerprint;
     private IReadOnlyDictionary<string, string> _sources = new Dictionary<string, string>();
     private readonly Levels _levels;
 
@@ -259,9 +260,13 @@ internal sealed class ScenePlan
         OnStage = scene.EmptyStage is null ? new HashSet<DefinitionId>() : new HashSet<DefinitionId>(scene.Roles.Keys.Where(role => !OnlyWatches(role)).Concat(Steps.SelectMany(NamesIn))
             .Select(static name => DefinitionId.TryCreate(name, out DefinitionId id) ? id : default).Where(static id => id != default));
         RequiredRoles = [.. scene.Roles.Where(role => !role.Value.Optional && !OnlyWatches(role.Key)).Select(role => role.Key)];
+        _fingerprint = new(FindFingerprint);
     }
 
     public SceneDefinition Scene { get; }
+
+    /// <summary>The same for as long as the numbers of its steps, roles, signals and moments mean the same, so that a place in it that a save keeps still holds. Another wait or goal changes nothing.</summary>
+    public ulong Fingerprint => _fingerprint.Value;
 
     /// <summary>The roles without whom the scene is broken off.</summary>
     public IReadOnlyList<string> RequiredRoles { get; }
@@ -359,6 +364,48 @@ internal sealed class ScenePlan
     /// <summary>What puts whoever failed to walk to their goal.</summary>
     public static PlannedAction? PutOf(PlannedStep step, string? places) =>
         step is { IsOfOne: true, Put: { } put } ? PutAt(put, PointOf(places, step.KeptAs(step.Movement!.To))) : step.Put;
+
+    /// <summary>What brings a prop where it was when a save was taken.</summary>
+    /// <param name="prop">The role of the prop.</param>
+    /// <param name="to">The place, as a scene writes it.</param>
+    /// <param name="scale">How large it is, as a share of its size.</param>
+    public PlannedAction BringBack(string prop, string to, float scale) => Plan(new GameAction
+    {
+        Command = "bring",
+        To = to,
+        Arguments = new() { ["who"] = JsonSerializer.SerializeToElement(prop), ["scale"] = JsonSerializer.SerializeToElement(scale) },
+    });
+
+    /// <summary>Finds the step at a place that attaches a rule or gives a command, or null.</summary>
+    public PlannedStep? FindGiving(string place) => _attaching.Find(step => step.Place == place) ?? Steps.FirstOrDefault(step => step.Place == place && step.Kind == StepKind.Action);
+
+    private ulong FindFingerprint()
+    {
+        ulong hash = StableHash.Of("");
+        foreach (string text in _roles.Concat(_signals.Select(static signal => signal.Value)).Concat(_moments))
+        {
+            Add(text);
+        }
+        foreach (KeptPlace kept in _kept)
+        {
+            Add($"{kept.Step} {kept.Of} {kept.Moment}");
+        }
+        foreach ((string name, IReadOnlyList<PlannedStep> line) in _lines)
+        {
+            Add(name);
+            foreach (PlannedStep step in line)
+            {
+                Add(string.Create(CultureInfo.InvariantCulture, $"{step.Kind} {step.Place} {step.Step.Command} {step.Number} {step.Target}"));
+                foreach (Due due in step.Due)
+                {
+                    Add(string.Create(CultureInfo.InvariantCulture, $"{due.Kind} {due.Number}"));
+                }
+            }
+        }
+        return hash;
+
+        void Add(string text) => hash = StableHash.Add(StableHash.Add(hash, text), "\n");
+    }
 
     private static PlannedAction PutAt(PlannedAction put, Vector3? point) => point is { } at ? put.WithPoint("at", at) : put;
 

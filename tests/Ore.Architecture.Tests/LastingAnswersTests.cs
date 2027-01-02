@@ -34,6 +34,7 @@ public sealed partial class LastingAnswersTests
         "entities:definition",
         "entities:maker",
         "growth:harmed-by",
+        "narrative:scene-gifts",
         "narrative:shown-steps",
         "narrative:stage-entries",
         "ore:ability",

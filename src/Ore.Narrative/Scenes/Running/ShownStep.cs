@@ -24,6 +24,23 @@ internal readonly record struct ShowStep(EntityId Run, int Number);
 /// <param name="Began">The tick in which the sound or the script of a step with one began, and otherwise that of the step.</param>
 internal readonly record struct ShownStep(int Number, long Since, Vector3? At, Vector3? From, long Began);
 
+/// <summary>A scene that goes on after the load of a save at a waypoint shows what it showed.</summary>
+internal readonly record struct ShowAgain(EntityId Run, ShownStep[] Shown);
+
+[NoAllocation]
+internal sealed class ShowAgainOperation(ListKind<ShownStep> shown) : PlainOperation<ShowAgain>
+{
+    private readonly ListKind<ShownStep> _shown = shown;
+
+    protected override void Describe(in ShowAgain request, OperationScope scope)
+    {
+        scope.AddTarget(request.Run);
+        scope.AllowChange(request.Run, _shown);
+    }
+
+    protected override void Apply(in ShowAgain request, in ShowAgain outcome, OperationChanges changes) => changes.SetList<ShownStep>(outcome.Run, _shown, outcome.Shown);
+}
+
 internal sealed class ShowStepOperation(LevelScenes scenes) : PlainOperation<ShowStep>
 {
     private readonly LevelScenes _scenes = scenes;

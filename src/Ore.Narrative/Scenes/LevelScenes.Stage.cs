@@ -111,23 +111,24 @@ public sealed partial class LevelScenes
         actor.What is not { } what ? new() { Name = actor.Name }
             : actor.At is { } at ? _options.Levels.Make(actor.Name, what, FindPoint(world, at, origin), WrittenPlace.FindFacing(actor.Facing, new FactScope(Names, world) { Origin = origin })) : _options.Levels.MakeProp(actor.Name, what);
 
-    /// <summary>Puts the props of a scene where they are at the beginning.</summary>
-    internal void BringProps(RuleContext rule, ScenePlan plan, EntityId activator, PlaceOrigin? origin)
+    /// <summary>Puts the props of a scene where they are at the beginning, or where they were in one that goes on.</summary>
+    internal void BringProps(RuleContext rule, ScenePlan plan, EntityId activator, PlaceOrigin? origin, ScenePlace? place)
     {
         WorldView world = rule.World;
         foreach ((string role, SceneRole settings) in plan.Scene.Roles.Where(static role => role.Value.StandsFor is not null))
         {
             if (world.TryFind(new(role), out EntityId prop))
             {
-                rule.Attach(new Attach(prop, new StandsFor(FindWho(world, settings.Of!, activator), settings.StandsFor!)) { Lasts = Lasts.ByItself }, out _);
+                rule.Attach(new Attach(prop, new StandsFor(FindWho(world, settings.Of!, activator, place), settings.StandsFor!)) { Lasts = Lasts.ByItself }, out _);
             }
         }
-        if (plan.PropsAtStart.Count == 0)
+        IReadOnlyList<(string Role, PlannedAction Bring)> all = place is null ? plan.PropsAtStart : [.. place.Cast.Where(static one => one.To is not null).Select(one => (one.Role!, plan.BringBack(one.Role!, one.To!, one.Scale)))];
+        if (all.Count == 0)
         {
             return;
         }
-        FactScope scope = new(Names, world, [.. plan.Scene.Roles.Keys.Where(Names.Roles.Contains).Select(role => (role, FindWho(world, role, activator))).Where(one => world.Exists(one.Item2))]) { Origin = origin };
-        foreach ((string role, PlannedAction bring) in plan.PropsAtStart)
+        FactScope scope = new(Names, world, [.. plan.Scene.Roles.Keys.Where(Names.Roles.Contains).Select(role => (role, FindWho(world, role, activator, place))).Where(one => world.Exists(one.Item2))]) { Origin = place is null ? origin : null };
+        foreach ((string role, PlannedAction bring) in all)
         {
             string prop = role;
             ReportingGiver giver = new((rule, why) => rule.Inform($"The prop '{prop}' of the scene '{plan.Scene.Id}': {why.Reason}."));

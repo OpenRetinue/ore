@@ -133,6 +133,7 @@ public sealed partial class ScenesTests : IDisposable
         """;
     private string _entities = "";
     private string _moreAbilities = "";
+    private string _nearest = "captain";
     private string? _yard;
     private string? _cellar;
     private Arrivals? _arrivals;
@@ -712,7 +713,7 @@ public sealed partial class ScenesTests : IDisposable
         {
             Levels = _levels,
             StartedBy = _startedBy,
-            Roles = new Dictionary<string, Func<WorldView, EntityId, EntityId>> { ["spot"] = (_, who) => Find(who == _hero ? "left" : who == _friend ? "right" : "far") },
+            Roles = new Dictionary<string, Func<WorldView, EntityId, EntityId>> { ["nearest"] = (_, _) => Find(_nearest), ["spot"] = (_, who) => Find(who == _hero ? "left" : who == _friend ? "right" : "far") },
             Refuse = (world, who) => !world.TryGetName(who, out DefinitionId name) || !_busy.Contains(name.Value) ? null
                 : _refuseThrows ? throw new NotSupportedException("a fault of the game") : new Refusal("busy") { Kind = new("test:busy") },
         });

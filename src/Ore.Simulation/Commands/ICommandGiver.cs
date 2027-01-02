@@ -4,6 +4,7 @@
 
 
 using Ore.Simulation.Rules;
+using Ore.Simulation.State;
 
 namespace Ore.Simulation.Commands;
 
@@ -20,7 +21,19 @@ public interface ICommandGiver
 
     /// <summary>A command attaches a rule that stays when the command is done, such as <see cref="Things.Hidden"/>. It stays until something ends it, also when its region is left,
     /// unless the giver takes back what it did, as a scene does at its end.</summary>
-    void FollowLasting(RuleContext rule, in Attach attach) => Follow(rule.Attach(MakeLasting(rule, attach), out _));
+    void FollowLasting(RuleContext rule, in Attach attach)
+    {
+        Request<AttachOutcome> request = rule.Attach(MakeLasting(rule, attach), out EntityId lasting);
+        HearOfLasting(rule, lasting);
+        Follow(request);
+    }
+
+    /// <summary>Hears of a rule of <see cref="FollowLasting"/>, which has not landed yet and may be refused. This is for a giver that has to know later what it did.</summary>
+    /// <param name="rule">The rule that gives the command.</param>
+    /// <param name="lasting">The use of the rule that stays.</param>
+    void HearOfLasting(RuleContext rule, EntityId lasting)
+    {
+    }
 
     /// <summary>Says for how long a rule of <see cref="FollowLasting"/> stays. A giver that takes back what it did binds it to itself here.</summary>
     Attach MakeLasting(RuleContext rule, in Attach attach) => attach with { IsLasting = true };
