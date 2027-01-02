@@ -18,7 +18,7 @@ using Ore.Simulation.State;
 
 namespace Ore.Narrative.Scenes;
 
-/// <content>Where a scene is, for a save at a waypoint, and how it goes on from there.</content>
+/// <content>Where a scene is, for a save at a waypoint or while it waits, and how it goes on from there.</content>
 public sealed partial class LevelScenes
 {
     /// <summary>Takes down where a scene is. One that waits for its people is still where the save before had it. Null for one that begins from its first step.</summary>
@@ -29,14 +29,24 @@ public sealed partial class LevelScenes
         {
             return null;
         }
-        if (!world.TryGetState(play, out PlayState state) || state.Run is not { } running || !world.TryResolve(running, out EntityId run) || !world.TryGetState(run, out RunState at))
+        if (!world.TryGetState(play, out PlayState state) || state.Run is not { } running || !world.TryResolve(running, out EntityId run))
         {
             return its.Place;
+        }
+        return TakePlaceOf(world, run, plan) ?? its.Place;
+    }
+
+    // Null if the last step is done.
+    private ScenePlace? TakePlaceOf(WorldView world, EntityId run, ScenePlan plan)
+    {
+        if (!world.TryGetState(run, out RunState at))
+        {
+            return null;
         }
         List<EntityId> attached = [];
         world.FindRulesAttachedBy(run, attached);
         EntityId main = attached.Find(rule => world.GetParameters(rule) is SceneLine);
-        return main == default ? its.Place : new(plan.Fingerprint, TakeLine(world, main))
+        return main == default ? null : new(plan.Fingerprint, TakeLine(world, main))
         {
             Signals = at.Signals,
             Moments = at.Moments,
@@ -50,6 +60,9 @@ public sealed partial class LevelScenes
             Shown = [.. TakeShown(world, run)],
         };
     }
+
+    /// <summary>Where a scene that waits goes on, or null for its first step. After a change of its steps nobody knows where it was.</summary>
+    internal static ScenePlace? PlaceOf(ScenePlan plan, PlayAgain again) => again.Place?.Plan == plan.Fingerprint && (!again.IsOfSave || plan.Scene.AfterLoad == SceneAfterLoad.GoesOn) ? again.Place : null;
 
     private static SavedLine TakeLine(WorldView world, EntityId id)
     {

@@ -179,6 +179,9 @@ public sealed partial class ScenesTests : IDisposable
         [
             new(""" "steps": [] """, "needs steps"),
             new(""" "afterLoad": "stays", "steps": [{ "wait": 1 }] """, "'stays' is not one of: goesOn, beginsAgain, ends"),
+            new(""" "whileAway": "waits", "roles": { "captain": {} }, "takesControl": "captain", "steps": [{ "wait": 1 }] """, "has no 'takesControl', 'takesCamera' or 'emptyStage'"),
+            new(""" "whileAway": "waits", "roles": { "captain": {}, "thief": { "what": "man", "at": [0, 0, 0] } }, "steps": [{ "wait": 1 }] """, "has no role with 'what' and 'at'"),
+            new(""" "whileAway": "waits", "roles": { "captain": { "optional": true } }, "steps": [{ "wait": 1 }] """, "has a role that is not optional"),
             new(""" "steps": [{ "first": [{ "wait": 1 }], "ifFails": "end" }] """, "'ifFails' does nothing"),
             new(""" "steps": [{ "attach": { "rule": "safe" }, "to": "captain", "retryAfter": 1 }] """, "Only a command, or 'attach' with 'untilMoment', has 'retryAfter'"),
             new(""" "steps": [{ "wait": 1, "until": "ready" }] """, "A step has one of"),

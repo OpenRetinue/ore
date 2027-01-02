@@ -69,6 +69,26 @@ internal sealed record PlannedStep(StepKind Kind, string Place, SceneStep Step)
     /// <summary>The line that does the round in which it is, or null for a step that does not repeat.</summary>
     public string? Round { get; } = Place.LastIndexOf(InRound + "[", StringComparison.Ordinal) is >= 0 and int at ? string.Intern(Place[..(at + InRound.Length)]) : null;
 
+    /// <summary>Whether it holds somebody, attaches something to them or names them in its command, other than to send them away.</summary>
+    [NoAllocation]
+    public bool IsAbout(string role) => Step.Hold == role || Step.To == role || (Action?.Command is { } command && IsAmong(command.Names, role) && !IsAmong(command.Leaving, role));
+
+    /// <summary>Whether it is left out while nobody has a role, since it reads or changes a fact of theirs.</summary>
+    [NoAllocation]
+    public bool IsLeftOutWithout(string role) => Action is { } action && IsAmong(action.Roles, role) && !(action.Command is { } command && IsAmong(command.Leaving, role));
+
+    private static bool IsAmong(IReadOnlyList<string> names, string name)
+    {
+        for (int index = 0; index < names.Count; index++)
+        {
+            if (names[index] == name)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private const string InEntry = ".timeline.entries[";
 
     /// <summary>Whether it is in an entry of a timeline.</summary>
@@ -217,6 +237,7 @@ internal sealed class ScenePlan
     private readonly List<DefinitionId> _signals = [];
     private readonly List<string> _moments = [];
     private readonly List<string> _roles;
+    private readonly Dictionary<string, DefinitionId> _ids;
     private readonly List<PlannedStep> _attaching = [];
     private readonly List<PlannedStep> _showing = [];
     private readonly List<PlannedStep> _repeating = [];
@@ -234,6 +255,7 @@ internal sealed class ScenePlan
     {
         Scene = scene;
         _roles = [.. scene.Roles.Keys];
+        _ids = _roles.ToDictionary(static role => role, static role => DefinitionId.TryCreate(role, out DefinitionId id) ? id : default);
         (_names, _commands, _levels, _shots) = (names, commands, levels, shots);
         List<PlannedStep> main = [];
         AddAll(scene.Steps, Main, main, null);
@@ -244,7 +266,8 @@ internal sealed class ScenePlan
         LastMovements = [.. _movements.Find().Select(movement => movement with { Put = PlanPut(movement.Step) })];
         Afterwards = [.. scene.Afterwards.Select(action => new PlannedAction(action, names, commands, levels, Controlled))];
         AsksForMoments = Steps.Any(static step => step.ConditionRoles.Contains(LevelScenes.OwnScene) || step.Action?.Roles.Contains(LevelScenes.OwnScene) == true);
-        HeldLater = [.. scene.Roles.Where(role => !role.Value.Held && Steps.Any(step => step.Step.Hold == role.Key)).Select(static role => role.Key)];
+        HeldBySteps = [.. scene.Roles.Keys.Where(role => Steps.Any(step => step.Step.Hold == role))];
+        HeldLater = [.. HeldBySteps.Where(role => !scene.Roles[role].Held)];
         Actors = [.. scene.Roles.Where(static role => role.Value.IsMade).Select(role => new PlannedActor(new(role.Key), role.Value.What?.Definition, IsProp(role.Key) ? null : WrittenPlace.FromPoint(role.Value.At!.Value), role.Value.Facing))];
         Middle = scene.EmptyStage?.At is { } middle ? WrittenPlace.FromPoint(middle) : null;
         StagePlaces = [.. Actors.Select(static actor => actor.At).Append(Middle).OfType<WrittenPlace>()];
@@ -268,7 +291,10 @@ internal sealed class ScenePlan
     /// <summary>The same for as long as the numbers of its steps, roles, signals and moments mean the same, so that a place in it that a save keeps still holds. Another wait or goal changes nothing.</summary>
     public ulong Fingerprint => _fingerprint.Value;
 
-    /// <summary>The roles without whom the scene is broken off.</summary>
+    /// <summary>Whether it waits while somebody it needs is away.</summary>
+    public bool WaitsWhileAway => Scene.WhileAway == SceneWhileAway.Waits;
+
+    /// <summary>The roles without whom the scene is broken off, or waits.</summary>
     public IReadOnlyList<string> RequiredRoles { get; }
 
     /// <summary>Whom the scene makes for its roles.</summary>
@@ -305,11 +331,17 @@ internal sealed class ScenePlan
     /// <summary>Whether a condition or a chance in it reads what the scene itself knows, see <see cref="LevelScenes.OwnScene"/>.</summary>
     public bool AsksForMoments { get; }
 
-    /// <summary>The roles that are free until a step holds them, and may be missing before.</summary>
+    /// <summary>The roles that a step holds. Whoever has one then can be somebody else than at the start, or the same one made anew.</summary>
+    public IReadOnlyList<string> HeldBySteps { get; }
+
+    /// <summary>Those of them that are free until then, and may be missing before.</summary>
     public IReadOnlyList<string> HeldLater { get; }
 
     /// <summary>Whether the scene does without a role, and false for what is no role of it.</summary>
     public bool IsOptional(string role) => Scene.Roles.TryGetValue(role, out SceneRole? settings) && settings.Optional;
+
+    /// <summary>A role as the name of a thing of a level.</summary>
+    public DefinitionId IdOf(string role) => _ids[role];
 
     /// <summary>The number of a role, or -1 if there is none.</summary>
     public int NumberOfRole(string role) => _roles.IndexOf(role);

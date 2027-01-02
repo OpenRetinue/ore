@@ -93,6 +93,12 @@ internal sealed partial class SceneLineRule
         {
             return;
         }
+        // The scene is about to be put aside. If it is not, the step begins anew.
+        if (happened.Reason == EndReason.OwnerLeft && _scenes.FindAwaited(rule.World, Parameters(rule).Run, step, hasBegun: true) is not null)
+        {
+            rule.StartTimer(LineTimer.Begin, 1f / rule.World.TicksPerSecond);
+            return;
+        }
         if (state.IsLate)
         {
             Fail(rule, Late);
@@ -395,6 +401,28 @@ internal sealed partial class SceneLineRule
             }
         }
         return false;
+    }
+
+    // Whether the scene is put aside instead of doing a step, since somebody is away whom it is about.
+    private bool WaitsFor(RuleContext rule, PlannedStep step, bool hasAllLanded)
+    {
+        EntityId run = Parameters(rule).Run;
+        if (_scenes.FindAwaited(rule.World, run, step, hasBegun: false) is not { } role)
+        {
+            return false;
+        }
+        // The place would lack what this call and those before it have asked for, such as the next line of an "all".
+        if (!hasAllLanded)
+        {
+            rule.StartTimer(LineTimer.Begin, 1f / rule.World.TicksPerSecond);
+            return true;
+        }
+        if (_scenes.TakePlaceToWait(rule.World, run, role) is not { } place)
+        {
+            return false;
+        }
+        rule.Request(_scenes.TellWaits, new SceneWaits(rule.Owner, rule.World.GetAttachedBy(run), place));
+        return true;
     }
 
     private void GoOn(RuleContext rule)

@@ -129,12 +129,12 @@ public sealed partial class LevelScenes
     internal void AddCast(WorldView world, EntityId run, List<SceneMember> cast)
     {
         IReadOnlyList<SceneMember> first = ((RunScene)world.GetParameters(run)).Cast;
-        if (PlanOf(world, run) is not { HeldLater.Count: > 0 } plan)
+        if (PlanOf(world, run) is not { HeldBySteps.Count: > 0 } plan)
         {
             cast.AddRange(first);
             return;
         }
-        foreach (string role in plan.HeldLater)
+        foreach (string role in plan.HeldBySteps)
         {
             if (FindLate(world, run, plan, role) is var late && late != default)
             {
@@ -148,9 +148,9 @@ public sealed partial class LevelScenes
     [NoAllocation]
     private static EntityId FindLate(WorldView world, EntityId run, ScenePlan plan, string role)
     {
-        for (int index = 0; index < plan.HeldLater.Count; index++)
+        for (int index = 0; index < plan.HeldBySteps.Count; index++)
         {
-            if (plan.HeldLater[index] == role)
+            if (plan.HeldBySteps[index] == role)
             {
                 List<EntityId> parts = SceneLists.Of(world).Parts;
                 world.FindRulesAttachedBy(run, parts);
@@ -169,12 +169,7 @@ public sealed partial class LevelScenes
     /// <summary>Whom a step holds for a role, and why it cannot now.</summary>
     internal (EntityId Who, Refusal? Why) FindToHold(WorldView world, EntityId run, ScenePlan plan, string role)
     {
-        RunScene scene = (RunScene)world.GetParameters(run);
-        EntityId who = FindMember(scene.Cast, role)?.Who ?? default;
-        if (!world.Exists(who))
-        {
-            who = FindLate(world, run, plan, role) is var late && late != default ? late : FindWho(world, role, scene.Activator);
-        }
+        EntityId who = FindWhoHas(world, run, role);
         return (who, CheckFree(world, role, who, isHeld: true, plan.Scene.Priority, run));
     }
 
@@ -265,7 +260,7 @@ public sealed partial class LevelScenes
     {
         IReadOnlyList<SceneMember> cast = world.Exists(run) ? ((RunScene)world.GetParameters(run)).Cast : [];
         ScenePlan? plan = PlanOf(world, run);
-        IReadOnlyList<string> later = plan?.HeldLater ?? [];
+        IReadOnlyList<string> later = plan?.HeldBySteps ?? [];
         SceneLists lists = SceneLists.Of(world);
         if (lists.Roles.Length < cast.Count + later.Count + 1)
         {
@@ -324,7 +319,7 @@ public sealed partial class LevelScenes
         Refusal? missing = null;
         foreach ((string role, SceneRole settings) in plan.Scene.Roles)
         {
-            bool isHeld = place is null ? settings.Held : !place.IsFree(plan, role) && (settings.Held || plan.HeldLater.Contains(role));
+            bool isHeld = place is null ? settings.Held : IsHeldFrom(plan, role, place);
             if (place is not null && place.Find(role) is null)
             {
                 continue;
@@ -357,6 +352,13 @@ public sealed partial class LevelScenes
             : null;
     }
 
+    /// <summary>Whether a scene that goes on holds whoever has a role.</summary>
+    private static bool IsHeldFrom(ScenePlan plan, string role, ScenePlace place) => !place.IsFree(plan, role) && (plan.Scene.Roles[role].Held || plan.HeldLater.Contains(role));
+
+    /// <summary>Finds who has the roles of a scene that waits, also those who are away, for what it does afterwards.</summary>
+    internal List<SceneMember> FindAllOf(ScenePlan plan, WorldView world, EntityId activator, ScenePlace place) =>
+        [.. plan.Scene.Roles.Where(static role => !role.Value.IsMade).Select(role => new SceneMember(role.Key, FindWho(world, role.Key, activator, place), IsHeld: false)).Where(one => world.Exists(one.Who))];
+
     /// <summary>Whose camera a scene takes.</summary>
     internal static EntityId FindCamera(ScenePlan plan, WorldView world, List<SceneMember> cast)
     {
@@ -373,7 +375,7 @@ public sealed partial class LevelScenes
     private static IEnumerable<string> FindNeeded(ScenePlan plan, ScenePlace? place) => plan.Scene.Roles.Keys.Where(role => IsNeeded(plan, role, place));
 
     private static bool IsNeeded(ScenePlan plan, string role, ScenePlace? place) =>
-        !plan.IsOptional(role) && (place is null ? !plan.HeldLater.Contains(role) : !place.IsFree(plan, role) && place.Find(role) is not null);
+        !plan.IsOptional(role) && (place is null ? !plan.HeldLater.Contains(role) : place.Needs(plan, role) && place.Find(role) is not null);
 
     /// <summary>Whether a scene cannot begin without an activator, or cannot go on from a place in it.</summary>
     internal bool NeedsActivator(DefinitionId scene, ScenePlace? place = null) =>

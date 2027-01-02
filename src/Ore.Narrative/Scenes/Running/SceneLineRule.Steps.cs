@@ -54,12 +54,16 @@ internal sealed partial class SceneLineRule
         }
         else
         {
-            Begin(rule, plan, line[state.Index]);
+            Begin(rule, plan, line[state.Index], isPutOff);
         }
     }
 
-    private void Begin(RuleContext rule, ScenePlan plan, PlannedStep step)
+    private void Begin(RuleContext rule, ScenePlan plan, PlannedStep step, bool isPutOff)
     {
+        if (WaitsFor(rule, step, hasAllLanded: isPutOff))
+        {
+            return;
+        }
         if (step.EndsAt is { } moment && rule.World.TryGetState(Parameters(rule).Run, out RunState run) && (run.Moments & UInt128.One << moment) != 0)
         {
             GoOn(rule);
@@ -242,8 +246,13 @@ internal sealed partial class SceneLineRule
         return false;
     }
 
-    private void AskToHold(RuleContext rule, PlannedStep step) =>
-        rule.Request(_scenes.TellWanted, new RoleWanted(rule.Owner, Parameters(rule).Run, rule.Id, State(rule).Index, step.Number));
+    private void AskToHold(RuleContext rule, PlannedStep step)
+    {
+        if (!WaitsFor(rule, step, hasAllLanded: true))
+        {
+            rule.Request(_scenes.TellWanted, new RoleWanted(rule.Owner, Parameters(rule).Run, rule.Id, State(rule).Index, step.Number));
+        }
+    }
 
     // Whether the scene holds everybody to whom the step gives an order.
     private bool IsHeld(RuleContext rule, PlannedStep step, FactScope scope)

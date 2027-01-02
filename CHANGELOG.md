@@ -4,6 +4,16 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+### Added
+
+- `whileAway` of a scene, with which it waits while the region of its people is asleep or not loaded, and goes on once they are back.
+- `SceneDefinition.WhileAway`.
+
+### Fixed
+
+- A `hold` in a scene takes back somebody held from the start whose region was unloaded and loaded again meanwhile.
+- A scene of a save at a waypoint that waits for its people is on: `play` of it is refused, `stop_scene` ends it, and `LevelScenes.IsOn` and `FindRunning` know it.
+
 ## 0.5.6 - 2027-01-02
 
 ### Upgrade notes

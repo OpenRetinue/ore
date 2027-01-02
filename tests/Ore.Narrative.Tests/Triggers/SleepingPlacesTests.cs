@@ -554,6 +554,68 @@ public sealed class SleepingPlacesTests : IDisposable
     }
 
     [TestMethod]
+    public void WhoeverIsMadeAnewWhileASceneHasLetThemGoIsHeldAgain()
+    {
+        Start("", new RegionOptions { Awake = ReachShape.Round(20), Regions = Reach(), Away = static (_, _) => new DepartureDelay(1) }, scenes: """
+            { "id": "a", "roles": { "wolf_5": {} }, "steps": [
+              { "release": "wolf_5" }, { "until": "ready", "noLimit": true }, { "hold": "wolf_5" }, { "command": "obey", "who": "wolf_5" }, { "wait": 1 }] }
+            """);
+        _regions.SetSource("party", InTheRoom);
+        Run(10);
+        EntityId before = Find("wolf_5");
+        _world.Attach(_world.Entity, new PlayScene(new("a")));
+        Run(3);
+        _regions.SetSource("party", FarAway);
+        Run(30);
+        Assert.IsFalse(_world.Exists(before));
+        _regions.SetSource("party", InTheRoom);
+        Run(10);
+        _world.SetFact(new(_ready, 1));
+        Run(3);
+
+        Assert.AreSequenceEqual(["hello wolf_5"], _told);
+    }
+
+    // Somebody optional falls asleep with the others, and takes part again.
+    [TestMethod]
+    [DataRow(1000, null, DisplayName = "they sleep")]
+    [DataRow(1, null, DisplayName = "they are made anew")]
+    [DataRow(1000, "goesOn", DisplayName = "a save while it waits")]
+    [DataRow(1000, "beginsAgain", DisplayName = "a save while it waits, and it begins again")]
+    public void ARoundGoesOnOnceThePartyIsBack(double wolfSeconds, string? afterLoad)
+    {
+        RegionOptions options = new() { Awake = ReachShape.Round(20), Regions = Reach(), Away = (_, _) => new DepartureDelay(wolfSeconds) };
+        Start("", options, scenes: $$"""
+            { "id": "round", "whileAway": "waits", "afterLoad": "{{afterLoad ?? "goesOn"}}", "roles": { "wolf_1": { "optional": true }, "wolf_4": {}, "wolf_5": {} }, "steps": [
+              { "command": "say", "text": "goes" }, { "repeat": [{ "wait": 2 }, { "command": "obey", "who": "wolf_1" }, { "command": "obey", "who": "wolf_5" }] }] }
+            """);
+        _regions.SetSource("party", InTheRoom);
+        Run(10);
+        EntityId before = Find("wolf_5");
+        _world.Attach(_world.Entity, new PlayScene(new("round")));
+        Run(2);
+        _world.PutBodies([new BodyPlacement(before, new NavigationPlace(new Vector3(34, 0, 4)))]);
+        Run(2);
+        _regions.SetSource("party", FarAway);
+        Run(50);
+        Assert.AreEqual(wolfSeconds > 1, _world.Exists(before));
+        Assert.AreSequenceEqual(["goes"], _told);
+        if (afterLoad is not null)
+        {
+            Take(WorldRecord.FromJson(WorldRecord.Take(_world, []).ToJson()).CreateWorld(_schema), options);
+            _regions.SetSource("party", FarAway);
+            Run(20);
+        }
+        Assert.IsTrue(LevelScenes.IsOn(_world.View, new("round")));
+        _told.Clear();
+
+        _regions.SetSource("party", InTheRoom);
+        Run(40);
+        Assert.AreSequenceEqual(afterLoad == "beginsAgain" ? ["goes", "hello wolf_1", "hello wolf_5"] : ["hello wolf_1", "hello wolf_5"], _told);
+        Assert.AreEqual(afterLoad == "beginsAgain" ? 30 : 34, _world.View.GetPlace(Find("wolf_5")).Position.X, 0.1f);
+    }
+
+    [TestMethod]
     [DataRow("not in the world")]
     [DataRow("asleep")]
     [DataRow("leaves")]

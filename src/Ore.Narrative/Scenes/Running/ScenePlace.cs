@@ -8,7 +8,7 @@ using Ore.Narrative.Scenes.Planning;
 
 namespace Ore.Narrative.Scenes.Running;
 
-/// <summary>Where a scene was when a save at a waypoint was taken, so that it goes on there. It names people and steps, and holds nobody of a world.</summary>
+/// <summary>Where a scene was when a save at a waypoint was taken, or when it was put aside, so that it goes on there. It names people and steps, and holds nobody of a world.</summary>
 /// <param name="Plan">The <see cref="ScenePlan.Fingerprint"/> of the steps to which the numbers belong.</param>
 /// <param name="Main">Where its steps are.</param>
 internal sealed record ScenePlace(ulong Plan, SavedLine Main)
@@ -21,6 +21,9 @@ internal sealed record ScenePlace(ulong Plan, SavedLine Main)
 
     /// <summary>As <see cref="RunState.Free"/>.</summary>
     public UInt128 Free { get; init; }
+
+    /// <summary>The roles for whom it waits also if they are free, one bit for each, since a step is about them.</summary>
+    public UInt128 Wanted { get; init; }
 
     /// <summary>As <see cref="RunState.Places"/>.</summary>
     public string? Places { get; init; }
@@ -58,7 +61,12 @@ internal sealed record ScenePlace(ulong Plan, SavedLine Main)
         return null;
     }
 
-    public bool IsFree(ScenePlan plan, string role) => plan.NumberOfRole(role) is >= 0 and int number && (Free & UInt128.One << number) != 0;
+    public bool IsFree(ScenePlan plan, string role) => Has(Free, plan, role);
+
+    /// <summary>Whether it does not go on without whoever had a role.</summary>
+    public bool Needs(ScenePlan plan, string role) => !IsFree(plan, role) || Has(Wanted, plan, role);
+
+    private static bool Has(UInt128 roles, ScenePlan plan, string role) => plan.NumberOfRole(role) is >= 0 and int number && (roles & UInt128.One << number) != 0;
 }
 
 /// <summary>A line of steps that had not ended.</summary>

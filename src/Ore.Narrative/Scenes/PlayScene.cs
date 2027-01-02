@@ -40,6 +40,9 @@ internal readonly record struct PlayState
 
     public bool IsSkipped { get; init; }
 
+    /// <summary>Whether it ends since a <see cref="PlayAgain"/> waits in its place.</summary>
+    public bool IsPutAside { get; init; }
+
     /// <summary>The <see cref="SceneStage"/>, or null for a scene without one.</summary>
     public WeakId? Stage { get; init; }
 
@@ -166,6 +169,7 @@ internal readonly record struct SceneCount(string Scene, int Times);
 
 [JsonSourceGenerationOptions(Converters = [typeof(Vector3JsonConverter)])]
 [JsonSerializable(typeof(PlayState))]
+[JsonSerializable(typeof(PlayAgainState))]
 [JsonSerializable(typeof(StageState))]
 [JsonSerializable(typeof(StageEntry))]
 [JsonSerializable(typeof(ShownStep))]

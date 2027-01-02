@@ -32,9 +32,29 @@ With `"perActivator": true` each activator has a run of their own, such as each 
 - At the end everybody is free, what was attached ends, and whoever was hidden is shown. Then comes `afterwards`, without `controlled` and without moments. An order to somebody who is away is left out. A scene that never got its people does none of it, unless it was skipped while it waited. A `hide` in `afterwards` stays.
 - After a skip, whoever a [timeline](timelines.md#after-a-skip) moves is put where it leads, before `afterwards`.
 - The game can let the player fast-forward a scene. Every step is done then, and `skippable` does not matter.
-- A scene needs its people near: if their region falls asleep, it is broken off and does not begin again. It goes on without those who are optional or were let go. A scene that sends the party away lets those who stay behind go first. For guards on their round, let a trigger with `inside` play it.
+- A scene needs its people near: if their region falls asleep, it is broken off and does not begin again, unless it [waits for them](#a-scene-that-waits-for-its-people). It goes on without those who are optional or were let go. A scene that sends the party away lets those who stay behind go first.
 - A save at a waypoint is refused while a scene holds somebody of the party, has their camera, or needs as its `activator` one of them without a name of a level, and while somebody of the party is away for an empty stage. Any other scene [goes on after the load](#after-a-load), unless its `afterLoad` says otherwise, but one whose needed `activator` has no such name is lost. It waits until its people are there. The log warns if nobody has the name of one of them, and after 60 s in which none of them was away or in a place that is not loaded. In a full save it goes on, but if its steps or roles have changed since, it is broken off.
 - `has_played(scene)` holds once it has ended.
+
+## A scene that waits for its people
+
+With `"whileAway": "waits"` a scene is put aside when somebody it needs goes away, such as when their region falls asleep or is unloaded. It goes on where it was once all of them are back and free. Use it for guards on their round or somebody at work, whose scene is played once.
+
+```json
+{ "id": "round", "whileAway": "waits", "roles": { "guard": {} }, "steps": [
+  { "repeat": [{ "command": "walk", "who": "guard", "to": "gate" }, { "wait": 5 }, { "command": "walk", "who": "guard", "to": "well" }, { "wait": 5 }] }] }
+```
+
+- The steps that were on begin anew, as [after a load](#after-a-load).
+- Meanwhile nobody is held, and what the scene attached or hid is as without it. All of this comes back as it goes on.
+- Whoever the scene held and was made anew is put where they stood. Somebody made anew whom it had let go stands where the level has them, and everybody else stays where they are.
+- While it waits it is on: `play` is refused, and `stop_scene` breaks it off. Signals that come meanwhile do not count.
+- It is broken off if somebody it needs dies or is gone for good, with its `afterwards`.
+- It waits for somebody who was let go only when a step holds them, attaches something to them, names them in a command, or reads or sets a fact of theirs. A step whose `when` does not hold waits for nobody.
+- An `if`, `while` or `until` does not wait for whoever it asks about.
+- It goes on without an optional person who goes away alone. If it waits for others, they take part again, and it waits up to 10 s longer for them.
+- A save keeps it with its place. At a waypoint its `afterLoad` counts as for every scene that is on.
+- It cannot have `takesControl`, `takesCamera`, `emptyStage` or an actor with `at`, and somebody in it is not optional.
 
 ## After a load
 
@@ -48,6 +68,7 @@ A scene that was on in a save at a waypoint goes on where it was, unless it has 
 - `afterwards` comes at the end as usual.
 - A scene begins from its first step if its steps, roles, signals or moments are others than in the save. Other numbers in a step, such as its seconds, do not matter.
 - It waits also for optional people who had a part, but only 10 s once somebody is there whom it held. Whoever had a role that the game names keeps it if they have a name.
+- While it waits for its people it is on: `play` is refused, and `stop_scene` breaks it off.
 - If somebody who is needed is dead or gone for good, the scene is dropped, without `afterwards`. The log says so.
 
 ### A scene that does not go on

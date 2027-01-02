@@ -12,6 +12,9 @@ namespace Ore.Narrative.Scenes.Running;
 
 internal enum PlayAgainTimer
 {
+    /// <summary>The first try, for each scene at another time.</summary>
+    Begin,
+
     Try,
     Overdue,
 
@@ -19,9 +22,9 @@ internal enum PlayAgainTimer
     WithoutThem,
 }
 
-/// <summary>A scene that does not wait for its people would be refused while their region is not there, so this waits for them.</summary>
+/// <summary>A scene would be refused while the region of its people is not there, so this waits for them.</summary>
 [NoAllocation]
-internal sealed class PlayAgainRule(LevelScenes scenes) : Rule<PlayAgain>, IReactTo<Attached>, IReactToTimer<PlayAgainTimer>
+internal sealed class PlayAgainRule(LevelScenes scenes) : Rule<PlayAgain, PlayAgainState>, IReactTo<Attached>, IReactTo<StopScene>, IReactTo<Ended>, IReactToTimer<PlayAgainTimer>
 {
     private const float SecondsBetweenTries = 0.5f;
     private const float SecondsUntilWarning = 60;
@@ -31,9 +34,51 @@ internal sealed class PlayAgainRule(LevelScenes scenes) : Rule<PlayAgain>, IReac
 
     protected override Lifetime? GetLifetime(PlayAgain parameters) => Lifetime.UntilRemoved;
 
-    protected override bool IsLasting(PlayAgain parameters) => true;
+    // A save takes down the others as it does those that are on.
+    protected override bool IsLasting(PlayAgain parameters) => parameters.IsOfSave;
 
-    public void React(RuleContext rule, in Attached happened) => rule.StartTimer(PlayAgainTimer.Try, SecondsBetweenTries, repeat: true);
+    protected override PlayAgainState GetLasting(WorldView world, EntityId rule, in PlayAgainState state) => default;
+
+    // It is on already, so nobody else plays it meanwhile.
+    protected override StackId? GetStack(PlayAgain parameters) => LevelScenes.StackOf(parameters.Scene);
+
+    // Many can begin to wait in the same step, such as at a load, and are not to try in the same steps.
+    public void React(RuleContext rule, in Attached happened)
+    {
+        // The scene that is put aside has not ended yet.
+        if (rule.World.GetAttachedBy(rule.Id) is var by && rule.World.Exists(by) && rule.World.GetParameters(by) is PlayScene play)
+        {
+            SetState(rule, new PlayAgainState(new WeakId(play.Activator)));
+        }
+        uint steps = (uint)Math.Max(1, (int)(SecondsBetweenTries * rule.World.TicksPerSecond));
+        rule.StartTimer(PlayAgainTimer.Begin, SecondsBetweenTries + (uint)rule.Id.GetHashCode() % steps / (float)rule.World.TicksPerSecond);
+    }
+
+    public void React(RuleContext rule, in StopScene happened)
+    {
+        if (happened.Scene == Parameters(rule).Scene && (happened.Activator == default || happened.Activator == LevelScenes.WhoSetOff(rule.World, rule.Id)))
+        {
+            rule.Fail(LevelScenes.Stopped);
+        }
+    }
+
+    // One that had begun is broken off.
+    public void React(RuleContext rule, in Ended happened)
+    {
+        if (happened.Why is { } why && Parameters(rule).Place is { } place && _scenes.GetPlan(Parameters(rule).Scene) is { } plan)
+        {
+            BreakOff(rule, plan, place, why);
+        }
+    }
+
+    [IgnoreAllocation]
+    private void BreakOff(RuleContext rule, ScenePlan plan, ScenePlace place, Refusal why)
+    {
+        PlayAgain again = Parameters(rule);
+        rule.Inform($"The scene '{again.Scene}' was broken off while it waited: {why.Reason}.");
+        EntityId activator = LevelScenes.WhoSetOff(rule.World, rule.Id);
+        rule.Attach(new Attach(rule.Owner, new EndScene(again.Scene, SceneEnd.BrokenOff, activator, _scenes.FindAllOf(plan, rule.World, activator, place)) { Why = why.Reason, Origin = plan.FindOrigin(again.Origin) }), out _);
+    }
 
     public void ReactToTimer(RuleContext rule, PlayAgainTimer timer, int times)
     {
@@ -46,24 +91,40 @@ internal sealed class PlayAgainRule(LevelScenes scenes) : Rule<PlayAgain>, IReac
             }
             return;
         }
-        EntityId activator = default;
+        if (timer == PlayAgainTimer.Begin)
+        {
+            rule.StartTimer(PlayAgainTimer.Try, SecondsBetweenTries, repeat: true);
+        }
         ScenePlan plan = _scenes.GetPlan(again.Scene)!;
         // The content was another when the save was taken.
-        if (plan.Scene.AfterLoad == SceneAfterLoad.Ends)
+        if (again.IsOfSave && plan.Scene.AfterLoad == SceneAfterLoad.Ends)
         {
             rule.End();
             return;
         }
-        // After a change of its steps nobody knows where it was.
-        ScenePlace? place = again.Place?.Plan == plan.Fingerprint && plan.Scene.AfterLoad == SceneAfterLoad.GoesOn ? again.Place : null;
+        ScenePlace? place = LevelScenes.PlaceOf(plan, again);
+        if (!again.IsOfSave && place is not null)
+        {
+            bool isAnybodyMissing = _scenes.IsAnybodyMissing(plan, rule.World, rule.Id, place, out string? lost);
+            if (lost is not null)
+            {
+                rule.Fail(RunSceneRule.Lost(lost));
+                return;
+            }
+            if (isAnybodyMissing)
+            {
+                return;
+            }
+        }
+        EntityId activator = LevelScenes.WhoSetOff(rule.World, rule.Id);
         if (_scenes.FindGone(plan, rule.World, again.Activator, place) is { } gone)
         {
             GiveUp(rule, gone);
         }
-        else if ((again.Activator is not { } name || rule.World.TryFind(name, out activator) || !_scenes.NeedsActivator(again.Scene, place)) && _scenes.CanFindCast(plan, rule.World, activator, place)
+        else if ((again.Activator is null || activator != default || !_scenes.NeedsActivator(again.Scene, place)) && _scenes.CanFindCast(plan, rule.World, activator, place)
             && (timer == PlayAgainTimer.WithoutThem || !WaitsForOthers(rule, plan, place)))
         {
-            Play(rule, activator, place);
+            Play(rule, activator, plan, place);
         }
         else
         {
@@ -78,7 +139,8 @@ internal sealed class PlayAgainRule(LevelScenes scenes) : Rule<PlayAgain>, IReac
         {
             return false;
         }
-        if (!isAnybodyThere)
+        // While it waits in its own world, all whom it needs are there by now.
+        if (!isAnybodyThere && Parameters(rule).IsOfSave)
         {
             rule.StopTimer(PlayAgainTimer.WithoutThem);
         }
@@ -100,11 +162,15 @@ internal sealed class PlayAgainRule(LevelScenes scenes) : Rule<PlayAgain>, IReac
     // Only the time counts in which its people could be there.
     private void Wait(RuleContext rule, ScenePlan plan, ScenePlace? place)
     {
+        if (!Parameters(rule).IsOfSave)
+        {
+            return;
+        }
         (bool isElsewhere, DefinitionId? unknown) = _scenes.FindMissing(plan, rule.World, Parameters(rule).Activator, place);
         if (unknown is { } name)
         {
             rule.StopTimer(PlayAgainTimer.Overdue);
-            if (rule.World.GetSecondsOfTimer(rule.Id, PlayAgainTimer.Try) < 1.5f * SecondsBetweenTries)
+            if (rule.World.GetSecondsOfTimer(rule.Id, PlayAgainTimer.Try) < 0.5f * SecondsBetweenTries)
             {
                 WarnOfName(rule, name);
             }
@@ -127,8 +193,11 @@ internal sealed class PlayAgainRule(LevelScenes scenes) : Rule<PlayAgain>, IReac
 
     // Once, when it begins.
     [IgnoreAllocation]
-    private static void Play(RuleContext rule, EntityId activator, ScenePlace? place) =>
-        rule.Attach(new Attach(rule.Owner, new PlayScene(Parameters(rule).Scene) { Activator = activator, Origin = Parameters(rule).Origin, Place = place, IsOfSave = true }), out _)
+    private void Play(RuleContext rule, EntityId activator, ScenePlan plan, ScenePlace? place)
+    {
+        PlayAgain again = Parameters(rule);
+        place = again.IsOfSave || place is null ? place : _scenes.LeaveWhoStayed(plan, rule.World, place, activator, rule.Id);
+        rule.Attach(new Attach(rule.Owner, new PlayScene(again.Scene) { Activator = activator, Origin = again.Origin, Place = place, IsOfSave = again.IsOfSave }), out _)
             .Then(static (rule, _) => rule.End())
             .IfRefused(static (rule, why) =>
             {
@@ -137,4 +206,5 @@ internal sealed class PlayAgainRule(LevelScenes scenes) : Rule<PlayAgain>, IReac
                     rule.End();
                 }
             });
+    }
 }

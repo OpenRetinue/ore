@@ -28,6 +28,8 @@ public sealed partial class LevelScenes
     /// <summary>Why a scene does not begin that has happened as often as it can.</summary>
     public static readonly Refusal HasHappened = new("that scene has happened already") { Kind = new("scenes:has_happened") };
 
+    internal static readonly Refusal Stopped = new("it was stopped") { Kind = new("scenes:stopped") };
+
     internal static readonly DefinitionId NoActivatorKind = new("scenes:no-activator");
 
     private readonly DefinitionCatalog<SceneDefinition> _scenes;
@@ -82,6 +84,8 @@ public sealed partial class LevelScenes
     internal TellOperation<StepsEnded> TellStepsEnded { get; } = new(static told => told.World);
 
     internal TellOperation<PersonLost> TellLost { get; } = new(static told => told.World);
+
+    internal TellOperation<SceneWaits> TellWaits { get; } = new(static told => told.World);
 
     internal TellOperation<StepDone> TellStepDone { get; } = new(static told => told.World);
 
@@ -197,12 +201,31 @@ public sealed partial class LevelScenes
             }
             found.Add(new RunningScene(play.Scene, why, cast.ToDictionary(static one => one.Role, static one => one.Who), steps));
         }
+        List<EntityId> waiting = [];
+        world.FindRules<PlayAgain>(waiting);
+        foreach (EntityId id in waiting)
+        {
+            PlayAgain again = (PlayAgain)world.GetParameters(id);
+            List<SceneMember> cast = [];
+            Refusal? why = GetPlan(again.Scene) is { } plan ? FindCast(plan, world, WhoSetOff(world, id), cast, place: PlaceOf(plan, again)) : null;
+            found.Add(new RunningScene(again.Scene, why ?? WaitsForPeople, cast.ToDictionary(static one => one.Role, static one => one.Who), []));
+        }
     }
+
+    private static readonly Refusal WaitsForPeople = new("it waits for its people") { Kind = new("scenes:waits") };
 
     // A save holds the text of the id, and an id is the same in any case.
     internal static bool IsCountOf(SceneCount count, DefinitionId scene) => string.Equals(count.Scene, scene.Value, StringComparison.OrdinalIgnoreCase);
 
     internal static StackId StackOf(DefinitionId scene) => Stacks.GetOrAdd(scene.Value, static name => new StackId($"narrative:scene:{name}"));
+
+    /// <summary>Who has set off a scene that is on, or the default for nobody.</summary>
+    /// <param name="world">The world.</param>
+    /// <param name="play">The <see cref="PlayScene"/> or the <see cref="PlayAgain"/>.</param>
+    [NoAllocation]
+    internal static EntityId WhoSetOff(WorldView world, EntityId play) => world.GetParameters(play) is PlayScene scene ? scene.Activator
+        : world.TryGetState(play, out PlayAgainState state) && world.TryResolve(state.Who, out EntityId same) ? same
+        : ((PlayAgain)world.GetParameters(play)).Activator is { } name && world.TryFind(name, out EntityId who) ? who : default;
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, StackId> Stacks = new(StringComparer.OrdinalIgnoreCase);
 
@@ -333,7 +356,7 @@ public sealed partial class LevelScenes
         world.FindStack(world.Entity, StackOf(scene), found);
         for (int index = 0; index < found.Count; index++)
         {
-            if (CanBeSkipped(world, plan, found[index]))
+            if (world.GetParameters(found[index]) is PlayScene && CanBeSkipped(world, plan, found[index]))
             {
                 return true;
             }
@@ -359,7 +382,7 @@ public sealed partial class LevelScenes
         int count = 0;
         for (int index = 0; index < found.Count; index++)
         {
-            count += ((PlayScene)world.GetParameters(found[index])).Activator != activator ? 1 : 0;
+            count += WhoSetOff(world, found[index]) != activator ? 1 : 0;
         }
         return count;
     }

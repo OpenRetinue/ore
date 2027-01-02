@@ -4,13 +4,16 @@
 
 using System.Numerics;
 using Ore.Content;
+using Ore.Narrative.Scenes;
 using Ore.Navigation;
 using Ore.Simulation;
+using Ore.Simulation.Actors;
 using Ore.Simulation.Facts;
 using Ore.Simulation.Movement;
 using Ore.Simulation.Orders;
 using Ore.Simulation.Rules;
 using Ore.Simulation.State;
+using Ore.Simulation.Things;
 
 namespace Ore.Narrative.Tests.Scenes;
 
@@ -258,6 +261,132 @@ public sealed partial class ScenesTests
         Assert.IsLessThan(walked, X("guard"), "it goes on with the next way");
         Assert.EndsWith(isScene ? "whoever does it is in another scene." : "another order took its place.", Assert.ContainsSingle(isScene ? _notes : _warnings));
         Assert.IsEmpty(isScene ? _warnings : _notes);
+    }
+
+    // Each step of these tests also goes through a full save. The hero has no name.
+    [TestMethod]
+    public void ARoundThatWaitsGoesOnWhereItWasOnceSomebodyIsBack()
+    {
+        Start("""
+            { "id": "a", "whileAway": "waits", "roles": { "activator": {}, "captain": {}, "guard": {} }, "steps": [
+                { "attach": { "rule": "safe" }, "to": "captain" }, { "command": "hide", "who": "lever" },
+                { "repeat": [{ "command": "say", "text": "goes" }, { "command": "walk", "who": "guard", "to": "right", "speed": 1 }, { "command": "say", "text": "there" }, { "wait": 20 }] }],
+              "afterwards": [{ "command": "say", "text": "after" }] }
+            """);
+        Play("a", _hero);
+        Run(20);
+        AssertTold("goes");
+        float reached = X("guard");
+        _world.Leave(Find("guard"));
+        Run(100);
+
+        AssertTold();
+        Assert.IsTrue(LevelScenes.IsOn(_world.View, new("a")));
+        Assert.AreEqual(LevelScenes.IsOnAlready, _world.Check(new Attach(_world.Entity, new PlayScene(new("a")))));
+        Assert.AreEqual((0, false, true), (CountSafe(), _world.View.IsHidden(Find("lever")), _world.View.GetClaims(Find("captain"), _scenes.Holds).IsEmpty));
+        Assert.AreEqual(0, _scenes.CountOf(_world.View, new("a")));
+
+        _world.Return(Find("guard"));
+        Run(1);
+        Assert.AreEqual(reached, X("guard"), 0.1f);
+        RunUntil(() => _told.Count > 0);
+        AssertTold("there");
+        Assert.AreEqual(5, X("guard"), 0.1f);
+        Assert.AreEqual((1, true), (CountSafe(), _world.View.IsHidden(Find("lever"))));
+        Assert.IsEmpty(_warnings);
+    }
+
+    // They go away before a step is about them, or during it.
+    [TestMethod]
+    [DataRow("""{ "hold": "guard" }""", 2)]
+    [DataRow("""{ "command": "walk", "who": "guard", "to": "right", "speed": 1 }""", 2)]
+    [DataRow("""{ "command": "walk", "who": "guard", "to": "right", "speed": 1 }""", 15)]
+    public void ASceneWaitsForWhoeverItHasLetGoOnceAStepIsAboutThem(string step, int steps)
+    {
+        Start($$"""
+            { "id": "a", "whileAway": "waits", "roles": { "captain": {}, "guard": {} }, "steps": [{ "release": "guard" }, { "wait": 0.5 }, { "command": "say", "text": "free" }, {{step}}, { "command": "say", "text": "then" }] }
+            """);
+        Play("a", default);
+        Run(steps);
+        _world.Leave(Find("guard"));
+        Run(40);
+        AssertTold("free");
+        _world.Return(Find("guard"));
+        RunUntil(() => _told.Count == 2);
+
+        AssertTold("then", "a Finished");
+        Assert.AreEqual(step.Contains("walk") ? 5 : 10, X("guard"), 0.1f);
+        Assert.IsEmpty(_warnings);
+    }
+
+    // What begins in the same moment as the step that waits goes on with it.
+    [TestMethod]
+    [DataRow("""{ "all": [{ "command": "walk", "who": "guard", "to": "right", "speed": 10 }, { "steps": [{ "wait": 0.2 }, { "command": "say", "text": "other" }] }] }""")]
+    [DataRow("""{ "timeline": { "seconds": 1, "entries": [{ "time": 0, "command": "walk", "who": "guard", "to": "right", "speed": 10 }, { "time": 0, "command": "say", "text": "other" }] } }""")]
+    public void ASceneThatWaitsLosesNothingOfTheSameMoment(string step)
+    {
+        Start($$"""
+            { "id": "a", "whileAway": "waits", "roles": { "captain": {}, "guard": {} }, "steps": [{ "release": "guard" }, { "wait": 0.5 }, { "lamp": { "name": "glow", "at": [1, 0, 0] } },
+              {{step}}, { "command": "say", "text": "then" }, { "wait": 1 }] }
+            """);
+        Play("a", default);
+        Run(2);
+        _world.Leave(Find("guard"));
+        Run(30);
+        _world.Return(Find("guard"));
+        RunUntil(() => _told.Contains("then"));
+
+        AssertTold("other", "then");
+        List<SceneLamp> lamps = [];
+        _scenes.FindLamps(_world.View, lamps);
+        Assert.ContainsSingle(lamps);
+    }
+
+    [TestMethod]
+    [DataRow("""{ "command": "walk", "who": "activator", "to": "right", "speed": 1, "when": "ready" }""", false)]
+    [DataRow("""{ "command": "say", "text": "asked", "when": "activator.mood > 0" }""", true)]
+    public void AStepWaitsOnlyIfItsConditionHoldsOrReadsWhoeverIsAway(string step, bool waits)
+    {
+        Start($$"""
+            { "id": "a", "whileAway": "waits", "roles": { "captain": {}, "activator": {} }, "steps": [{ "sets": [{ "fact": "activator.mood", "to": 1 }] }, { "release": "activator" }, { "wait": 0.5 },
+              {{step}}, { "command": "say", "text": "then" }] }
+            """);
+        Play("a", _hero);
+        Run(2);
+        _world.Leave(_hero);
+        Run(20);
+        AssertTold(waits ? [] : ["then", "a Finished"]);
+        _world.Return(_hero);
+        Run(20);
+        AssertTold(waits ? ["asked", "then", "a Finished"] : []);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void ASceneThatWaitsIsBrokenOffIfSomebodyDiesOrItIsStopped(bool isStopped)
+    {
+        Start("""
+            { "id": "a", "whileAway": "waits", "roles": { "captain": {}, "guard": {} }, "steps": [{ "wait": 5 }], "afterwards": [{ "command": "say", "text": "after", "after": "brokenOff" }] }
+            """);
+        Play("a", default);
+        Run(3);
+        _world.Leave(Find("guard"));
+        Run(20);
+        AssertTold();
+        if (isStopped)
+        {
+            _world.Request(_scenes.Stop, new StopScene(_world.Entity, new("a")));
+        }
+        else
+        {
+            _world.Request(_life.Kill, new Kill(Find("captain")));
+        }
+        RunUntil(() => _told.Count == 2);
+
+        AssertTold("after", "a BrokenOff");
+        Assert.AreEqual(1, _scenes.CountOf(_world.View, new("a")));
+        Assert.IsFalse(LevelScenes.IsOn(_world.View, new("a")));
     }
 
     [TestMethod]

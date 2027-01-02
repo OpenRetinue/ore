@@ -20,10 +20,9 @@ internal enum PlayTimer
 [NoAllocation]
 internal sealed class PlaySceneRule(LevelScenes scenes)
     : Rule<PlayScene, PlayState>, IReactTo<Attached>, IReactTo<StartedRuleEnded>, IReactTo<StepsEnded>, IReactTo<SkipScene>, IReactTo<StopScene>,
-        IReactTo<StageReady>, IReactTo<StageOpen>, IReactTo<Ended>, IReactToTimer<PlayTimer>
+        IReactTo<SceneWaits>, IReactTo<StageReady>, IReactTo<StageOpen>, IReactTo<Ended>, IReactToTimer<PlayTimer>
 {
     private static readonly Refusal EndedBySomething = new("something has ended it") { Kind = new("ore:ended") };
-    private static readonly Refusal Stopped = new("it was stopped") { Kind = new("scenes:stopped") };
     private static readonly Refusal SceneGone = new("that scene is gone") { Kind = new("scenes:gone") };
     private static readonly Refusal PeopleMissing = new("its people could not be found") { Kind = new("scenes:people-missing") };
 
@@ -41,7 +40,8 @@ internal sealed class PlaySceneRule(LevelScenes scenes)
     protected override StackId? GetStack(PlayScene parameters) => LevelScenes.StackOf(parameters.Scene);
 
     protected override StackAnswer Meet(PresentRule present, in ArrivingRule<PlayScene> arriving) =>
-        _scenes.GetPlan(arriving.Parameters.Scene)?.Scene.PerActivator == true && ((PlayScene)present.Parameters).Activator != arriving.Parameters.Activator
+        arriving.AttachedBy == present.Id || LevelScenes.IsToGoOn(present.World, arriving.AttachedBy)
+            || (_scenes.GetPlan(arriving.Parameters.Scene)?.Scene.PerActivator == true && LevelScenes.WhoSetOff(present.World, present.Id) != arriving.Parameters.Activator)
             ? StackAnswer.KeepBoth
             : StackAnswer.KeepPresent(LevelScenes.IsOnAlready);
 
@@ -74,8 +74,7 @@ internal sealed class PlaySceneRule(LevelScenes scenes)
     {
         if (State(rule).Run is null && Try(rule) is { } why && timer == PlayTimer.GiveUp)
         {
-            GaveUp(rule, why);
-            rule.Fail(why);
+            GiveUp(rule, why);
         }
     }
 
@@ -97,8 +96,7 @@ internal sealed class PlaySceneRule(LevelScenes scenes)
             }
             else if (Try(rule) is { } why && _scenes.GetPlan(Parameters(rule).Scene)?.Scene.Waits is null)
             {
-                GaveUp(rule, why);
-                rule.Fail(why);
+                GiveUp(rule, why);
             }
         }
     }
@@ -123,8 +121,7 @@ internal sealed class PlaySceneRule(LevelScenes scenes)
         }
         else if (why is not null)
         {
-            GaveUp(rule, why);
-            rule.Fail(why);
+            GiveUp(rule, why);
         }
         else
         {
@@ -138,6 +135,38 @@ internal sealed class PlaySceneRule(LevelScenes scenes)
         {
             rule.Fail(happened.Why ?? EndedBySomething);
         }
+    }
+
+    public void React(RuleContext rule, in SceneWaits happened)
+    {
+        // Several can go away in the same step.
+        if (happened.Scene == rule.Id && !State(rule).IsPutAside)
+        {
+            PutAside(rule, happened.Place);
+        }
+    }
+
+    // One that had waited goes on waiting.
+    private void GiveUp(RuleContext rule, Refusal why)
+    {
+        if (_scenes.GetPlan(Parameters(rule).Scene)?.WaitsWhileAway == true && Parameters(rule).Place is { } place)
+        {
+            PutAside(rule, place);
+            return;
+        }
+        GaveUp(rule, why);
+        rule.Fail(why);
+    }
+
+    // It ends without an end of the scene, and another rule waits in its place. A parameter object, until rule parameters are structs.
+    [IgnoreAllocation]
+    private static void PutAside(RuleContext rule, ScenePlace place)
+    {
+        PlayScene play = Parameters(rule);
+        SetState(rule, State(rule) with { IsPutAside = true });
+        DefinitionId? activator = rule.World.Exists(play.Activator) && rule.World.TryGetName(play.Activator, out DefinitionId name) ? name : null;
+        rule.Attach(new Attach(rule.Owner, new PlayAgain(play.Scene, activator, play.Origin, place)), out _);
+        rule.End();
     }
 
     public void React(RuleContext rule, in StepsEnded happened)
@@ -169,7 +198,7 @@ internal sealed class PlaySceneRule(LevelScenes scenes)
         PlayScene play = Parameters(rule);
         if (happened.Scene == play.Scene && (happened.Activator == default || happened.Activator == play.Activator))
         {
-            rule.Fail(Stopped);
+            rule.Fail(LevelScenes.Stopped);
         }
     }
 
@@ -177,6 +206,15 @@ internal sealed class PlaySceneRule(LevelScenes scenes)
     public void React(RuleContext rule, in Ended happened)
     {
         PlayState state = State(rule);
+        if (state.IsPutAside)
+        {
+            if (state.Run is { } aside && rule.World.TryResolve(aside, out EntityId set))
+            {
+                rule.End(set);
+            }
+            CloseStage(rule, state);
+            return;
+        }
         // One that gave up or was stopped while it waited has not begun. A skipped one is over, so what follows it is done.
         if (state.Run is null && !state.IsSkipped)
         {
@@ -258,7 +296,7 @@ internal sealed class PlaySceneRule(LevelScenes scenes)
     // That somebody has died, or that the game has stopped it, is no mistake.
     private static void Report(RuleContext rule, string message, Refusal? why)
     {
-        if (why is not null && (why.Kind == Refusal.Gone.Kind || why.Kind == Stopped.Kind))
+        if (why is not null && (why.Kind == Refusal.Gone.Kind || why.Kind == LevelScenes.Stopped.Kind))
         {
             rule.Inform(message);
         }
@@ -374,9 +412,14 @@ internal sealed class PlaySceneRule(LevelScenes scenes)
     {
         RunScene scene = new(play.Scene, play.Activator, cast, play.Place?.IsWithoutCamera == true ? default : LevelScenes.FindCamera(plan, rule.World, cast), plan.FindOrigin(play.Origin)) { From = play.Place };
         rule.Attach(new Attach(rule.Owner, scene) { Lasts = Lasts.WithRule }, out EntityId run)
-            .IfRefused(static (rule, refusal) =>
+            .IfRefused((rule, refusal) =>
             {
                 SetState(rule, State(rule) with { Run = null });
+                if (plan.WaitsWhileAway && play.Place is { } place)
+                {
+                    PutAside(rule, place);
+                    return;
+                }
                 rule.Fail(refusal);
             });
         return new WeakId(run);

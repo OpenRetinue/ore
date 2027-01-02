@@ -35,6 +35,12 @@ internal sealed class SceneChecks(FactNames names, GameCommands commands, SceneO
     /// <summary>The plan of a scene, which its check has made already.</summary>
     public ScenePlan PlanOf(SceneDefinition scene) => _checked.GetValueOrDefault(scene.Id) ?? Plan(scene);
 
+    private static string? FindFaultOfWaiting(ScenePlan plan) =>
+        plan.Scene.TakesControl is not null || plan.Scene.TakesCamera is not null || plan.Scene.EmptyStage is not null ? "A scene that waits has no 'takesControl', 'takesCamera' or 'emptyStage', or it would take the player by surprise as it goes on."
+            : plan.Actors.Any(static actor => actor.At is not null) ? "A scene that waits has no role with 'what' and 'at', since whoever it makes keeps the region around them awake."
+            : !plan.RequiredRoles.Any(role => !plan.IsActor(role)) ? "A scene that waits has a role that is not optional, or there is nobody to wait for."
+            : null;
+
     private ScenePlan Plan(SceneDefinition scene) => new(scene, _names, _commands, _options.Levels, _shots);
 
     /// <summary>Finds what is wrong with a scene beyond its form.</summary>
@@ -92,6 +98,10 @@ internal sealed class SceneChecks(FactNames names, GameCommands commands, SceneO
             HashSet<string> brought = [.. plan.PropsAtStart.Select(static one => one.Role), .. plan.Steps.Where(static step => step.Step.Command != "bring" || step.Step.To is not null).SelectMany(static step => step.Action?.Command?.Names ?? [])];
             faults.AddRange(plan.Actors.Where(actor => actor.At is null && !brought.Contains(actor.Name.Value))
                 .Select(static actor => new DefinitionFault($"$.roles.{actor.Name}", $"Nothing ever brings the prop '{actor.Name}', so it is not seen.")));
+        }
+        if (plan.WaitsWhileAway && FindFaultOfWaiting(plan) is { } cannotWait)
+        {
+            faults.Add(new("$.whileAway", cannotWait));
         }
         SceneFlow flow = new(plan);
         if (plan.Attaching.Count > MostAttached)

@@ -210,6 +210,7 @@ Many of the kinds below also tell a number, an item or a name, such as the secon
 | `scenes:people-missing` | Its people were not found. |
 | `scenes:busy` | Somebody in it is in another scene, or another scene has an actor of the same name. |
 | `scenes:in-another` | Another scene has taken whoever does the step. |
+| `scenes:waits` | It waits for its people, or for those who can still come. |
 | `scenes:not-ready` | The places of its actors are not there yet, or somebody has still to leave the stage. |
 | `scenes:stage-apart` | It plays in a region that is never there together with that of the party. |
 | `scenes:no-origin` | It was to be played elsewhere and has no `origin`. |

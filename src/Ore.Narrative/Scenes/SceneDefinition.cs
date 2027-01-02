@@ -56,6 +56,9 @@ public sealed record SceneDefinition : IDefinition
     /// <summary>What becomes of it after the load of a save at a waypoint in which it was on.</summary>
     public SceneAfterLoad AfterLoad { get; init; }
 
+    /// <summary>What becomes of it when somebody it needs goes away, such as with their region, and is neither dead nor gone for good.</summary>
+    public SceneWhileAway WhileAway { get; init; }
+
     /// <summary>What happens, one after the other. It is not empty.</summary>
     public required IReadOnlyList<SceneStep> Steps { get; init; }
 
@@ -170,6 +173,16 @@ public enum SceneAfterLoad
 
     /// <summary>It is not on, has not happened, and does nothing afterwards.</summary>
     Ends,
+}
+
+/// <summary>What becomes of a scene when somebody it needs goes away.</summary>
+public enum SceneWhileAway
+{
+    /// <summary>It is broken off.</summary>
+    BreaksOff,
+
+    /// <summary>It waits, and goes on where it was once all are back.</summary>
+    Waits,
 }
 
 /// <summary>How a scene ended.</summary>

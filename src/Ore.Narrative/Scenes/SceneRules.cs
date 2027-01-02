@@ -66,6 +66,7 @@ public static class SceneRules
         rules.AddOperation("narrative:count-scene", scenes.Counts);
         rules.AddOperation("narrative:steps-ended", scenes.TellStepsEnded);
         rules.AddOperation("narrative:person-lost", scenes.TellLost);
+        rules.AddOperation("narrative:scene-waits", scenes.TellWaits);
         rules.AddOperation("narrative:step-done", scenes.TellStepDone);
         rules.AddOperation("narrative:line-ended", scenes.TellLineEnded);
         rules.AddOperation("narrative:step-attaches", scenes.TellAttaches);
@@ -90,13 +91,13 @@ public static class SceneRules
         rules.AddOperation("narrative:stage-closes", scenes.TellStageCloses);
         rules.AddOperation("narrative:set-stage-entries", scenes.SetStageEntries);
         rules.AddOperation("narrative:scene-ended", scenes.TellEnded);
-        rules.AddRule("narrative:play-scene", 2, new PlaySceneRule(scenes), SceneForms.Default.PlayState);
+        rules.AddRule("narrative:play-scene", 3, new PlaySceneRule(scenes), SceneForms.Default.PlayState);
         rules.AddRule("narrative:scene-stage", 1, new SceneStageRule(scenes), SceneForms.Default.StageState);
         rules.AddRule("narrative:run-scene", 7, new RunSceneRule(scenes), SceneForms.Default.RunState);
         rules.AddRule("narrative:in-scene", 1, new InSceneRule(scenes));
         rules.AddRule("narrative:scene-line", 3, new SceneLineRule(scenes), SceneForms.Default.LineState);
         rules.AddRule("narrative:end-scene", 1, new EndSceneRule(scenes));
-        rules.AddRule("narrative:play-again", 1, new PlayAgainRule(scenes));
+        rules.AddRule("narrative:play-again", 2, new PlayAgainRule(scenes), SceneForms.Default.PlayAgainState);
         rules.AddSaveCheck(scenes.CheckSave);
         rules.AddToSave("narrative:scenes", SceneForms.Default.SavedScenes, scenes.TakeSaved, LevelScenes.GiveSaved);
         setup.Facts.AddFunction(GameFunction.Of<SceneDefinition>(

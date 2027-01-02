@@ -41,13 +41,14 @@ public sealed partial class LevelScenes
             }
         }
         List<EntityId> plays = [];
-        world.FindRules<PlayScene>(plays);
+        world.FindRules(world.Entity, plays);
         foreach (EntityId id in plays)
         {
-            PlayScene play = (PlayScene)world.GetParameters(id);
-            if (scope.Party.Contains(play.Activator) && NeedsActivator(play.Scene) && !world.TryGetName(play.Activator, out _))
+            RuleParameters play = world.GetParameters(id);
+            DefinitionId? scene = play is PlayScene { Scene: var one } ? one : play is PlayAgain { Scene: var other } ? other : null;
+            if (scene is { } needs && WhoSetOff(world, id) is var activator && scope.Party.Contains(activator) && NeedsActivator(needs) && !world.TryGetName(activator, out _))
             {
-                return HasParty(play.Scene, play.Activator);
+                return HasParty(needs, activator);
             }
         }
         return null;
@@ -67,6 +68,15 @@ public sealed partial class LevelScenes
         List<SavedScene> on = [];
         foreach (EntityId id in rules)
         {
+            // One that still waits since a load lasts by itself.
+            if (world.GetParameters(id) is PlayAgain { IsOfSave: false } waiting && GetPlan(waiting.Scene) is { Scene.AfterLoad: not SceneAfterLoad.Ends } its)
+            {
+                ScenePlace? from = its.Scene.AfterLoad == SceneAfterLoad.GoesOn ? waiting.Place : null;
+                if (waiting.Activator is not null || !NeedsActivator(waiting.Scene, from))
+                {
+                    on.Add(new(waiting.Scene, waiting.Activator, waiting.Origin, from));
+                }
+            }
             if (world.GetParameters(id) is not PlayScene play || GetPlan(play.Scene) is { Scene.AfterLoad: SceneAfterLoad.Ends })
             {
                 continue;
@@ -175,7 +185,7 @@ public sealed partial class LevelScenes
     {
         foreach (SavedScene one in saved.On)
         {
-            world.Attach(world.Entity, new PlayAgain(one.Scene, one.Activator, one.Origin, one.Place));
+            world.Attach(world.Entity, new PlayAgain(one.Scene, one.Activator, one.Origin, one.Place) { IsOfSave = true });
         }
     }
 }

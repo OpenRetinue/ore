@@ -134,7 +134,7 @@ internal sealed class RunSceneRule(LevelScenes scenes)
 
     // Made when somebody that the scene cannot do without is lost.
     [IgnoreAllocation]
-    private static Refusal Lost(string role) => new($"'{role}' is lost") { Kind = Refusal.Gone.Kind };
+    internal static Refusal Lost(string role) => new($"'{role}' is lost") { Kind = Refusal.Gone.Kind };
 
     public void React(RuleContext rule, in PersonLost happened)
     {
@@ -550,11 +550,21 @@ internal sealed class RunSceneRule(LevelScenes scenes)
 }
 
 [NoAllocation]
-internal sealed class InSceneRule(LevelScenes scenes) : Rule<InScene>, IReactTo<Ended>
+internal sealed class InSceneRule(LevelScenes scenes) : Rule<InScene>, IReactTo<Left>, IReactTo<Ended>
 {
     private readonly LevelScenes _scenes = scenes;
 
     protected override Lifetime? GetLifetime(InScene parameters) => Lifetime.UntilDown;
+
+    // What the scene has given them and where its steps are is still as it was. It ends once they are told.
+    public void React(RuleContext rule, in Left happened)
+    {
+        InScene part = Parameters(rule);
+        if (part.Role is { } role && _scenes.WaitsWithout(rule.World, part.Run, role) && _scenes.TakePlaceToWait(rule.World, part.Run, role) is { } place)
+        {
+            rule.Request(_scenes.TellWaits, new SceneWaits(rule.World.Entity, rule.World.GetAttachedBy(part.Run), place));
+        }
+    }
 
     public void React(RuleContext rule, in Ended happened) =>
         rule.Request(_scenes.TellLost, new PersonLost(rule.World.Entity, Parameters(rule).Run, rule.Owner, Parameters(rule).Role));

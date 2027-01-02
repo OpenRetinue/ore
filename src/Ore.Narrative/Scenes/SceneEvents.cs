@@ -42,6 +42,12 @@ internal readonly record struct StepsEnded(EntityId World, EntityId Scene, Refus
 /// <summary>Somebody can take part no longer.</summary>
 internal readonly record struct PersonLost(EntityId World, EntityId Run, EntityId Who, string? Role);
 
+/// <summary>Puts a scene aside until its people are back.</summary>
+/// <param name="World">The world.</param>
+/// <param name="Scene">The rule that plays it.</param>
+/// <param name="Place">Where it goes on.</param>
+internal readonly record struct SceneWaits(EntityId World, EntityId Scene, ScenePlace Place);
+
 /// <summary>A step that takes no time is done, with all that follows from it.</summary>
 internal readonly record struct StepDone(EntityId World, EntityId Line, int Index);
 

@@ -44,6 +44,7 @@ More about scenes:
 | `skippable` | boolean | true while it has control, or with `emptyStage` | Whether the player can skip it. |
 | `countsIfBrokenOff` | boolean | true | Whether it has happened if it was broken off. |
 | `afterLoad` | `goesOn`, `beginsAgain` or `ends` | `goesOn` | What becomes of it [after the load](scene-runs.md#after-a-load) of a save at a waypoint in which it was on. |
+| `whileAway` | `breaksOff` or `waits` | `breaksOff` | What becomes of it when somebody it needs [goes away](scene-runs.md#a-scene-that-waits-for-its-people). |
 | `steps` | list of steps | required | What happens, one after the other. |
 | `afterwards` | list of [actions](commands.md) | none | What is done at the end, however it ends. |
 

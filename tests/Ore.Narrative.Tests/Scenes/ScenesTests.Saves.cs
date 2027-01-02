@@ -220,6 +220,32 @@ public sealed partial class ScenesTests
         Assert.AreEqual(1, _scenes.CountOf(_world.View, new("a")));
     }
 
+    [TestMethod]
+    public void ASceneOfASaveThatWaitsForItsPeopleIsOnAndCanBeStopped()
+    {
+        Start("""
+            { "id": "a", "skippable": true, "roles": { "captain": {} }, "steps": [{ "command": "say", "text": "goes" }, { "wait": 5 }],
+              "afterwards": [{ "command": "say", "text": "after", "after": "brokenOff" }] }
+            """);
+        Play("a", default);
+        Run(2);
+        AssertTold("goes");
+        GoOnFromAWaypoint(makesLevel: false);
+        Run(20);
+
+        Assert.IsTrue(LevelScenes.IsOn(_world.View, new("a")));
+        Assert.AreEqual(LevelScenes.IsOnAlready, _world.Check(new Attach(_world.Entity, new PlayScene(new("a")))));
+        Assert.IsNotNull(_world.Check(_scenes.Skip, new SkipScene(_world.Entity, new("a"))));
+        List<RunningScene> running = [];
+        _scenes.FindRunning(_world.View, running);
+        Assert.AreEqual("'captain' is not there", Assert.ContainsSingle(running).WaitsFor?.Reason);
+        _world.Request(_scenes.Stop, new StopScene(_world.Entity, new("a")));
+        Run(2);
+
+        AssertTold("after", "a BrokenOff");
+        Assert.IsFalse(LevelScenes.IsOn(_world.View, new("a")));
+    }
+
     // Its recovery is not waited for either.
     [TestMethod]
     [DataRow("""{ "command": "use", "who": "guard", "ability": "rite", "target": "captain" }""")]
