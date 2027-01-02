@@ -4,6 +4,7 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using Ore.Benchmarks.Scenes;
@@ -25,6 +26,7 @@ internal static class SoakTable
     private const int Samples = Quarters * SamplesInAQuarter;
     private const long LeastBytes = 1000;
     private const int MostRows = 25;
+    private const int StepsInALoadedWorld = 1200;
 
     private const string Live = "Live KB";
     private const string Private = "Private MB of the process";
@@ -32,6 +34,7 @@ internal static class SoakTable
     private const string Entities = "Entities";
 
     private static readonly SceneKind Throng = new("Throng", 24, static (people, seed) => Scenes.Throng.Create(people, seed), StepBudget: 0, StepCalls: 0, LargestStepCalls: 0);
+    private static readonly SceneKind Town = new("Town", 24, static (people, seed) => Scenes.Town.Create(people, seed), StepBudget: 0, StepCalls: 0, LargestStepCalls: 0);
 
     private sealed class Counts
     {
@@ -42,7 +45,7 @@ internal static class SoakTable
 
     public static void Print(string? name, int minutes)
     {
-        SceneKind[] all = [.. SceneList.All, Throng];
+        SceneKind[] all = [.. SceneList.All, Throng, Town];
         SceneKind[] chosen = name is null ? all : [.. all.Where(kind => kind.Name.Equals(name, StringComparison.OrdinalIgnoreCase))];
         if (chosen.Length == 0)
         {
@@ -51,6 +54,10 @@ internal static class SoakTable
         foreach (SceneKind kind in chosen)
         {
             Play(kind, minutes);
+        }
+        if (chosen.Contains(Town))
+        {
+            PlayLoads();
         }
     }
 
@@ -69,19 +76,15 @@ internal static class SoakTable
         long start = Stopwatch.GetTimestamp();
         for (int sample = 0; sample < Samples; sample++)
         {
-            for (int step = 0; step < steps; step++)
-            {
-                scene.World.Step();
-                errors += scene.World.Errors.Count;
-                failed.Note(scene.World, kind.Name, (sample * steps) + step + 1);
-                scene.Replenish();
-                // Not every scene does it, and what is heard here would wait for ever.
-                scene.World.Events.Deliver();
-            }
+            errors += Advance(scene, kind.Name, sample * steps, steps, failed);
             made = ReadState(scene.World, sample, whole, states);
             ReadMemory(scene, sample, whole, types, bytes, entries);
         }
         Write($"{kind.Name} with {kind.People} people, {minutes} minutes of its world in {Stopwatch.GetElapsedTime(start).TotalSeconds:0} s: {made} entities made, {counts.Used} abilities used, {counts.Died} deaths, {errors} errors");
+        if (scene is Scenes.Town town)
+        {
+            Write($"  {town.Happened}");
+        }
         Write($"  {"The mean of each quarter",-90} {"1",11} {"2",11} {"3",11} {"4",11}");
         foreach ((string what, double[] values) in whole)
         {
@@ -92,6 +95,51 @@ internal static class SoakTable
         WriteGrown("Fields that grew, in bytes", bytes, LeastBytes, field => string.Create(CultureInfo.InvariantCulture, $"  entries {Mean(entries[field], 1):0} to {Mean(entries[field], Quarters - 1):0}"));
         failed.Print();
         Write($"");
+    }
+
+    /// <summary>Goes on again and again in a new world from a save, and prints whether the worlds before are gone.</summary>
+    private static void PlayLoads()
+    {
+        using Scenes.Town town = Scenes.Town.Create(Town.People);
+        List<WeakReference> left = [];
+        Dictionary<string, double[]> whole = [];
+        RuleErrors failed = new();
+        for (int sample = 0; sample < Samples; sample++)
+        {
+            left.Add(Leave(town));
+            Advance(town, "Town from saves", sample * StepsInALoadedWorld, StepsInALoadedWorld, failed);
+            Note(whole, Live, sample, ReadLive());
+        }
+        Write($"Town in {Samples} worlds one after the other, each from a save of the one before: {left.Count(static world => world.IsAlive)} of those that were left are still in memory");
+        Write($"  {town.Happened}");
+        WriteRow(Live, whole[Live], HasGrown(whole[Live], 0) ? "  grew" : "");
+        failed.Print();
+    }
+
+    // Apart, since the stack of the caller would keep the world.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference Leave(Scenes.Town town)
+    {
+        WeakReference left = new(town.World);
+        town.LoadAgain();
+        return left;
+    }
+
+    /// <returns>How many errors there were.</returns>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static long Advance(IScene scene, string play, int before, int steps, RuleErrors failed)
+    {
+        long errors = 0;
+        for (int step = 0; step < steps; step++)
+        {
+            scene.World.Step();
+            errors += scene.World.Errors.Count;
+            failed.Note(scene.World, play, before + step + 1);
+            scene.Replenish();
+            // Not every scene does it, and what is heard here would wait for ever.
+            scene.World.Events.Deliver();
+        }
+        return errors;
     }
 
     // Apart, since what a listener shares with the table would be counted as held by the scene.
@@ -133,10 +181,7 @@ internal static class SoakTable
 
     private static void ReadMemory(IScene scene, int sample, Dictionary<string, double[]> whole, Dictionary<string, double[]> types, Dictionary<string, double[]> bytes, Dictionary<string, double[]> entries)
     {
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-        Note(whole, Live, sample, GC.GetTotalMemory(forceFullCollection: true) / 1000.0);
+        Note(whole, Live, sample, ReadLive());
         using (Process process = Process.GetCurrentProcess())
         {
             Note(whole, Private, sample, process.PrivateMemorySize64 / 1e6);
@@ -152,6 +197,14 @@ internal static class SoakTable
         {
             Note(types, type.Key, sample, type.Sum());
         }
+    }
+
+    private static double ReadLive()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        return GC.GetTotalMemory(forceFullCollection: true) / 1000.0;
     }
 
     private static void Note(Dictionary<string, double[]> values, string what, int sample, double value)
