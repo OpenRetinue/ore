@@ -13,6 +13,7 @@ using Ore.Simulation.Actors;
 using Ore.Simulation.Movement;
 using Ore.Simulation.Orders;
 using Ore.Simulation.Rules;
+using Ore.Simulation.Saves;
 using Ore.Simulation.Setup;
 using Ore.Simulation.State;
 using Ore.Simulation.Statuses;
@@ -74,6 +75,13 @@ internal static class SceneParts
     {
         indexes = new BepuSpatialIndexProvider();
         return Open(schema, seed, new WorldPhysics(SpatialIndexes: indexes), floor);
+    }
+
+    /// <summary>A world that goes on from a save.</summary>
+    public static World Open(RuleSchema schema, WorldRecord saved, out BepuSpatialIndexProvider indexes)
+    {
+        indexes = new BepuSpatialIndexProvider();
+        return saved.CreateWorld(schema, navigator: new DotRecastNavigator(Floor), physics: new WorldPhysics(SpatialIndexes: indexes));
     }
 
     public static World Open(RuleSchema schema, int seed, WorldPhysics physics, NavigationMesh? floor = null) =>
