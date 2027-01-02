@@ -147,5 +147,7 @@ With `resetsOnLoad`, the load of a save at a waypoint makes the trigger forget h
 - The facts that it has set stay, unless they have [`resetsOnLoad`](facts.md#a-fact-that-is-new-after-a-load) too. One with `add` is added to again.
 - The dead of the level stay dead. If the `inAll` of a spawner is used up, the trigger starts it and nobody comes.
 - A spawner goes on where it was, so an ambush that comes again whole needs `resetsOnLoad` on the trigger and on its [spawner](levels.md#a-thing-that-is-new-after-a-load). One that stays won has it on neither.
+- A scene that it has begun [goes on](scene-runs.md#after-a-load) beside it, unless the scene has `"afterLoad": "ends"`. Then the trigger plays it again when it fires. Do not give that to a scene whose trigger waits for something that never comes again, such as a death, or the scene is lost.
+- If a scene with `"afterLoad": "ends"` sets a fact at its beginning that keeps the trigger from firing again, give that fact `resetsOnLoad` too, or the rest of the scene is lost.
 - With `startsOff` it is off again, so the trigger that turns it on needs `resetsOnLoad` too.
 - If everything holds as the world begins, it fires at once.

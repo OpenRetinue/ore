@@ -131,7 +131,7 @@ public sealed partial class ScenesTests
     public void ASceneWhoseStepsHaveChangedOrThatResetsBeginsAgain(bool resets)
     {
         string Scene(string first, bool resets) => $$"""
-            { "id": "a", "resetsOnLoad": {{(resets ? "true" : "false")}}, "roles": { "captain": {} }, "steps": [{ "command": "say", "text": "goes" }, {{first}}{ "wait": 0.5 }, { "command": "say", "text": "done" }] }
+            { "id": "a", "afterLoad": "{{(resets ? "beginsAgain" : "goesOn")}}", "roles": { "captain": {} }, "steps": [{ "command": "say", "text": "goes" }, {{first}}{ "wait": 0.5 }, { "command": "say", "text": "done" }] }
             """;
         Start(Scene("", resets));
         Play("a", default);
@@ -146,12 +146,43 @@ public sealed partial class ScenesTests
         AssertTold(resets ? ["goes", "goes", "done", "a Finished"] : ["goes", "goes", "new", "done", "a Finished"]);
     }
 
+    // With a change, the content says so only at the load.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ASceneThatEndsIsPlayedAgainOnlyByItsTrigger(bool isChanged)
+    {
+        static string Scene(string afterLoad) => $$"""
+            { "id": "a", "times": 1, "afterLoad": "{{afterLoad}}", "roles": { "captain": {} }, "steps": [{ "command": "say", "text": "goes" }, { "attach": { "rule": "safe" }, "to": "captain" }, { "command": "hide", "who": "lever" }, { "wait": 1 }],
+              "afterwards": [{ "command": "say", "text": "after" }] }
+            """;
+        _otherTriggers = """{ "id": "ambush", "on": [{ "signal": "lever" }], "times": 1, "resetsOnLoad": true, "do": [{ "command": "play", "scene": "a" }] }""";
+        Start(Scene(isChanged ? "goesOn" : "ends"));
+        Pull();
+        Run(4);
+        AssertTold("goes");
+        Assert.AreEqual((1, true), (CountSafe(), _world.View.IsHidden(Find("lever"))));
+        if (isChanged)
+        {
+            Assert.IsEmpty(Declare(Scene("ends")));
+        }
+
+        GoOnFromAWaypoint();
+        Run(20);
+        AssertTold();
+        Assert.AreEqual((0, false, true), (CountSafe(), _world.View.IsHidden(Find("lever")), _world.View.GetClaims(Find("captain"), _scenes.Holds).IsEmpty));
+        Assert.IsEmpty(_warnings);
+        Pull();
+        Run(20);
+        AssertTold("goes", "after", "a Finished");
+    }
+
     // It is told once, and no later save has it.
     [TestMethod]
     public void ASceneThatResetsIsDroppedOnceSomebodyItNeedsIsGone()
     {
         _yard = Yard;
-        Start("""{ "id": "a", "resetsOnLoad": true, "roles": { "captain": {}, "guard": {} }, "steps": [{ "command": "remove", "who": "guard" }, { "wait": 5 }] }""");
+        Start("""{ "id": "a", "afterLoad": "beginsAgain", "roles": { "captain": {}, "guard": {} }, "steps": [{ "command": "remove", "who": "guard" }, { "wait": 5 }] }""");
         Run(3);
         Play("a", default);
         RunUntil(() => Find("guard") == default);
@@ -246,7 +277,7 @@ public sealed partial class ScenesTests
     // The region of the actor is not loaded for three seconds.
     [TestMethod]
     [DataRow("")]
-    [DataRow(""" "resetsOnLoad": true, """)]
+    [DataRow(""" "afterLoad": "beginsAgain", """)]
     public void ASceneOfASaveWaitsForTheGroundOfItsStage(string field)
     {
         _yard = Yard;
@@ -328,6 +359,7 @@ public sealed partial class ScenesTests
         if (makesLevel)
         {
             _levels.Create(world, "cave");
+            _triggers.Begin(world);
         }
         Take(world);
     }

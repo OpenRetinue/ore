@@ -48,8 +48,14 @@ internal sealed class PlayAgainRule(LevelScenes scenes) : Rule<PlayAgain>, IReac
         }
         EntityId activator = default;
         ScenePlan plan = _scenes.GetPlan(again.Scene)!;
+        // The content was another when the save was taken.
+        if (plan.Scene.AfterLoad == SceneAfterLoad.Ends)
+        {
+            rule.End();
+            return;
+        }
         // After a change of its steps nobody knows where it was.
-        ScenePlace? place = again.Place?.Plan == plan.Fingerprint && !plan.Scene.ResetsOnLoad ? again.Place : null;
+        ScenePlace? place = again.Place?.Plan == plan.Fingerprint && plan.Scene.AfterLoad == SceneAfterLoad.GoesOn ? again.Place : null;
         if (_scenes.FindGone(plan, rule.World, again.Activator, place) is { } gone)
         {
             GiveUp(rule, gone);

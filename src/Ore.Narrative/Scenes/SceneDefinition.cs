@@ -53,8 +53,8 @@ public sealed record SceneDefinition : IDefinition
     /// <summary>Whether it has happened if it was broken off.</summary>
     public bool CountsIfBrokenOff { get; init; } = true;
 
-    /// <summary>Whether it begins from its first step after the load of a save at a waypoint in which it was on. Without this it goes on where it was.</summary>
-    public bool ResetsOnLoad { get; init; }
+    /// <summary>What becomes of it after the load of a save at a waypoint in which it was on.</summary>
+    public SceneAfterLoad AfterLoad { get; init; }
 
     /// <summary>What happens, one after the other. It is not empty.</summary>
     public required IReadOnlyList<SceneStep> Steps { get; init; }
@@ -157,6 +157,19 @@ public sealed record SceneAfterwards : GameAction
     /// <summary>Only after these ends, or null for all.</summary>
     [JsonConverter(typeof(OneOrMoreJsonConverter<SceneEnd>))]
     public IReadOnlyList<SceneEnd>? After { get; init; }
+}
+
+/// <summary>What becomes of a scene after the load of a save at a waypoint in which it was on.</summary>
+public enum SceneAfterLoad
+{
+    /// <summary>It goes on where it was.</summary>
+    GoesOn,
+
+    /// <summary>It begins from its first step.</summary>
+    BeginsAgain,
+
+    /// <summary>It is not on, has not happened, and does nothing afterwards.</summary>
+    Ends,
 }
 
 /// <summary>How a scene ended.</summary>

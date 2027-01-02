@@ -25,7 +25,7 @@ public sealed partial class LevelScenes
     private ScenePlace? TakePlace(WorldView world, EntityId play)
     {
         PlayScene its = (PlayScene)world.GetParameters(play);
-        if (GetPlan(its.Scene) is not { Scene.ResetsOnLoad: false } plan)
+        if (GetPlan(its.Scene) is not { Scene.AfterLoad: SceneAfterLoad.GoesOn } plan)
         {
             return null;
         }

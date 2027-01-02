@@ -6,7 +6,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Upgrade notes
 
-- Give `resetsOnLoad` to each scene that has to begin from its first step after the load of a save at a waypoint, such as a fight that is written as a scene.
+- Give `"afterLoad": "beginsAgain"` to each scene that has to begin from its first step after the load of a save at a waypoint, such as a fight that is written as a scene.
 
 ### Changed
 
@@ -16,7 +16,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Added
 
-- `resetsOnLoad` of a scene, which begins it from its first step after such a load.
+- `afterLoad` of a scene, with which it begins from its first step after such a load, or is not on any more.
 - `ICommandGiver.HearOfLasting`, `WorldRegions.IsGone`, `StagedProps.FindGoal`, `StagedProps.GetScale`, `BodyPlacement.FindAt` and `Abilities.IsPastWindUp`.
 
 ## 0.5.5 - 2027-01-01

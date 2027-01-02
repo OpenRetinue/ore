@@ -56,7 +56,8 @@ public sealed partial class LevelScenes
     private static Refusal HasParty(DefinitionId scene, EntityId who) =>
         new("somebody of the party is in the scene '{Subject}'") { Kind = new("scenes:has-party"), Subject = scene.Value, About = who };
 
-    /// <summary>Takes down the scenes that are on, to go on in a new world. One that needs an activator whom nobody could find again is left out.</summary>
+    /// <summary>Takes down the scenes that are on, to go on in a new world. One that <see cref="SceneAfterLoad.Ends"/> is left out, and so is one that needs an activator whom
+    /// nobody could find again.</summary>
     internal SavedScenes? TakeSaved(SaveScope scope)
     {
         WorldView world = scope.World;
@@ -66,7 +67,7 @@ public sealed partial class LevelScenes
         List<SavedScene> on = [];
         foreach (EntityId id in rules)
         {
-            if (world.GetParameters(id) is not PlayScene play)
+            if (world.GetParameters(id) is not PlayScene play || GetPlan(play.Scene) is { Scene.AfterLoad: SceneAfterLoad.Ends })
             {
                 continue;
             }

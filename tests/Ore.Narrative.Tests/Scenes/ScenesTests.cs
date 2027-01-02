@@ -178,6 +178,7 @@ public sealed partial class ScenesTests : IDisposable
         WrongRecords.AssertEachIsAProblem("scenes/all.json", Declare,
         [
             new(""" "steps": [] """, "needs steps"),
+            new(""" "afterLoad": "stays", "steps": [{ "wait": 1 }] """, "'stays' is not one of: goesOn, beginsAgain, ends"),
             new(""" "steps": [{ "first": [{ "wait": 1 }], "ifFails": "end" }] """, "'ifFails' does nothing"),
             new(""" "steps": [{ "attach": { "rule": "safe" }, "to": "captain", "retryAfter": 1 }] """, "Only a command, or 'attach' with 'untilMoment', has 'retryAfter'"),
             new(""" "steps": [{ "wait": 1, "until": "ready" }] """, "A step has one of"),

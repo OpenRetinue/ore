@@ -209,7 +209,7 @@ A `WaypointSave` keeps what lasts and is no picture of the moment. A fight, a wa
 
 - **The party:** life and other amounts, facts, growth, items, who leads, and the rules that last. The dead stay dead.
 - **The levels:** what is dead or gone, open or taken stays so. The living stand whole where the level places them. A thing, trigger or fact with `resetsOnLoad` is as new.
-- **Scenes and talks:** one with somebody of the party refuses the save, and so does a scene that has their camera or needs one of them without a name of a level. A scene without the party [goes on where it was](../content/scene-runs.md#after-a-load), or begins from its first step with `resetsOnLoad`. It is lost if the `activator` that it needs has no such name.
+- **Scenes and talks:** one with somebody of the party refuses the save, and so does a scene that has their camera or needs one of them without a name of a level. A scene without the party [goes on where it was](../content/scene-runs.md#after-a-load), or does what its `afterLoad` says. It is lost if the `activator` that it needs has no such name.
 
 ```csharp
 Party party = Party.Of(world.View, hero);

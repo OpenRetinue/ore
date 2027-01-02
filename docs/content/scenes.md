@@ -43,7 +43,7 @@ More about scenes:
 | `emptyStage` | table | none | Everybody without a part is away while the scene is on. See [an empty stage](scene-actors.md#an-empty-stage). |
 | `skippable` | boolean | true while it has control, or with `emptyStage` | Whether the player can skip it. |
 | `countsIfBrokenOff` | boolean | true | Whether it has happened if it was broken off. |
-| `resetsOnLoad` | boolean | false | Whether it begins from its first step after the load of a save at a waypoint. Without it, it [goes on](scene-runs.md#after-a-load). |
+| `afterLoad` | `goesOn`, `beginsAgain` or `ends` | `goesOn` | What becomes of it [after the load](scene-runs.md#after-a-load) of a save at a waypoint in which it was on. |
 | `steps` | list of steps | required | What happens, one after the other. |
 | `afterwards` | list of [actions](commands.md) | none | What is done at the end, however it ends. |
 
