@@ -35,7 +35,10 @@ namespace Ore.Narrative.Tests.ProgrammingPages;
 public sealed class WorldPageTests
 {
     private readonly RuleSchema _schema;
+    private readonly GameAttributes _attributes;
     private readonly Life _life;
+    private readonly FactDefinition _tier;
+    private readonly FactDefinition _beganIn;
     private readonly FactDefinition _beaten;
     private readonly FactDefinition _seed;
     private readonly EntityDefinitions _entities;
@@ -48,13 +51,15 @@ public sealed class WorldPageTests
     {
         GameSetup setup = new(new MemoryContentFiles
         {
-            ["attributes/all.json"] = """[{ "id": "max_life", "is": 40 }]""",
+            ["attributes/all.json"] = """[{ "id": "max_life", "is": 40 }, { "id": "level", "is": "(owner.began_in > 0 ? owner.began_in : tier) > 1 ? 40 : 3" }]""",
+            ["facts/all.json"] = """[{ "id": "tier", "type": "number", "default": 1 }, { "id": "began_in", "type": "number", "of": "actor" }]""",
             ["entities/all.json"] = """[{ "id": "person", "body": { "radius": 0.4, "height": 1.8 } }, { "id": "party", "isGroup": true }]""",
             ["pieces/yard.json"] = """[{ "id": "yard", "min": [0, 0, 0], "max": [16, 6, 8] }]""",
             ["arrivals/yard.json"] = """[{ "id": "gate", "at": [4, 0, 4], "facing": 1 }]""",
             ["levels/yard.json"] = """[{ "id": "bandit", "what": "person", "at": [12, 0, 4] }]""",
         });
-        _life = setup.Rules.AddLife(setup.AddAttributes().AsValue<FullLife>("max_life", question => question.Of));
+        _attributes = setup.AddAttributes();
+        _life = setup.Rules.AddLife(_attributes.AsValue<FullLife>("max_life", question => question.Of));
         setup.Rules.AddVolumes(new VolumeOptions());
         setup.Rules.AddGroups(new GroupOptions());
         _beaten = setup.Facts.Add(new FactDefinition(new DefinitionId("bandits_beaten"), FactType.Number));
@@ -75,6 +80,8 @@ public sealed class WorldPageTests
         _levels = setup.AddLevels(_entities);
         Assert.IsTrue(setup.TryBuild(out RuleSchema? schema, out IReadOnlyList<ContentProblem> problems), string.Join('\n', problems));
         _schema = schema;
+        _tier = setup.Facts["tier"];
+        _beganIn = setup.Facts["began_in"];
     }
 
     [TestMethod]
@@ -179,6 +186,8 @@ public sealed class WorldPageTests
         EntityId group = world.Create(_entities.Make(new DefinitionId("party")));
         EntityId hero = world.Create(_entities.Make(new DefinitionId("person"), new NavigationPlace(new(4, 0, 4))) with { Name = new("ana") });
         world.Attach(hero, new Member(group));
+        (FactDefinition tier, FactDefinition beganIn) = (_tier, _beganIn);
+        world.SetFact(new SetFact(beganIn, world.View.GetFact(tier), hero));
         Run(world, regions, null, steps: 2);
         (Life life, FactDefinition beaten, EntityDefinitions entities, RuleSchema schema) = (_life, _beaten, _entities, _schema);
 
@@ -230,10 +239,14 @@ public sealed class WorldPageTests
         Assert.IsNull(why);
 
         world = new(schema, ticksPerSecond: 10, seed: 1);
+        world.SetFact(new SetFact(tier, 2));
         party = save.Party.CreateIn(world, entities, isAnotherWorld: true);
+        EntityId other = world.Create(_entities.Make(new DefinitionId("person")));
         world.Step();
         Assert.IsTrue(world.View.TryFind(new DefinitionId("ana"), out hero));
         Assert.AreEqual(hero, Assert.ContainsSingle(party.Members));
+        AttributeDefinition level = _attributes[new("level")];
+        Assert.AreEqual((3, 40), (_attributes.Get(world.View, hero, level), _attributes.Get(world.View, other, level)));
     }
 
     [TestMethod]

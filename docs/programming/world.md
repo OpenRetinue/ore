@@ -255,6 +255,23 @@ party = save.Party.CreateIn(world, entities, isAnotherWorld: true);
 - What the party holds loses its name, also in the reserve. Members and `Party.Things` keep theirs, and no level makes another with that name.
 - An item without a name that is laid down is in the next save only if `RegionOptions.Lasts` says so.
 
+An [attribute](../content/attributes.md) whose `is` reads a fact of the world, such as a higher first level in a harder world, follows the world that the party is in. Let members keep what they began with by a fact of their own:
+
+```json
+[{ "id": "tier", "type": "number", "default": 1 }, { "id": "began_in", "type": "number", "of": "actor" }]
+```
+
+```json
+{ "id": "level", "is": "(owner.began_in > 0 ? owner.began_in : tier) > 1 ? 40 : 3" }
+```
+
+```csharp
+world.SetFact(new SetFact(beganIn, world.View.GetFact(tier), hero));
+```
+
+- Set it on each who joins, before they can go into the reserve. Nothing changes for them in that world.
+- It goes with them in every save. Whoever a level places has none, and begins as `tier` says.
+
 ## A journey to any place
 
 `Journeys` leads to an [arrival](../content/arrivals.md), or to a place that was chosen in play, such as where somebody opened a way home:
