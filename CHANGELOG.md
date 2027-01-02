@@ -4,6 +4,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+## 0.5.5 - 2027-01-01
+
 ### Upgrade notes
 
 - Build all navigation meshes again.
