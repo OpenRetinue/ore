@@ -4,6 +4,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ## Unreleased
 
+## 0.5.6 - 2027-01-02
+
 ### Upgrade notes
 
 - Give `"afterLoad": "beginsAgain"` to each scene that has to begin from its first step after the load of a save at a waypoint, such as a fight that is written as a scene.

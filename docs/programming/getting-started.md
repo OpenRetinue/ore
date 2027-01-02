@@ -24,11 +24,11 @@ This page makes a console program in which a hero walks across a floor. It needs
 
 ## A version of ORE
 
-Each [release](https://github.com/OpenRetinue/ore/releases) has a tag, such as `v0.5.5`. If your game is a Git repository, add ORE to it as a submodule in place of the clone, and choose the tag there. Git then keeps your game on that version:
+Each [release](https://github.com/OpenRetinue/ore/releases) has a tag, such as `v0.5.6`. If your game is a Git repository, add ORE to it as a submodule in place of the clone, and choose the tag there. Git then keeps your game on that version:
 
 ```sh
 git submodule add https://github.com/OpenRetinue/ore.git ore
-git -C ore checkout v0.5.5
+git -C ore checkout v0.5.6
 git add ore
 ```
 
